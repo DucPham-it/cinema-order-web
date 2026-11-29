@@ -84,12 +84,22 @@
 
 Đi từ dữ liệu seed đến đặt vé, nhận/tra cứu vé và check-in trên stack local. Cả năm luồng có E2E chạy được hoặc có issue ghi rõ blocker.
 
-## Bổ sung nghiệm thu Tuần 3 – đối chiếu đề bài (draft)
-Áp dụng [phụ lục](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md); giữ AC hiện có.
+## Bổ sung nghiệm thu Tuần 3 – đối chiếu đề bài (lựa chọn đã ghi nhận)
+Áp dụng [phụ lục](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md); giữ AC hiện có khi không mâu thuẫn; lựa chọn tại Decision Log ưu tiên hơn các đề xuất cũ.
 | Task | AC bổ sung trước khi duyệt PR |
 |---|---|
 | N1 – Auth integration | UI AI được review theo quyền; form verify/reset/profile hiển thị lỗi; Customer autofill checkout qua /me, sai chủ 404, token cũ sau reset/lock không refresh được; test cookie HTTPS/same-origin; API-05/10. |
 | N2 – Reporting | DB-03/04, API-09: đối chiếu event thu/hoàn và kho ghế, groupBy movie/cinema/day; review autocomplete, filter rạp/ngày/format/giờ, Admin CRUD và dashboard Recharts, dữ liệu scope đúng. |
-| N3 – Checkout/QR | Test payment success/fail/retry, nhiều success chỉ phát một bộ vé, hủy đúng policy/refund fail, guest lookup/code sai, Staff chọn suất và QR; review SeatMap 3 loại ghế, polling, expiry, Flux, combo/tổng tiền, checkout và hủy. API-02..07. |
+| N3 – Checkout/QR | Test payment success/fail (failed terminal, đặt lại bằng đơn mới), retry transport/webhook, nhiều success chỉ phát một bộ vé, hủy đúng policy/refund fail, guest lookup/code sai, Staff chọn suất và QR; review SeatMap 3 loại ghế, polling, expiry, Flux, combo/tổng tiền, checkout và hủy. API-02..07. |
 | N4 – Webhook/Email | Test retry sau restart/claim, event trùng/muộn/thừa, signature sai/stale, aud sai; QR/email escape; request ID truyền qua REST; review UI mock payment (pending/processing/success/failed), không xác nhận chỉ từ response 202. |
 | N5 – UI/E2E | Nghiệm thu toàn bộ FR theo bảng vai trò phụ lục, TECH-02..06; RTL form và SeatMap tối thiểu 2 component, reducer test; 5 luồng Playwright dùng API thật trên Compose; WCAG/keyboard/label/alt/Intl, responsive 360/768/1280 và admin tablet; lưu route/component/Flux/state diagrams. |
+
+## Nghiệm thu bổ sung theo lựa chọn đã ghi nhận
+
+| Owner | AC bổ sung |
+|---|---|
+| N1 | E2E Admin tạo Staff/Manager → kích hoạt → login và quyền đúng rạp; không cho role vận hành checkout; Customer autofill và không tự gộp Guest; Staff chỉ xem danh sách suất đúng rạp. |
+| N2 | Report ngày chiếu VN, net tổng/tách vé-combo, issued/void/active và occupancy snapshot; thử đơn có combo hoàn toàn bộ, callback lặp, thu muộn/thừa hoàn tiền; test 15 phút và chuyển trạng thái thủ công đúng thời gian. |
+| N3 | Payment fail terminal/nhả ghế, không tạo payment mới cho đơn cũ (409); đặt mới thành công, replay request cũ an toàn; late success hoàn tiền; hủy toàn đơn đủ 120 phút gồm combo, Admin hỗ trợ cùng policy, refund fail giữ ghế đến success; check-in biên ±30 phút/endsAt, QR một lần; D06 vẫn không mặc định triển khai nếu chưa duyệt. |
+| N4 | HMAC fail event và success muộn/thừa, refund duplicate, 3 retry + lease/recovery; email kích hoạt nhân viên, vé QR và reset/verify theo contract; không gửi mật khẩu thật. |
+| N5 | UI thất bại thanh toán hướng dẫn đặt lại, không có nút thử payment lại cùng đơn; SeatMap polling 3s, tối đa 8, ghế lẻ; camera QR và nhập mã khi từ chối quyền/không có thiết bị; Admin tạo nhân viên/hủy hỗ trợ, dashboard Recharts đủ chỉ số. |

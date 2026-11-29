@@ -20,7 +20,7 @@ Các đường dẫn tính từ gốc repo, dùng `cinema-deploy-ready.zip` làm
 - `POST /auth/register`, `POST /auth/email-verifications`, `POST /auth/email-verification-requests`.
 - `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`.
 - `POST /auth/password-reset-requests`, `POST /auth/password-resets`.
-- `GET /me`, `PUT /me`, `GET /admin/users`, `PUT /admin/users/{userId}/access`.
+- `GET /me`, `PUT /me`, `POST /admin/users` (target Admin tạo Staff/Manager), `GET /admin/users`, `PUT /admin/users/{userId}/access`.
 
 **Nghiệm thu trước khi duyệt PR**
 
@@ -129,12 +129,22 @@ Các đường dẫn tính từ gốc repo, dùng `cinema-deploy-ready.zip` làm
 2. **Làm song song** — Mỗi người làm trên nhánh riêng. Khi sửa chung `contracts/openapi.core.json`, chỉ thay operation thuộc mình theo phiếu; N3 sở hữu path booking bên browser, N4 sở hữu webhook nội bộ, N2 sở hữu `GET /showtimes/{showtimeId}/seats` với N3 review. Giữ format JSON để diff dễ đọc.
 3. **Duyệt và bàn giao** — PR ghi file, endpoint, ví dụ và kết quả nghiệm thu. Sau khi merge từng PR, cập nhật nhánh tiếp theo theo `main` nếu chạm cùng file. N5 smoke lại ba mock và hai màn hình trên bản đã ghép trước khi chốt Tuần 1.
 
-## Bổ sung nghiệm thu Tuần 1 – đối chiếu đề bài (draft)
-Áp dụng [phụ lục](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md); giữ AC hiện có.
+## Bổ sung nghiệm thu Tuần 1 – đối chiếu đề bài (lựa chọn đã ghi nhận)
+Áp dụng [phụ lục](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md); giữ AC hiện có khi không mâu thuẫn; lựa chọn tại Decision Log ưu tiên hơn các đề xuất cũ.
 | Task | AC bổ sung trước khi chốt tuần |
 |---|---|
 | N1 – Auth/Users | Chốt ma trận và user story/use case theo vai trò; chốt SEC-01..03/05, reset/lock revoke, xác thực email, quyền Staff đọc suất và Admin xử lý booking với N3; sửa contract 401 login, quyền/DTO; API-05/10. |
 | N2 – Catalog/Showtimes | Chốt DB-01/03/04/07 cùng N3/N4/N5; snapshot ghế, groupBy movie/cinema/day, filter/timezone và error examples; chốt UI autocomplete/filter/Recharts với N5; API-01/08/09. |
-| N3 – Booking/Ticket | Chốt DB-02/05, API-02/03/05/06/07: ghế lẻ, giới hạn giữ ảo, TTL, đổi ghế, retry, hủy, check-in và admin; ghi các quyết định chưa duyệt, ví dụ success/error và AC tranh chấp; đề xuất mapping FR/BR→test. |
-| N4 – Payment/Notification | Chốt DB-03/06, API-04/11: event amount/identity/time, duplicate/late/refund, retry lease, SEC-07; ví dụ 4 event và 3 template. |
+| N3 – Booking/Ticket | Chốt DB-02/05, API-02/03/05/06/07: ghế lẻ, giới hạn giữ ảo, TTL, D06 OPEN, payment failed terminal, hủy, check-in và admin; ghi các quyết định chưa duyệt, ví dụ success/error và AC tranh chấp; đề xuất mapping FR/BR→test. |
+| N4 – Payment/Notification | Chốt DB-03/06, API-04/11: event amount/identity/time, duplicate/late/refund, retry tối đa 3 lần sau lần đầu và lease, SEC-07; ví dụ 4 event và 3 template. |
 | N5 – nền tảng | Chốt stack TECH-01..11, chốt nâng React Router 8.x ổn định theo TECH-02, rà minimum Node/React/React DOM và kế hoạch upgrade T2; thiết kế route/component/Flux/state, shared Zod generator, quy trình Knex và CI/test; sửa README giả định CI đã có; thống nhất ownership và estimate 160 giờ. |
+
+## Nghiệm thu bổ sung theo lựa chọn đã ghi nhận
+
+| Owner | Đầu ra cần bàn giao |
+|---|---|
+| N1 | D01/D08/D12/D13/D19: sửa ma trận Guest/Customer vs vận hành; verify 24h/reset 30m/refresh 7d/password >=8; thiết kế Admin tạo Staff/Manager đúng rạp, kích hoạt email an toàn, không gửi mật khẩu; chốt target POST /admin/users, DTO/lỗi và token/template với N4. |
+| N2 | D15/D16/D18: thiết kế constraint khoảng chiếm phòng gồm 15 phút dọn, test biên đúng 15 phút/sớm hơn; không sửa/hủy suất mở bán, chặn layout ảnh hưởng suất; D17 báo cáo ròng tách vé/combo và 3 số vé, snapshot, groupBy; review DB-03/04/08. |
+| N3 | D02-B/7 ngày: thiết kế metadata idempotency trên bảng nghiệp vụ, không bảng chung. D04/D05/D07: 8 vị trí, ghế lẻ, 5 phút, giá tại booking, combo không cap nghiệp vụ; contact bắt buộc. D09 failed terminal và nhả ghế; D10/D11 hủy toàn đơn 120 phút, refund đủ combo, Admin hỗ trợ; D14 check-in ±30 phút/camera/nhập mã; target API-02..07. D06 OPEN: chưa thêm API đổi hold, trình 3 phương án và ghi blocker riêng. |
+| N4 | Chốt event fail/success muộn/thừa/refund dedup; P02 chuẩn hóa event, D20 tối đa 3 retry sau lần đầu + lease; review luồng kích hoạt Admin tạo Staff/Manager với N1, payload/refund đầy đủ. |
+| N5 | Polling 3 giây, architecture review FE, packages/contracts shared Zod, migration theo service; giữ N5 tích hợp AI, N1–N4 nghiệm thu module; đưa D06 vào blocker, estimate lại trong 160 giờ. |

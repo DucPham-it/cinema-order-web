@@ -15,7 +15,7 @@
 - `services/api/src/app.js`
 - `contracts/openapi.core.json`
 
-**API hoặc màn hình** — POST /auth/{register,email-verifications,email-verification-requests,login,refresh,logout,password-reset-requests,password-resets}; GET/PUT /me; GET /admin/users; PUT /admin/users/{userId}/access.
+**API hoặc màn hình** — POST /auth/{register,email-verifications,email-verification-requests,login,refresh,logout,password-reset-requests,password-resets}; GET/PUT /me; POST /admin/users (target D19-B); GET /admin/users; PUT /admin/users/{userId}/access.
 
 **Nghiệm thu trước khi duyệt PR** — Dùng DB test và Notification mock. Đăng ký → xác thực → login; sai mật khẩu 401; refresh được xoay và logout thu hồi; Customer không tự nâng quyền, Manager rạp A không truy cập rạp B; response tránh lộ hash/token refresh.
 
@@ -48,7 +48,7 @@
 
 **API hoặc màn hình** — POST /showtimes/{showtimeId}/holds; DELETE /holds/{holdId}; POST /bookings, /bookings/lookup, /bookings/{bookingId}/cancellations; GET /me/bookings, /bookings/{bookingId}, /operations/bookings; POST /ticket-check-ins; GET /operations/showtimes/{showtimeId}/attendees.
 
-**Nghiệm thu trước khi duyệt PR** — Dùng gateway mock. Hai lệnh giữ cùng ghế chỉ có một lệnh thành công; giữ nhiều ghế thành công toàn bộ hoặc rollback; expired có thể giữ lại theo transaction. Chủ đơn xem được, sai chủ bị chặn; giá tính server; test giữ/lặp request, hủy và QR hai lần. Tạo migration bổ sung khi chốt idempotency; đồng bộ hướng nạp local cùng N5.
+**Nghiệm thu trước khi duyệt PR** — Dùng gateway mock. Hai lệnh giữ cùng ghế chỉ có một lệnh thành công; giữ nhiều ghế thành công toàn bộ hoặc rollback; expired có thể giữ lại theo transaction. Chủ đơn xem được, sai chủ bị chặn; giá tính server; test giữ/lặp request, hủy và QR hai lần. Tạo migration bổ sung khi thiết kế idempotency theo bảng nghiệp vụ (D02-B); đồng bộ hướng nạp local cùng N5.
 
 ## N4 · Payment giả lập và Notification
 
@@ -87,8 +87,8 @@
 
 N1–N4 chạy được các API bắt buộc bằng seed. N5 chạy được quy trình test/build chung; các nhánh có thể dùng fixture để tiếp tục song song.
 
-## Bổ sung nghiệm thu Tuần 2 – đối chiếu đề bài (draft)
-Áp dụng [phụ lục](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md); giữ AC hiện có.
+## Bổ sung nghiệm thu Tuần 2 – đối chiếu đề bài (lựa chọn đã ghi nhận)
+Áp dụng [phụ lục](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md); giữ AC hiện có khi không mâu thuẫn; lựa chọn tại Decision Log ưu tiên hơn các đề xuất cũ.
 | Task | AC bổ sung trước khi duyệt PR |
 |---|---|
 | N1 – Auth/Users | bcrypt, jose, cookie-parser; JWT memory/15m/claims/alg, refresh rotation/reuse/revoke logout/reset/lock; middleware authorize/scopeToCinema; Origin/rate limit. QA-01/02 cho từng module, SEC-01/02/03/05/06; shared schema Auth và spec sinh tự động. |
@@ -96,3 +96,13 @@ N1–N4 chạy được các API bắt buộc bằng seed. N5 chạy được qu
 | N3 – Booking/Ticket | Migration DB-02/05 theo runner chung, không tạo SQL trùng prefix 002; unit pricing/ghế lẻ, test all-or-none, expiry, sai chủ, combo khác rạp và idempotency concurrent; rate limit lookup/hold/check-in; QR unique. QA-01/02. |
 | N4 – Payment/Notification | Shared serviceAuth/HMAC raw body và REST timeout, DB-06 retry recovery; test signature/schema và API success/fail/refund/notification, key/payload trùng và sai; QA-01/02, SEC-07. |
 | N5 – CI/E2E | Setup Tailwind4/shadcn, Query5, RHF+resolver/Zod4, Recharts, nâng React Router lên 8.x (lockfile, Node/React tương thích, smoke Data Router theo TECH-02), router lazy, provider/reducer skeleton; ít nhất một form/query/UI mẫu; Vitest/Supertest/RTL/Playwright + test DB, OpenAPI generator/Redocly, npm audit, Dockerfile + Compose full-stack smoke tự migrate/seed, CI test/build; chuẩn request ID/compression/rate-limit và README. |
+
+## Nghiệm thu bổ sung theo lựa chọn đã ghi nhận
+
+| Owner | AC bổ sung |
+|---|---|
+| N1 | Admin tạo Staff/Manager và kích hoạt đúng rạp/email; duplicate email, sai role/rạp, non-admin, token hết hạn/dùng lại bị chặn; verify trước login, password >=8, TTL 24h/30m/7d; Staff chỉ GET suất đúng rạp, tài khoản vận hành không đặt vé. |
+| N2 | Migration DB-08 kiểm khoảng chiếm phòng 15 phút; đúng biên thành công, sớm 1 giây 409, 2 request song song chỉ một hợp lệ; ends_at vẫn giờ kết thúc phim. Draft-only sửa/xóa; không hard-delete dữ liệu tham chiếu và chặn layout ảnh hưởng suất chưa kết thúc. |
+| N3 | Metadata idempotency bookings/payment_attempts, unique theo scope và operation, replay 7 ngày; fail terminal state/reason và nhả đúng ghế; 8 vị trí, ghế lẻ, 5 phút, giá tại booking, combo quantity nguyên dương không cap nghiệp vụ/contact đủ; không triển khai đổi hold cho đến khi D06 được duyệt. |
+| N4 | Tối đa 3 retry sau lần đầu, lease lớn hơn timeout; event fail hợp lệ, duplicate/stale và refund không tạo trùng, xử lý khi restart; schema sự kiện amount/currency/time/identity; kích hoạt nhân viên theo contract N1. |
+| N5 | Shared Zod packages/contracts, migration theo service/runner chung, polling 3 giây, form Admin tạo nhân viên và kích hoạt, camera QR trên HTTPS + nhập mã dự phòng; test không xin camera cho đến khi Staff mở chức năng. |

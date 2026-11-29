@@ -12,4 +12,4 @@
 
 ## Bổ sung kế hoạch phạm vi bắt buộc
 
-- [Đối chiếu yêu cầu và tiêu chí nghiệm thu](design/yeu-cau-bat-buoc-va-nghiem-thu.md) — công nghệ, DB/API gap, FR, AC, bảo mật, test và báo cáo; bản draft để review cùng phiếu giao việc 4 tuần.
+- [Đối chiếu yêu cầu và tiêu chí nghiệm thu](design/yeu-cau-bat-buoc-va-nghiem-thu.md) — công nghệ, DB/API gap, FR, AC, bảo mật, test và báo cáo; có Decision Log ghi lựa chọn của người yêu cầu, D06 OPEN; review cùng phiếu giao việc 4 tuần. Chưa thay SQL/JSON/code.
