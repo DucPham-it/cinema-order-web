@@ -105,7 +105,8 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 - [ ] README hai service và mỗi module cập nhật lệnh test chạy được; sửa starter giới hạn 3 lượt tổng thành 1 lần đầu + 3 retry (4 lượt tối đa) và test; đủ bốn template.
 
-- [ ] Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason đúng contract; mock refund tự động có fixture lỗi, mismatch409 không confirm/revenue, retry cùng refundRef; 4 template.
+- [ ] **Bằng chứng phía gửi (N4, Core mock):** Payment tạo đúng payload theo OpenAPI (eventId, attemptRef, paymentId, bookingRef, amountVnd, currency, occurredAt; refund có refundId/refundRef/reason), API key, JWT service và HMAC trên timestamp + raw body. Test receiver mock trả 200: delivery được ghi nhận sent; 409 reconciliation: ghi lỗi/cảnh báo, không đánh dấu delivered, không tự sửa amount/reference, không retry vô hạn; timeout/5xx: retry theo DB-06, giữ nguyên eventId, raw body và economic identity, ký timestamp mới, không tạo payment/refund mới. Lưu assertion request đã nhận, trạng thái delivery và số lần thử. Refund tự động có fixture lỗi; retry cùng refundRef. Notification đủ 4 template.
+- [ ] Mock Core chỉ chứng minh hành vi phía Payment; không dùng HTTP 409 của mock để kết luận booking, vé, email hoặc doanh thu Core không đổi. Bằng chứng receiver thật thuộc W3-N3 phối hợp W3-N4; W3-N2 đối chiếu báo cáo.
 
 - [ ] Ngăn tạo bản ghi trùng cùng key, test success/fail/refund, gửi payload có eventId đúng. Nội bộ từ chối caller sai. Notification lưu kết quả và dựng đủ bốn template `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`. Phương án email qua Free được chạy thử trên inbox demo; kiểm tra SMTP/Mailpit local nếu cần.
 - [ ] Shared serviceAuth/HMAC raw body, REST timeout, DB-06 retry recovery; signature/schema unit, API success/fail/refund/notification, key/payload trùng và sai; QA-01/02, SEC-07.
@@ -135,8 +136,9 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 - [ ] Từ clone sạch, npm ci, test backend, build frontend chạy được; DB test tách DB thật. CI có log ca lỗi và hướng dẫn chạy lại. Các file cấu hình không chứa thông tin truy cập thật; không mở mail sandbox công khai.
 - [ ] Tailwind4/shadcn, Query5, RHF/resolver/Zod4, Recharts, nâng React Router 8.x (lockfile, Node/React tương thích, smoke Data Router), lazy route, provider/reducer skeleton; form/query/UI mẫu; packages/contracts, generator/Redocly; Vitest/Supertest/RTL/Playwright và DB test.
-- [ ] Dockerfile + full-stack Compose smoke tự migrate/seed theo service, CI test/build/npm audit, request ID/compression/rate-limit và README; polling 3 giây; form Admin tạo/kích hoạt nhân viên; QR camera HTTPS và nhập mã, chỉ xin camera khi Staff mở chức năng.
+- [ ] Dockerfile + full-stack Compose smoke tự migrate/seed theo service, CI test/build/npm audit, request ID/compression/rate-limit và README.
+- [ ] **Mốc UI T2 (mock/fixture):** form Admin tạo Staff/Manager, form nhân viên tự kích hoạt và màn hình Staff check-in chạy với OpenAPI mock/fixture đã chỉ định; test validation, loading, success/error/409, QR input thủ công và polling 3 giây. Camera trên HTTPS hoặc localhost secure context chỉ xin quyền khi Staff mở chức năng quét; test cấp/từ chối quyền, thiếu thiết bị và dừng camera khi đóng/rời màn. Có thể dùng fake camera/ảnh QR fixture cho test UI; nhập mã và quét đều tạo request đúng DTO. Lưu test hoặc video/screenshot với mock được ghi rõ. Không yêu cầu luồng tạo→email kích hoạt→login hoặc check-in thật ở T2; cùng component chuyển sang Core thật tại W3-N5.
 
 ## Điều kiện chốt tuần
 
-N1–N4 chạy được API thuộc phạm vi T2 bằng seed và gateway mock; report/tích hợp thực thuộc T3. N5 có generator/Redocly, keyring/seed, CI/test/build và fixture/script đo chuẩn bị xong. Cập nhật PR/test trong ma trận; không đòi kết quả tích hợp T3 trước hạn.
+N1–N4 chạy được API thuộc phạm vi T2 bằng seed và gateway mock; report/tích hợp thực thuộc T3. N5 có generator/Redocly, keyring/seed, CI/test/build và fixture/script đo chuẩn bị xong. UI T2 nghiệm thu component/form bằng mock/fixture, không dùng kết quả đó thay E2E thật. N4 nộp bằng chứng phía gửi webhook; hậu điều kiện Core thuộc T3. Cập nhật PR/test trong ma trận; không đòi kết quả tích hợp T3 trước hạn.

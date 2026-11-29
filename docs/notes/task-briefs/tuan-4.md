@@ -84,7 +84,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason đúng contract; mock refund tự động có fixture lỗi, mismatch409 không confirm/revenue, retry cùng refundRef; 4 template.
+- [ ] Hồi quy bài tích hợp W3-N3/W3-N4: chữ ký hợp lệ nhưng amount/reference không khớp → Core thật 409, snapshot booking/attempt/ghế không đổi, không thêm vé/outbox email/processed events; đối chiếu report trước/sau từ N2. N4 chứng minh delivery/cảnh báo/retry đúng identity, N3 chứng minh hậu điều kiện DB Core, N2 chứng minh doanh thu. Mock 409 không thay test receiver. Refund tự động có fixture lỗi, retry cùng refundRef; 4 template.
 
 - [ ] Test event trùng, chữ ký/credential sai, retry có giới hạn, lỗi gửi không làm mất trạng thái. Có minh chứng email demo nhận được và QR hợp lệ; ghi rõ phương án Free đã chạy được.
 - [ ] SEC-07: sai API key, HMAC sai/quá 5 phút, aud sai, replay, REST timeout; failure/callback replay/thu muộn/thừa, 3 retry sau lần đầu, lease timeout/restart, refund lỗi không nhả ghế bán. Request ID và log không credential; email kích hoạt và vé thật; REP-02/06 so sánh API key/HMAC/Ed25519.
