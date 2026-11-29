@@ -4,7 +4,7 @@
 
 **Phụ thuộc trong tuần** — Kiểm tra ba role của project Supabase đã chốt trước ngày deploy; chạy smoke Free trước khi quay video; khoá phạm vi mở rộng cho tới khi toàn bộ luồng bắt buộc được nghiệm thu.
 
-Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công nghệ: [Yêu cầu bắt buộc và tiêu chí nghiệm thu](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md).
+Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). C04 chỉ còn cơ chế lưu/tái tạo credential; các DTO đã xác định.
 
 ## N1 · Minh chứng xác thực và phân quyền
 
@@ -19,6 +19,8 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 **API hoặc màn hình** — Smoke /auth/login, /auth/refresh, /auth/logout, /me, /admin/users và các rule scope.
 
 **Nghiệm thu trước khi duyệt PR**
+
+- [ ] Kích hoạt staff theo 3 endpoint Auth/Admin đã định nghĩa, token một lần 24h, không chuyển Customer sang vận hành; response DTO User đầy đủ.
 
 - [ ] Có bảng ca JWT hết hạn/sai, refresh dùng lại, Origin sai và rạp sai. Test chạy qua CI trên DB test. Minh chứng public không lộ cookie/token; đủ tài khoản demo theo vai trò.
 - [ ] Minh chứng SEC-01..03/05/08 và QA-01/02: tamper, expired, alg none, claims sai; refresh reuse/reset/lock, Origin, IDOR, DTO, secret không lộ; test kích hoạt Staff/Manager hết hạn/replay/role/rạp và TTL; tài khoản vận hành không checkout, Staff đọc đúng rạp không ghi.
@@ -37,6 +39,8 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Database Contract xác định segment_no, occupied_until, snapshot; giá 0 hợp lệ; report DTO groupKey/label/movieId/cinemaId/date, totals toàn bộ bộ lọc.
+
 - [ ] Đối chiếu seed và dữ liệu hủy/hoàn; report đúng quyền và VND. Ghi kích thước dữ liệu, thời điểm đo, EXPLAIN ANALYZE và thời gian danh sách khi service đã ấm, mục tiêu dưới 200 ms.
 - [ ] REP-03/06: ERD/table/constraint/index, EXPLAIN dữ liệu mẫu và thời gian list; injection/sort whitelist, pagination, N+1; lịch 15 phút đúng biên/concurrency, layout/inactive/archive; report từ processed_payment_events, tách ròng vé/combo, ba số vé, snapshot occupancy, refund không nhân dòng.
 
@@ -54,8 +58,10 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; C04 cần duyệt credential helper, không đổi API; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
+
 - [ ] Có kết quả tranh ghế, nhiều ghế rollback, hết hạn, mất ghế khi payment về muộn, cancel/check-in đua nhau và QR một lần. Đo API ghế khi ấm, mục tiêu dưới 100 ms; nếu trượt ghi kết quả và điều kiện.
-- [ ] QA-01/02: ghế lẻ/max8, pricing, idempotency concurrent/replay 7 ngày và invariant sau retention, expiry; đổi hold atomic thành công/rollback, giữ TTL, race đổi/giữ/tạo đơn/nhả/expiry, không đổi sau booking; fail terminal nhả ghế và 409 thanh toán lại, late/duplicate success refund.
+- [ ] QA-01/02: ghế lẻ giữa hàng (không chặn mép)/max8, total0/free cancellation và pending cancellation, pricing, idempotency concurrent/replay 7 ngày và invariant sau retention, expiry; đổi hold atomic thành công/rollback, giữ TTL, race đổi/giữ/tạo đơn/nhả/expiry, không đổi sau booking; fail terminal nhả ghế và 409 thanh toán lại, late/duplicate success refund.
 - [ ] Admin hủy cùng policy, không override; QR check-in biên ±30 phút/endsAt, race hủy/soát; seat API, chống giữ ảo/rate-limit và minh chứng.
 
 ## N4 · Kiểm thử và demo tích hợp liên dịch vụ
@@ -71,6 +77,8 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 **API hoặc màn hình** — Tạo payment, callback, refund, email verify/ticket trong môi trường demo.
 
 **Nghiệm thu trước khi duyệt PR**
+
+- [ ] Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason đúng contract; mock refund tự động có fixture lỗi, mismatch409 không confirm/revenue, retry cùng refundRef; 4 template.
 
 - [ ] Test event trùng, chữ ký/credential sai, retry có giới hạn, lỗi gửi không làm mất trạng thái. Có minh chứng email demo nhận được và QR hợp lệ; ghi rõ phương án Free đã chạy được.
 - [ ] SEC-07: sai API key, HMAC sai/quá 5 phút, aud sai, replay, REST timeout; failure/callback replay/thu muộn/thừa, 3 retry sau lần đầu, lease timeout/restart, refund lỗi không nhả ghế bán. Request ID và log không credential; email kích hoạt và vé thật; REP-02/06 so sánh API key/HMAC/Ed25519.
@@ -91,9 +99,11 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; cập nhật C04 sau duyệt.
+
 - [ ] CI xanh, coverage services/api ≥60%, Lighthouse desktop ≥80 mục tiêu, có kết quả đo và bản ghi 5 luồng. Ghi URL SPA/Swagger, cách chạy Compose, repo có quyền chấm, báo cáo PDF và video ≤15 phút. Không tải video lớn vào Git.
 - [ ] CI QA-01..05, coverage Core >=60%, npm audit, body 413/rate 429; QA-06 bundle <=250 KB gzip, Lighthouse >=80, compression/cache và số đo SSR/CSR; QA-07 accessibility/responsive.
-- [ ] E2E 5 luồng và negative paths gồm đổi ghế atomic, camera HTTPS thật + nhập mã, report và form Admin; Compose clone sạch, public SPA/Swagger HTTPS, role isolation; REP-01..07 đủ PDF/video <=15 phút/commit-PR. Không ghi đạt khi chưa đo.
+- [ ] E2E 5 luồng và negative paths gồm đổi ghế atomic, free checkout, cancel pending, kích hoạt nhân viên, xem lại QR, camera HTTPS thật + nhập mã, report và form Admin; Compose clone sạch, public SPA/Swagger HTTPS, role isolation; REP-01..07 đủ PDF/video <=15 phút/commit-PR. Không ghi đạt khi chưa đo.
 
 ## Điều kiện chốt tuần
 

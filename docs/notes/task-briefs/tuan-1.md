@@ -4,7 +4,7 @@
 
 Các đường dẫn tính từ gốc repo, dùng `cinema-deploy-ready.zip` làm mốc. Baseline main chưa có workflow `.github/workflows/verify.yml` dù gói mô tả có CI; N5 cần tạo/xác nhận. Có SQL tại `database/` và hai trang React. Các README mới nằm trong cây module của Phần 3. Giữ vị trí SQL hiện tại trong Tuần 1 để Compose tiếp tục dùng cùng bộ schema/seed. Các endpoint bên dưới viết tương đối với `/api/v1`.
 
-Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công nghệ: [Yêu cầu bắt buộc và tiêu chí nghiệm thu](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md).
+Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). C04 chỉ còn cơ chế lưu/tái tạo credential; các DTO đã xác định.
 
 ## N1 · Tài khoản và phân quyền
 
@@ -14,7 +14,7 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 |---|---|
 | `services/api/src/modules/auth/README.md` — tạo | Ma trận Guest, Customer, Staff, Manager, Admin theo hành động và phạm vi. Ghi rõ Guest là ngữ cảnh truy cập, bốn vai trò còn lại là tài khoản. Mô tả vòng đời access token, refresh cookie và đăng xuất. |
 | `services/api/src/modules/users/README.md` — tạo | Bảng trường được đọc/sửa trên hồ sơ và trường dành cho quản trị, như vai trò, rạp và trạng thái tài khoản. |
-| `contracts/openapi.core.json` — sửa riêng Auth/Users | Chốt input, output, quyền, mã lỗi và ví dụ cho các path bên dưới. Bổ sung mẫu `401` cho login sai nếu còn thiếu và mô tả header `Set-Cookie` cho login, refresh, logout. |
+| `contracts/openapi.core.json` — review Auth/Users theo OpenAPI | Chốt input, output, quyền, mã lỗi và ví dụ cho các path bên dưới. Bổ sung mẫu `401` cho login sai nếu còn thiếu và mô tả header `Set-Cookie` cho login, refresh, logout. |
 | `database/seed.sql` — đối chiếu khối `users` | Xác nhận có tài khoản admin/customer và staff/manager theo rạp. Chỉ sửa phần này nếu phát hiện thiếu dữ liệu cần cho ma trận. |
 
 **API cần xong ở mức hợp đồng/mock**
@@ -26,11 +26,13 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Kích hoạt staff theo 3 endpoint Auth/Admin đã định nghĩa, token một lần 24h, không chuyển Customer sang vận hành; response DTO User đầy đủ.
+
 - [ ] Ma trận có ca Guest xem danh mục, Customer đọc đơn của mình, Staff soát vé đúng rạp, Manager bị từ chối ở rạp khác, Admin quản lý tài khoản. Ghi rõ ranh giới giữa thiếu/sai xác thực `401`, thiếu quyền `403` và trường hợp trả `404` để che sự tồn tại của đơn, thống nhất với N3.
 - [ ] Contract nêu access token 15 phút, refresh được xoay vòng và thu hồi khi logout, cách xử lý token dùng lại, thuộc tính của cookie trên cloud và kiểm tra Origin ở route dùng cookie. Ví dụ response loại bỏ mật khẩu, hash và refresh token khỏi JSON.
 - [ ] Chạy `npm run mock`, gọi `POST /api/v1/auth/login` và cùng URL với `?__status=401`. Kiểm tra mã HTTP, envelope và header cookie ở mẫu thành công. Có mẫu payload xác thực email/đặt lại mật khẩu đã đối chiếu với N4.
 - [ ] Ma trận quyền phân biệt Guest/Customer với tài khoản vận hành; Staff chỉ GET suất đúng rạp; Admin hỗ trợ hủy theo cùng policy. Có user story/use case, 401 login, 403/404, DTO an toàn và SEC-01..03/05.
-- [ ] Contract Auth mô tả password tối thiểu 8 ký tự, verify 24h, reset 30 phút, refresh 7 ngày, revoke khi reset/lock; Admin trực tiếp tạo Staff/Manager đúng rạp qua POST /admin/users, kích hoạt email an toàn không gửi mật khẩu, payload/token/template chốt với N4. API-05/10, DB-09.
+- [ ] Contract Auth mô tả password tối thiểu 8 ký tự, verify 24h, reset 30 phút, refresh 7 ngày, revoke khi reset/lock; Admin trực tiếp tạo Staff/Manager đúng rạp qua POST /admin/users, kích hoạt email an toàn không gửi mật khẩu, token activate_staff 24h, POST /auth/staff-activations và POST /admin/users/{userId}/activation-requests; template staff_activation thống nhất với N4. API-05/10, DB-09.
 
 ## N2 · Phim, cụm rạp, lịch chiếu và giá
 
@@ -40,7 +42,7 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 |---|---|
 | `services/api/src/modules/catalog/README.md` — tạo | ERD và bảng bàn giao ID phim/rạp/phòng/ghế/giá/combo. Ghi quy ước URL trailer, giá VND và cách lọc suất theo ngày/giờ Việt Nam. |
 | `services/api/src/modules/showtimes/README.md` — tạo | Vòng đời `draft → on_sale → started → completed`, quy tắc trùng phòng, cách sinh kho ghế khi mở bán và quan hệ với giá. |
-| `contracts/openapi.core.json` — sửa riêng Catalog và Operations Showtimes | Đối chiếu 9 API đọc đang chạy với dữ liệu thật. Chốt ví dụ ở các API quản trị liên quan đến phim, rạp, phòng, ghế, giá và combo. Chia sẻ hợp đồng `GET /showtimes/{showtimeId}/seats` với N3. |
+| `contracts/openapi.core.json` — review Catalog và Operations Showtimes theo OpenAPI | Đối chiếu 9 API đọc đang chạy với dữ liệu thật. Chốt ví dụ ở các API quản trị liên quan đến phim, rạp, phòng, ghế, giá và combo. Chia sẻ hợp đồng `GET /showtimes/{showtimeId}/seats` với N3. |
 | `database/seed.sql` — đối chiếu hoặc sửa khối danh mục/lịch chiếu | Xác nhận có một suất `on_sale` trong tương lai, ghế còn chọn được, bảng giá đúng định dạng/loại ghế và ít nhất một combo cùng rạp. Giữ ID đã được các khối booking/payment tham chiếu. |
 | `services/api/src/modules/catalog/routes.js`, `services/api/src/modules/catalog/repository.js` — sửa nếu có sai lệch | Tái sử dụng API đọc đã chạy. Chỉ chỉnh chỗ lệch với contract hoặc làm hỏng luồng demo. |
 
@@ -52,11 +54,13 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Database Contract xác định segment_no, occupied_until, snapshot; giá 0 hợp lệ; report DTO groupKey/label/movieId/cinemaId/date, totals toàn bộ bộ lọc.
+
 - [ ] Với DB seed, từ một phim lấy được suất `on_sale`, đúng phòng/rạp, danh sách ghế có giá và combo cùng rạp. Ghi lại ID tìm được và các lệnh gọi trong PR để N3 chạy lại.
 - [ ] Ví dụ phim có URL trailer hợp lệ về định dạng, và phim không có trailer trả `trailerUrl: null`. Mẫu POST/PUT và cách xóa trailer khớp hợp đồng hiện tại.
 - [ ] README nêu rõ giờ lọc suất theo `Asia/Ho_Chi_Minh`, mã lỗi khi lịch chồng lấn và cách phản ánh trạng thái ghế. Kèm một response suất mở bán và một response ghế làm bằng chứng.
 - [ ] ERD/contract DB-01/03/04/07/08 thể hiện snapshot kho, khoảng dọn phòng 15 phút (đúng biên hợp lệ, sớm hơn xung đột), draft-only sửa/xóa, không hủy suất đã mở bán và chặn layout ảnh hưởng suất chưa kết thúc.
-- [ ] Report theo ngày chiếu VN, ròng tổng/tách vé-combo, issued/void/active và occupancy snapshot, groupBy movie/cinema/day; filter/timezone/error examples. N5 nhận hợp đồng autocomplete, filter và biểu đồ. API-01/08/09.
+- [ ] Report theo ngày chiếu VN, ròng tổng/tách vé-combo, issued/void/active và occupancy snapshot, một groupBy movie/cinema/day (default day), totals trước pagination; filter/timezone/error examples. N5 nhận hợp đồng autocomplete, filter và biểu đồ. API-01/08/09.
 
 ## N3 · Giữ ghế, đơn đặt vé và soát vé
 
@@ -66,7 +70,7 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 |---|---|
 | `services/api/src/modules/booking/README.md` — tạo | Sơ đồ quan hệ giữa kho ghế, phiên giữ và đơn. Bảng trạng thái, quyền khách đăng nhập/khách vãng lai, quy tắc giữ/đổi/nhả ghế, hết hạn và hủy theo thiết kế. Nêu trường dữ liệu chốt giá và nhóm thao tác cùng transaction. |
 | `services/api/src/modules/tickets/README.md` — tạo | Điều kiện phát hành vé, quan hệ đơn–ghế–vé, ca QR hợp lệ, đã dùng, vô hiệu hoặc sai rạp. |
-| `contracts/openapi.core.json` — sửa riêng Booking/Tickets | Hoàn thiện request/response và status cho các path bên dưới. Ghi cách dùng `Idempotency-Key`, `X-Hold-Token`, `X-Booking-Code` theo route và quyền. Đối chiếu đầu vào chọn ghế với N2. |
+| `contracts/openapi.core.json` — review Booking/Tickets theo OpenAPI | Hoàn thiện request/response và status cho các path bên dưới. Ghi cách dùng `Idempotency-Key`, `X-Hold-Token`, `X-Booking-Code` theo route và quyền. Đối chiếu đầu vào chọn ghế với N2. |
 | `database/001_init_schema.sql`, `database/seed.sql` — đối chiếu | Kiểm tra ràng buộc khóa ghép suất/ghế và mẫu đơn/vé. Nếu cần chỉnh schema hoặc seed để chốt hợp đồng, phối hợp N2 và N5 trước khi sửa phần liên quan. |
 
 **API cần xong ở mức hợp đồng/mock**
@@ -78,11 +82,13 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; C04 cần duyệt credential helper, không đổi API; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
+
 - [ ] Có bộ ví dụ nối từ ghế của suất mẫu qua hold, booking, payment và ticket. Ví dụ giá là giá chốt phía Core. Đối chiếu cả khách đăng nhập và guest, gồm cách chứng minh quyền trên hold/booking.
 - [ ] Mô tả bốn tình huống bắt buộc: hai yêu cầu tranh một ghế thì chỉ một thành công và yêu cầu còn lại `409`; hold hết hạn thì giải phóng; thanh toán đến muộn sau khi mất ghế thì đưa vào xử lý hoàn tiền và không phát vé; QR hợp lệ chỉ được soát một lần.
 - [ ] Mock giữ ghế trả `201` và với `?__status=409` trả lỗi đặc tả. PR kèm thêm ví dụ lỗi tra cứu hoặc soát vé. Ghi rõ các ca đồng thời và vòng đời thật cần test tích hợp khi module được triển khai.
-- [ ] ERD/contract DB-02/05 và API-02/03/05/06/07 mô tả idempotency theo bảng nghiệp vụ, replay 7 ngày; 8 vị trí, không tạo ghế lẻ mới, TTL 5 phút; PATCH đổi ghế atomic chỉ trước booking, giữ TTL, rollback giữ ghế cũ còn hiệu lực. Mock PATCH có 200, 409, 404 và 422; mô tả ca đua đổi/giữ/tạo đơn/nhả ghế.
-- [ ] Chốt giá tại booking, contact bắt buộc, combo không quản tồn kho/không cap nghiệp vụ; payment failed terminal/nhả ghế; hủy toàn đơn >=120 phút, refund đủ combo, Admin hỗ trợ; check-in ±30 phút/camera/nhập mã. Mapping FR/BR→test, ví dụ success/error và quyền.
+- [ ] ERD/contract DB-02/05 và API-02/03/05/06/07 mô tả idempotency theo bảng nghiệp vụ, replay 7 ngày; 8 vị trí, không tạo ghế lẻ mới ở giữa hai ghế không khả dụng cùng segment, không chặn mép, TTL 5 phút; PATCH expectedVersion, booking holdVersion, đổi ghế atomic chỉ trước booking, giữ TTL, rollback giữ ghế cũ còn hiệu lực. Mock PATCH có 200, 409, 404 và 422; mô tả ca đua đổi/giữ/tạo đơn/nhả ghế.
+- [ ] Chốt giá tại booking, giá 0 hợp lệ, tổng0 confirm/QR/outbox không Payment; contact bắt buộc, combo không quản tồn kho/không cap nghiệp vụ; payment failed terminal/nhả ghế; hủy pending nhả ngay; confirmed toàn đơn >=120 phút, free nhả ngay, paid refund đủ combo, Admin hỗ trợ; check-in ±30 phút/camera/nhập mã. Mapping FR/BR→test, ví dụ success/error và quyền.
 
 ## N4 · Hợp đồng Payment, webhook và Notification
 
@@ -91,7 +97,7 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 | File | Việc cần nộp |
 |---|---|
 | `contracts/openapi.payment.json` — sửa | Chốt tạo giao dịch, kết quả giả lập, hoàn tiền; khai báo `Idempotency-Key` ở các thao tác theo hợp đồng, mã trạng thái và ví dụ. |
-| `contracts/openapi.notification.json` — sửa | Chốt enqueue và payload cho `verify_email`, `reset_password` và `ticket_issued` dùng email/QR fixture. |
+| `contracts/openapi.notification.json` — sửa | Chốt enqueue và payload cho `verify_email`, `reset_password`, `staff_activation` và `ticket_issued` dùng email/QR fixture. |
 | `contracts/openapi.core.json` — sửa riêng `POST /internal/payment-events` | Đặc tả event và header chữ ký/timestamp, phạm vi xác thực máy với máy và phản hồi khi đã xử lý event. |
 | `services/payment/src/modules/webhooks/README.md` — tạo | Bảng `bookingId/bookingRef → paymentId → eventId`, trạng thái, cách gửi lại và quy tắc xử lý event trùng. |
 | `services/notification/src/modules/jobs/README.md` — tạo | Mapping template với dữ liệu bắt buộc, khóa chống enqueue trùng và mẫu email để N1/N3 review. |
@@ -104,11 +110,13 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason đúng contract; mock refund tự động có fixture lỗi, mismatch409 không confirm/revenue, retry cùng refundRef; 4 template.
+
 - [ ] Ví dụ dùng cùng mã đơn và mã payment qua các dịch vụ, thống nhất `amountVnd` và `currency: "VND"`. Có cả `payment.succeeded`, `payment.failed`, `refund.succeeded`, `refund.failed`, kèm điều kiện mỗi event làm thay đổi trạng thái.
 - [ ] Phân biệt ý nghĩa của `Idempotency-Key` khi tạo giao dịch/hoàn tiền/enqueue và `eventId` khi nhận webhook. Ghi rõ cùng khóa, cùng payload nhận lại kết quả trước; phát lại webhook không tạo thêm vé hay thông báo. Có mô tả header nội bộ, chữ ký trên raw body và thời hạn request theo thiết kế.
 - [ ] Gọi mock tạo payment tại cổng `4011`, webhook tại `4010` và enqueue email tại `4012`; phản hồi mẫu lần lượt `201`, `200`, `200`; Notification trả `202` khi cùng khóa đang xử lý. Bằng chứng PR đính kèm payload thử bằng dữ liệu giả. Gửi email thật và xác minh webhook bằng code thuộc mốc triển khai tiếp theo.
 - [ ] Chốt DB-03/06, API-04/11 và SEC-07: 4 loại event đủ amount/identity/time; fail kết thúc đơn, duplicate/late/surplus refund; chuẩn hóa processed_payment_events, retry tối đa 3 lần sau lần đầu và lease phục hồi.
-- [ ] Contract notification gồm 3 template hiện có và luồng kích hoạt Admin tạo Staff/Manager (tái dùng an toàn hoặc bổ sung template nếu cần); thống nhất payload/token với N1, ví dụ và lỗi cho từng operation.
+- [ ] Contract notification gồm verify_email, reset_password, staff_activation, ticket_issued; actionUrl và payload theo OpenAPI, ví dụ và lỗi cho từng operation.
 
 ## N5 · Nền tảng repo, mock, CI và nghiệm thu UI sinh bởi AI
 
@@ -128,6 +136,8 @@ Tiêu chí nghiệm thu chung, quy tắc nghiệp vụ và yêu cầu công ngh�
 - **Khung gọi API** — Mock Core `4010`, Payment `4011`, Notification `4012`; chạy thử `GET /health` từ các dịch vụ local khi Postgres đã sẵn sàng. Đăng nhập, checkout, quản trị và soát vé có contract cho AI ở tuần này.
 
 **Nghiệm thu trước khi duyệt PR**
+
+- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; cập nhật C04 sau duyệt.
 
 - [ ] Từ clone sạch, hướng dẫn chạy được `npm run mock` và `docker compose up -d --wait` ở hai chế độ. Chế độ Compose dùng URL PostgreSQL localhost, tạo đủ ba schema và nạp được suất mẫu. Kiểm tra ba `/health` trả `200` khi chạy ba tiến trình Express local.
 - [ ] CI chạy cài từ lockfile, `npm test` và build Vite. PR có link job. Có bản ghi smoke cho API phim, giữ ghế lỗi `409`, tạo payment và enqueue notification. Xác nhận mock đang phục vụ example của OpenAPI.
