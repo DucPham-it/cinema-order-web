@@ -59,19 +59,19 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac01"></a>
 
-- [ ] **W3-N1-AC01** — Kích hoạt staff theo 3 endpoint Auth/Admin đã định nghĩa.
+- [ ] **W3-N1-AC01** — Ba endpoint Auth/Admin tạo, kích hoạt và gửi lại lời mời Staff/Manager chạy với API thật.
 
 <a name="w3-n1-ac02"></a>
 
-- [ ] **W3-N1-AC02** — Token kích hoạt dùng một lần, TTL 24h.
+- [ ] **W3-N1-AC02** — Token kích hoạt hết hạn 24 giờ hoặc đã dùng bị từ chối theo contract.
 
 <a name="w3-n1-ac03"></a>
 
-- [ ] **W3-N1-AC03** — Không chuyển Customer sang vận hành.
+- [ ] **W3-N1-AC03** — API thật từ chối chuyển Customer sang tài khoản vận hành.
 
 <a name="w3-n1-ac04"></a>
 
-- [ ] **W3-N1-AC04** — Response DTO User đầy đủ.
+- [ ] **W3-N1-AC04** — Response User đúng DTO, không lộ password/hash/refresh token.
 
 #### Email, refresh và logout
 
@@ -91,7 +91,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac08"></a>
 
-- [ ] **W3-N1-AC08** — Toàn bộ refresh family bị revoke trong DB.
+- [ ] **W3-N1-AC08** — Sau logout, toàn bộ refresh family tương ứng bị đánh dấu thu hồi trong DB.
 
 <a name="w3-n1-ac09"></a>
 
@@ -123,11 +123,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac15"></a>
 
-- [ ] **W3-N1-AC15** — Role vận hành không checkout.
+- [ ] **W3-N1-AC15** — Role vận hành bị từ chối khi checkout như Customer.
 
 <a name="w3-n1-ac16"></a>
 
-- [ ] **W3-N1-AC16** — Staff chỉ đọc suất đúng rạp.
+- [ ] **W3-N1-AC16** — Staff chỉ đọc được danh sách suất vận hành thuộc rạp mình.
 
 <a name="w3-n1-ac17"></a>
 
@@ -135,7 +135,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac18"></a>
 
-- [ ] **W3-N1-AC18** — Cookie HTTPS/same-origin.
+- [ ] **W3-N1-AC18** — Refresh cookie hoạt động qua HTTPS/same-origin đúng thuộc tính đã chốt.
 
 <a name="w3-n2"></a>
 
@@ -178,7 +178,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n2-ac03"></a>
 
-- [ ] **W3-N2-AC03** — Giá 0 hợp lệ.
+- [ ] **W3-N2-AC03** — Kiểm chứng giá 0 VND được lưu và trả đúng; không bị bỏ khỏi dữ liệu suất mở bán.
 
 <a name="w3-n2-ac04"></a>
 
@@ -212,15 +212,15 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n2-ac10"></a>
 
-- [ ] **W3-N2-AC10** — DB-03/04, API-09: report ngày chiếu VN.
+- [ ] **W3-N2-AC10** — Báo cáo lọc theo ngày chiếu tại Asia/Ho_Chi_Minh.
 
 <a name="w3-n2-ac11"></a>
 
-- [ ] **W3-N2-AC11** — Net tổng/tách vé-combo.
+- [ ] **W3-N2-AC11** — Báo cáo trả đúng doanh thu ròng tổng và tách vé/combo theo snapshot.
 
 <a name="w3-n2-ac12"></a>
 
-- [ ] **W3-N2-AC12** — Issued/void/active.
+- [ ] **W3-N2-AC12** — Báo cáo trả số vé issued/void/active đúng trạng thái vé.
 
 <a name="w3-n2-ac13"></a>
 
@@ -228,7 +228,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n2-ac14"></a>
 
-- [ ] **W3-N2-AC14** — Occupancy snapshot.
+- [ ] **W3-N2-AC14** — Occupancy dùng sức chứa kho ghế snapshot; ghế đôi tính một vị trí.
 
 <a name="w3-n2-ac15"></a>
 
@@ -296,31 +296,31 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac04"></a>
 
-- [ ] **W3-N3-AC04** — Test key rotation giữ mã cũ.
+- [ ] **W3-N3-AC04** — Rotate key active vẫn tái tạo đúng mã đã phát theo key version cũ.
 
 <a name="w3-n3-ac05"></a>
 
-- [ ] **W3-N3-AC05** — PATCH/replay giữ mã.
+- [ ] **W3-N3-AC05** — PATCH hold hoặc replay idempotency giữ nguyên mã credential theo bản ghi gốc.
 
 <a name="w3-n3-ac06"></a>
 
-- [ ] **W3-N3-AC06** — QR valid tái tạo.
+- [ ] **W3-N3-AC06** — QR valid được tái tạo theo ticket ID/key version; không lưu raw QR trong DB.
 
 <a name="w3-n3-ac07"></a>
 
-- [ ] **W3-N3-AC07** — Test ghế lẻ mép/giữa.
+- [ ] **W3-N3-AC07** — Test ghế lẻ mới giữa segment bị chặn và ghế sát mép không bị chặn vì quy tắc ghế lẻ.
 
 <a name="w3-n3-ac08"></a>
 
-- [ ] **W3-N3-AC08** — Test booking miễn phí.
+> **W3-N3-AC08 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W3-N3-AC27](tuan-3.md#w3-n3-ac27).
 
 <a name="w3-n3-ac09"></a>
 
-- [ ] **W3-N3-AC09** — Test cancel pending.
+> **W3-N3-AC09 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W3-N3-AC28](tuan-3.md#w3-n3-ac28).
 
 <a name="w3-n3-ac10"></a>
 
-- [ ] **W3-N3-AC10** — Test xem lại QR.
+- [ ] **W3-N3-AC10** — Guest/Customer có quyền xem lại QR valid; QR checked_in/void không được trả raw.
 
 #### Checkout và soát vé
 
@@ -342,15 +342,15 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac15"></a>
 
-- [ ] **W3-N3-AC15** — Hủy muộn bị từ chối.
+- [ ] **W3-N3-AC15** — Hủy confirmed quá sát giờ chiếu (dưới 120 phút) bị từ chối theo policy.
 
 <a name="w3-n3-ac16"></a>
 
-- [ ] **W3-N3-AC16** — QR sai rạp bị chặn.
+- [ ] **W3-N3-AC16** — Staff check-in vé thuộc rạp khác trả 404, vé không đổi trạng thái.
 
 <a name="w3-n3-ac17"></a>
 
-- [ ] **W3-N3-AC17** — QR bị soát lần hai bị chặn.
+- [ ] **W3-N3-AC17** — QR đã check-in bị từ chối khi quét lần hai; không thêm check-in thứ hai.
 
 #### Bằng chứng receiver Core thật (N3 chủ trì, N4 hỗ trợ ký/gửi)
 
@@ -378,7 +378,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac23"></a>
 
-- [ ] **W3-N3-AC23** — PATCH thất bại rollback.
+- [ ] **W3-N3-AC23** — PATCH thất bại rollback, giữ nguyên danh sách ghế cũ còn hiệu lực.
 
 <a name="w3-n3-ac24"></a>
 
@@ -390,7 +390,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac26"></a>
 
-- [ ] **W3-N3-AC26** — Sau booking không đổi ghế.
+- [ ] **W3-N3-AC26** — Hold đã converted thành booking không đổi được qua PATCH (409).
 
 #### Thanh toán, hủy và QR
 
@@ -398,11 +398,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac27"></a>
 
-- [ ] **W3-N3-AC27** — Booking free confirmed không Payment.
+- [ ] **W3-N3-AC27** — Booking tổng 0 chuyển confirmed, phát vé theo contract, không gọi Payment.
 
 <a name="w3-n3-ac28"></a>
 
-- [ ] **W3-N3-AC28** — Hủy pending 200 nhả ghế.
+- [ ] **W3-N3-AC28** — Hủy booking pending hợp lệ trả 200, giải phóng ghế ngay.
 
 <a name="w3-n3-ac29"></a>
 
@@ -418,11 +418,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac32"></a>
 
-- [ ] **W3-N3-AC32** — Đặt mới thành công.
+- [ ] **W3-N3-AC32** — Sau payment_failed, khách tạo hold/booking mới và thanh toán thành công nếu ghế còn khả dụng.
 
 <a name="w3-n3-ac33"></a>
 
-- [ ] **W3-N3-AC33** — Replay request an toàn.
+- [ ] **W3-N3-AC33** — Replay cùng actor/key/hash trả kết quả cũ, không tạo hold/booking/payment mới.
 
 <a name="w3-n3-ac34"></a>
 
@@ -438,7 +438,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac37"></a>
 
-- [ ] **W3-N3-AC37** — Guest lookup/code sai.
+- [ ] **W3-N3-AC37** — Tra cứu Guest bằng booking code đúng định dạng nhưng không khớp trả `404`, không trả dữ liệu đơn.
 
 <a name="w3-n3-ac38"></a>
 
@@ -454,15 +454,15 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac41"></a>
 
-- [ ] **W3-N3-AC41** — Staff chọn suất.
+- [ ] **W3-N3-AC41** — Staff gọi danh sách suất vận hành và chỉ chọn được suất thuộc rạp được phân công; không đọc suất rạp khác.
 
 <a name="w3-n3-ac42"></a>
 
-- [ ] **W3-N3-AC42** — QR check-in biên ±30 phút/endsAt.
+- [ ] **W3-N3-AC42** — Check-in trong cửa sổ ±30 phút quanh giờ bắt đầu và trước endsAt; ngoài cửa sổ bị từ chối theo contract.
 
 <a name="w3-n3-ac43"></a>
 
-- [ ] **W3-N3-AC43** — QR check-in một lần.
+- [ ] **W3-N3-AC43** — Mỗi vé chỉ check-in thành công một lần; request lặp không thêm check-in.
 
 <a name="w3-n4"></a>
 
@@ -530,7 +530,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n4-ac09"></a>
 
-- [ ] **W3-N4-AC09** — Đủ 4 template.
+- [ ] **W3-N4-AC09** — Notification xử lý đủ bốn template verify_email/reset_password/staff_activation/ticket_issued trong stack tích hợp.
 
 #### Webhook, refund và inbox
 
@@ -605,7 +605,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac02"></a>
 
-- [ ] **W3-N5-AC02** — Đo bundle gzip.
+- [ ] **W3-N5-AC02** — Đo và lưu tổng gzip initial JS/CSS của production build theo runbook.
 
 <a name="w3-n5-ac03"></a>
 
@@ -613,7 +613,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac04"></a>
 
-- [ ] **W3-N5-AC04** — Cập nhật ma trận.
+- [ ] **W3-N5-AC04** — Cập nhật ma trận theo PR, minh chứng và kết quả baseline thực tế.
 
 #### Nền tảng và CI
 
@@ -635,7 +635,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac08"></a>
 
-- [ ] **W3-N5-AC08** — Playwright bao phủ 5 luồng đề bài bằng API chạy thật.
+> **W3-N5-AC08 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W3-N5-AC43](tuan-3.md#w3-n5-ac43).
 
 <a name="w3-n5-ac09"></a>
 
@@ -657,19 +657,19 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac13"></a>
 
-- [ ] **W3-N5-AC13** — UI free booking bỏ qua payment.
+- [ ] **W3-N5-AC13** — Với booking tổng 0, UI nhận confirmed/paymentRequired=false và bỏ qua màn payment.
 
 <a name="w3-n5-ac14"></a>
 
-- [ ] **W3-N5-AC14** — UI pending cancel nhả ngay.
+- [ ] **W3-N5-AC14** — UI hủy pending thành công, hiển thị kết quả và đồng bộ ghế đã nhả.
 
 <a name="w3-n5-ac15"></a>
 
-- [ ] **W3-N5-AC15** — UI free cancel nhả ngay.
+- [ ] **W3-N5-AC15** — UI hủy booking free đủ điều kiện thành công, đồng bộ ghế đã nhả.
 
 <a name="w3-n5-ac16"></a>
 
-- [ ] **W3-N5-AC16** — UI xem lại QR hợp lệ.
+- [ ] **W3-N5-AC16** — UI hiển thị lại QR của vé valid thuộc booking confirmed cho người có quyền.
 
 <a name="w3-n5-ac17"></a>
 
@@ -677,19 +677,19 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac18"></a>
 
-- [ ] **W3-N5-AC18** — SeatMap polling 3s.
+- [ ] **W3-N5-AC18** — SeatMap polling 3 giây khi chọn ghế; dừng khi rời màn theo TECH-03.
 
 <a name="w3-n5-ac19"></a>
 
-- [ ] **W3-N5-AC19** — SeatMap max8 đúng quy tắc.
+- [ ] **W3-N5-AC19** — UI không cho chọn quá 8 vị trí ghế trong một hold.
 
 <a name="w3-n5-ac20"></a>
 
-- [ ] **W3-N5-AC20** — SeatMap ghế lẻ đúng quy tắc.
+- [ ] **W3-N5-AC20** — UI phản ánh lỗi ghế lẻ mới giữa segment; không chặn ghế sát mép vì quy tắc ghế lẻ.
 
 <a name="w3-n5-ac21"></a>
 
-- [ ] **W3-N5-AC21** — Đổi atomic không reset countdown.
+- [ ] **W3-N5-AC21** — Đổi ghế atomic thành công không reset countdown TTL.
 
 <a name="w3-n5-ac22"></a>
 
@@ -701,15 +701,15 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac24"></a>
 
-- [ ] **W3-N5-AC24** — Admin tạo nhân viên.
+- [ ] **W3-N5-AC24** — Form Admin tạo Staff/Manager gửi đúng role và cinemaId qua API thật; hiển thị kết quả tạo tài khoản và lỗi theo API-10.
 
 <a name="w3-n5-ac25"></a>
 
-- [ ] **W3-N5-AC25** — Admin hủy hỗ trợ.
+- [ ] **W3-N5-AC25** — Admin hủy hỗ trợ qua API thật theo cùng policy, hiển thị trạng thái/kết quả.
 
 <a name="w3-n5-ac26"></a>
 
-- [ ] **W3-N5-AC26** — Dashboard Recharts.
+- [ ] **W3-N5-AC26** — Dashboard Recharts hiển thị dữ liệu report thật, đúng chiều groupBy và totals.
 
 #### Mốc UI T3 (API thật)
 
@@ -723,23 +723,23 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac29"></a>
 
-- [ ] **W3-N5-AC29** — Kiểm token hết hạn/dùng lại và lỗi form theo contract.
+- [ ] **W3-N5-AC29** — Token kích hoạt hết hạn/dùng lại hiển thị lỗi từ API và không cho hoàn tất kích hoạt.
 
 <a name="w3-n5-ac30"></a>
 
-- [ ] **W3-N5-AC30** — Staff quét QR hợp lệ đúng rạp thành công.
+- [ ] **W3-N5-AC30** — Staff quét QR valid đúng rạp: API check-in thành công, vé chuyển checked_in.
 
 <a name="w3-n5-ac31"></a>
 
-- [ ] **W3-N5-AC31** — Staff nhập mã hợp lệ đúng rạp thành công.
+- [ ] **W3-N5-AC31** — Staff nhập mã QR valid đúng rạp: API check-in thành công, vé chuyển checked_in.
 
 <a name="w3-n5-ac32"></a>
 
-- [ ] **W3-N5-AC32** — Soát vé sai rạp 404.
+- [ ] **W3-N5-AC32** — Quét vé sai rạp trả 404, UI hiển thị lỗi và không đổi trạng thái vé.
 
 <a name="w3-n5-ac33"></a>
 
-- [ ] **W3-N5-AC33** — Quét lại 409.
+- [ ] **W3-N5-AC33** — Quét lại vé đã check-in trả 409; UI không hiển thị thành công lần hai.
 
 <a name="w3-n5-ac34"></a>
 
@@ -781,7 +781,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac42"></a>
 
-- [ ] **W3-N5-AC42** — Reducer test.
+- [ ] **W3-N5-AC42** — Reducer test kiểm các action chọn/đổi/nhả/reset ghế và combo theo state contract.
 
 <a name="w3-n5-ac43"></a>
 

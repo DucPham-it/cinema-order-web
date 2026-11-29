@@ -55,19 +55,19 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n1-ac01"></a>
 
-- [ ] **W4-N1-AC01** — Kích hoạt staff theo 3 endpoint Auth/Admin đã định nghĩa.
+- [ ] **W4-N1-AC01** — Hồi quy ba endpoint tạo/kích hoạt/gửi lại lời mời Staff/Manager theo API-10.
 
 <a name="w4-n1-ac02"></a>
 
-- [ ] **W4-N1-AC02** — Token kích hoạt dùng một lần, TTL 24h.
+- [ ] **W4-N1-AC02** — Hồi quy token kích hoạt TTL 24h, chỉ dùng thành công một lần.
 
 <a name="w4-n1-ac03"></a>
 
-- [ ] **W4-N1-AC03** — Không chuyển Customer sang vận hành.
+- [ ] **W4-N1-AC03** — Hồi quy từ chối chuyển Customer thành tài khoản vận hành.
 
 <a name="w4-n1-ac04"></a>
 
-- [ ] **W4-N1-AC04** — Response DTO User đầy đủ.
+- [ ] **W4-N1-AC04** — Hồi quy response User đúng DTO, không lộ password/hash/refresh token.
 
 #### Bảng ca bảo mật
 
@@ -143,7 +143,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n2-ac03"></a>
 
-- [ ] **W4-N2-AC03** — Giá 0 hợp lệ.
+- [ ] **W4-N2-AC03** — Hồi quy giá 0 VND được lưu và trả đúng, không bị loại khi mở bán.
 
 <a name="w4-n2-ac04"></a>
 
@@ -227,31 +227,31 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n3-ac05"></a>
 
-- [ ] **W4-N3-AC05** — Test key rotation giữ mã cũ.
+- [ ] **W4-N3-AC05** — Hồi quy rotate key active giữ mã đã phát theo version cũ.
 
 <a name="w4-n3-ac06"></a>
 
-- [ ] **W4-N3-AC06** — PATCH/replay giữ mã.
+- [ ] **W4-N3-AC06** — Hồi quy PATCH/replay giữ mã credential gốc.
 
 <a name="w4-n3-ac07"></a>
 
-- [ ] **W4-N3-AC07** — QR valid tái tạo.
+- [ ] **W4-N3-AC07** — Hồi quy tái tạo QR valid từ ticket ID/key version.
 
 <a name="w4-n3-ac08"></a>
 
-- [ ] **W4-N3-AC08** — Test ghế lẻ mép/giữa.
+> **W4-N3-AC08 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W4-N3-AC19](tuan-4.md#w4-n3-ac19).
 
 <a name="w4-n3-ac09"></a>
 
-- [ ] **W4-N3-AC09** — Test booking miễn phí.
+> **W4-N3-AC09 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W4-N3-AC21](tuan-4.md#w4-n3-ac21).
 
 <a name="w4-n3-ac10"></a>
 
-- [ ] **W4-N3-AC10** — Test cancel pending.
+> **W4-N3-AC10 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W4-N3-AC23](tuan-4.md#w4-n3-ac23).
 
 <a name="w4-n3-ac11"></a>
 
-- [ ] **W4-N3-AC11** — Test xem lại QR.
+- [ ] **W4-N3-AC11** — Hồi quy xem lại QR valid đúng quyền; checked_in/void không trả raw QR.
 
 #### Minh chứng giao dịch
 
@@ -259,27 +259,27 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n3-ac12"></a>
 
-- [ ] **W4-N3-AC12** — Có kết quả tranh ghế.
+- [ ] **W4-N3-AC12** — Lưu test tranh ghế: hai request cùng ghế chỉ một thành công.
 
 <a name="w4-n3-ac13"></a>
 
-- [ ] **W4-N3-AC13** — Có kết quả nhiều ghế rollback.
+- [ ] **W4-N3-AC13** — Lưu test giữ nhiều ghế thất bại rollback toàn bộ, không giữ một phần.
 
 <a name="w4-n3-ac14"></a>
 
-- [ ] **W4-N3-AC14** — Có kết quả hết hạn.
+- [ ] **W4-N3-AC14** — Lưu test hold hết hạn được giải phóng, hold cũ không hồi sinh.
 
 <a name="w4-n3-ac15"></a>
 
-- [ ] **W4-N3-AC15** — Có kết quả mất ghế khi payment về muộn.
+- [ ] **W4-N3-AC15** — Lưu test payment success đến muộn khi không còn giữ ghế: không phát vé, queue refund.
 
 <a name="w4-n3-ac16"></a>
 
-- [ ] **W4-N3-AC16** — Có kết quả race cancel/check-in.
+- [ ] **W4-N3-AC16** — Lưu test race hủy/soát vé: chỉ chuyển trạng thái hợp lệ theo transaction.
 
 <a name="w4-n3-ac17"></a>
 
-- [ ] **W4-N3-AC17** — Có kết quả QR một lần.
+- [ ] **W4-N3-AC17** — Lưu test QR check-in một lần, request lặp không tạo thêm check-in.
 
 <a name="w4-n3-ac18"></a>
 
@@ -289,27 +289,27 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n3-ac19"></a>
 
-- [ ] **W4-N3-AC19** — Test hồi quy ghế lẻ giữa hàng (không chặn mép).
+- [ ] **W4-N3-AC19** — Hồi quy chặn ghế lẻ mới ở giữa segment, không chặn ghế sát mép.
 
 <a name="w4-n3-ac20"></a>
 
-- [ ] **W4-N3-AC20** — Test max8.
+- [ ] **W4-N3-AC20** — Hồi quy giới hạn tối đa 8 vị trí ghế trên hold.
 
 <a name="w4-n3-ac21"></a>
 
-- [ ] **W4-N3-AC21** — Test booking total0.
+- [ ] **W4-N3-AC21** — Hồi quy booking tổng 0 confirmed, phát vé theo contract, không gọi Payment.
 
 <a name="w4-n3-ac22"></a>
 
-- [ ] **W4-N3-AC22** — Test free cancellation.
+- [ ] **W4-N3-AC22** — Hồi quy hủy booking free đủ điều kiện trả 200 và giải phóng ghế.
 
 <a name="w4-n3-ac23"></a>
 
-- [ ] **W4-N3-AC23** — Test pending cancellation.
+- [ ] **W4-N3-AC23** — Hồi quy hủy booking pending trả 200 và giải phóng ghế.
 
 <a name="w4-n3-ac24"></a>
 
-- [ ] **W4-N3-AC24** — Test pricing.
+- [ ] **W4-N3-AC24** — Hồi quy giá chốt tại booking tính từ Core, kể cả giá 0.
 
 <a name="w4-n3-ac25"></a>
 
@@ -317,7 +317,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n3-ac26"></a>
 
-- [ ] **W4-N3-AC26** — Test expiry.
+- [ ] **W4-N3-AC26** — Hồi quy now >= expires_at: nhả ghế, không hồi sinh hold.
 
 <a name="w4-n3-ac27"></a>
 
@@ -325,7 +325,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n3-ac28"></a>
 
-- [ ] **W4-N3-AC28** — Đổi hold lỗi rollback.
+- [ ] **W4-N3-AC28** — Đổi hold lỗi rollback, giữ ghế cũ còn hiệu lực.
 
 <a name="w4-n3-ac29"></a>
 
@@ -333,7 +333,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n3-ac30"></a>
 
-- [ ] **W4-N3-AC30** — Không đổi sau booking.
+- [ ] **W4-N3-AC30** — Hold converted thành booking không đổi được (409).
 
 <a name="w4-n3-ac31"></a>
 
@@ -351,11 +351,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n3-ac34"></a>
 
-- [ ] **W4-N3-AC34** — QR check-in biên ±30 phút/endsAt.
+- [ ] **W4-N3-AC34** — Check-in hợp lệ trong cửa sổ ±30 phút và trước endsAt; ngoài cửa sổ bị từ chối.
 
 <a name="w4-n3-ac35"></a>
 
-- [ ] **W4-N3-AC35** — Race hủy/soát.
+- [ ] **W4-N3-AC35** — Race hủy/soát giữ invariant, không soát vé đã void hoặc hủy vé đã sử dụng trái policy.
 
 <a name="w4-n3-ac36"></a>
 
@@ -405,25 +405,25 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n4-ac05"></a>
 
-- [ ] **W4-N4-AC05** — 4 template.
+- [ ] **W4-N4-AC05** — Notification xử lý đủ bốn template theo API-11: `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`.
 
 #### Minh chứng retry và email
 
 <a name="w4-n4-ac06"></a>
 
-- [ ] **W4-N4-AC06** — Test event trùng.
+- [ ] **W4-N4-AC06** — Replay event trùng không tạo thêm payment projection, vé hoặc notification theo contract.
 
 <a name="w4-n4-ac07"></a>
 
-- [ ] **W4-N4-AC07** — Test chữ ký/credential sai.
+- [ ] **W4-N4-AC07** — Webhook chữ ký/credential sai bị từ chối, không mutate nghiệp vụ.
 
 <a name="w4-n4-ac08"></a>
 
-- [ ] **W4-N4-AC08** — Retry có giới hạn.
+- [ ] **W4-N4-AC08** — Retry không vượt số lượt tự động đã chốt theo DB-06.
 
 <a name="w4-n4-ac09"></a>
 
-- [ ] **W4-N4-AC09** — Lỗi gửi không làm mất trạng thái.
+- [ ] **W4-N4-AC09** — Lỗi gửi email không làm mất trạng thái booking/ticket đã xác nhận.
 
 <a name="w4-n4-ac10"></a>
 
@@ -437,23 +437,23 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n4-ac12"></a>
 
-- [ ] **W4-N4-AC12** — SEC-07: sai API key.
+- [ ] **W4-N4-AC12** — API key nội bộ sai bị từ chối 401.
 
 <a name="w4-n4-ac13"></a>
 
-- [ ] **W4-N4-AC13** — HMAC sai hoặc quá 5 phút.
+- [ ] **W4-N4-AC13** — Webhook HMAC sai hoặc timestamp quá 5 phút bị từ chối 401.
 
 <a name="w4-n4-ac14"></a>
 
-- [ ] **W4-N4-AC14** — Aud sai.
+- [ ] **W4-N4-AC14** — Service JWT sai audience bị từ chối 401.
 
 <a name="w4-n4-ac15"></a>
 
-- [ ] **W4-N4-AC15** — Replay.
+- [ ] **W4-N4-AC15** — Replay event không xử lý nghiệp vụ lần hai.
 
 <a name="w4-n4-ac16"></a>
 
-- [ ] **W4-N4-AC16** — REST timeout.
+- [ ] **W4-N4-AC16** — REST timeout được xử lý theo timeout/retry contract, không treo worker hoặc tạo giao dịch trùng.
 
 <a name="w4-n4-ac17"></a>
 
@@ -461,11 +461,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n4-ac18"></a>
 
-- [ ] **W4-N4-AC18** — 3 retry sau lần đầu.
+- [ ] **W4-N4-AC18** — Tối đa 3 retry sau lần đầu, tổng 4 lượt tự động.
 
 <a name="w4-n4-ac19"></a>
 
-- [ ] **W4-N4-AC19** — Lease timeout/restart.
+- [ ] **W4-N4-AC19** — Lease hết hạn sau restart cho phép recovery đúng identity, không xử lý đồng thời trái contract.
 
 <a name="w4-n4-ac20"></a>
 
@@ -549,81 +549,81 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n5-ac09"></a>
 
-- [ ] **W4-N5-AC09** — CI xanh.
+- [ ] **W4-N5-AC09** — Workflow CI release chạy xanh, lưu link job.
 
 <a name="w4-n5-ac10"></a>
 
-- [ ] **W4-N5-AC10** — Coverage services/api ≥60%.
+- [ ] **W4-N5-AC10** — Coverage services/api đạt ít nhất 60%, có report CI.
 
 <a name="w4-n5-ac11"></a>
 
-- [ ] **W4-N5-AC11** — Lighthouse desktop ≥80 mục tiêu, có kết quả đo.
+> **W4-N5-AC11 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W4-N5-AC24](tuan-4.md#w4-n5-ac24).
 
 <a name="w4-n5-ac12"></a>
 
-- [ ] **W4-N5-AC12** — Có bản ghi 5 luồng.
+- [ ] **W4-N5-AC12** — Có bản ghi kết quả chạy đủ 5 luồng nghiệp vụ thật.
 
 <a name="w4-n5-ac13"></a>
 
-- [ ] **W4-N5-AC13** — Ghi URL SPA/Swagger.
+- [ ] **W4-N5-AC13** — README ghi URL SPA và Swagger truy cập được.
 
 <a name="w4-n5-ac14"></a>
 
-- [ ] **W4-N5-AC14** — Ghi cách chạy Compose.
+- [ ] **W4-N5-AC14** — README có lệnh chạy Compose tái lập được từ clone sạch.
 
 <a name="w4-n5-ac15"></a>
 
-- [ ] **W4-N5-AC15** — Repo có quyền chấm.
+- [ ] **W4-N5-AC15** — Repository cấp quyền truy cập cho người chấm.
 
 <a name="w4-n5-ac16"></a>
 
-- [ ] **W4-N5-AC16** — Báo cáo PDF.
+- [ ] **W4-N5-AC16** — Báo cáo PDF đủ nội dung REP-01..07 theo đề.
 
 <a name="w4-n5-ac17"></a>
 
-- [ ] **W4-N5-AC17** — Video ≤15 phút.
+- [ ] **W4-N5-AC17** — Video demo không quá 15 phút, đủ 5 luồng.
 
 #### Ngưỡng kiểm thử và hiệu năng
 
 <a name="w4-n5-ac18"></a>
 
-- [ ] **W4-N5-AC18** — CI QA-01..05.
+- [ ] **W4-N5-AC18** — CI có báo cáo các kiểm thử QA-01..05 và kết quả thực tế.
 
 <a name="w4-n5-ac19"></a>
 
-- [ ] **W4-N5-AC19** — Coverage Core >=60%.
+> **W4-N5-AC19 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W4-N5-AC10](tuan-4.md#w4-n5-ac10).
 
 <a name="w4-n5-ac20"></a>
 
-- [ ] **W4-N5-AC20** — Npm audit.
+- [ ] **W4-N5-AC20** — CI chạy npm audit, ghi kết quả và xử lý lỗi bảo mật theo yêu cầu.
 
 <a name="w4-n5-ac21"></a>
 
-- [ ] **W4-N5-AC21** — Body 413.
+- [ ] **W4-N5-AC21** — Request có body vượt giới hạn cấu hình trả `413`.
 
 <a name="w4-n5-ac22"></a>
 
-- [ ] **W4-N5-AC22** — Rate 429.
+- [ ] **W4-N5-AC22** — Request vượt rate limit cấu hình trả 429.
 
 <a name="w4-n5-ac23"></a>
 
-- [ ] **W4-N5-AC23** — QA-06 bundle <=250 KB gzip.
+- [ ] **W4-N5-AC23** — Initial bundle gzip không quá 250 KB theo runbook QA-06.
 
 <a name="w4-n5-ac24"></a>
 
-- [ ] **W4-N5-AC24** — Lighthouse >=80.
+- [ ] **W4-N5-AC24** — Lighthouse Performance desktop trang chủ: trung vị ít nhất 80 theo runbook; lưu đủ số đo.
 
 <a name="w4-n5-ac25"></a>
 
-- [ ] **W4-N5-AC25** — Compression/cache.
+- [ ] **W4-N5-AC25** — Kiểm compression và cache theo QA-06; lưu header/kết quả đo.
 
 <a name="w4-n5-ac26"></a>
 
-- [ ] **W4-N5-AC26** — Số đo SSR/CSR.
+- [ ] **W4-N5-AC26** — Lưu số đo CSR/SSR cùng điều kiện, so sánh T3/T4 theo runbook.
 
 <a name="w4-n5-ac27"></a>
 
-- [ ] **W4-N5-AC27** — QA-07 accessibility/responsive.
+- [ ] **W4-N5-AC27** — Kiểm responsive 360/768/1280, keyboard/label/alt và WCAG AA theo QA-07.
 
 #### E2E và phát hành
 
@@ -631,47 +631,47 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w4-n5-ac28"></a>
 
-- [ ] **W4-N5-AC28** — E2E 5 luồng đề bài.
+- [ ] **W4-N5-AC28** — Playwright chạy đủ 5 luồng đề bài trên Compose với API thật.
 
 <a name="w4-n5-ac29"></a>
 
-- [ ] **W4-N5-AC29** — Negative path đổi ghế atomic.
+- [ ] **W4-N5-AC29** — E2E đổi ghế thất bại rollback, giữ ghế cũ còn hiệu lực; countdown không reset.
 
 <a name="w4-n5-ac30"></a>
 
-- [ ] **W4-N5-AC30** — Free checkout.
+- [ ] **W4-N5-AC30** — E2E booking free confirmed bỏ qua Payment.
 
 <a name="w4-n5-ac31"></a>
 
-- [ ] **W4-N5-AC31** — Cancel pending.
+- [ ] **W4-N5-AC31** — E2E hủy pending thành công, ghế được nhả.
 
 <a name="w4-n5-ac32"></a>
 
-- [ ] **W4-N5-AC32** — Kích hoạt nhân viên.
+- [ ] **W4-N5-AC32** — E2E Admin tạo nhân viên, nhận link, kích hoạt và login đúng role/rạp.
 
 <a name="w4-n5-ac33"></a>
 
-- [ ] **W4-N5-AC33** — Xem lại QR.
+- [ ] **W4-N5-AC33** — E2E xem lại QR valid đúng quyền; vé đã dùng/void không trả raw QR.
 
 <a name="w4-n5-ac34"></a>
 
-- [ ] **W4-N5-AC34** — Camera HTTPS thật và nhập mã.
+- [ ] **W4-N5-AC34** — Demo camera QR thật trên HTTPS và nhập mã thủ công; check-in qua API thật.
 
 <a name="w4-n5-ac35"></a>
 
-- [ ] **W4-N5-AC35** — Report và form Admin.
+- [ ] **W4-N5-AC35** — E2E report và form Admin hoạt động với API thật theo contract.
 
 <a name="w4-n5-ac36"></a>
 
-- [ ] **W4-N5-AC36** — Compose clone sạch.
+- [ ] **W4-N5-AC36** — Compose chạy thành công từ clone sạch theo README.
 
 <a name="w4-n5-ac37"></a>
 
-- [ ] **W4-N5-AC37** — Public SPA/Swagger HTTPS.
+- [ ] **W4-N5-AC37** — SPA và Swagger truy cập public qua HTTPS.
 
 <a name="w4-n5-ac38"></a>
 
-- [ ] **W4-N5-AC38** — Role isolation.
+- [ ] **W4-N5-AC38** — Kiểm role isolation: tài khoản DB runtime không truy cập schema ngoài quyền; API scope đúng vai trò.
 
 <a name="w4-n5-ac39"></a>
 

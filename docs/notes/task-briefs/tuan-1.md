@@ -227,7 +227,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w1-n2-ac03"></a>
 
-- [ ] **W1-N2-AC03** — Giá 0 hợp lệ.
+- [ ] **W1-N2-AC03** — Contract giá cho phép giá 0 VND; ví dụ request/response không loại giá 0.
 
 <a name="w1-n2-ac04"></a>
 
@@ -399,7 +399,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w1-n3-ac16"></a>
 
-- [ ] **W1-N3-AC16** — Mô tả tối đa 8 vị trí.
+- [ ] **W1-N3-AC16** — Contract hold quy định tối đa 8 vị trí ghế; ví dụ vượt giới hạn bị từ chối.
 
 <a name="w1-n3-ac17"></a>
 
@@ -407,7 +407,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w1-n3-ac18"></a>
 
-- [ ] **W1-N3-AC18** — Mô tả TTL 5 phút.
+- [ ] **W1-N3-AC18** — Contract quy định TTL hold 5 phút, không gia hạn khi đổi.
 
 <a name="w1-n3-ac19"></a>
 
@@ -441,11 +441,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w1-n3-ac26"></a>
 
-- [ ] **W1-N3-AC26** — Payment failed terminal/nhả ghế.
+- [ ] **W1-N3-AC26** — Contract mô tả payment.failed hợp lệ làm booking chuyển payment_failed và nhả ghế.
 
 <a name="w1-n3-ac27"></a>
 
-- [ ] **W1-N3-AC27** — Hủy pending nhả ngay.
+- [ ] **W1-N3-AC27** — Contract mô tả hủy booking pending thành công và nhả ghế ngay.
 
 <a name="w1-n3-ac28"></a>
 
@@ -465,7 +465,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w1-n3-ac32"></a>
 
-- [ ] **W1-N3-AC32** — Check-in ±30 phút/camera/nhập mã.
+- [ ] **W1-N3-AC32** — Contract mô tả cửa sổ check-in ±30 phút, trước endsAt; camera và nhập mã cùng gọi API soát vé.
 
 <a name="w1-n3-ac33"></a>
 

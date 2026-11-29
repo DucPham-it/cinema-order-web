@@ -73,15 +73,15 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac03"></a>
 
-- [ ] **W2-N1-AC03** — Kích hoạt staff theo 3 endpoint Auth/Admin đã định nghĩa.
+- [ ] **W2-N1-AC03** — Ba endpoint tạo Staff/Manager, kích hoạt và gửi lại lời mời hoạt động theo API-10.
 
 <a name="w2-n1-ac04"></a>
 
-- [ ] **W2-N1-AC04** — Token kích hoạt dùng một lần, TTL 24h.
+- [ ] **W2-N1-AC04** — Token kích hoạt có TTL 24 giờ và chỉ dùng thành công một lần.
 
 <a name="w2-n1-ac05"></a>
 
-- [ ] **W2-N1-AC05** — Không chuyển Customer sang vận hành.
+- [ ] **W2-N1-AC05** — Không cho chuyển Customer thành tài khoản vận hành; request vi phạm bị từ chối theo API-10.
 
 <a name="w2-n1-ac06"></a>
 
@@ -93,7 +93,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac07"></a>
 
-- [ ] **W2-N1-AC07** — Đăng ký → xác thực → login.
+- [ ] **W2-N1-AC07** — Customer đăng ký, xác thực email thành công rồi đăng nhập được với DB test và Notification mock.
 
 <a name="w2-n1-ac08"></a>
 
@@ -101,19 +101,19 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac09"></a>
 
-- [ ] **W2-N1-AC09** — Refresh được xoay.
+- [ ] **W2-N1-AC09** — Refresh hợp lệ cấp token refresh mới và xoay vòng token cũ theo SEC-02.
 
 <a name="w2-n1-ac10"></a>
 
-- [ ] **W2-N1-AC10** — Logout thu hồi refresh family.
+- [ ] **W2-N1-AC10** — Logout thu hồi refresh family; refresh token thuộc family bị thu hồi không còn sử dụng được.
 
 <a name="w2-n1-ac11"></a>
 
-- [ ] **W2-N1-AC11** — Customer không tự nâng quyền.
+- [ ] **W2-N1-AC11** — Customer không thể tự nâng quyền hoặc gọi API quản trị; trả 403 theo phạm vi API.
 
 <a name="w2-n1-ac12"></a>
 
-- [ ] **W2-N1-AC12** — Manager rạp A không truy cập rạp B.
+- [ ] **W2-N1-AC12** — Manager rạp A không đọc/sửa tài nguyên bị giới hạn của rạp B; response theo quy tắc scope.
 
 <a name="w2-n1-ac13"></a>
 
@@ -143,7 +143,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac18"></a>
 
-- [ ] **W2-N1-AC18** — Email trùng bị chặn.
+- [ ] **W2-N1-AC18** — Tạo nhân viên với email trùng bị từ chối theo API-10.
 
 <a name="w2-n1-ac19"></a>
 
@@ -167,11 +167,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac24"></a>
 
-- [ ] **W2-N1-AC24** — Staff chỉ GET suất đúng rạp.
+- [ ] **W2-N1-AC24** — Staff chỉ GET suất thuộc rạp được phân công; không đọc suất rạp khác.
 
 <a name="w2-n1-ac25"></a>
 
-- [ ] **W2-N1-AC25** — Tài khoản vận hành không đặt vé.
+- [ ] **W2-N1-AC25** — Tài khoản vận hành không được tạo hold/booking với tư cách Customer.
 
 <a name="w2-n2"></a>
 
@@ -217,7 +217,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n2-ac04"></a>
 
-- [ ] **W2-N2-AC04** — Giá 0 hợp lệ.
+- [ ] **W2-N2-AC04** — Giá vé/combo 0 VND được chấp nhận, lưu và trả đúng trong DTO.
 
 <a name="w2-n2-ac05"></a>
 
@@ -227,11 +227,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n2-ac06"></a>
 
-- [ ] **W2-N2-AC06** — Admin tạo đủ cấu hình.
+- [ ] **W2-N2-AC06** — Admin tạo được cấu hình rạp/phòng/ghế/phim/giá/combo/suất theo API-08 và catalog contract.
 
 <a name="w2-n2-ac07"></a>
 
-- [ ] **W2-N2-AC07** — Manager chỉ quản lý rạp mình.
+- [ ] **W2-N2-AC07** — Manager chỉ quản lý suất và tài nguyên được phép trong rạp mình; truy cập ngoài scope bị chặn.
 
 <a name="w2-n2-ac08"></a>
 
@@ -257,7 +257,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n2-ac13"></a>
 
-- [ ] **W2-N2-AC13** — Knex migration baseline/seed với N5.
+- [ ] **W2-N2-AC13** — Knex migration baseline và seed chạy cùng N5 trên PostgreSQL theo DB-01: DB trống migrate được, chạy lại không tạo dữ liệu trùng.
 
 <a name="w2-n2-ac14"></a>
 
@@ -275,7 +275,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n2-ac17"></a>
 
-- [ ] **W2-N2-AC17** — Sớm 1 giây trả 409.
+- [ ] **W2-N2-AC17** — Tạo lịch cùng phòng sớm hơn biên occupied_until 1 giây trả 409.
 
 <a name="w2-n2-ac18"></a>
 
@@ -283,11 +283,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n2-ac19"></a>
 
-- [ ] **W2-N2-AC19** — Ends_at vẫn là giờ phim kết thúc.
+- [ ] **W2-N2-AC19** — ends_at bằng thời điểm phim kết thúc; occupied_until mới cộng 15 phút dọn.
 
 <a name="w2-n2-ac20"></a>
 
-- [ ] **W2-N2-AC20** — Draft-only sửa/xóa.
+- [ ] **W2-N2-AC20** — Chỉ suất draft đủ điều kiện được sửa/xóa; suất đã mở bán bị từ chối theo API-08.
 
 <a name="w2-n2-ac21"></a>
 
@@ -357,11 +357,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac06"></a>
 
-- [ ] **W2-N3-AC06** — OpenAPI có paymentRequired.
+- [ ] **W2-N3-AC06** — OpenAPI/shared schema khai báo paymentRequired đúng kiểu boolean theo booking DTO.
 
 <a name="w2-n3-ac07"></a>
 
-- [ ] **W2-N3-AC07** — OpenAPI có DTO QR.
+- [ ] **W2-N3-AC07** — OpenAPI/shared schema khai báo DTO QR và trường nullable đúng contract.
 
 <a name="w2-n3-ac08"></a>
 
@@ -373,15 +373,15 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac10"></a>
 
-- [ ] **W2-N3-AC10** — Booking miễn phí confirmed, không Payment.
+> **W2-N3-AC10 — Retired.** Trùng ca booking tổng 0; nghiệm thu một lần tại AC49. Xem [W2-N3-AC49](tuan-2.md#w2-n3-ac49).
 
 <a name="w2-n3-ac11"></a>
 
-- [ ] **W2-N3-AC11** — Cancel pending nhả ghế.
+- [ ] **W2-N3-AC11** — Hủy booking pending hợp lệ trả 200, nhả ghế ngay.
 
 <a name="w2-n3-ac12"></a>
 
-- [ ] **W2-N3-AC12** — Xem lại QR hợp lệ.
+- [ ] **W2-N3-AC12** — Guest/Customer có quyền xem lại qrToken khi booking confirmed và vé valid; checked_in/void không trả raw QR.
 
 #### Test giữ ghế và booking
 
@@ -395,7 +395,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac15"></a>
 
-- [ ] **W2-N3-AC15** — Expired có thể giữ lại theo transaction.
+- [ ] **W2-N3-AC15** — Sau khi hold hết hạn, ghế được giải phóng và có thể giữ bằng hold mới trong transaction; hold cũ không được hồi sinh.
 
 <a name="w2-n3-ac16"></a>
 
@@ -403,7 +403,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac17"></a>
 
-- [ ] **W2-N3-AC17** — Giá tính server.
+- [ ] **W2-N3-AC17** — Core tính tổng giá từ snapshot/giá server; không dùng tổng tiền do client cung cấp.
 
 <a name="w2-n3-ac18"></a>
 
@@ -433,39 +433,39 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac24"></a>
 
-- [ ] **W2-N3-AC24** — Unit pricing.
+- [ ] **W2-N3-AC24** — Unit pricing kiểm tính tổng giá vé và combo từ giá server, kể cả giá 0, theo contract.
 
 <a name="w2-n3-ac25"></a>
 
-- [ ] **W2-N3-AC25** — Unit ghế lẻ.
+- [ ] **W2-N3-AC25** — Unit ghế lẻ chặn ghế lẻ mới ở giữa segment, không chặn ghế sát mép.
 
 <a name="w2-n3-ac26"></a>
 
-- [ ] **W2-N3-AC26** — Test all-or-none.
+- [ ] **W2-N3-AC26** — Test giữ nhiều ghế: nếu một ghế không khả dụng, rollback toàn bộ; không giữ một phần.
 
 <a name="w2-n3-ac27"></a>
 
-- [ ] **W2-N3-AC27** — Test expiry.
+- [ ] **W2-N3-AC27** — Test now >= expires_at: hold hết hạn không được chuyển thành booking hoặc đổi ghế; giải phóng ghế theo transaction.
 
 <a name="w2-n3-ac28"></a>
 
-- [ ] **W2-N3-AC28** — Test sai chủ.
+- [ ] **W2-N3-AC28** — Test truy cập hold/booking của chủ khác trả 404 và không trả dữ liệu.
 
 <a name="w2-n3-ac29"></a>
 
-- [ ] **W2-N3-AC29** — Test combo khác rạp.
+- [ ] **W2-N3-AC29** — Test combo khác rạp bị từ chối theo booking contract; không tạo booking sai.
 
 <a name="w2-n3-ac30"></a>
 
-- [ ] **W2-N3-AC30** — Test QR unique.
+- [ ] **W2-N3-AC30** — Test không tạo QR trùng theo unique qr_token_hash.
 
 <a name="w2-n3-ac31"></a>
 
-- [ ] **W2-N3-AC31** — Test idempotency concurrent.
+- [ ] **W2-N3-AC31** — Test request idempotency đồng thời cùng actor/key/hash không tạo bản ghi trùng.
 
 <a name="w2-n3-ac32"></a>
 
-- [ ] **W2-N3-AC32** — Rate limit lookup/hold/check-in.
+- [ ] **W2-N3-AC32** — Lookup/hold/check-in vượt rate limit cấu hình trả 429.
 
 #### Đổi ghế, giá và checkout
 
@@ -515,7 +515,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac44"></a>
 
-- [ ] **W2-N3-AC44** — Hold tối đa 8 vị trí ghế.
+- [ ] **W2-N3-AC44** — Hold tối đa 8 vị trí ghế (ghế đôi tính một vị trí); vượt giới hạn bị từ chối theo API-02.
 
 <a name="w2-n3-ac45"></a>
 
@@ -523,11 +523,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac46"></a>
 
-- [ ] **W2-N3-AC46** — Guest session đúng contract.
+- [ ] **W2-N3-AC46** — Guest gửi X-Guest-Session khi tạo hold; session được kiểm theo contract, không thay holdToken.
 
 <a name="w2-n3-ac47"></a>
 
-- [ ] **W2-N3-AC47** — Idempotency đúng contract.
+- [ ] **W2-N3-AC47** — Cùng actor/operation/key/hash trả kết quả cũ; cùng key khác hash trả 409, không tạo thêm bản ghi.
 
 <a name="w2-n3-ac48"></a>
 
@@ -543,7 +543,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac51"></a>
 
-- [ ] **W2-N3-AC51** — Contact đầy đủ, bắt buộc.
+- [ ] **W2-N3-AC51** — Thiếu tên, email hoặc điện thoại bắt buộc khiến tạo booking bị từ chối theo schema.
 
 <a name="w2-n4"></a>
 
@@ -586,7 +586,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n4-ac03"></a>
 
-- [ ] **W2-N4-AC03** — Đủ bốn template.
+> **W2-N4-AC03 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W2-N4-AC19](tuan-2.md#w2-n4-ac19).
 
 #### Bằng chứng phía gửi (N4, Core mock)
 
@@ -620,29 +620,29 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n4-ac11"></a>
 
-- [ ] **W2-N4-AC11** — Retry cùng refundRef.
+- [ ] **W2-N4-AC11** — Retry refund giữ nguyên refundRef và không tạo refund mới.
 
 <a name="w2-n4-ac12"></a>
 
-- [ ] **W2-N4-AC12** — Notification đủ 4 template.
+> **W2-N4-AC12 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W2-N4-AC19](tuan-2.md#w2-n4-ac19).
 
-#### Giới hạn bằng chứng mock
+#### Phạm vi bằng chứng và bàn giao (không phải AC tuần 2)
 
 <a name="w2-n4-ac13"></a>
 
-- [ ] **W2-N4-AC13** — Mock Core chỉ chứng minh hành vi phía Payment.
+> **W2-N4-AC13 — Retired.** Ghi chú phạm vi: mock Core chỉ chứng minh hành vi phía Payment.
 
 <a name="w2-n4-ac14"></a>
 
-- [ ] **W2-N4-AC14** — Không dùng HTTP 409 của mock để kết luận booking, vé, email hoặc doanh thu Core không đổi.
+> **W2-N4-AC14 — Retired.** Ghi chú phạm vi: không dùng 409 mock để kết luận booking/vé/email/doanh thu Core không đổi.
 
 <a name="w2-n4-ac15"></a>
 
-- [ ] **W2-N4-AC15** — Bằng chứng receiver thật thuộc W3-N3 phối hợp W3-N4.
+> **W2-N4-AC15 — Retired.** Bàn giao receiver thật cho W3-N3 phối hợp W3-N4; cả ca sai amount và reference thuộc W3-N3-AC18/AC19. Xem [W3-N3-AC18](tuan-3.md#w3-n3-ac18).
 
 <a name="w2-n4-ac16"></a>
 
-- [ ] **W2-N4-AC16** — W3-N2 đối chiếu báo cáo.
+> **W2-N4-AC16 — Retired.** Bàn giao đối chiếu report thật trước/sau cho N2 tuần 3. Xem [W3-N2-AC17](tuan-3.md#w3-n2-ac17).
 
 #### Payment và Notification
 
@@ -652,11 +652,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n4-ac18"></a>
 
-- [ ] **W2-N4-AC18** — Nội bộ từ chối caller sai.
+- [ ] **W2-N4-AC18** — Caller nội bộ không hợp lệ bị từ chối theo service authentication contract.
 
 <a name="w2-n4-ac19"></a>
 
-- [ ] **W2-N4-AC19** — Notification lưu kết quả và dựng đủ bốn template `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`.
+- [ ] **W2-N4-AC19** — Notification lưu kết quả và xử lý đúng payload/schema của bốn template `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`; kiểm success/error theo API-11.
 
 <a name="w2-n4-ac20"></a>
 
@@ -682,11 +682,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n4-ac24"></a>
 
-- [ ] **W2-N4-AC24** — Tối đa 3 retry sau lần đầu.
+- [ ] **W2-N4-AC24** — Job tự động thử tối đa 4 lượt tổng cộng (lần đầu + 3 retry).
 
 <a name="w2-n4-ac25"></a>
 
-- [ ] **W2-N4-AC25** — Lease lớn hơn timeout.
+- [ ] **W2-N4-AC25** — Lease có thời hạn lớn hơn timeout gọi REST/provider theo DB-06.
 
 <a name="w2-n4-ac26"></a>
 
@@ -694,7 +694,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n4-ac27"></a>
 
-- [ ] **W2-N4-AC27** — Event amount/currency/time/identity.
+- [ ] **W2-N4-AC27** — Event có amountVnd, currency VND, occurredAt và identity đúng schema.
 
 <a name="w2-n4-ac28"></a>
 
@@ -739,7 +739,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac03"></a>
 
-- [ ] **W2-N5-AC03** — Ghi PR/test vào ma trận.
+- [ ] **W2-N5-AC03** — PR cập nhật mã task/AC, link test và trạng thái thực tế trong ma trận.
 
 #### Schema, mock và keyring
 
@@ -751,7 +751,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac05"></a>
 
-- [ ] **W2-N5-AC05** — UUID fixture khớp spec.
+- [ ] **W2-N5-AC05** — UUID trong mock fixture đúng schema và nhất quán giữa các response liên quan.
 
 <a name="w2-n5-ac06"></a>
 
@@ -767,7 +767,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac09"></a>
 
-- [ ] **W2-N5-AC09** — Seed demo dùng helper N3.
+- [ ] **W2-N5-AC09** — Seed demo phát credential bằng helper N3, hash/version khớp contract.
 
 <a name="w2-n5-ac10"></a>
 
@@ -785,7 +785,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac13"></a>
 
-- [ ] **W2-N5-AC13** — DB test tách DB thật.
+- [ ] **W2-N5-AC13** — Test dùng DB riêng, không ghi vào DB cloud/demo thật.
 
 <a name="w2-n5-ac14"></a>
 
@@ -821,7 +821,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac21"></a>
 
-- [ ] **W2-N5-AC21** — Dockerfile + full-stack Compose smoke tự migrate/seed theo service, CI test/build/npm audit, request ID/compression/rate-limit và README.
+- [ ] **W2-N5-AC21** — Dockerfile và full-stack Compose chạy SPA, 3 Express service Node/ES modules và PostgreSQL, tự migrate/seed theo service; 3 health trả 200. CI test/build/npm audit; request ID, compression, rate-limit và README theo TECH-07/11.
 
 #### Mốc UI T2 (mock/fixture)
 
@@ -845,11 +845,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac26"></a>
 
-- [ ] **W2-N5-AC26** — Test nhập QR thủ công.
+- [ ] **W2-N5-AC26** — Nhập mã QR thủ công tạo request check-in đúng DTO và hiển thị response mock.
 
 <a name="w2-n5-ac27"></a>
 
-- [ ] **W2-N5-AC27** — Test polling 3 giây.
+- [ ] **W2-N5-AC27** — SeatMap polling mỗi 3 giây theo contract khi đang chọn ghế.
 
 <a name="w2-n5-ac28"></a>
 
@@ -857,19 +857,19 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac29"></a>
 
-- [ ] **W2-N5-AC29** — Test cấp quyền camera.
+- [ ] **W2-N5-AC29** — Khi cấp quyền camera, màn Staff nhận video để đọc QR fixture.
 
 <a name="w2-n5-ac30"></a>
 
-- [ ] **W2-N5-AC30** — Test từ chối quyền camera.
+- [ ] **W2-N5-AC30** — Khi người dùng từ chối quyền camera, UI hiển thị lỗi và cho nhập mã thủ công.
 
 <a name="w2-n5-ac31"></a>
 
-- [ ] **W2-N5-AC31** — Test thiếu thiết bị.
+- [ ] **W2-N5-AC31** — Khi thiếu thiết bị camera, UI cho nhập mã thủ công thay thế.
 
 <a name="w2-n5-ac32"></a>
 
-- [ ] **W2-N5-AC32** — Test dừng camera khi đóng/rời màn.
+- [ ] **W2-N5-AC32** — Camera dừng stream khi đóng chức năng hoặc rời màn.
 
 <a name="w2-n5-ac33"></a>
 
