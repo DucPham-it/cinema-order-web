@@ -2,20 +2,20 @@
 
 ## 1. Bảng phân công công việc (Task Allocation)
 
-Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment` và `notification`. Core quản lý người dùng, danh mục, lịch chiếu, ghế, đặt vé và soát vé. Payment mô phỏng giao dịch. Notification phát email xác thực và vé điện tử. Mỗi dịch vụ sở hữu dữ liệu trong schema riêng và trao đổi dữ liệu qua API. Nhóm đã chốt một project Supabase Free với ba schema/role runtime riêng. Bản cloud dùng Vercel cho SPA, Render cho ba API Express và Supabase cho PostgreSQL. Frontend do AI tạo, dùng OpenAPI và mock. N5 phụ trách nghiệm thu và tích hợp bản sinh ra.
+Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment` và `notification`. Core quản lý người dùng, danh mục, lịch chiếu, ghế, đặt vé và soát vé. Payment mô phỏng giao dịch. Notification phát email xác thực và vé điện tử. Mỗi dịch vụ sở hữu dữ liệu trong schema riêng và trao đổi dữ liệu qua API. Nhóm đã chốt một project Supabase Free với ba schema/role runtime riêng. Bản cloud dùng Vercel cho SPA, Render cho ba API Express và Supabase cho PostgreSQL. Frontend do AI tạo theo React 19, React Router 8 Data Router, TanStack Query 5, Tailwind CSS 4, shadcn/ui, React Hook Form + Zod 4, Context/useReducer và Recharts. N5 phụ trách kiến trúc, nghiệm thu và tích hợp; N1–N4 review UI và chịu trách nhiệm contract/module tương ứng. [Yêu cầu và tiêu chí nghiệm thu](yeu-cau-bat-buoc-va-nghiem-thu.md) quy định chi tiết công nghệ, kiểm thử và đầu ra của từng tuần.
 
 | Giai đoạn | Module/Tính năng | Chi tiết công việc | Người phụ trách | Đầu ra kỳ vọng (Deliverable) |
 |---|---|---|---|---|
 | Tuần 1 · 4 giờ/người | Tài khoản và quyền | Chốt 5 vai trò, phạm vi cụm rạp, JWT, refresh và quyền sở hữu đơn | N1 | Ma trận quyền, hợp đồng Auth |
 | Tuần 1 · 4 giờ/người | Danh mục và lịch chiếu | Chốt rạp, phòng, ghế, lịch, giá, combo và trường trailer của phim | N2 | ERD module, dữ liệu 1 suất chiếu mở bán |
-| Tuần 1 · 4 giờ/người | Đặt vé và soát vé | Chốt vòng đời giữ ghế, đặt vé, hủy, QR và invariant tranh chấp ghế | N3 | ERD giao dịch, hợp đồng Booking |
+| Tuần 1 · 4 giờ/người | Đặt vé và soát vé | Chốt vòng đời giữ/đổi/nhả ghế, đặt vé, hủy, QR và invariant tranh chấp ghế | N3 | ERD giao dịch, hợp đồng Booking |
 | Tuần 1 · 4 giờ/người | Giao tiếp liên dịch vụ | Chốt payment attempt, event, lặp lại, refund và email | N4 | Hợp đồng API nội bộ, payload mẫu |
 | Tuần 1 · 4 giờ/người | Setup repo | Tạo workspace, Compose, CI, OpenAPI và mock để AI bắt đầu dựng SPA | N5 | Repo khởi tạo, mock có thể gọi ngay |
 | Tuần 2 · 12 giờ/người | Auth & users | Đăng ký, email verify, đăng nhập, JWT, rotate refresh, hồ sơ, quản lý vai trò | N1 | Module chạy được, seed tài khoản, test quyền |
 | Tuần 2 · 12 giờ/người | Catalog & showtimes | CRUD, sơ đồ ghế, giá/combo, autocomplete, lọc lịch và vòng đời suất; nhập và kiểm tra link trailer | N2 | Seed rạp/phòng/phim/suất, test lịch trùng và bộ lọc |
-| Tuần 2 · 12 giờ/người | Booking & ticket | Trạng thái ghế, giữ ghế, tạo đơn, guest lookup, lịch sử, hủy và check-in | N3 | Test giao dịch, tranh ghế, hết hạn và check-in lặp |
+| Tuần 2 · 12 giờ/người | Booking & ticket | Trạng thái ghế, giữ và đổi ghế atomic, tạo đơn, guest lookup, lịch sử, hủy và check-in | N3 | Test giao dịch, tranh/đổi ghế, rollback, hết hạn và check-in lặp |
 | Tuần 2 · 12 giờ/người | Payment & notification | Payment giả lập, webhook ký HMAC, SMTP/Mailpit, QR email, xử lý lặp | N4 | Hai API Express độc lập, test hợp đồng và xác minh webhook |
-| Tuần 2 · 12 giờ/người | CI và kiểm thử tích hợp | Docker Compose, CI, health checks, request ID, khung Playwright | N5 | Môi trường test tái lập và kiểm tra PR tự động |
+| Tuần 2 · 12 giờ/người | CI và kiểm thử tích hợp | Stack FE bắt buộc, shared Zod/OpenAPI generator, Docker Compose, migration/seed, CI, request ID, Vitest/Supertest/RTL/Playwright | N5 | Môi trường test tái lập và kiểm tra PR tự động |
 | Tuần 3 · 9 giờ/người | Tích hợp quyền và email | Ghép N1 với email N4, phạm vi rạp N2 và quyền sở hữu vé N3 | N1 | E2E đăng ký/xác thực, kiểm thử quyền theo rạp |
 | Tuần 3 · 9 giờ/người | Báo cáo và vận hành | Ghép số liệu đơn/vé N3, kiểm tra mở bán, bắt đầu, kết thúc suất | N2 | Dashboard có số liệu đối chiếu với dữ liệu đơn và vé |
 | Tuần 3 · 9 giờ/người | Booking → QR | Ghép giữ ghế, báo giá, payment, phát hành vé và quét QR | N3 | E2E hai kiểu khách, test giao dịch và hủy |
@@ -23,7 +23,7 @@ Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment`
 | Tuần 3 · 9 giờ/người | Nghiệm thu SPA | Ghép bản AI với API, kiểm thử 5 luồng, responsive, router, form, trailer và trang chia sẻ SSR | N5 | Playwright trên stack tích hợp, danh sách lỗi có người xử lý |
 | Tuần 4 · 7 giờ/người | Bảo mật và tài liệu | Chạy test JWT, cookie, quyền sở hữu và phạm vi; viết phần Auth | N1 | Bảng minh chứng bảo mật và mô tả phân quyền |
 | Tuần 4 · 7 giờ/người | Truy vấn và tài liệu | Tối ưu index, đo danh sách và đối chiếu số liệu báo cáo | N2 | Kế hoạch truy vấn, ERD và số đo danh sách |
-| Tuần 4 · 7 giờ/người | Kiểm thử giao dịch | Đo API ghế, chạy ca xung đột/hết hạn/thanh toán đến muộn | N3 | Minh chứng giao dịch đúng và số đo trạng thái ghế |
+| Tuần 4 · 7 giờ/người | Kiểm thử giao dịch | Đo API ghế, chạy ca xung đột/đổi ghế rollback/hết hạn/thanh toán đến muộn | N3 | Minh chứng giao dịch đúng và số đo trạng thái ghế |
 | Tuần 4 · 7 giờ/người | Kiểm thử liên dịch vụ | Kiểm chứng xác thực, replay, retry, mất kết nối và cấu hình mail demo | N4 | Minh chứng payment/email, log có request ID |
 | Tuần 4 · 7 giờ/người | Triển khai và nộp | Vercel, ba dịch vụ Render, PostgreSQL Supabase, Swagger UI, coverage, Lighthouse, PDF và video báo cáo | N5 + cả nhóm review | URL SPA/Swagger, PDF, video tối đa 15 phút, repo có quyền chấm |
 
@@ -65,7 +65,7 @@ PostgreSQL 17 và Knex 3. Dùng UUID cho ID, `timestamptz` cho thời gian, số
 | Core | `showtimes` | movie_id, auditorium_id, format, starts_at, ends_at, status. Ràng buộc khoảng chiếm phòng từ starts_at đến ends_at + 15 phút dọn phòng không chồng lấn, kể cả tạo song song; migration DB-08, ends_at vẫn là giờ phim kết thúc. |
 | Core | `price_rules`, `combos` | Giá có cinema_id, format, seat_kind, amount_vnd, active. Quy tắc đang hoạt động duy nhất theo bộ khóa giá. Combo có cinema_id, name, price_vnd, active. |
 | Core | `showtime_seats` | PK(showtime_id, seat_id), status, hold_id nullable, hold_expires_at, booking_id nullable. Tạo hàng tồn ghế lúc mở bán; ghế phải thuộc phòng của suất. |
-| Core | `seat_holds` | showtime_id FK, customer_id nullable, guest_secret_hash nullable, expires_at, status; chỉ chủ phiên giữ mới tạo được đơn. |
+| Core | `seat_holds` | showtime_id FK, customer_id nullable, guest_secret_hash nullable, expires_at, status; chỉ chủ phiên giữ mới được đổi/nhả ghế và tạo đơn. Đổi ghế cập nhật các hàng showtime_seats thuộc cùng hold trong transaction, không đổi expires_at hoặc hold ID, không cần bảng mới. |
 | Core | `bookings` | showtime_id FK, hold_id FK UNIQUE, user_id nullable, booking_code_hash UNIQUE, contact_name/email/phone (bắt buộc cho đơn mới), status (cần bổ sung terminal payment failure), total_vnd, expires_at, confirmed_at, cancelled_at. |
 | Core | `booking_seats`, `booking_combos` | Khóa ghép theo booking_id và seat_id/combo_id. Lưu nhãn, loại ghế/giá, tên combo/đơn giá và số lượng tại thời điểm đặt. |
 | Core | `payment_attempts`, `processed_payment_events`, `outbox_events` | Lần thanh toán gắn booking_id và external_payment_id UNIQUE, amount_vnd, status. Event id UNIQUE chống xử lý lặp; bổ sung amount_vnd/currency/occurred_at và identity payment/refund; idempotency tạo payment lưu tại payment_attempts, tạo/hủy đơn tại bookings (DB-02). Outbox có kind, payload, status, next_attempt_at. |
@@ -78,7 +78,7 @@ Khóa ngoại chỉ dùng trong từng schema dịch vụ. Các dịch vụ dùn
 **Quy tắc nghiệp vụ đã ghi nhận lựa chọn (T1 review)**
 
 - Guest và Customer đặt vé; Staff/Manager/Admin không mua bằng tài khoản vận hành (D01). Contact tên/email/SĐT bắt buộc; Customer autofill từ hồ sơ, không tự gộp đơn Guest. Admin trực tiếp tạo Staff/Manager đúng rạp và gửi kích hoạt an toàn (D19-B); password >=8 ký tự, verify 24 giờ, reset 30 phút, refresh 7 ngày, email đã verify mới login. JWT access 15 phút theo đề.
-- Giữ ghế **5 phút**, không gia hạn khi tạo đơn, không vượt giờ bắt đầu. Tối đa 8 vị trí bán (couple một vị trí); không tạo ghế lẻ mới trong đoạn hàng, xét lối đi và held/sold; khách được mua ghế lẻ đã tồn tại. Polling 3 giây, dừng khi rời màn, server quyết định. Khóa các hàng `showtime_seats` theo thứ tự cố định, xét hết hạn bằng đồng hồ server, giữ toàn bộ hoặc 409. **D06 OPEN:** chưa chốt cách đổi ghế đang giữ; không tự thêm endpoint đổi hold.
+- Giữ ghế **5 phút**, không gia hạn khi tạo đơn, không vượt giờ bắt đầu. Tối đa 8 vị trí bán (couple một vị trí); không tạo ghế lẻ mới trong đoạn hàng, xét lối đi và held/sold; khách được mua ghế lẻ đã tồn tại. Polling 3 giây, dừng khi rời màn, server quyết định. Khóa các hàng `showtime_seats` theo thứ tự cố định, xét hết hạn bằng đồng hồ server, giữ toàn bộ hoặc 409. Trước khi tạo booking, chủ phiên giữ còn hiệu lực có thể đổi danh sách ghế trong cùng transaction (D06-B). Khóa hold và các vị trí cũ/mới theo thứ tự thống nhất với tạo booking/nhả ghế; kiểm tra lại quyền, expiry, trạng thái suất và ghế lẻ trên trạng thái dự kiến sau đổi. Chỉ nhả ghế không còn chọn và giữ ghế mới nếu toàn bộ hợp lệ; nếu thất bại rollback, giữ nguyên danh sách cũ và thời hạn cũ. Hold ID và expires_at không đổi. Không cho đổi sau khi hold đã chuyển thành booking. Khi phiên đã hết hạn thì không khôi phục ghế cũ. Đồng bộ kiểm tra ghế lẻ với các transaction ảnh hưởng cùng đoạn hàng (cách khóa cụ thể do N3 chốt).
 - Chốt giá khi tạo booking, hiển thị tổng mới nếu giá thay đổi; booking snapshot không đổi. Combo active đúng rạp, quantity nguyên dương, không quản tồn kho và không cap số lượng nghiệp vụ; vẫn có guard kỹ thuật.
 - Core nhận callback đã xác minh. `payment.failed` hợp lệ khi pending kết thúc booking và nhả ghế; khách phải đặt lại bằng hold/booking mới. Không thử payment lại trên đơn thất bại; retry transport/callback cùng key vẫn được. Success chỉ xác nhận khi đơn còn hiệu lực và đủ quyền giữ ghế. Success muộn sau hết hạn/thất bại hoặc thừa đi refund; event trùng/cũ không đảo confirmed hay phát thêm vé. Cập nhật event, vé, outbox trong cùng transaction.
 - Hủy toàn bộ đơn chưa dùng vé trước giờ chiếu ít nhất **120 phút**, hoàn 100% gồm combo. Admin hỗ trợ hủy theo cùng policy; không override. Hủy đơn confirmed chuyển `cancellation_pending`, void vé, queue refund; refund success mới chuyển cancelled và nhả ghế. Retry job tối đa 3 lần sau lần đầu và phục hồi bằng lease; giữ trạng thái lỗi, không hứa exactly-once email.
@@ -87,13 +87,13 @@ Khóa ngoại chỉ dùng trong từng schema dịch vụ. Các dịch vụ dùn
 - Báo cáo theo ngày chiếu VN; doanh thu ròng tổng và tách vé/combo; số vé từng phát hành, void/hủy, còn hiệu lực valid + checked_in; occupancy = vị trí có vé hiệu lực / kho snapshot, ghế đôi tính một vị trí cả tử/mẫu. Chuẩn hóa `processed_payment_events` để đối soát, không tạo ledger riêng.
 - Idempotency Core theo từng bảng nghiệp vụ (D02-B), không thêm bảng chung; replay 7 ngày sau thao tác kết thúc, giữ invariant và bảo vệ credential. Knex migration theo service; shared Zod ở packages/contracts, N5 tích hợp UI, N1–N4 review module.
 
-Xem [decision log và AC](yeu-cau-bat-buoc-va-nghiem-thu.md#9-decision-log--lựa-chọn-đã-ghi-nhận). Những path, trạng thái, cột mới dưới đây là **target đề xuất**, chưa sửa SQL/JSON; D06 là blocker riêng cần duyệt trước khi triển khai đổi ghế.
+Xem [decision log và AC](yeu-cau-bat-buoc-va-nghiem-thu.md#9-decision-log--lựa-chọn-đã-ghi-nhận). Các path, trạng thái, cột mới dưới đây là đặc tả thiết kế đích; tên kỹ thuật và DTO cần review trong tuần 1. SQL và OpenAPI hiện có chưa được cập nhật theo thiết kế đích.
 
 ### Quy ước hợp đồng API
 
 Các path công khai và quản trị được gọi trên Core. Payment và Notification có base URL riêng. Các ID ngắn trong ví dụ giúp đọc dễ hơn. Domain thật dùng UUID. `Public` gồm khách vãng lai. `User` là người đăng nhập. `Manager@rạp`, `Staff@rạp` chỉ truy cập tài nguyên thuộc phạm vi được gán. `Admin` toàn hệ thống. `Service` yêu cầu xác thực máy với máy. Admin có các quyền nghiệp vụ nội bộ trong phạm vi toàn hệ thống. Khách đăng nhập chỉ đọc hoặc thao tác trên đơn của mình.
 
-Danh sách mặc định `page=1&pageSize=20`, tối đa 100. Tham số ngày dùng `YYYY-MM-DD` theo giờ Việt Nam. Các API đặt vé, thanh toán và hủy có thể được gọi lại với `Idempotency-Key`; key phải gắn với tác nhân, thao tác và hash request. Cùng key và nội dung trả kết quả cũ, thay đổi nội dung trả `409`. Lưu tại từng bảng nghiệp vụ, replay 7 ngày sau thao tác kết thúc; kiểm tra quyền trước replay, không trả raw credential tùy tiện.
+Danh sách mặc định `page=1&pageSize=20`, tối đa 100. Tham số ngày dùng `YYYY-MM-DD` theo giờ Việt Nam. PATCH hold nhận danh sách đầy đủ, cùng danh sách hiện giữ là no-op thành công nếu hold vẫn hợp lệ; không tạo hold mới và không gia hạn TTL khi gửi lại. Các API tạo đơn, thanh toán và hủy có thể được gọi lại với `Idempotency-Key`; key phải gắn với tác nhân, thao tác và hash request. Cùng key và nội dung trả kết quả cũ, thay đổi nội dung trả `409`. Lưu tại từng bảng nghiệp vụ, replay 7 ngày sau thao tác kết thúc; kiểm tra quyền trước replay, không trả raw credential tùy tiện.
 
 Cột mẫu JSON trình bày phần `data`. Mã HTTP tương ứng được ghi cùng mẫu; lỗi dùng envelope ở phần 3. `openapi.*.json` có các ví dụ đầy đủ để nhập vào công cụ mock. Mẫu mô phỏng nhất quán cho một suất chiếu; mã định danh và thông tin xác thực chỉ dùng cho fixture.
 
@@ -135,6 +135,7 @@ Cột mẫu JSON trình bày phần `data`. Mã HTTP tương ứng được ghi 
 | Method | Endpoint | Mô tả | Request Body / Params | Response mẫu (JSON) | Phân quyền |
 |---|---|---|---|---|---|
 | POST | `/api/v1/showtimes/{showtimeId}/holds` | Giữ ghế và cấp holdToken cho guest | `{"seatIds":["s1"]}` | 201 `{"id":"h1","expiresAt":"2026-12-20T11:05:00Z","holdToken":"mock_guest_hold_token"}` | Guest / Customer |
+| PATCH | `/api/v1/holds/{holdId}` | Thay toàn bộ danh sách ghế của hold còn hiệu lực, atomic, giữ nguyên TTL; chưa tạo booking | `{"seatIds":["s1","s2"]}` · guest gửi `X-Hold-Token`, Customer gửi JWT | 200 `{"id":"h1","seatIds":["s1","s2"],"expiresAt":"2026-12-20T11:05:00Z"}`; 409 khi xung đột, hết hạn, đã chuyển thành đơn hoặc tạo ghế lẻ; 404 nếu không có quyền sở hữu; 422 input sai | Chủ phiên giữ |
 | DELETE | `/api/v1/holds/{holdId}` | Giải phóng phiên giữ chưa tạo đơn | `holdId, guest gửi X-Hold-Token` | 200 `{"id":"h1","status":"released"}` | Chủ phiên giữ |
 | POST | `/api/v1/bookings` | Tạo đơn và chốt giá | `{"holdId":"h1","combos":[{"comboId":"co1","quantity":1}],"contact":{"name":"Nguyễn Linh","email":"linh@example.test","phone":"0900000000"}} · Idempotency-Key, guest gửi X-Hold-Token` | 201 `{"id":"b1","bookingCode":"DEMO-GUEST-CODE","status":"pending_payment","totalVnd":160000,"expiresAt":"2026-12-20T11:05:00Z"}` | Chủ phiên giữ |
 | POST | `/api/v1/bookings/lookup` | Tra cứu guest bằng mã trong body | `{"bookingCode":"DEMO-GUEST-CODE"}` | 200 `{"id":"b1","status":"confirmed","showtimeId":"st1","totalVnd":160000,"seats":["A1"]}` | Public + mã guest |
@@ -371,6 +372,3 @@ git commit -m "feat(booking): reserve seats atomically"
 git push -u origin feat/booking-seat-hold
 ```
 
-## Phụ lục đối chiếu phạm vi bắt buộc (draft)
-
-Xem [Yêu cầu bắt buộc và tiêu chí nghiệm thu](yeu-cau-bat-buoc-va-nghiem-thu.md) để review các khoảng trống DB/API, stack công nghệ, AC bảo mật/kiểm thử/hiệu năng, FR và báo cáo; các phiếu Tuần 1–4 có AC bổ sung theo từng N. Decision log ghi lựa chọn của người yêu cầu; D06 còn OPEN. Nhóm review chi tiết target DB/API trước khi triển khai. Chỉ xét phần cơ bản, chưa sửa schema hoặc contract thực thi, không tăng tổng thời lượng 160 giờ mặc định.
