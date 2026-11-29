@@ -9,3 +9,7 @@
 - SQL và fixture tại [database](../database/), đặc tả OpenAPI tại [contracts](../contracts/)
 
 **Tiến độ của code:** chạy luồng đọc danh mục và lịch chiếu. Đặc tả, phiếu giao việc và audit ghi phạm vi còn lại. Bản triển khai Free dùng một project với ba schema/role theo phương án đã chốt. Notification có đường gửi thử; các luồng Auth/Booking/soát vé vẫn nằm trong kế hoạch.
+
+## Bổ sung kế hoạch phạm vi bắt buộc
+
+- [Đối chiếu yêu cầu và tiêu chí nghiệm thu](design/yeu-cau-bat-buoc-va-nghiem-thu.md) — công nghệ, DB/API gap, FR, AC, bảo mật, test và báo cáo; bản draft để review cùng phiếu giao việc 4 tuần.

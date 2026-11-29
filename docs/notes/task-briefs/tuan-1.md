@@ -2,7 +2,7 @@
 
 **Thời lượng 4 giờ/người, tổng 20 giờ-người.** Mốc Tuần 1 là chốt hợp đồng API, dữ liệu mẫu và môi trường để Tuần 2 triển khai song song. Trong các bảng dưới đây, “hoàn thành endpoint” nghĩa là có định nghĩa OpenAPI, ví dụ thành công/lỗi và gọi được qua mock. Các API đọc danh mục đã có trong starter cần được kiểm tra trên Core với seed. Frontend do AI sinh. N5 nghiệm thu màn hình mẫu và đường gọi API.
 
-Các đường dẫn tính từ gốc repo, dùng `cinema-deploy-ready.zip` làm mốc. Gói này đã có CI tại `.github/workflows/verify.yml`, SQL tại `database/` và hai trang React. Các README mới nằm trong cây module của Phần 3. Giữ vị trí SQL hiện tại trong Tuần 1 để Compose tiếp tục dùng cùng bộ schema/seed. Các endpoint bên dưới viết tương đối với `/api/v1`.
+Các đường dẫn tính từ gốc repo, dùng `cinema-deploy-ready.zip` làm mốc. Baseline main chưa có workflow `.github/workflows/verify.yml` dù gói mô tả có CI; N5 cần tạo/xác nhận. Có SQL tại `database/` và hai trang React. Các README mới nằm trong cây module của Phần 3. Giữ vị trí SQL hiện tại trong Tuần 1 để Compose tiếp tục dùng cùng bộ schema/seed. Các endpoint bên dưới viết tương đối với `/api/v1`.
 
 ## N1 · Tài khoản và phân quyền
 
@@ -108,7 +108,7 @@ Các đường dẫn tính từ gốc repo, dùng `cinema-deploy-ready.zip` làm
 |---|---|
 | `README.md`, `.env.example`, `apps/web/.env.example` — cập nhật khi cần | Hướng dẫn hai chế độ mock và DB local. Gắn tài liệu nền, URL/cổng mẫu và lệnh chuyển frontend sang mock. Tách cấu hình trình duyệt khỏi cấu hình backend. |
 | `docker-compose.yml`, `database/001_init_schema.sql`, `database/seed.sql` — xác nhận lắp ghép | Giữ Compose local chỉ chạy PostgreSQL. Kiểm tra thứ tự nạp hai SQL trên volume mới và chỉ điều chỉnh phần cấu hình lắp ghép. |
-| `scripts/mock.mjs`, `.github/workflows/verify.yml` — cập nhật khi cần | Dùng lại mock đọc ba OpenAPI và CI hiện hữu. Đảm bảo các lệnh ở README thực hiện được. N5 kiểm tra JSON, mẫu phản hồi và smoke qua mock sau khi ghép PR của N1–N4. |
+| `scripts/mock.mjs`, `.github/workflows/verify.yml` — cập nhật khi cần | Dùng lại mock đọc ba OpenAPI; tạo workflow CI nếu chưa có. Đảm bảo các lệnh ở README thực hiện được. N5 kiểm tra JSON, mẫu phản hồi và smoke qua mock sau khi ghép PR của N1–N4. |
 | `apps/web/src/app/router.jsx`, `apps/web/src/features/catalog/pages.jsx`, `apps/web/src/api/client.js` — kiểm tra, sửa khi tích hợp cần | Dùng hai trang đã có và Axios. N5 chỉ kết nối, kiểm tra và sửa lỗi lắp ghép ở mã do AI tạo. |
 | `apps/web/vercel.json`, `render.yaml` — đối chiếu | Xác nhận đặt đúng chỗ, hướng dẫn biến placeholder phù hợp với README. Mốc này kiểm tra cấu hình và build, việc phát hành cloud ở mốc sau. |
 
@@ -128,3 +128,13 @@ Các đường dẫn tính từ gốc repo, dùng `cinema-deploy-ready.zip` làm
 1. **Giờ đầu** — N5 xác nhận repo nền, vị trí file và lệnh chạy. N2 chốt suất/ghế mẫu, N1 và N3 thống nhất quyền sở hữu. N3 và N4 thống nhất ID, số tiền, mã trạng thái và header.
 2. **Làm song song** — Mỗi người làm trên nhánh riêng. Khi sửa chung `contracts/openapi.core.json`, chỉ thay operation thuộc mình theo phiếu; N3 sở hữu path booking bên browser, N4 sở hữu webhook nội bộ, N2 sở hữu `GET /showtimes/{showtimeId}/seats` với N3 review. Giữ format JSON để diff dễ đọc.
 3. **Duyệt và bàn giao** — PR ghi file, endpoint, ví dụ và kết quả nghiệm thu. Sau khi merge từng PR, cập nhật nhánh tiếp theo theo `main` nếu chạm cùng file. N5 smoke lại ba mock và hai màn hình trên bản đã ghép trước khi chốt Tuần 1.
+
+## Bổ sung nghiệm thu Tuần 1 – đối chiếu đề bài (draft)
+Áp dụng [phụ lục](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md); giữ AC hiện có.
+| Task | AC bổ sung trước khi chốt tuần |
+|---|---|
+| N1 – Auth/Users | Chốt ma trận và user story/use case theo vai trò; chốt SEC-01..03/05, reset/lock revoke, xác thực email, quyền Staff đọc suất và Admin xử lý booking với N3; sửa contract 401 login, quyền/DTO; API-05/10. |
+| N2 – Catalog/Showtimes | Chốt DB-01/03/04/07 cùng N3/N4/N5; snapshot ghế, groupBy movie/cinema/day, filter/timezone và error examples; chốt UI autocomplete/filter/Recharts với N5; API-01/08/09. |
+| N3 – Booking/Ticket | Chốt DB-02/05, API-02/03/05/06/07: ghế lẻ, giới hạn giữ ảo, TTL, đổi ghế, retry, hủy, check-in và admin; ghi các quyết định chưa duyệt, ví dụ success/error và AC tranh chấp; đề xuất mapping FR/BR→test. |
+| N4 – Payment/Notification | Chốt DB-03/06, API-04/11: event amount/identity/time, duplicate/late/refund, retry lease, SEC-07; ví dụ 4 event và 3 template. |
+| N5 – nền tảng | Chốt stack TECH-01..11, chốt nâng React Router 8.x ổn định theo TECH-02, rà minimum Node/React/React DOM và kế hoạch upgrade T2; thiết kế route/component/Flux/state, shared Zod generator, quy trình Knex và CI/test; sửa README giả định CI đã có; thống nhất ownership và estimate 160 giờ. |

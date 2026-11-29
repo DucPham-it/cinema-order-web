@@ -43,7 +43,7 @@
 - `services/api/src/modules/booking/{routes,service,repository}.js`
 - `services/api/src/modules/tickets/{routes,service,repository}.js`
 - `services/api/src/app.js`
-- `database/002_booking_constraints.sql`
+- `database/ — migration Knex mới cho booking (không dùng lại tiền tố 002 của notification)`
 - `contracts/openapi.core.json`
 
 **API hoặc màn hình** — POST /showtimes/{showtimeId}/holds; DELETE /holds/{holdId}; POST /bookings, /bookings/lookup, /bookings/{bookingId}/cancellations; GET /me/bookings, /bookings/{bookingId}, /operations/bookings; POST /ticket-check-ins; GET /operations/showtimes/{showtimeId}/attendees.
@@ -86,3 +86,13 @@
 ## Điều kiện chốt tuần
 
 N1–N4 chạy được các API bắt buộc bằng seed. N5 chạy được quy trình test/build chung; các nhánh có thể dùng fixture để tiếp tục song song.
+
+## Bổ sung nghiệm thu Tuần 2 – đối chiếu đề bài (draft)
+Áp dụng [phụ lục](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md); giữ AC hiện có.
+| Task | AC bổ sung trước khi duyệt PR |
+|---|---|
+| N1 – Auth/Users | bcrypt, jose, cookie-parser; JWT memory/15m/claims/alg, refresh rotation/reuse/revoke logout/reset/lock; middleware authorize/scopeToCinema; Origin/rate limit. QA-01/02 cho từng module, SEC-01/02/03/05/06; shared schema Auth và spec sinh tự động. |
+| N2 – Catalog/Showtimes | Knex migration baseline và seed với N5; DB-04/07 snapshot kho, index/constraint, API-01/08; test filter kết hợp, giờ VN, lịch giao nhau, role, invalid input và xóa dữ liệu có tham chiếu; QA-01/02 và Zod shared. |
+| N3 – Booking/Ticket | Migration DB-02/05 theo runner chung, không tạo SQL trùng prefix 002; unit pricing/ghế lẻ, test all-or-none, expiry, sai chủ, combo khác rạp và idempotency concurrent; rate limit lookup/hold/check-in; QR unique. QA-01/02. |
+| N4 – Payment/Notification | Shared serviceAuth/HMAC raw body và REST timeout, DB-06 retry recovery; test signature/schema và API success/fail/refund/notification, key/payload trùng và sai; QA-01/02, SEC-07. |
+| N5 – CI/E2E | Setup Tailwind4/shadcn, Query5, RHF+resolver/Zod4, Recharts, nâng React Router lên 8.x (lockfile, Node/React tương thích, smoke Data Router theo TECH-02), router lazy, provider/reducer skeleton; ít nhất một form/query/UI mẫu; Vitest/Supertest/RTL/Playwright + test DB, OpenAPI generator/Redocly, npm audit, Dockerfile + Compose full-stack smoke tự migrate/seed, CI test/build; chuẩn request ID/compression/rate-limit và README. |

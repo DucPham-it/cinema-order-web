@@ -362,3 +362,7 @@ git add services/api contracts
 git commit -m "feat(booking): reserve seats atomically"
 git push -u origin feat/booking-seat-hold
 ```
+
+## Phụ lục đối chiếu phạm vi bắt buộc (draft)
+
+Xem [Yêu cầu bắt buộc và tiêu chí nghiệm thu](yeu-cau-bat-buoc-va-nghiem-thu.md) để review các khoảng trống DB/API, stack công nghệ, AC bảo mật/kiểm thử/hiệu năng, FR và báo cáo; các phiếu Tuần 1–4 có AC bổ sung theo từng N. Giữ các quy tắc đề xuất hiện tại cho đến khi nhóm duyệt. Chỉ xét phần cơ bản, chưa sửa schema hoặc contract thực thi, không tăng tổng thời lượng 160 giờ mặc định.
