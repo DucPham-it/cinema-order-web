@@ -9,7 +9,7 @@
 | Cấu hình dùng chung backend | `packages/server/config.js`, `db.js`, `http.js`, `bootstrap.js` | Khởi động, kiểm tra env, kết nối DB và lỗi dùng chung. Mỗi service giữ entry point và module nghiệp vụ riêng. |
 | Triển khai | `render.yaml`, `apps/web/vercel.json` | Blueprint đặt ở gốc repo. Vercel config nằm tại root của app được deploy. |
 | Local | `docker-compose.yml`, `database/*.sql` | Compose chạy PostgreSQL local, thêm profile Mailpit khi demo email. SQL tạo schema/migration đánh số; seed chỉ dùng local/demo. |
-| API và CI | `contracts/openapi.*.json`, `.github/workflows/verify.yml` | Hợp đồng là đầu vào cho mock và tích hợp. Giữ lockfile cùng CI. |
+| API và CI | `contracts/openapi.*.json`, `.github/workflows/verify.yml` | T1 kiểm JSON/mock và CI smoke starter; T2 thêm shared Zod, generator, Redocly, test và security checks. Một tên workflow duy nhất; giữ lockfile cùng CI. |
 
 ## Credential và secret của Core
 

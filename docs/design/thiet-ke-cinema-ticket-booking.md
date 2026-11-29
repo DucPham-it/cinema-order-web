@@ -10,7 +10,7 @@ Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment`
 | Tuần 1 · 4 giờ/người | Danh mục và lịch chiếu | Chốt rạp, phòng, ghế, lịch, giá, combo và trường trailer của phim | N2 | ERD module, dữ liệu 1 suất chiếu mở bán |
 | Tuần 1 · 4 giờ/người | Đặt vé và soát vé | Chốt vòng đời giữ/đổi/nhả ghế, đặt vé, hủy, QR và invariant tranh chấp ghế | N3 | ERD giao dịch, hợp đồng Booking |
 | Tuần 1 · 4 giờ/người | Giao tiếp liên dịch vụ | Chốt payment attempt, event, lặp lại, refund và email | N4 | Hợp đồng API nội bộ, payload mẫu |
-| Tuần 1 · 4 giờ/người | Setup repo | Tạo workspace, Compose, CI, OpenAPI và mock để AI bắt đầu dựng SPA | N5 | Repo khởi tạo, mock có thể gọi ngay |
+| Tuần 1 · 4 giờ/người | Setup repo | Xác nhận starter, Compose DB, CI smoke, OpenAPI baseline và mock; thiết kế stack/generator/keyring | N5 | Repo khởi tạo, mock có thể gọi ngay |
 | Tuần 2 · 12 giờ/người | Auth & users | Đăng ký, email verify, đăng nhập, JWT, rotate refresh, hồ sơ, quản lý vai trò | N1 | Module chạy được, seed tài khoản, test quyền |
 | Tuần 2 · 12 giờ/người | Catalog & showtimes | CRUD, sơ đồ ghế, giá/combo, autocomplete, lọc lịch và vòng đời suất; nhập và kiểm tra link trailer | N2 | Seed rạp/phòng/phim/suất, test lịch trùng và bộ lọc |
 | Tuần 2 · 12 giờ/người | Booking & ticket | Trạng thái ghế, giữ và đổi ghế atomic, tạo đơn, guest lookup, lịch sử, hủy và check-in | N3 | Test giao dịch, tranh/đổi ghế, rollback, hết hạn và check-in lặp |
@@ -20,7 +20,7 @@ Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment`
 | Tuần 3 · 9 giờ/người | Báo cáo và vận hành | Ghép số liệu đơn/vé N3, kiểm tra mở bán, bắt đầu, kết thúc suất | N2 | Dashboard có số liệu đối chiếu với dữ liệu đơn và vé |
 | Tuần 3 · 9 giờ/người | Booking → QR | Ghép giữ ghế, báo giá, payment, phát hành vé và quét QR | N3 | E2E hai kiểu khách, test giao dịch và hủy |
 | Tuần 3 · 9 giờ/người | Thanh toán và gửi vé | Ghép webhook, email xác thực/vé, refund, thử lỗi và retry | N4 | Mailpit có email đúng, event trùng xử lý một lần |
-| Tuần 3 · 9 giờ/người | Nghiệm thu SPA | Ghép bản AI với API, kiểm thử 5 luồng, responsive, router, form, trailer và trang chia sẻ SSR | N5 | Playwright trên stack tích hợp, danh sách lỗi có người xử lý |
+| Tuần 3 · 9 giờ/người | Nghiệm thu SPA | Ghép bản AI với API, kiểm thử 5 luồng, responsive, router, form, trailer, SSR; đo baseline hiệu năng | N5 | Playwright trên stack tích hợp, danh sách lỗi có người xử lý |
 | Tuần 4 · 7 giờ/người | Bảo mật và tài liệu | Chạy test JWT, cookie, quyền sở hữu và phạm vi; viết phần Auth | N1 | Bảng minh chứng bảo mật và mô tả phân quyền |
 | Tuần 4 · 7 giờ/người | Truy vấn và tài liệu | Tối ưu index, đo danh sách và đối chiếu số liệu báo cáo | N2 | Kế hoạch truy vấn, ERD và số đo danh sách |
 | Tuần 4 · 7 giờ/người | Kiểm thử giao dịch | Đo API ghế, chạy ca xung đột/đổi ghế rollback/hết hạn/thanh toán đến muộn | N3 | Minh chứng giao dịch đúng và số đo trạng thái ghế |
@@ -29,7 +29,7 @@ Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment`
 
 Mỗi người 32 giờ, tổng **160 giờ-người**. Chốt hợp đồng và seed trong tuần 1. Tuần 2 cả 5 người có thể làm song song với fixture. Khi N2 bàn giao suất chiếu mẫu và N4 bàn giao thanh toán thành công giả lập, N3 ghép ngay đường găng **suất mở bán → giữ ghế → đặt vé → thanh toán → vé QR → soát vé**.
 
-Điều kiện nộp gồm 5 luồng đề bài, ít nhất 2 ca unit mỗi module, Vitest + Supertest cho các API chính, tối thiểu hai component được kiểm thử bằng React Testing Library, Playwright trên Compose và coverage `services/api` ≥ 60%. Kiểm tra màn hình 360/768/1280 px, mục tiêu API danh sách < 200 ms, API ghế < 100 ms và Lighthouse desktop ≥ 80. Nhóm đính kèm số liệu CSR/SSR cho trang chia sẻ, `EXPLAIN ANALYZE` và minh chứng bảo mật. WebSocket, Google Login và thanh toán thật đứng sau phạm vi bắt buộc.
+Điều kiện nộp gồm 5 luồng đề bài, ít nhất 2 ca unit mỗi module, Vitest + Supertest cho các API chính, tối thiểu hai component được kiểm thử bằng React Testing Library, Playwright trên Compose và coverage `services/api` ≥ 60%. Kiểm tra màn hình 360/768/1280 px, mục tiêu API danh sách < 200 ms, API ghế < 100 ms và Lighthouse desktop ≥ 80. Nhóm chốt phương pháp đo ở T1, chuẩn bị fixture T2, đo baseline ở T3 và đo lại T4 theo [runbook hiệu năng](../runbooks/performance.md), đính kèm CSR/SSR, EXPLAIN ANALYZE và minh chứng bảo mật. [Ma trận truy vết](../notes/requirement-traceability.md) theo dõi từng yêu cầu đến task/PR/test/trạng thái; README cấp service và module đều có chức năng, endpoint, bảng dữ liệu, lệnh test. WebSocket, Google Login và thanh toán thật đứng sau phạm vi bắt buộc.
 
 ## 2. Thiết kế Database & Danh sách API Endpoints (API Contract)
 
@@ -227,7 +227,7 @@ cinema-starter/
 ├── docker-compose.yml
 ├── package.json
 ├── README.md
-├── .github/workflows/ci.yml                # Tuần 1–2
+├── .github/workflows/verify.yml            # T1 smoke, T2 mở rộng
 ├── contracts/
 │   ├── openapi.core.json
 │   ├── openapi.payment.json
@@ -237,17 +237,20 @@ cinema-starter/
 │   └── http.js
 ├── services/
 │   ├── api/                               # Express 5 · Core
+│   │   ├── README.md
 │   │   ├── src/server.js
 │   │   ├── src/modules/                   # auth, users, catalog, showtimes,
 │   │   │                                  # booking, tickets, reporting
 │   │   ├── db/{migrations,seeds}/
 │   │   └── test/
 │   ├── payment/                           # Express 5 · Payment simulator
+│   │   ├── README.md
 │   │   ├── src/server.js
 │   │   ├── src/modules/                   # payments, refunds, webhooks
 │   │   ├── db/{migrations,seeds}/
 │   │   └── test/
 │   └── notification/                      # Express 5 · SMTP/templates
+│       ├── README.md
 │       ├── src/server.js
 │       ├── src/modules/                   # jobs, email, qr
 │       ├── db/{migrations,seeds}/

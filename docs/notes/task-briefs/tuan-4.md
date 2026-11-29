@@ -4,11 +4,13 @@
 
 **Phụ thuộc trong tuần** — Kiểm tra ba role của project Supabase đã chốt trước ngày deploy; chạy smoke Free trước khi quay video; khoá phạm vi mở rộng cho tới khi toàn bộ luồng bắt buộc được nghiệm thu.
 
+Theo dõi yêu cầu/PR/minh chứng tại [ma trận truy vết](../requirement-traceability.md); owner cập nhật đúng mã task và trạng thái khi nộp PR.
+
 Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). Cơ chế credential HMAC, key rotation và email action outbox được quy định tại Database Contract mục 3.2.
 
 ## N1 · Minh chứng xác thực và phân quyền
 
-**Nhánh** `test/auth-hardening` · **Review** N3.
+**Task ID:** `W4-N1` · **Nhánh** `test/auth-hardening` · **Review** N3.
 
 **File giao việc**
 
@@ -27,7 +29,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N2 · Dữ liệu, truy vấn và kiểm toán số liệu
 
-**Nhánh** `test/catalog-reporting-evidence` · **Review** N3.
+**Task ID:** `W4-N2` · **Nhánh** `test/catalog-reporting-evidence` · **Review** N3.
 
 **File giao việc**
 
@@ -39,6 +41,8 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Đo lại cùng manifest/phương pháp T3, lưu docs/evidence/perf/t4-api-list.md, raw/EXPLAIN và bảng trước/sau; giải thích sai lệch.
+
 - [ ] Database Contract xác định segment_no, occupied_until, snapshot; giá 0 hợp lệ; report DTO groupKey/label/movieId/cinemaId/date, totals toàn bộ bộ lọc.
 
 - [ ] Đối chiếu seed và dữ liệu hủy/hoàn; report đúng quyền và VND. Ghi kích thước dữ liệu, thời điểm đo, EXPLAIN ANALYZE và thời gian danh sách khi service đã ấm, mục tiêu dưới 200 ms.
@@ -46,7 +50,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N3 · Kiểm thử giao dịch và ghế
 
-**Nhánh** `test/booking-transaction-evidence` · **Review** N4.
+**Task ID:** `W4-N3` · **Nhánh** `test/booking-transaction-evidence` · **Review** N4.
 
 **File giao việc**
 
@@ -58,6 +62,8 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Đo lại cùng manifest/phương pháp T3, lưu docs/evidence/perf/t4-api-seats.md và raw; đối chiếu baseline.
+
 - [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; credential helper HMAC cố định theo purpose/UUID/key version, DB hash, PATCH/replay giữ mã, QR valid tái tạo, test purpose separation/key rotation/sai mã; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
 
 - [ ] Có kết quả tranh ghế, nhiều ghế rollback, hết hạn, mất ghế khi payment về muộn, cancel/check-in đua nhau và QR một lần. Đo API ghế khi ấm, mục tiêu dưới 100 ms; nếu trượt ghi kết quả và điều kiện.
@@ -66,7 +72,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N4 · Kiểm thử và demo tích hợp liên dịch vụ
 
-**Nhánh** `test/payment-notification-evidence` · **Review** N3.
+**Task ID:** `W4-N4` · **Nhánh** `test/payment-notification-evidence` · **Review** N3.
 
 **File giao việc**
 
@@ -85,7 +91,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N5 · Phát hành và gom bài nộp
 
-**Nhánh** `chore/release-demo` · **Review** N1–N4.
+**Task ID:** `W4-N5` · **Nhánh** `chore/release-demo` · **Review** N1–N4.
 
 **File giao việc**
 
@@ -99,7 +105,9 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; validate Core keyring HMAC/outbox riêng, seed demo dùng cùng helper, không secret trong log/FE/DB plaintext.
+- [ ] Lưu docs/evidence/perf/t4-web.md, raw Lighthouse/CSR/SSR/bundle, so sánh T3→T4 và trade-off CSR/SSR; warm cloud smoke tách local benchmark, cold Free ghi riêng. REP-02/06 dùng số đo thật; mã QA/REP chỉ Done khi có PR/evidence và reviewer xác nhận.
+
+- [ ] Kiểm hồi quy generator/Redocly/drift check, keyring và seed đã triển khai T2–3; không còn lỗi contract/secret. Rà README cả ba service và tất cả module có lệnh test đúng; hoàn tất ma trận theo PR và evidence thật.
 
 - [ ] CI xanh, coverage services/api ≥60%, Lighthouse desktop ≥80 mục tiêu, có kết quả đo và bản ghi 5 luồng. Ghi URL SPA/Swagger, cách chạy Compose, repo có quyền chấm, báo cáo PDF và video ≤15 phút. Không tải video lớn vào Git.
 - [ ] CI QA-01..05, coverage Core >=60%, npm audit, body 413/rate 429; QA-06 bundle <=250 KB gzip, Lighthouse >=80, compression/cache và số đo SSR/CSR; QA-07 accessibility/responsive.

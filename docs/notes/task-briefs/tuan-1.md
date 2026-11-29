@@ -1,17 +1,20 @@
 # Phiếu giao việc Tuần 1 · Cinema Ticket Booking System
 
-**Thời lượng 4 giờ/người, tổng 20 giờ-người.** Mốc Tuần 1 là chốt hợp đồng API, dữ liệu mẫu và môi trường để Tuần 2 triển khai song song. Trong các bảng dưới đây, “hoàn thành endpoint” nghĩa là có định nghĩa OpenAPI, ví dụ thành công/lỗi và gọi được qua mock. Các API đọc danh mục đã có trong starter cần được kiểm tra trên Core với seed. Frontend do AI sinh. N5 nghiệm thu màn hình mẫu và đường gọi API.
+**Thời lượng 4 giờ/người, tổng 20 giờ-người.** Mốc Tuần 1 chỉ là chốt contract/mock, thiết kế README, fixture mẫu và smoke starter để Tuần 2 triển khai song song. Không yêu cầu implementation module mới, migration đích, shared Zod/generator/Redocly, HMAC/outbox helper hay seed credential thật. Trong các bảng dưới đây, “hoàn thành endpoint” nghĩa là có định nghĩa OpenAPI, ví dụ thành công/lỗi và gọi được qua mock. Các API đọc danh mục đã có trong starter cần được kiểm tra trên Core với seed. Frontend do AI sinh. N5 nghiệm thu màn hình mẫu và đường gọi API.
 
-Các đường dẫn tính từ gốc repo, dùng `cinema-deploy-ready.zip` làm mốc. Baseline main chưa có workflow `.github/workflows/verify.yml` dù gói mô tả có CI; N5 cần tạo/xác nhận. Có SQL tại `database/` và hai trang React. Các README mới nằm trong cây module của Phần 3. Giữ vị trí SQL hiện tại trong Tuần 1 để Compose tiếp tục dùng cùng bộ schema/seed. Các endpoint bên dưới viết tương đối với `/api/v1`.
+Các đường dẫn tính từ gốc repo, dùng `cinema-deploy-ready.zip` làm mốc. Baseline main chưa có `.github/workflows/verify.yml`; N5 tạo CI smoke starter, T2 mới mở rộng generator/Redocly và test framework. Có SQL tại `database/` và hai trang React. Các README mới nằm trong cây module của Phần 3. Giữ vị trí SQL hiện tại trong Tuần 1 để Compose tiếp tục dùng cùng bộ schema/seed. Các endpoint bên dưới viết tương đối với `/api/v1`.
+
+Theo dõi yêu cầu/PR/minh chứng tại [ma trận truy vết](../requirement-traceability.md); owner cập nhật đúng mã task và trạng thái khi nộp PR.
 
 Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). Cơ chế credential HMAC, key rotation và email action outbox được quy định tại Database Contract mục 3.2.
 
 ## N1 · Tài khoản và phân quyền
 
-**Nhánh** `docs/auth-contract` · **Review** N3 cho quyền sở hữu đơn, N4 cho payload email.
+**Task ID:** `W1-N1` · **Nhánh** `docs/auth-contract` · **Review** N3 cho quyền sở hữu đơn, N4 cho payload email.
 
 | File | Việc cần nộp |
 |---|---|
+| `services/api/README.md` — N1 tổng hợp, N2/N3 review | Bốn mục chức năng Core, endpoint (link OpenAPI), bảng dữ liệu sở hữu, cách kiểm thử. T1 ghi lệnh smoke/mock đã có và lệnh test đích là kế hoạch; T2 cập nhật lệnh chạy thật. |
 | `services/api/src/modules/auth/README.md` — tạo | Ma trận Guest, Customer, Staff, Manager, Admin theo hành động và phạm vi. Ghi rõ Guest là ngữ cảnh truy cập, bốn vai trò còn lại là tài khoản. Mô tả vòng đời access token, refresh cookie và đăng xuất. |
 | `services/api/src/modules/users/README.md` — tạo | Bảng trường được đọc/sửa trên hồ sơ và trường dành cho quản trị, như vai trò, rạp và trạng thái tài khoản. |
 | `contracts/openapi.core.json` — review Auth/Users theo OpenAPI | Chốt input, output, quyền, mã lỗi và ví dụ cho các path bên dưới. Bổ sung mẫu `401` cho login sai nếu còn thiếu và mô tả header `Set-Cookie` cho login, refresh, logout. |
@@ -22,11 +25,13 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 - `POST /auth/register`, `POST /auth/email-verifications`, `POST /auth/email-verification-requests`.
 - `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`.
 - `POST /auth/password-reset-requests`, `POST /auth/password-resets`.
-- `GET /me`, `PUT /me`, `POST /admin/users` (target Admin tạo Staff/Manager), `GET /admin/users`, `PUT /admin/users/{userId}/access`.
+- `GET /me`, `PUT /me`, `POST /admin/users`, `GET /admin/users`, `PUT /admin/users/{userId}/access`, `POST /auth/staff-activations`, `POST /admin/users/{userId}/activation-requests`.
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] Kích hoạt staff theo 3 endpoint Auth/Admin đã định nghĩa, token một lần 24h, không chuyển Customer sang vận hành; response DTO User đầy đủ.
+- [ ] Core README đủ bốn mục và module Auth/Users có README; thống nhất các mục của N2/N3, phân biệt lệnh chạy hiện có và test dự kiến.
+
+- [ ] Ba endpoint tạo/kích hoạt/gửi lại lời mời Staff/Manager có request/response và mẫu lỗi đúng OpenAPI; mô tả token 24h, dùng một lần và cấm chuyển Customer thành vận hành. Chỉ contract/mock, test thật T2.
 
 - [ ] Ma trận có ca Guest xem danh mục, Customer đọc đơn của mình, Staff soát vé đúng rạp, Manager bị từ chối ở rạp khác, Admin quản lý tài khoản. Ghi rõ ranh giới giữa thiếu/sai xác thực `401`, thiếu quyền `403` và trường hợp trả `404` để che sự tồn tại của đơn, thống nhất với N3.
 - [ ] Contract nêu access token 15 phút, refresh được xoay vòng và thu hồi khi logout, cách xử lý token dùng lại, thuộc tính của cookie trên cloud và kiểm tra Origin ở route dùng cookie. Ví dụ response loại bỏ mật khẩu, hash và refresh token khỏi JSON.
@@ -36,15 +41,16 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N2 · Phim, cụm rạp, lịch chiếu và giá
 
-**Nhánh** `feat/catalog-fixture` · **Review** N3 cho sơ đồ ghế và giá, N5 cho màn hình duyệt phim.
+**Task ID:** `W1-N2` · **Nhánh** `feat/catalog-fixture` · **Review** N3 cho sơ đồ ghế và giá, N5 cho màn hình duyệt phim.
 
 | File | Việc cần nộp |
 |---|---|
 | `services/api/src/modules/catalog/README.md` — tạo | ERD và bảng bàn giao ID phim/rạp/phòng/ghế/giá/combo. Ghi quy ước URL trailer, giá VND và cách lọc suất theo ngày/giờ Việt Nam. |
+| `services/api/src/modules/reporting/README.md` — tạo | Chức năng, API báo cáo, bảng dữ liệu và ca đối soát/test dự kiến. |
 | `services/api/src/modules/showtimes/README.md` — tạo | Vòng đời `draft → on_sale → started → completed`, quy tắc trùng phòng, cách sinh kho ghế khi mở bán và quan hệ với giá. |
 | `contracts/openapi.core.json` — review Catalog và Operations Showtimes theo OpenAPI | Đối chiếu 9 API đọc đang chạy với dữ liệu thật. Chốt ví dụ ở các API quản trị liên quan đến phim, rạp, phòng, ghế, giá và combo. Chia sẻ hợp đồng `GET /showtimes/{showtimeId}/seats` với N3. |
 | `database/seed.sql` — đối chiếu hoặc sửa khối danh mục/lịch chiếu | Xác nhận có một suất `on_sale` trong tương lai, ghế còn chọn được, bảng giá đúng định dạng/loại ghế và ít nhất một combo cùng rạp. Giữ ID đã được các khối booking/payment tham chiếu. |
-| `services/api/src/modules/catalog/routes.js`, `services/api/src/modules/catalog/repository.js` — sửa nếu có sai lệch | Tái sử dụng API đọc đã chạy. Chỉ chỉnh chỗ lệch với contract hoặc làm hỏng luồng demo. |
+| `services/api/src/modules/catalog/routes.js`, `services/api/src/modules/catalog/repository.js` — đối chiếu starter | Smoke 9 API đọc hiện có; ghi sai lệch contract vào task T2, chỉ sửa lỗi nhỏ cản trở smoke nếu cần. Không đòi hoàn thiện API mới. |
 
 **API cần xong**
 
@@ -53,6 +59,8 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 - Xác nhận mẫu CRUD trong OpenAPI cho `/admin/cinemas`, `/admin/auditoriums`, `/admin/seats`, `/admin/genres`, `/admin/movies`, `/admin/price-rules`, `/admin/combos` và các path `/{id}` tương ứng. Ưu tiên cập nhật ví dụ tạo/sửa phim có `trailerUrl` nếu cần.
 
 **Nghiệm thu trước khi duyệt PR**
+
+- [ ] Chốt manifest/URL/fixture đo danh sách và kế hoạch EXPLAIN theo runbook hiệu năng; chưa đo nghiệm thu hoặc viết benchmark ở T1.
 
 - [ ] Database Contract xác định segment_no, occupied_until, snapshot; giá 0 hợp lệ; report DTO groupKey/label/movieId/cinemaId/date, totals toàn bộ bộ lọc.
 
@@ -64,7 +72,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N3 · Giữ ghế, đơn đặt vé và soát vé
 
-**Nhánh** `docs/booking-contract` · **Review** N2 cho tồn ghế, N4 cho trạng thái thanh toán, N1 cho quyền.
+**Task ID:** `W1-N3` · **Nhánh** `docs/booking-contract` · **Review** N2 cho tồn ghế, N4 cho trạng thái thanh toán, N1 cho quyền.
 
 | File | Việc cần nộp |
 |---|---|
@@ -78,11 +86,13 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 - `POST /showtimes/{showtimeId}/holds`, `PATCH /holds/{holdId}`, `DELETE /holds/{holdId}`.
 - `POST /bookings`, `POST /bookings/lookup`, `GET /me/bookings`, `GET /bookings/{bookingId}`.
 - `POST /bookings/{bookingId}/payments`, `POST /bookings/{bookingId}/payments/{paymentId}/simulations`, `POST /bookings/{bookingId}/cancellations`.
-- `POST /ticket-check-ins`, `GET /operations/showtimes/{showtimeId}/attendees`, `GET /operations/bookings`, `GET /operations/bookings/{bookingId}`.
+- `POST /ticket-check-ins`, `GET /operations/showtimes/{showtimeId}/attendees`, `GET /operations/bookings`, `GET /operations/bookings/{bookingId}`, `POST /operations/bookings/{bookingId}/cancellations`.
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; credential helper HMAC cố định theo purpose/UUID/key version, DB hash, PATCH/replay giữ mã, QR valid tái tạo, test purpose separation/key rotation/sai mã; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
+- [ ] Chốt fixture ghế và URL đo với N2, trường manifest showtimeId, cách đo warm/cold; module Booking/Tickets có README bốn mục, chưa yêu cầu số đo.
+
+- [ ] OpenAPI mô tả X-Guest-Session, Idempotency-Key, expectedVersion/holdVersion, paymentRequired, DTO QR; README mô tả interface helper HMAC theo Database Contract 3.2, dữ liệu hash/version và các ca test dự kiến (purpose separation, rotate key, sai mã, ghế lẻ, miễn phí, cancel pending, QR). Chưa yêu cầu cài helper, migration, seed credential hay chạy ca nghiệp vụ thật.
 
 - [ ] Có bộ ví dụ nối từ ghế của suất mẫu qua hold, booking, payment và ticket. Ví dụ giá là giá chốt phía Core. Đối chiếu cả khách đăng nhập và guest, gồm cách chứng minh quyền trên hold/booking.
 - [ ] Mô tả bốn tình huống bắt buộc: hai yêu cầu tranh một ghế thì chỉ một thành công và yêu cầu còn lại `409`; hold hết hạn thì giải phóng; thanh toán đến muộn sau khi mất ghế thì đưa vào xử lý hoàn tiền và không phát vé; QR hợp lệ chỉ được soát một lần.
@@ -92,13 +102,15 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N4 · Hợp đồng Payment, webhook và Notification
 
-**Nhánh** `docs/internal-service-contracts` · **Review** N3 cho payment/refund, N1 cho email xác thực.
+**Task ID:** `W1-N4` · **Nhánh** `docs/internal-service-contracts` · **Review** N3 cho payment/refund, N1 cho email xác thực.
 
 | File | Việc cần nộp |
 |---|---|
 | `contracts/openapi.payment.json` — sửa | Chốt tạo giao dịch, kết quả giả lập, hoàn tiền; khai báo `Idempotency-Key` ở các thao tác theo hợp đồng, mã trạng thái và ví dụ. |
 | `contracts/openapi.notification.json` — sửa | Chốt enqueue và payload cho `verify_email`, `reset_password`, `staff_activation` và `ticket_issued` dùng email/QR fixture. |
 | `contracts/openapi.core.json` — sửa riêng `POST /internal/payment-events` | Đặc tả event và header chữ ký/timestamp, phạm vi xác thực máy với máy và phản hồi khi đã xử lý event. |
+| `services/payment/README.md`, `services/notification/README.md` — tạo | Mỗi service đủ chức năng, endpoint, bảng dữ liệu, cách kiểm thử; phân biệt smoke hiện có với test dự kiến T2. |
+| `services/payment/src/modules/payments/README.md`, `services/payment/src/modules/refunds/README.md` — tạo | Mô tả chức năng, endpoint, bảng, cách test theo contract/mock. |
 | `services/payment/src/modules/webhooks/README.md` — tạo | Bảng `bookingId/bookingRef → paymentId → eventId`, trạng thái, cách gửi lại và quy tắc xử lý event trùng. |
 | `services/notification/src/modules/jobs/README.md` — tạo | Mapping template với dữ liệu bắt buộc, khóa chống enqueue trùng và mẫu email để N1/N3 review. |
 
@@ -110,7 +122,9 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason đúng contract; mock refund tự động có fixture lỗi, mismatch409 không confirm/revenue, retry cùng refundRef; 4 template.
+- [ ] Hai README service và README Payments/Refunds/Webhooks/Jobs đủ bốn mục, test dự kiến gắn mã API/SEC/QA; N4 review ranh giới SOA với N5.
+
+- [ ] Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason và 4 template có schema/example; mô tả refund tự động, mẫu lỗi/mismatch409 và retry cùng refundRef. T1 chỉ mock response tĩnh, không đòi worker/refund/email thật.
 
 - [ ] Ví dụ dùng cùng mã đơn và mã payment qua các dịch vụ, thống nhất `amountVnd` và `currency: "VND"`. Có cả `payment.succeeded`, `payment.failed`, `refund.succeeded`, `refund.failed`, kèm điều kiện mỗi event làm thay đổi trạng thái.
 - [ ] Phân biệt ý nghĩa của `Idempotency-Key` khi tạo giao dịch/hoàn tiền/enqueue và `eventId` khi nhận webhook. Ghi rõ cùng khóa, cùng payload nhận lại kết quả trước; phát lại webhook không tạo thêm vé hay thông báo. Có mô tả header nội bộ, chữ ký trên raw body và thời hạn request theo thiết kế.
@@ -120,7 +134,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N5 · Nền tảng repo, mock, CI và nghiệm thu UI sinh bởi AI
 
-**Nhánh** `chore/week-1-integration` · **Review** một thành viên khác kiểm tra quy trình chạy từ bản clone sạch.
+**Task ID:** `W1-N5` · **Nhánh** `chore/week-1-integration` · **Review** một thành viên khác kiểm tra quy trình chạy từ bản clone sạch.
 
 | File | Việc cần nộp |
 |---|---|
@@ -137,12 +151,14 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; validate Core keyring HMAC/outbox riêng, seed demo dùng cùng helper, không secret trong log/FE/DB plaintext.
+- [ ] Chốt runbook đo API/CSR/SSR với N2/N3/N4 và ma trận truy vết đủ mã; PR/link smoke ghi thực tế, không đánh dấu Done các yêu cầu T2–4.
+
+- [ ] Mock phục vụ ba JSON OpenAPI baseline; PATCH được CORS cho phép, UUID fixture nhất quán, `__status=202` cho paid cancellation; smoke mẫu success/error. Chốt thiết kế packages/contracts/generator/Redocly, interface keyring HMAC/outbox và cách seed đích; không yêu cầu sinh spec, validate keyring hoặc chạy seed helper trong T1. Kiểm `.env.example` không chứa bí mật thật.
 
 - [ ] Từ clone sạch, hướng dẫn chạy được `npm run mock` và `docker compose up -d --wait` ở hai chế độ. Chế độ Compose dùng URL PostgreSQL localhost, tạo đủ ba schema và nạp được suất mẫu. Kiểm tra ba `/health` trả `200` khi chạy ba tiến trình Express local.
 - [ ] CI chạy cài từ lockfile, `npm test` và build Vite. PR có link job. Có bản ghi smoke cho API phim, giữ ghế lỗi `409`, tạo payment và enqueue notification. Xác nhận mock đang phục vụ example của OpenAPI.
 - [ ] Có ảnh hoặc clip ngắn của hai màn hình và bước reload URL chi tiết. Kiểm tra trạng thái lỗi và trống bằng mock/fixture hoặc dữ liệu local. Rà biến môi trường, giữ bí mật DB và khóa nội bộ ở backend.
-- [ ] Chốt TECH-01..11, nâng React Router 8.x trong T2 với Node/React tương thích; route/component/Flux/state, polling 3 giây, đổi hold không reset TTL; chọn packages/contracts shared Zod, OpenAPI generator/Redocly, migration theo service và CI/test.
+- [ ] Bàn giao sơ đồ stack TECH-01..11, route/component/Flux/state, polling 3 giây, đổi hold không reset TTL; kế hoạch React Router 8.x và Node/React tương thích, packages/contracts, generator/Redocly, migration theo service, CI/test. Các dependency/tool mới thực hiện ở T2.
 - [ ] N5 tích hợp UI AI, N1–N4 review module tương ứng; kiểm lại README/workflow và phạm vi 160 giờ, phân bổ lại nội bộ nếu cần. Đầu ra có FR/BR, user story/use case và sơ đồ kiến trúc ban đầu.
 
 ## Ghép PR trong Tuần 1
@@ -150,3 +166,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 1. **Giờ đầu** — N5 xác nhận repo nền, vị trí file và lệnh chạy. N2 chốt suất/ghế mẫu, N1 và N3 thống nhất quyền sở hữu. N3 và N4 thống nhất ID, số tiền, mã trạng thái và header.
 2. **Làm song song** — Mỗi người làm trên nhánh riêng. Khi sửa chung `contracts/openapi.core.json`, chỉ thay operation thuộc mình theo phiếu; N3 sở hữu path booking bên browser, N4 sở hữu webhook nội bộ, N2 sở hữu `GET /showtimes/{showtimeId}/seats` với N3 review. Giữ format JSON để diff dễ đọc.
 3. **Duyệt và bàn giao** — PR ghi file, endpoint, ví dụ và kết quả nghiệm thu. Sau khi merge từng PR, cập nhật nhánh tiếp theo theo `main` nếu chạm cùng file. N5 smoke lại ba mock và hai màn hình trên bản đã ghép trước khi chốt Tuần 1.
+
+## Điều kiện chốt tuần
+
+Tất cả W1-N1…W1-N5 có contract/schema/example, README thiết kế, fixture và smoke starter/mock tương ứng; có PR và minh chứng T1 trong ma trận. Các ca nghiệp vụ thật, generator/Redocly, keyring/helper, migration đích và seed HMAC chuyển T2. CI smoke dùng test/build hiện có. Không dùng kết quả mock để đánh dấu yêu cầu triển khai đã hoàn thành.

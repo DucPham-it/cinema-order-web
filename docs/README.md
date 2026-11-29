@@ -1,6 +1,8 @@
 # Tài liệu dự án
 
 - [Quy ước cấu hình](runbooks/configuration.md)
+- [Quy trình đo hiệu năng CSR/SSR và API](runbooks/performance.md)
+- [Ma trận truy vết yêu cầu và tiến độ](notes/requirement-traceability.md)
 
 - [Triển khai Free và demo email](runbooks/deploy-free-and-email.md)
 - [Thiết kế tổng thể và danh mục API](design/thiet-ke-cinema-ticket-booking.md)

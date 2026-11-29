@@ -4,22 +4,28 @@
 
 **Phụ thuộc trong tuần** — N2 bàn giao seed/rạp/phim/suất sớm; N1 đưa middleware mẫu cho N2/N3; N3 và N4 test bằng request mẫu đã thống nhất.
 
+Theo dõi yêu cầu/PR/minh chứng tại [ma trận truy vết](../requirement-traceability.md); owner cập nhật đúng mã task và trạng thái khi nộp PR.
+
 Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). Cơ chế credential HMAC, key rotation và email action outbox được quy định tại Database Contract mục 3.2.
 
 ## N1 · Auth và quản trị người dùng
 
-**Nhánh** `feat/auth-users` · **Review** N3 + N4.
+**Task ID:** `W2-N1` · **Nhánh** `feat/auth-users` · **Review** N3 + N4.
 
 **File giao việc**
+
+- `services/api/README.md`, README Auth/Users — cập nhật lệnh test chạy thật
 
 - `services/api/src/modules/auth/{routes,service,repository}.js`
 - `services/api/src/modules/users/{routes,service,repository}.js`
 - `services/api/src/app.js`
 - `contracts/openapi.core.json`
 
-**API hoặc màn hình** — POST /auth/{register,email-verifications,email-verification-requests,login,refresh,logout,password-reset-requests,password-resets}; GET/PUT /me; POST /admin/users (target D19-B); POST /admin/users; GET /admin/users; PUT /admin/users/{userId}/access.
+**API hoặc màn hình** — POST /auth/{register,email-verifications,email-verification-requests,login,refresh,logout,password-reset-requests,password-resets}; GET/PUT /me; POST /admin/users; GET /admin/users; PUT /admin/users/{userId}/access; POST /auth/staff-activations; POST /admin/users/{userId}/activation-requests.
 
 **Nghiệm thu trước khi duyệt PR**
+
+- [ ] README cấp Core và Auth/Users khớp chức năng/endpoint/bảng/lệnh test thực tế; phối hợp N2/N3 cập nhật module.
 
 - [ ] Kích hoạt staff theo 3 endpoint Auth/Admin đã định nghĩa, token một lần 24h, không chuyển Customer sang vận hành; response DTO User đầy đủ.
 
@@ -29,9 +35,11 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N2 · CRUD, sơ đồ ghế và lịch chiếu
 
-**Nhánh** `feat/catalog-showtimes-admin` · **Review** N1 + N3.
+**Task ID:** `W2-N2` · **Nhánh** `feat/catalog-showtimes-admin` · **Review** N1 + N3.
 
 **File giao việc**
+
+- `services/api/src/modules/{catalog,showtimes,reporting}/README.md`, phần Core README do N1 tổng hợp; `database/perf-fixture/` — manifest/seed benchmark riêng theo runbook
 
 - `services/api/src/modules/catalog/{routes,repository}.js`
 - `services/api/src/modules/showtimes/{routes,service,repository}.js`
@@ -42,6 +50,8 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Fixture hiệu năng tái lập theo runbook, manifest có ID/date/counts, DB test riêng và không đổi seed demo; smoke API danh sách, chưa chốt số đo cuối.
+
 - [ ] Database Contract xác định segment_no, occupied_until, snapshot; giá 0 hợp lệ; report DTO groupKey/label/movieId/cinemaId/date, totals toàn bộ bộ lọc.
 
 - [ ] Admin tạo đủ cấu hình và Manager chỉ quản lý rạp mình. Hai lịch giao nhau cùng phòng trả 409; mở bán tạo đúng kho ghế; giá và trailer khớp truy vấn public. Có seed suất tương lai và API test với DB riêng.
@@ -50,9 +60,11 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N3 · Giữ ghế, đơn và QR
 
-**Nhánh** `feat/booking-and-tickets` · **Review** N2 + N4.
+**Task ID:** `W2-N3` · **Nhánh** `feat/booking-and-tickets` · **Review** N2 + N4.
 
 **File giao việc**
+
+- `services/api/src/modules/credentials/crypto.js`, README Credentials/Booking/Tickets
 
 - `services/api/src/modules/booking/{routes,service,repository}.js`
 - `services/api/src/modules/tickets/{routes,service,repository}.js`
@@ -64,6 +76,8 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Credential helper thực thi đúng Database Contract 3.2, unit purpose/key rotation/replay; README module Credentials, Booking, Tickets đủ bốn mục. Phối hợp N2/N5 kiểm fixture ghế benchmark.
+
 - [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; credential helper HMAC cố định theo purpose/UUID/key version, DB hash, PATCH/replay giữ mã, QR valid tái tạo, test purpose separation/key rotation/sai mã; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
 
 - [ ] Dùng gateway mock. Hai lệnh giữ cùng ghế chỉ có một lệnh thành công; giữ nhiều ghế thành công toàn bộ hoặc rollback; expired có thể giữ lại theo transaction. Chủ đơn xem được, sai chủ bị chặn; giá tính server; test giữ/lặp request, hủy và QR hai lần. Tạo migration bổ sung khi thiết kế idempotency theo bảng nghiệp vụ (D02-B); đồng bộ hướng nạp local cùng N5.
@@ -72,9 +86,11 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N4 · Payment giả lập và Notification
 
-**Nhánh** `feat/payment-notification` · **Review** N1 + N3.
+**Task ID:** `W2-N4` · **Nhánh** `feat/payment-notification` · **Review** N1 + N3.
 
 **File giao việc**
+
+- `services/payment/README.md`, `services/notification/README.md`, README Payments/Refunds/Webhooks/Jobs
 
 - `services/payment/src/modules/payments/{routes,service,repository}.js`
 - `services/payment/src/modules/refunds/{routes,service}.js`
@@ -87,17 +103,21 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] README hai service và mỗi module cập nhật lệnh test chạy được; sửa starter giới hạn 3 lượt tổng thành 1 lần đầu + 3 retry (4 lượt tối đa) và test; đủ bốn template.
+
 - [ ] Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason đúng contract; mock refund tự động có fixture lỗi, mismatch409 không confirm/revenue, retry cùng refundRef; 4 template.
 
-- [ ] Ngăn tạo bản ghi trùng cùng key, test success/fail/refund, gửi payload có eventId đúng. Nội bộ từ chối caller sai. Notification lưu kết quả và dựng ba mẫu verify/reset/ticket. Phương án email qua Free được chạy thử trên inbox demo; kiểm tra SMTP/Mailpit local nếu cần.
+- [ ] Ngăn tạo bản ghi trùng cùng key, test success/fail/refund, gửi payload có eventId đúng. Nội bộ từ chối caller sai. Notification lưu kết quả và dựng đủ bốn template `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`. Phương án email qua Free được chạy thử trên inbox demo; kiểm tra SMTP/Mailpit local nếu cần.
 - [ ] Shared serviceAuth/HMAC raw body, REST timeout, DB-06 retry recovery; signature/schema unit, API success/fail/refund/notification, key/payload trùng và sai; QA-01/02, SEC-07.
 - [ ] Tối đa 3 retry sau lần đầu, lease lớn hơn timeout; event fail hợp lệ, duplicate/stale và refund không tạo trùng, restart recovery; event amount/currency/time/identity; kích hoạt nhân viên theo contract N1.
 
 ## N5 · CI, môi trường test và khung E2E
 
-**Nhánh** `chore/ci-and-e2e` · **Review** N1 hoặc N2.
+**Task ID:** `W2-N5` · **Nhánh** `chore/ci-and-e2e` · **Review** N1 hoặc N2.
 
 **File giao việc**
+
+- `packages/contracts/`, script sinh OpenAPI, config Redocly; `scripts/perf/` — script chạy đo theo runbook
 
 - `.github/workflows/verify.yml`
 - `docker-compose.yml`
@@ -109,7 +129,9 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; validate Core keyring HMAC/outbox riêng, seed demo dùng cùng helper, không secret trong log/FE/DB plaintext.
+- [ ] Hoàn thành generator/Redocly, keyring/outbox validation và seed tích hợp N3; script đo API + hướng dẫn Lighthouse/CSR/SSR thử được với fixture T2, lưu lệnh vào runbook; ghi PR/test vào ma trận.
+
+- [ ] Mock PATCH/CORS và UUID fixture khớp spec; shared Zod tại packages/contracts sinh lại 3 OpenAPI từ schema/route metadata, Redocly lint + CI drift check; cấu hình/validate keyring HMAC và outbox độc lập, seed demo dùng helper N3, không secret trong log/FE/DB plaintext. Smoke test trên Compose/DB riêng; không coi mock là bằng chứng nghiệp vụ.
 
 - [ ] Từ clone sạch, npm ci, test backend, build frontend chạy được; DB test tách DB thật. CI có log ca lỗi và hướng dẫn chạy lại. Các file cấu hình không chứa thông tin truy cập thật; không mở mail sandbox công khai.
 - [ ] Tailwind4/shadcn, Query5, RHF/resolver/Zod4, Recharts, nâng React Router 8.x (lockfile, Node/React tương thích, smoke Data Router), lazy route, provider/reducer skeleton; form/query/UI mẫu; packages/contracts, generator/Redocly; Vitest/Supertest/RTL/Playwright và DB test.
@@ -117,4 +139,4 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## Điều kiện chốt tuần
 
-N1–N4 chạy được các API bắt buộc bằng seed. N5 chạy được quy trình test/build chung; các nhánh có thể dùng fixture để tiếp tục song song.
+N1–N4 chạy được API thuộc phạm vi T2 bằng seed và gateway mock; report/tích hợp thực thuộc T3. N5 có generator/Redocly, keyring/seed, CI/test/build và fixture/script đo chuẩn bị xong. Cập nhật PR/test trong ma trận; không đòi kết quả tích hợp T3 trước hạn.

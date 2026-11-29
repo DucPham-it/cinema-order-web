@@ -2,7 +2,7 @@
 
 Trạng thái: **contract triển khai đã chốt phạm vi nghiệp vụ cơ bản**. Phạm vi cơ bản: React SPA + 3 Express REST service, PostgreSQL 17 một DB ba schema/role, Payment giả lập, polling ghế, Vercel/Render/Supabase. Ba OpenAPI JSON là contract đích; SQL/code starter chưa được triển khai theo contract này.
 
-Đọc cùng [thiết kế](thiet-ke-cinema-ticket-booking.md), [audit](../notes/audit/khoang-trong-thiet-ke-va-free.md) và phiếu [T1](../notes/task-briefs/tuan-1.md), [T2](../notes/task-briefs/tuan-2.md), [T3](../notes/task-briefs/tuan-3.md), [T4](../notes/task-briefs/tuan-4.md). Các phiếu giao việc quy định AC trực tiếp theo từng module; các mã dưới đây dùng để truy vết. Mã DB/API/TECH/SEC/QA/REP dùng để truy vết.
+Đọc cùng [thiết kế](thiet-ke-cinema-ticket-booking.md), [audit](../notes/audit/khoang-trong-thiet-ke-va-free.md) và phiếu [T1](../notes/task-briefs/tuan-1.md), [T2](../notes/task-briefs/tuan-2.md), [T3](../notes/task-briefs/tuan-3.md), [T4](../notes/task-briefs/tuan-4.md). Các phiếu giao việc quy định AC trực tiếp theo từng module; các mã dưới đây dùng để truy vết. Mã DB/API/TECH/SEC/QA/REP dùng để truy vết. [Ma trận thực thi](../notes/requirement-traceability.md) nối mỗi mã và FR với task W1-N1…W4-N5, người chịu trách nhiệm, PR, test/minh chứng và trạng thái. Owner cập nhật ngay trong PR; không đánh dấu đạt khi thiếu minh chứng.
 
 ## 1. Công nghệ và đầu ra bắt buộc
 
@@ -16,7 +16,7 @@ Trạng thái: **contract triển khai đã chốt phạm vi nghiệp vụ cơ b
 | TECH-06 | Context + useReducer theo Flux, component/hooks | Booking reducer thuần, action chọn/đổi/nhả/reset ghế và combo; Auth Context quản lý session UI; server state Query, filter URL, state cục bộ UI; custom hook quản lý lifecycle, cleanup polling. | N5 T1–3, N3 review |
 | TECH-07 | Node 22 LTS trở lên, Express 5, ES modules, MVC, 3 services REST | Giữ starter; route/controller → service → repository; domain rule trong service, không truy vấn chéo schema runtime; health từng service. | N1–N4 T2, N5 T2 |
 | TECH-08 | PostgreSQL 17, Knex 3 query builder/migration/seed | Quy trình DB-01; không đổi ORM nếu chưa được giảng viên đồng ý. PostgreSQL local 17, xác minh phiên bản cloud. | N2/N5 T1–2 |
-| TECH-09 | Zod 4 dùng chung FE/BE, zod-to-openapi, swagger-ui-express, Redocly CLI, OpenAPI 3.1 | Package schema dùng chung, đăng ký path/request/response; sinh 3 spec từ schema và metadata route; CI lint và phát hiện drift; mock đọc spec sinh ra; không chỉ viết JSON tay. | N5 T1–2, N1–N4 sở hữu schema/path |
+| TECH-09 | Zod 4 dùng chung FE/BE, zod-to-openapi, swagger-ui-express, Redocly CLI, OpenAPI 3.1 | Package schema dùng chung, đăng ký path/request/response; sinh 3 spec từ schema và metadata route; CI lint và phát hiện drift; mock đọc spec sinh ra; không chỉ viết JSON tay. | N5 T1 thiết kế, T2 dựng generator/CI; N1–N4 sở hữu schema/path từ T2 |
 | TECH-10 | bcrypt, jose, cookie-parser, helmet, cors, express-rate-limit | N1 dùng bcrypt/jose/cookie-parser; N5/N1 chuẩn middleware helmet/cors/rate-limit; kiểm thử SEC bên dưới. | N1/N5 T2 |
 | TECH-11 | Docker, env, health, logging, cloud | Dockerfile + compose chạy SPA/3 Express/PG, tự migrate/seed, Mailpit tùy chọn; request ID xuyên REST, env validation, không secret trong repo, public SPA/Swagger HTTPS. | N5 T2–4, N4 review |
 
@@ -57,10 +57,11 @@ Dùng path tương đối /api/v1. [Core](../../contracts/openapi.core.json), [P
 
 ## 4. Definition of Done và kiểm thử bắt buộc (áp dụng mỗi PR)
 
-- T1: AC ở mức thiết kế/mock, chốt BR và đánh dấu quyết định còn mở; mock example không chứng minh logic thật. T2–T4: mỗi module PR có implementation (nếu task triển khai), migration/seed khi cần, spec sinh ra, README, test chạy và minh chứng. Không đánh dấu done nếu chỉ test mock cho hành vi nghiệp vụ thật.
-- Mỗi PR chạy CI cài lockfile, build FE, Vitest/Supertest/RTL/Playwright trên Compose, lint OpenAPI, npm audit và rà secret. Framework smoke test thiết lập sớm, sau đó mở rộng các luồng theo tiến độ; T4 bắt buộc đủ 5 luồng. Không công bố coverage hay hiệu năng trước khi đo.
+- T1: AC ở mức contract/mock và smoke starter hiện có. Bàn giao OpenAPI JSON baseline, ví dụ, README thiết kế và kế hoạch test; không yêu cầu shared Zod/generator/Redocly, credential helper, migration đích, seed HMAC, E2E nghiệp vụ hoặc gửi email thật. T2: cài đặt nền tảng và triển khai module, kiểm thử với DB test/gateway mock. T3: tích hợp thật và đo baseline. T4: kiểm thử hồi quy, đo lại, phát hành. Mỗi PR implementation cập nhật schema sinh tự động, README, migration/seed khi cần, test và minh chứng; mock không chứng minh nghiệp vụ thật.
+- Workflow duy nhất `.github/workflows/verify.yml`. T1 chạy CI smoke lockfile, test starter hiện có, build FE và kiểm JSON/mock; không yêu cầu tool chưa được cài. T2 nâng workflow thêm generator/drift check, Redocly, Vitest/Supertest/RTL, Playwright smoke trên Compose, npm audit và rà secret. T3 mở rộng 5 E2E thật; T4 CI release đủ QA-01..07 và 5 luồng. Không công bố coverage hay hiệu năng trước khi đo.
+- README cấp service và module: chức năng, endpoint, bảng dữ liệu, cách kiểm thử/lệnh test. T1 tạo README thiết kế (lệnh thực thi chưa có phải ghi rõ kế hoạch), T2 cập nhật lệnh test chạy được, T3–T4 rà khớp code. N1 tổng hợp `services/api/README.md` với N2/N3; N4 sở hữu `services/payment/README.md` và `services/notification/README.md`; mỗi người sở hữu README tất cả module mình tạo, N5 kiểm tra ở release.
 - QA-01: >=2 unit case mỗi module; có reducer, ghế lẻ, pricing, verify signature, Zod schema. QA-02: mỗi endpoint chính >=1 thành công và >=1 lỗi (400/401/403/404/409/422 phù hợp) bằng Vitest + Supertest, DB test riêng. QA-03: RTL >=2 component (form hiển thị validation/lỗi server và SeatMap; DataTable nếu làm thêm). QA-04: 5 luồng mục 2.2 trên Docker Compose, API thật. QA-05: coverage services/api >=60%, lưu report.
-- QA-06: lazy route, initial bundle <=250 KB gzip, poster lazy + kích thước cố định, cache Query, compression, pool/index/no N+1; đo API danh sách <200ms và ghế <100ms trên dữ liệu mẫu; Lighthouse Performance desktop trang chủ >=80. Ghi số đo, dữ liệu, cách chạy, blocker nếu trượt; autocannon không bắt buộc.
+- QA-06: lazy route, initial bundle <=250 KB gzip, poster lazy + kích thước cố định, cache Query, compression, pool/index/no N+1; đo API danh sách <200ms và ghế <100ms trên dữ liệu mẫu; Lighthouse Performance desktop trang chủ >=80. Đo theo [quy trình hiệu năng](../runbooks/performance.md): T1 khóa URL/fixture/phương pháp, T2 chuẩn bị fixture và script, T3 đo baseline trên stack tích hợp, T4 đo lại cùng điều kiện và ghi blocker nếu trượt; autocannon không bắt buộc.
 - QA-07: UI mobile-first 360/768/1280, admin từ tablet; label/lỗi cạnh input, keyboard, alt, WCAG AA, loading/success/error/empty, xác nhận thao tác không hoàn tác; Intl VND và Asia/Ho_Chi_Minh. Không chỉ kiểm tra ảnh đẹp.
 
 ## 5. Ma trận nghiệm thu bảo mật (đề 3.1)
@@ -94,7 +95,7 @@ N5 vẫn phụ trách tích hợp UI sinh bởi AI như kế hoạch gốc. N1�
 | Mã | Nội dung PDF theo 4.1 | Chủ trì / AC |
 |---|---|---|
 | REP-01 | Giới thiệu, user story, use case chính, BR/FR | Cả nhóm T1, N5 tổng hợp; mapping 5 vai trò/5 luồng với task/test. |
-| REP-02 | Kiến trúc SOA, sơ đồ và lựa chọn CSR/SSR có số liệu | N4/N5 T4; nêu cách đo/điều kiện, không chỉ định nghĩa. |
+| REP-02 | Kiến trúc SOA, sơ đồ và lựa chọn CSR/SSR có số liệu | N4/N5: T1 chốt phương pháp, T3 thu baseline, T4 đo lại và phân tích trade-off theo runbook; không chỉ định nghĩa. |
 | REP-03 | API conventions/OpenAPI, ERD, bảng/constraint/index | N1–N4 T1–4; đồng bộ bản final. |
 | REP-04 | Route tree, component diagram, Flux booking, nơi lưu từng state | N5 + N3 T1–3; sơ đồ phản ánh code. |
 | REP-05 | Chức năng chính, ảnh desktop/mobile | N5 + owner module T3–4. |

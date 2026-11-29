@@ -4,11 +4,13 @@
 
 **Phụ thuộc trong tuần** — N1/N4 ghép xác thực email; N2/N3 thống nhất số liệu; N3/N4 ghép payment, refund và vé; N5 tích hợp các màn hình do AI sinh.
 
+Theo dõi yêu cầu/PR/minh chứng tại [ma trận truy vết](../requirement-traceability.md); owner cập nhật đúng mã task và trạng thái khi nộp PR.
+
 Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). Cơ chế credential HMAC, key rotation và email action outbox được quy định tại Database Contract mục 3.2.
 
 ## N1 · Ghép email, session và quyền
 
-**Nhánh** `feat/auth-integration` · **Review** N4 + N3.
+**Task ID:** `W3-N1` · **Nhánh** `feat/auth-integration` · **Review** N4 + N3.
 
 **File giao việc**
 
@@ -28,9 +30,11 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N2 · Vận hành suất và số liệu báo cáo
 
-**Nhánh** `feat/sales-reporting` · **Review** N3 + N5.
+**Task ID:** `W3-N2` · **Nhánh** `feat/sales-reporting` · **Review** N3 + N5.
 
 **File giao việc**
+
+- `docs/evidence/perf/t3-api-list.md` và kết quả raw/EXPLAIN; README Reporting cập nhật lệnh test
 
 - `services/api/src/modules/reporting/{routes,service,repository}.js`
 - `services/api/src/modules/showtimes/{routes,service}.js`
@@ -40,6 +44,8 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Chạy baseline danh sách theo runbook (30 request warm, 3 cold riêng), lưu raw, median/p95 và EXPLAIN; ghi issue nếu trượt 200 ms; owner N2 xử lý.
+
 - [ ] Database Contract xác định segment_no, occupied_until, snapshot; giá 0 hợp lệ; report DTO groupKey/label/movieId/cinemaId/date, totals toàn bộ bộ lọc.
 
 - [ ] Mở bán → started → completed đi đúng thứ tự. Report lọc ngày Việt Nam, rạp, phim, nhóm theo chiều đã chốt; mẫu thu 2 đơn và hoàn 1 đơn đối chiếu đúng tiền/số vé/lấp đầy. Manager bị giới hạn rạp; không đếm lặp tiền vì join ghế/combo.
@@ -48,9 +54,11 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N3 · Ghép checkout, QR và soát vé
 
-**Nhánh** `feat/checkout-integration` · **Review** N4 + N1.
+**Task ID:** `W3-N3` · **Nhánh** `feat/checkout-integration` · **Review** N4 + N1.
 
 **File giao việc**
+
+- `docs/evidence/perf/t3-api-seats.md` và kết quả raw
 
 - `services/api/src/modules/booking/{routes,service,repository}.js`
 - `services/api/src/modules/tickets/{routes,service}.js`
@@ -61,6 +69,8 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Chạy baseline ghế trên cùng manifest (30 warm, 3 cold), lưu raw/median/p95, 100 ms; issue nếu trượt, không sửa ngưỡng.
+
 - [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; credential helper HMAC cố định theo purpose/UUID/key version, DB hash, PATCH/replay giữ mã, QR valid tái tạo, test purpose separation/key rotation/sai mã; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
 
 - [ ] Đặt vé guest và customer hoàn tất với cùng giá Core; thanh toán lỗi không phát vé. Event lặp không phát lại vé. Hủy hợp lệ cập nhật đơn/ghế, hủy muộn bị từ chối; QR sai rạp hoặc bị soát lần hai bị chặn.
@@ -69,7 +79,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N4 · Webhook có xác minh, hoàn tiền và email vé
 
-**Nhánh** `feat/payment-email-integration` · **Review** N3 + N1.
+**Task ID:** `W3-N4` · **Nhánh** `feat/payment-email-integration` · **Review** N3 + N1.
 
 **File giao việc**
 
@@ -83,6 +93,8 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
+- [ ] Review phân tích SOA và điều kiện cold/warm của N5, xác nhận số liệu liên dịch vụ không bị trộn với phép đo frontend.
+
 - [ ] Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason đúng contract; mock refund tự động có fixture lỗi, mismatch409 không confirm/revenue, retry cùng refundRef; 4 template.
 
 - [ ] Webhook xác minh đúng body đã ký, chứng thực caller và dedup eventId; retry thử lại cùng event, tổng tiền và ID nhất quán. Thử đối soát payment/refund đến muộn; inbox demo nhận đúng người, đúng QR, không gửi hai email trong ca event lặp.
@@ -91,9 +103,11 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## N5 · Nghiệm thu giao diện AI và E2E
 
-**Nhánh** `test/primary-user-journeys` · **Review** N1–N4 theo luồng.
+**Task ID:** `W3-N5` · **Nhánh** `test/primary-user-journeys` · **Review** N1–N4 theo luồng.
 
 **File giao việc**
+
+- `docs/evidence/perf/t3-web.md`, Lighthouse JSON và số đo CSR/SSR; bảng baseline của N2/N3
 
 - `apps/web/src/app/router.jsx`
 - `apps/web/src/features/{auth,catalog,checkout,profile,operations}/`
@@ -105,7 +119,9 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; validate Core keyring HMAC/outbox riêng, seed demo dùng cùng helper, không secret trong log/FE/DB plaintext.
+- [ ] Baseline production build Lighthouse trang chủ và CSR/SSR cùng phim/fixture, 3 lượt cold-browser + 3 warm-browser theo runbook; đo bundle gzip; tổng hợp API của N2/N3, ghi issue và owner sửa trước T4. Cập nhật ma trận.
+
+- [ ] Tái sử dụng generator, Redocly, keyring và seed đã dựng T2; CI drift check xanh sau ghép module, mock không thay cho E2E thật. Kiểm key rotation/restart, không lộ secret; không tạo lại nền tảng từ đầu.
 
 - [ ] Playwright bao phủ 5 luồng đề bài bằng API chạy thật. UI loading/lỗi/trống hoạt động; giữ ghế lỗi 409 phản hồi được. Kiểm tra 360/768/1280 px, tải lại URL và trang chia sẻ SSR.
 - [ ] Nghiệm thu FR theo vai trò và TECH-02..06; UI free booking bỏ qua payment, pending/free cancel nhả ngay, QR xem lại hợp lệ; UI payment fail hướng dẫn đặt mới, SeatMap polling 3s/max8/ghế lẻ/đổi atomic không reset countdown, lỗi đổi giữ nguyên lựa chọn cũ đã được server xác nhận; camera QR và nhập mã khi từ chối quyền/thiếu thiết bị, Admin tạo nhân viên/hủy hỗ trợ, dashboard Recharts.
@@ -113,4 +129,4 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 ## Điều kiện chốt tuần
 
-Đi từ dữ liệu seed đến đặt vé, nhận/tra cứu vé và check-in trên stack local. Cả năm luồng có E2E chạy được hoặc có issue ghi rõ blocker.
+Đi từ dữ liệu seed đến đặt vé, nhận/tra cứu vé và check-in trên stack local. Cả năm luồng có E2E chạy được hoặc có issue ghi rõ blocker. Có baseline API/CSR/SSR/Lighthouse/bundle và raw evidence, issue có owner cho mọi ngưỡng chưa đạt; ma trận cập nhật.
