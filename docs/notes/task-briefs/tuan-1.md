@@ -19,7 +19,7 @@
 - Giữ vị trí SQL hiện tại trong Tuần 1 để Compose tiếp tục dùng cùng bộ schema/seed.
 - Các endpoint bên dưới viết tương đối với `/api/v1`.
 
-Theo dõi yêu cầu/PR/minh chứng tại [ma trận truy vết](../requirement-traceability.md); owner cập nhật đúng mã task và trạng thái khi nộp PR.
+Theo dõi [ma trận truy vết](../requirement-traceability.md) và [bảng kết quả theo AC](../ac-evidence.md). Mỗi checkbox có AC ID cố định; PR ghi AC ID → mã yêu cầu → test/minh chứng → kết quả. Chỉ tick khi chính AC đạt. Không đánh số lại khi sửa câu hoặc di chuyển; AC mới dùng số chưa cấp, không tái sử dụng mã đã bỏ.
 
 ### Nguồn contract
 
@@ -30,6 +30,8 @@ Theo dõi yêu cầu/PR/minh chứng tại [ma trận truy vết](../requirement
 - [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md)
 
 Cơ chế credential HMAC, key rotation và email action outbox được quy định tại Database Contract mục 3.2.
+
+<a name="w1-n1"></a>
 
 ## N1 · Tài khoản và phân quyền
 
@@ -69,39 +71,103 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 ### Nghiệm thu trước khi duyệt PR
 
-- [ ] **README và bàn giao**
-  - Core README đủ bốn mục và module Auth/Users có README;
-  - thống nhất các mục của N2/N3, phân biệt lệnh chạy hiện có và test dự kiến.
+[Bảng minh chứng và kết quả W1-N1](../ac-evidence.md#w1-n1-evidence)
 
-- [ ] **Tạo và kích hoạt nhân viên**
-  - Ba endpoint tạo/kích hoạt/gửi lại lời mời Staff/Manager có request/response và mẫu lỗi đúng OpenAPI;
-  - mô tả token 24h, dùng một lần và cấm chuyển Customer thành vận hành.
-  - Chỉ contract/mock, test thật T2.
+#### README và bàn giao
 
-- [ ] **Ma trận quyền và lỗi**
-  - Ma trận có ca Guest xem danh mục, Customer đọc đơn của mình, Staff soát vé đúng rạp, Manager bị từ chối ở rạp khác, Admin quản lý tài khoản.
-  - Ghi rõ ranh giới giữa thiếu/sai xác thực `401`, thiếu quyền `403` và trường hợp trả `404` để che sự tồn tại của đơn, thống nhất với N3.
+<a name="w1-n1-ac01"></a>
 
-- [ ] **Phiên đăng nhập**
-  - Contract nêu access token 15 phút, refresh được xoay vòng và thu hồi khi logout, cách xử lý token dùng lại, thuộc tính của cookie trên cloud và kiểm tra Origin ở route dùng cookie.
-  - Ví dụ response loại bỏ mật khẩu, hash và refresh token khỏi JSON.
+- [ ] **W1-N1-AC01** — Core README đủ bốn mục và module Auth/Users có README.
 
-- [ ] **Smoke mock Auth**
-  - Chạy `npm run mock`, gọi `POST /api/v1/auth/login` và cùng URL với `?__status=401`.
-  - Kiểm tra mã HTTP, envelope và header cookie ở mẫu thành công.
-  - Có mẫu payload xác thực email/đặt lại mật khẩu đã đối chiếu với N4.
+<a name="w1-n1-ac02"></a>
 
-- [ ] **Phân quyền và use case**
-  - Ma trận quyền phân biệt Guest/Customer với tài khoản vận hành;
-  - Staff chỉ GET suất đúng rạp;
-  - Admin hỗ trợ hủy theo cùng policy.
-  - Có user story/use case, 401 login, 403/404, DTO an toàn và SEC-01..03/05.
+- [ ] **W1-N1-AC02** — Thống nhất các mục của N2/N3, phân biệt lệnh chạy hiện có và test dự kiến.
 
-- [ ] **Chính sách mật khẩu và token**
-  - Contract Auth mô tả password tối thiểu 8 ký tự, verify 24h, reset 30 phút, refresh 7 ngày, revoke khi reset/lock;
-  - Admin trực tiếp tạo Staff/Manager đúng rạp qua POST /admin/users, kích hoạt email an toàn không gửi mật khẩu, token activate_staff 24h, POST /auth/staff-activations và POST /admin/users/{userId}/activation-requests;
-  - template staff_activation thống nhất với N4.
-  - API-05/10, DB-09.
+#### Tạo và kích hoạt nhân viên
+
+> Phạm vi / lưu ý: Chỉ contract/mock, test thật T2.
+
+<a name="w1-n1-ac03"></a>
+
+- [ ] **W1-N1-AC03** — Ba endpoint tạo/kích hoạt/gửi lại lời mời Staff/Manager có request/response và mẫu lỗi đúng OpenAPI.
+
+<a name="w1-n1-ac04"></a>
+
+- [ ] **W1-N1-AC04** — Mô tả token 24h, dùng một lần.
+
+<a name="w1-n1-ac05"></a>
+
+- [ ] **W1-N1-AC05** — Mô tả cấm chuyển Customer thành vận hành.
+
+#### Ma trận quyền và lỗi
+
+<a name="w1-n1-ac06"></a>
+
+- [ ] **W1-N1-AC06** — Ma trận có ca Guest xem danh mục, Customer đọc đơn của mình, Staff soát vé đúng rạp, Manager bị từ chối ở rạp khác, Admin quản lý tài khoản.
+
+<a name="w1-n1-ac07"></a>
+
+- [ ] **W1-N1-AC07** — Ghi rõ ranh giới giữa thiếu/sai xác thực `401`, thiếu quyền `403` và trường hợp trả `404` để che sự tồn tại của đơn, thống nhất với N3.
+
+#### Phiên đăng nhập
+
+<a name="w1-n1-ac08"></a>
+
+- [ ] **W1-N1-AC08** — Contract nêu access token 15 phút, refresh được xoay vòng và thu hồi khi logout, cách xử lý token dùng lại, thuộc tính của cookie trên cloud và kiểm tra Origin ở route dùng cookie.
+
+<a name="w1-n1-ac09"></a>
+
+- [ ] **W1-N1-AC09** — Ví dụ response loại bỏ mật khẩu, hash và refresh token khỏi JSON.
+
+#### Smoke mock Auth
+
+<a name="w1-n1-ac10"></a>
+
+- [ ] **W1-N1-AC10** — Chạy `npm run mock`, gọi `POST /api/v1/auth/login` và cùng URL với `?__status=401`.
+
+<a name="w1-n1-ac11"></a>
+
+- [ ] **W1-N1-AC11** — Kiểm tra mã HTTP, envelope và header cookie ở mẫu thành công.
+
+<a name="w1-n1-ac12"></a>
+
+- [ ] **W1-N1-AC12** — Có mẫu payload xác thực email/đặt lại mật khẩu đã đối chiếu với N4.
+
+#### Phân quyền và use case
+
+<a name="w1-n1-ac13"></a>
+
+- [ ] **W1-N1-AC13** — Ma trận quyền phân biệt Guest/Customer với tài khoản vận hành.
+
+<a name="w1-n1-ac14"></a>
+
+- [ ] **W1-N1-AC14** — Staff chỉ GET suất đúng rạp.
+
+<a name="w1-n1-ac15"></a>
+
+- [ ] **W1-N1-AC15** — Admin hỗ trợ hủy theo cùng policy.
+
+<a name="w1-n1-ac16"></a>
+
+- [ ] **W1-N1-AC16** — Có user story/use case, 401 login, 403/404, DTO an toàn và SEC-01..03/05.
+
+#### Chính sách mật khẩu và token
+
+> Phạm vi / lưu ý: API-05/10, DB-09.
+
+<a name="w1-n1-ac17"></a>
+
+- [ ] **W1-N1-AC17** — Contract Auth mô tả password tối thiểu 8 ký tự, verify 24h, reset 30 phút, refresh 7 ngày, revoke khi reset/lock.
+
+<a name="w1-n1-ac18"></a>
+
+- [ ] **W1-N1-AC18** — Admin trực tiếp tạo Staff/Manager đúng rạp qua POST /admin/users, kích hoạt email an toàn không gửi mật khẩu, token activate_staff 24h, POST /auth/staff-activations và POST /admin/users/{userId}/activation-requests.
+
+<a name="w1-n1-ac19"></a>
+
+- [ ] **W1-N1-AC19** — Template staff_activation thống nhất với N4.
+
+<a name="w1-n2"></a>
 
 ## N2 · Phim, cụm rạp, lịch chiếu và giá
 
@@ -143,36 +209,83 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 ### Nghiệm thu trước khi duyệt PR
 
-- [ ] **Kế hoạch đo hiệu năng**
-  - Chốt manifest/URL/fixture đo danh sách và kế hoạch EXPLAIN theo runbook hiệu năng;
-  - chưa đo nghiệm thu hoặc viết benchmark ở T1.
+[Bảng minh chứng và kết quả W1-N2](../ac-evidence.md#w1-n2-evidence)
 
-- [ ] **Database và DTO báo cáo**
-  - Database Contract xác định segment_no, occupied_until, snapshot;
-  - giá 0 hợp lệ;
-  - report DTO groupKey/label/movieId/cinemaId/date, totals toàn bộ bộ lọc.
+#### Kế hoạch đo hiệu năng
 
-- [ ] **Fixture và bàn giao dữ liệu**
-  - Với DB seed, từ một phim lấy được suất `on_sale`, đúng phòng/rạp, danh sách ghế có giá và combo cùng rạp.
-  - Ghi lại ID tìm được và các lệnh gọi trong PR để N3 chạy lại.
+> Phạm vi / lưu ý: Chưa đo nghiệm thu hoặc viết benchmark ở T1.
 
-- [ ] **Trailer**
-  - Ví dụ phim có URL trailer hợp lệ về định dạng, và phim không có trailer trả `trailerUrl: null`.
-  - Mẫu POST/PUT và cách xóa trailer khớp hợp đồng hiện tại.
+<a name="w1-n2-ac01"></a>
 
-- [ ] **README và response mẫu**
-  - README nêu rõ giờ lọc suất theo `Asia/Ho_Chi_Minh`, mã lỗi khi lịch chồng lấn và cách phản ánh trạng thái ghế.
-  - Kèm một response suất mở bán và một response ghế làm bằng chứng.
+- [ ] **W1-N2-AC01** — Chốt manifest/URL/fixture đo danh sách và kế hoạch EXPLAIN theo runbook hiệu năng.
 
-- [ ] **ERD và lịch chiếu**
+#### Database và DTO báo cáo
 
-  ERD/contract DB-01/03/04/07/08 thể hiện snapshot kho, khoảng dọn phòng 15 phút (đúng biên hợp lệ, sớm hơn xung đột), draft-only sửa/xóa, không hủy suất đã mở bán và chặn layout ảnh hưởng suất chưa kết thúc.
+<a name="w1-n2-ac02"></a>
 
-- [ ] **Báo cáo và bàn giao FE**
-  - Report theo ngày chiếu VN, ròng tổng/tách vé-combo, issued/void/active và occupancy snapshot, một groupBy movie/cinema/day (default day), totals trước pagination;
-  - filter/timezone/error examples.
-  - N5 nhận hợp đồng autocomplete, filter và biểu đồ.
-  - API-01/08/09.
+- [ ] **W1-N2-AC02** — Database Contract xác định segment_no, occupied_until, snapshot.
+
+<a name="w1-n2-ac03"></a>
+
+- [ ] **W1-N2-AC03** — Giá 0 hợp lệ.
+
+<a name="w1-n2-ac04"></a>
+
+- [ ] **W1-N2-AC04** — Report DTO groupKey/label/movieId/cinemaId/date, totals toàn bộ bộ lọc.
+
+#### Fixture và bàn giao dữ liệu
+
+<a name="w1-n2-ac05"></a>
+
+- [ ] **W1-N2-AC05** — Với DB seed, từ một phim lấy được suất `on_sale`, đúng phòng/rạp, danh sách ghế có giá và combo cùng rạp.
+
+<a name="w1-n2-ac06"></a>
+
+- [ ] **W1-N2-AC06** — Ghi lại ID tìm được và các lệnh gọi trong PR để N3 chạy lại.
+
+#### Trailer
+
+<a name="w1-n2-ac07"></a>
+
+- [ ] **W1-N2-AC07** — Ví dụ phim có URL trailer hợp lệ về định dạng, và phim không có trailer trả `trailerUrl: null`.
+
+<a name="w1-n2-ac08"></a>
+
+- [ ] **W1-N2-AC08** — Mẫu POST/PUT và cách xóa trailer khớp hợp đồng hiện tại.
+
+#### README và response mẫu
+
+<a name="w1-n2-ac09"></a>
+
+- [ ] **W1-N2-AC09** — README nêu rõ giờ lọc suất theo `Asia/Ho_Chi_Minh`, mã lỗi khi lịch chồng lấn và cách phản ánh trạng thái ghế.
+
+<a name="w1-n2-ac10"></a>
+
+- [ ] **W1-N2-AC10** — Kèm một response suất mở bán và một response ghế làm bằng chứng.
+
+#### ERD và lịch chiếu
+
+<a name="w1-n2-ac11"></a>
+
+- [ ] **W1-N2-AC11** — ERD/contract DB-01/03/04/07/08 thể hiện snapshot kho, khoảng dọn phòng 15 phút (đúng biên hợp lệ, sớm hơn xung đột), draft-only sửa/xóa, không hủy suất đã mở bán và chặn layout ảnh hưởng suất chưa kết thúc.
+
+#### Báo cáo và bàn giao FE
+
+> Phạm vi / lưu ý: API-01/08/09.
+
+<a name="w1-n2-ac12"></a>
+
+- [ ] **W1-N2-AC12** — Report theo ngày chiếu VN, ròng tổng/tách vé-combo, issued/void/active và occupancy snapshot, một groupBy movie/cinema/day (default day), totals trước pagination.
+
+<a name="w1-n2-ac13"></a>
+
+- [ ] **W1-N2-AC13** — Filter/timezone/error examples.
+
+<a name="w1-n2-ac14"></a>
+
+- [ ] **W1-N2-AC14** — N5 nhận hợp đồng autocomplete, filter và biểu đồ.
+
+<a name="w1-n3"></a>
 
 ## N3 · Giữ ghế, đơn đặt vé và soát vé
 
@@ -208,46 +321,157 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 ### Nghiệm thu trước khi duyệt PR
 
-- [ ] **Fixture ghế và README**
-  - Chốt fixture ghế và URL đo với N2, trường manifest showtimeId, cách đo warm/cold;
-  - module Booking/Tickets có README bốn mục, chưa yêu cầu số đo.
+[Bảng minh chứng và kết quả W1-N3](../ac-evidence.md#w1-n3-evidence)
 
-- [ ] **Contract và credential**
-  - OpenAPI mô tả X-Guest-Session, Idempotency-Key, expectedVersion/holdVersion, paymentRequired, DTO QR;
-  - README mô tả interface helper HMAC theo Database Contract 3.2, dữ liệu hash/version và các ca test dự kiến (purpose separation, rotate key, sai mã, ghế lẻ, miễn phí, cancel pending, QR).
-  - Chưa yêu cầu cài helper, migration, seed credential hay chạy ca nghiệp vụ thật.
+#### Fixture ghế và README
 
-- [ ] **Chuỗi ví dụ nghiệp vụ**
-  - Có bộ ví dụ nối từ ghế của suất mẫu qua hold, booking, payment và ticket.
-  - Ví dụ giá là giá chốt phía Core.
-  - Đối chiếu cả khách đăng nhập và guest, gồm cách chứng minh quyền trên hold/booking.
+<a name="w1-n3-ac01"></a>
 
-- [ ] **Tình huống bắt buộc**
-  - Mô tả bốn tình huống bắt buộc: hai yêu cầu tranh một ghế thì chỉ một thành công và yêu cầu còn lại `409`;
-  - hold hết hạn thì giải phóng;
-  - thanh toán đến muộn sau khi mất ghế thì đưa vào xử lý hoàn tiền và không phát vé;
-  - QR hợp lệ chỉ được soát một lần.
+- [ ] **W1-N3-AC01** — Chốt fixture ghế và URL đo với N2, trường manifest showtimeId, cách đo warm/cold.
 
-- [ ] **Smoke mock**
-  - Mock giữ ghế trả `201` và với `?__status=409` trả lỗi đặc tả.
-  - PR kèm thêm ví dụ lỗi tra cứu hoặc soát vé.
-  - Ghi rõ các ca đồng thời và vòng đời thật cần test tích hợp khi module được triển khai.
+<a name="w1-n3-ac02"></a>
 
-- [ ] **Giữ và đổi ghế**
-  - ERD/contract DB-02/05 và API-02/03/05/06/07 mô tả idempotency theo bảng nghiệp vụ, replay 7 ngày;
-  - 8 vị trí, không tạo ghế lẻ mới ở giữa hai ghế không khả dụng cùng segment, không chặn mép, TTL 5 phút;
-  - PATCH expectedVersion, booking holdVersion, đổi ghế atomic chỉ trước booking, giữ TTL, rollback giữ ghế cũ còn hiệu lực.
-  - Mock PATCH có 200, 409, 404 và 422;
-  - mô tả ca đua đổi/giữ/tạo đơn/nhả ghế.
+- [ ] **W1-N3-AC02** — Module Booking/Tickets có README bốn mục, chưa yêu cầu số đo.
 
-- [ ] **Giá, thanh toán, hủy và soát vé**
-  - Chốt giá tại booking, giá 0 hợp lệ, tổng0 confirm/QR/outbox không Payment;
-  - contact bắt buộc, combo không quản tồn kho/không cap nghiệp vụ;
-  - payment failed terminal/nhả ghế;
-  - hủy pending nhả ngay;
-  - confirmed toàn đơn >=120 phút, free nhả ngay, paid refund đủ combo, Admin hỗ trợ;
-  - check-in ±30 phút/camera/nhập mã.
-  - Mapping FR/BR→test, ví dụ success/error và quyền.
+#### Contract và credential
+
+> Phạm vi / lưu ý: Chưa yêu cầu cài helper, migration, seed credential hay chạy ca nghiệp vụ thật.
+
+<a name="w1-n3-ac03"></a>
+
+- [ ] **W1-N3-AC03** — OpenAPI mô tả X-Guest-Session, Idempotency-Key, expectedVersion/holdVersion, paymentRequired, DTO QR.
+
+<a name="w1-n3-ac04"></a>
+
+- [ ] **W1-N3-AC04** — README mô tả interface helper HMAC theo Database Contract 3.2, dữ liệu hash/version và các ca test dự kiến (purpose separation, rotate key, sai mã, ghế lẻ, miễn phí, cancel pending, QR).
+
+#### Chuỗi ví dụ nghiệp vụ
+
+<a name="w1-n3-ac05"></a>
+
+- [ ] **W1-N3-AC05** — Có bộ ví dụ nối từ ghế của suất mẫu qua hold, booking, payment và ticket.
+
+<a name="w1-n3-ac06"></a>
+
+- [ ] **W1-N3-AC06** — Ví dụ giá là giá chốt phía Core.
+
+<a name="w1-n3-ac07"></a>
+
+- [ ] **W1-N3-AC07** — Đối chiếu cả khách đăng nhập và guest, gồm cách chứng minh quyền trên hold/booking.
+
+#### Tình huống bắt buộc
+
+<a name="w1-n3-ac08"></a>
+
+- [ ] **W1-N3-AC08** — Mô tả bốn tình huống bắt buộc: hai yêu cầu tranh một ghế thì chỉ một thành công và yêu cầu còn lại `409`.
+
+<a name="w1-n3-ac09"></a>
+
+- [ ] **W1-N3-AC09** — Hold hết hạn thì giải phóng.
+
+<a name="w1-n3-ac10"></a>
+
+- [ ] **W1-N3-AC10** — Thanh toán đến muộn sau khi mất ghế thì đưa vào xử lý hoàn tiền và không phát vé.
+
+<a name="w1-n3-ac11"></a>
+
+- [ ] **W1-N3-AC11** — QR hợp lệ chỉ được soát một lần.
+
+#### Smoke mock
+
+<a name="w1-n3-ac12"></a>
+
+- [ ] **W1-N3-AC12** — Mock giữ ghế trả `201` và với `?__status=409` trả lỗi đặc tả.
+
+<a name="w1-n3-ac13"></a>
+
+- [ ] **W1-N3-AC13** — PR kèm thêm ví dụ lỗi tra cứu hoặc soát vé.
+
+<a name="w1-n3-ac14"></a>
+
+- [ ] **W1-N3-AC14** — Ghi rõ các ca đồng thời và vòng đời thật cần test tích hợp khi module được triển khai.
+
+#### Giữ và đổi ghế
+
+<a name="w1-n3-ac15"></a>
+
+- [ ] **W1-N3-AC15** — ERD/contract DB-02/05 và API-02/03/05/06/07 mô tả idempotency theo bảng nghiệp vụ, replay 7 ngày.
+
+<a name="w1-n3-ac16"></a>
+
+- [ ] **W1-N3-AC16** — Mô tả tối đa 8 vị trí.
+
+<a name="w1-n3-ac17"></a>
+
+- [ ] **W1-N3-AC17** — Mô tả không tạo ghế lẻ mới ở giữa hai ghế không khả dụng cùng segment, không chặn mép.
+
+<a name="w1-n3-ac18"></a>
+
+- [ ] **W1-N3-AC18** — Mô tả TTL 5 phút.
+
+<a name="w1-n3-ac19"></a>
+
+- [ ] **W1-N3-AC19** — PATCH expectedVersion, booking holdVersion, đổi ghế atomic chỉ trước booking, giữ TTL, rollback giữ ghế cũ còn hiệu lực.
+
+<a name="w1-n3-ac20"></a>
+
+- [ ] **W1-N3-AC20** — Mock PATCH có 200, 409, 404 và 422.
+
+<a name="w1-n3-ac21"></a>
+
+- [ ] **W1-N3-AC21** — Mô tả ca đua đổi/giữ/tạo đơn/nhả ghế.
+
+#### Giá, thanh toán, hủy và soát vé
+
+<a name="w1-n3-ac22"></a>
+
+- [ ] **W1-N3-AC22** — Chốt giá tại booking, giá 0 hợp lệ.
+
+<a name="w1-n3-ac23"></a>
+
+- [ ] **W1-N3-AC23** — Mô tả booking tổng0 confirm/QR/outbox không Payment.
+
+<a name="w1-n3-ac24"></a>
+
+- [ ] **W1-N3-AC24** — Mô tả contact bắt buộc.
+
+<a name="w1-n3-ac25"></a>
+
+- [ ] **W1-N3-AC25** — Mô tả combo không quản tồn kho/không cap nghiệp vụ.
+
+<a name="w1-n3-ac26"></a>
+
+- [ ] **W1-N3-AC26** — Payment failed terminal/nhả ghế.
+
+<a name="w1-n3-ac27"></a>
+
+- [ ] **W1-N3-AC27** — Hủy pending nhả ngay.
+
+<a name="w1-n3-ac28"></a>
+
+- [ ] **W1-N3-AC28** — Mô tả hủy confirmed toàn đơn >=120 phút.
+
+<a name="w1-n3-ac29"></a>
+
+- [ ] **W1-N3-AC29** — Mô tả hủy free hợp lệ nhả ngay.
+
+<a name="w1-n3-ac30"></a>
+
+- [ ] **W1-N3-AC30** — Mô tả paid refund đủ combo.
+
+<a name="w1-n3-ac31"></a>
+
+- [ ] **W1-N3-AC31** — Mô tả Admin hỗ trợ hủy cùng policy.
+
+<a name="w1-n3-ac32"></a>
+
+- [ ] **W1-N3-AC32** — Check-in ±30 phút/camera/nhập mã.
+
+<a name="w1-n3-ac33"></a>
+
+- [ ] **W1-N3-AC33** — Mapping FR/BR→test, ví dụ success/error và quyền.
+
+<a name="w1-n4"></a>
 
 ## N4 · Hợp đồng Payment, webhook và Notification
 
@@ -288,40 +512,103 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 ### Nghiệm thu trước khi duyệt PR
 
-- [ ] **README dịch vụ**
-  - Hai README service và README Payments/Refunds/Webhooks/Jobs đủ bốn mục, test dự kiến gắn mã API/SEC/QA;
-  - N4 review ranh giới SOA với N5.
+[Bảng minh chứng và kết quả W1-N4](../ac-evidence.md#w1-n4-evidence)
 
-- [ ] **Schema event và template**
-  - Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason và 4 template có schema/example;
-  - mô tả refund tự động, mẫu lỗi/mismatch409 và retry cùng refundRef.
-  - T1 chỉ mock response tĩnh, không đòi worker/refund/email thật.
+#### README dịch vụ
 
-- [ ] **Ví dụ liên dịch vụ**
-  - Ví dụ dùng cùng mã đơn và mã payment qua các dịch vụ, thống nhất `amountVnd` và `currency: "VND"`.
-  - Có cả `payment.succeeded`, `payment.failed`, `refund.succeeded`, `refund.failed`, kèm điều kiện mỗi event làm thay đổi trạng thái.
+<a name="w1-n4-ac01"></a>
 
-- [ ] **Idempotency và xác thực**
-  - Phân biệt ý nghĩa của `Idempotency-Key` khi tạo giao dịch/hoàn tiền/enqueue và `eventId` khi nhận webhook.
-  - Ghi rõ cùng khóa, cùng payload nhận lại kết quả trước;
-  - phát lại webhook không tạo thêm vé hay thông báo.
-  - Có mô tả header nội bộ, chữ ký trên raw body và thời hạn request theo thiết kế.
+- [ ] **W1-N4-AC01** — Hai README service và README Payments/Refunds/Webhooks/Jobs đủ bốn mục, test dự kiến gắn mã API/SEC/QA.
 
-- [ ] **Smoke ba mock**
-  - Gọi mock tạo payment tại cổng `4011`, webhook tại `4010` và enqueue email tại `4012`;
-  - phản hồi mẫu lần lượt `201`, `200`, `200`;
-  - Notification trả `202` khi cùng khóa đang xử lý.
-  - Bằng chứng PR đính kèm payload thử bằng dữ liệu giả.
-  - Gửi email thật và xác minh webhook bằng code thuộc mốc triển khai tiếp theo.
+<a name="w1-n4-ac02"></a>
 
-- [ ] **Projection và retry**
-  - Chốt DB-03/06, API-04/11 và SEC-07: 4 loại event đủ amount/identity/time;
-  - fail kết thúc đơn, duplicate/late/surplus refund;
-  - chuẩn hóa processed_payment_events, retry tối đa 3 lần sau lần đầu và lease phục hồi.
+- [ ] **W1-N4-AC02** — N4 review ranh giới SOA với N5.
 
-- [ ] **Contract Notification**
-  - Contract notification gồm verify_email, reset_password, staff_activation, ticket_issued;
-  - actionUrl và payload theo OpenAPI, ví dụ và lỗi cho từng operation.
+#### Schema event và template
+
+> Phạm vi / lưu ý: T1 chỉ mock response tĩnh, không đòi worker/refund/email thật.
+
+<a name="w1-n4-ac03"></a>
+
+- [ ] **W1-N4-AC03** — Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason và 4 template có schema/example.
+
+<a name="w1-n4-ac04"></a>
+
+- [ ] **W1-N4-AC04** — Mô tả refund tự động, mẫu lỗi/mismatch409 và retry cùng refundRef.
+
+#### Ví dụ liên dịch vụ
+
+<a name="w1-n4-ac05"></a>
+
+- [ ] **W1-N4-AC05** — Ví dụ dùng cùng mã đơn và mã payment qua các dịch vụ, thống nhất `amountVnd` và `currency: "VND"`.
+
+<a name="w1-n4-ac06"></a>
+
+- [ ] **W1-N4-AC06** — Có cả `payment.succeeded`, `payment.failed`, `refund.succeeded`, `refund.failed`, kèm điều kiện mỗi event làm thay đổi trạng thái.
+
+#### Idempotency và xác thực
+
+<a name="w1-n4-ac07"></a>
+
+- [ ] **W1-N4-AC07** — Phân biệt ý nghĩa của `Idempotency-Key` khi tạo giao dịch/hoàn tiền/enqueue và `eventId` khi nhận webhook.
+
+<a name="w1-n4-ac08"></a>
+
+- [ ] **W1-N4-AC08** — Ghi rõ cùng khóa, cùng payload nhận lại kết quả trước.
+
+<a name="w1-n4-ac09"></a>
+
+- [ ] **W1-N4-AC09** — Phát lại webhook không tạo thêm vé hay thông báo.
+
+<a name="w1-n4-ac10"></a>
+
+- [ ] **W1-N4-AC10** — Có mô tả header nội bộ, chữ ký trên raw body và thời hạn request theo thiết kế.
+
+#### Smoke ba mock
+
+> Phạm vi / lưu ý: Gửi email thật và xác minh webhook bằng code thuộc mốc triển khai tiếp theo.
+
+<a name="w1-n4-ac11"></a>
+
+- [ ] **W1-N4-AC11** — Gọi mock tạo payment tại cổng `4011`, webhook tại `4010` và enqueue email tại `4012`.
+
+<a name="w1-n4-ac12"></a>
+
+- [ ] **W1-N4-AC12** — Phản hồi mẫu lần lượt `201`, `200`, `200`.
+
+<a name="w1-n4-ac13"></a>
+
+- [ ] **W1-N4-AC13** — Notification trả `202` khi cùng khóa đang xử lý.
+
+<a name="w1-n4-ac14"></a>
+
+- [ ] **W1-N4-AC14** — Bằng chứng PR đính kèm payload thử bằng dữ liệu giả.
+
+#### Projection và retry
+
+<a name="w1-n4-ac15"></a>
+
+- [ ] **W1-N4-AC15** — Chốt DB-03/06, API-04/11 và SEC-07: 4 loại event đủ amount/identity/time.
+
+<a name="w1-n4-ac16"></a>
+
+- [ ] **W1-N4-AC16** — Fail kết thúc đơn, duplicate/late/surplus refund.
+
+<a name="w1-n4-ac17"></a>
+
+- [ ] **W1-N4-AC17** — Chuẩn hóa processed_payment_events, retry tối đa 3 lần sau lần đầu và lease phục hồi.
+
+#### Contract Notification
+
+<a name="w1-n4-ac18"></a>
+
+- [ ] **W1-N4-AC18** — Contract notification gồm verify_email, reset_password, staff_activation, ticket_issued.
+
+<a name="w1-n4-ac19"></a>
+
+- [ ] **W1-N4-AC19** — ActionUrl và payload theo OpenAPI, ví dụ và lỗi cho từng operation.
+
+<a name="w1-n5"></a>
 
 ## N5 · Nền tảng repo, mock, CI và nghiệm thu UI sinh bởi AI
 
@@ -361,43 +648,113 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 ### Nghiệm thu trước khi duyệt PR
 
-- [ ] **Kế hoạch đo và truy vết**
-  - Chốt runbook đo API/CSR/SSR với N2/N3/N4 và ma trận truy vết đủ mã;
-  - PR/link smoke ghi thực tế, không đánh dấu Done các yêu cầu T2–4.
+[Bảng minh chứng và kết quả W1-N5](../ac-evidence.md#w1-n5-evidence)
 
-- [ ] **Mock và thiết kế nền tảng**
-  - Mock phục vụ ba JSON OpenAPI baseline;
-  - PATCH được CORS cho phép, UUID fixture nhất quán, `__status=202` cho paid cancellation;
-  - smoke mẫu success/error.
-  - Chốt thiết kế packages/contracts/generator/Redocly, interface keyring HMAC/outbox và cách seed đích;
-  - không yêu cầu sinh spec, validate keyring hoặc chạy seed helper trong T1.
-  - Kiểm `.env.example` không chứa bí mật thật.
+#### Kế hoạch đo và truy vết
 
-- [ ] **Clone sạch và health**
-  - Từ clone sạch, hướng dẫn chạy được `npm run mock` và `docker compose up -d --wait` ở hai chế độ.
-  - Chế độ Compose dùng URL PostgreSQL localhost, tạo đủ ba schema và nạp được suất mẫu.
-  - Kiểm tra ba `/health` trả `200` khi chạy ba tiến trình Express local.
+<a name="w1-n5-ac01"></a>
 
-- [ ] **CI smoke**
-  - CI chạy cài từ lockfile, `npm test` và build Vite.
-  - PR có link job.
-  - Có bản ghi smoke cho API phim, giữ ghế lỗi `409`, tạo payment và enqueue notification.
-  - Xác nhận mock đang phục vụ example của OpenAPI.
+- [ ] **W1-N5-AC01** — Chốt runbook đo API/CSR/SSR với N2/N3/N4 và ma trận truy vết đủ mã.
 
-- [ ] **Màn hình mẫu**
-  - Có ảnh hoặc clip ngắn của hai màn hình và bước reload URL chi tiết.
-  - Kiểm tra trạng thái lỗi và trống bằng mock/fixture hoặc dữ liệu local.
-  - Rà biến môi trường, giữ bí mật DB và khóa nội bộ ở backend.
+<a name="w1-n5-ac02"></a>
 
-- [ ] **Stack và kiến trúc FE**
-  - Bàn giao sơ đồ stack TECH-01..11, route/component/Flux/state, polling 3 giây, đổi hold không reset TTL;
-  - kế hoạch React Router 8.x và Node/React tương thích, packages/contracts, generator/Redocly, migration theo service, CI/test.
-  - Các dependency/tool mới thực hiện ở T2.
+- [ ] **W1-N5-AC02** — PR/link smoke ghi thực tế, không đánh dấu Done các yêu cầu T2–4.
 
-- [ ] **Bàn giao thiết kế**
-  - N5 tích hợp UI AI, N1–N4 review module tương ứng;
-  - kiểm lại README/workflow và phạm vi 160 giờ, phân bổ lại nội bộ nếu cần.
-  - Đầu ra có FR/BR, user story/use case và sơ đồ kiến trúc ban đầu.
+#### Mock và thiết kế nền tảng
+
+> Phạm vi / lưu ý: Không yêu cầu sinh spec, validate keyring hoặc chạy seed helper trong T1.
+
+<a name="w1-n5-ac03"></a>
+
+- [ ] **W1-N5-AC03** — Mock phục vụ ba JSON OpenAPI baseline.
+
+<a name="w1-n5-ac04"></a>
+
+- [ ] **W1-N5-AC04** — PATCH được CORS cho phép, UUID fixture nhất quán, `__status=202` cho paid cancellation.
+
+<a name="w1-n5-ac05"></a>
+
+- [ ] **W1-N5-AC05** — Smoke mẫu success/error.
+
+<a name="w1-n5-ac06"></a>
+
+- [ ] **W1-N5-AC06** — Chốt thiết kế packages/contracts/generator/Redocly, interface keyring HMAC/outbox và cách seed đích.
+
+<a name="w1-n5-ac07"></a>
+
+- [ ] **W1-N5-AC07** — Kiểm `.env.example` không chứa bí mật thật.
+
+#### Clone sạch và health
+
+<a name="w1-n5-ac08"></a>
+
+- [ ] **W1-N5-AC08** — Từ clone sạch, hướng dẫn chạy được `npm run mock` và `docker compose up -d --wait` ở hai chế độ.
+
+<a name="w1-n5-ac09"></a>
+
+- [ ] **W1-N5-AC09** — Chế độ Compose dùng URL PostgreSQL localhost, tạo đủ ba schema và nạp được suất mẫu.
+
+<a name="w1-n5-ac10"></a>
+
+- [ ] **W1-N5-AC10** — Kiểm tra ba `/health` trả `200` khi chạy ba tiến trình Express local.
+
+#### CI smoke
+
+<a name="w1-n5-ac11"></a>
+
+- [ ] **W1-N5-AC11** — CI chạy cài từ lockfile, `npm test` và build Vite.
+
+<a name="w1-n5-ac12"></a>
+
+- [ ] **W1-N5-AC12** — PR có link job.
+
+<a name="w1-n5-ac13"></a>
+
+- [ ] **W1-N5-AC13** — Có bản ghi smoke cho API phim, giữ ghế lỗi `409`, tạo payment và enqueue notification.
+
+<a name="w1-n5-ac14"></a>
+
+- [ ] **W1-N5-AC14** — Xác nhận mock đang phục vụ example của OpenAPI.
+
+#### Màn hình mẫu
+
+<a name="w1-n5-ac15"></a>
+
+- [ ] **W1-N5-AC15** — Có ảnh hoặc clip ngắn của hai màn hình và bước reload URL chi tiết.
+
+<a name="w1-n5-ac16"></a>
+
+- [ ] **W1-N5-AC16** — Kiểm tra trạng thái lỗi và trống bằng mock/fixture hoặc dữ liệu local.
+
+<a name="w1-n5-ac17"></a>
+
+- [ ] **W1-N5-AC17** — Rà biến môi trường, giữ bí mật DB và khóa nội bộ ở backend.
+
+#### Stack và kiến trúc FE
+
+> Phạm vi / lưu ý: Các dependency/tool mới thực hiện ở T2.
+
+<a name="w1-n5-ac18"></a>
+
+- [ ] **W1-N5-AC18** — Bàn giao sơ đồ stack TECH-01..11, route/component/Flux/state, polling 3 giây, đổi hold không reset TTL.
+
+<a name="w1-n5-ac19"></a>
+
+- [ ] **W1-N5-AC19** — Kế hoạch React Router 8.x và Node/React tương thích, packages/contracts, generator/Redocly, migration theo service, CI/test.
+
+#### Bàn giao thiết kế
+
+<a name="w1-n5-ac20"></a>
+
+- [ ] **W1-N5-AC20** — N5 tích hợp UI AI, N1–N4 review module tương ứng.
+
+<a name="w1-n5-ac21"></a>
+
+- [ ] **W1-N5-AC21** — Kiểm lại README/workflow và phạm vi 160 giờ, phân bổ lại nội bộ nếu cần.
+
+<a name="w1-n5-ac22"></a>
+
+- [ ] **W1-N5-AC22** — Đầu ra có FR/BR, user story/use case và sơ đồ kiến trúc ban đầu.
 
 ## Ghép PR trong Tuần 1
 

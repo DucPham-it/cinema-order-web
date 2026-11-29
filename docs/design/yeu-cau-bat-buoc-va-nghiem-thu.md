@@ -2,7 +2,7 @@
 
 Trạng thái: **contract triển khai đã chốt phạm vi nghiệp vụ cơ bản**. Phạm vi cơ bản: React SPA + 3 Express REST service, PostgreSQL 17 một DB ba schema/role, Payment giả lập, polling ghế, Vercel/Render/Supabase. Ba OpenAPI JSON là contract đích; SQL/code starter chưa được triển khai theo contract này.
 
-Đọc cùng [thiết kế](thiet-ke-cinema-ticket-booking.md), [audit](../notes/audit/khoang-trong-thiet-ke-va-free.md) và phiếu [T1](../notes/task-briefs/tuan-1.md), [T2](../notes/task-briefs/tuan-2.md), [T3](../notes/task-briefs/tuan-3.md), [T4](../notes/task-briefs/tuan-4.md). Các phiếu giao việc quy định AC trực tiếp theo từng module; các mã dưới đây dùng để truy vết. Mã DB/API/TECH/SEC/QA/REP dùng để truy vết. [Ma trận thực thi](../notes/requirement-traceability.md) nối mỗi mã và FR với task W1-N1…W4-N5, người chịu trách nhiệm, PR, test/minh chứng và trạng thái. Owner cập nhật ngay trong PR; không đánh dấu đạt khi thiếu minh chứng.
+Đọc cùng [thiết kế](thiet-ke-cinema-ticket-booking.md), [audit](../notes/audit/khoang-trong-thiet-ke-va-free.md) và phiếu [T1](../notes/task-briefs/tuan-1.md), [T2](../notes/task-briefs/tuan-2.md), [T3](../notes/task-briefs/tuan-3.md), [T4](../notes/task-briefs/tuan-4.md). Các phiếu giao việc quy định AC trực tiếp theo từng module; các mã dưới đây dùng để truy vết. Mã DB/API/TECH/SEC/QA/REP dùng để truy vết. [Ma trận thực thi](../notes/requirement-traceability.md) nối mỗi mã và FR với task W1-N1…W4-N5, người chịu trách nhiệm, PR, test/minh chứng và trạng thái. Owner cập nhật ngay trong PR; không đánh dấu đạt khi thiếu minh chứng. [Bảng kết quả theo AC](../notes/ac-evidence.md) quy định AC ID cố định và mẫu PR: AC ID → mã yêu cầu → test/minh chứng → kết quả.
 
 ## 1. Công nghệ và đầu ra bắt buộc
 
