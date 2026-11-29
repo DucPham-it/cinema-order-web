@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Cinema Core API",
-    "version": "0.2.0-review",
-    "description": "Contract triển khai; C04 (cách lưu/tái tạo credential) còn mở, không ảnh hưởng DTO. Xem docs/design/database-contract.md. Chưa phải code thực thi."
+    "version": "0.2.0",
+    "description": "Contract triển khai đã chốt phạm vi cơ bản. Credential hold/booking/QR dùng HMAC-SHA256 tại Core, lưu hash và key version; xem docs/design/database-contract.md. Đây là đặc tả, chưa phải code thực thi."
   },
   "servers": [
     {
@@ -5502,6 +5502,26 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Dịch vụ tạm thời không khả dụng",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 503,
+                  "message": "Dịch vụ tạm thời không khả dụng",
+                  "error": {
+                    "code": "SERVICE_UNAVAILABLE",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5541,7 +5561,7 @@
             }
           }
         },
-        "description": "Guest bắt buộc X-Guest-Session UUID per tab; Customer JWT. Header không xác thực hold. Một active hold/pending booking còn hạn mỗi actor/suất; rate limit IP/actor. Idempotency-Key theo actor/suất. Khóa showtime trước mọi biến đổi kho; expire stale, on_sale trước start, 1–8 vị trí unique cùng suất, có giá (0 hợp lệ). Chặn ghế lẻ mới chỉ ở giữa 2 vị trí không khả dụng cùng segment; không tính mép. Hold TTL min(now+5m,start), version=1; guest token opaque/customer null; C04 chỉ cách lưu/tái tạo. Token chỉ trả cho caller đã chứng minh yêu cầu tạo ban đầu bằng guest session ngẫu nhiên và cùng Idempotency-Key/hash; sau tạo phải xác thực holdToken. Guest session/key không được đưa URL hoặc log. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock.",
+        "description": "Guest bắt buộc X-Guest-Session UUID per tab; Customer JWT. Header không xác thực hold. Một active hold/pending booking còn hạn mỗi actor/suất; rate limit IP/actor. Idempotency-Key theo actor/suất. Khóa showtime trước mọi biến đổi kho; expire stale, on_sale trước start, 1–8 vị trí unique cùng suất, có giá (0 hợp lệ). Chặn ghế lẻ mới chỉ ở giữa 2 vị trí không khả dụng cùng segment; không tính mép. Hold TTL min(now+5m,start), version=1; guest token opaque/customer null; Mã Guest HMAC-SHA256 theo purpose hold, UUID và credential_key_version; lưu SHA-256 hash; replay tái tạo đúng mã kể cả rotate active key. Token chỉ trả cho caller đã chứng minh yêu cầu tạo ban đầu bằng guest session ngẫu nhiên và cùng Idempotency-Key/hash; sau tạo phải xác thực holdToken. Guest session/key không được đưa URL hoặc log. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock.",
         "x-error-codes": {
           "409": [
             "SEAT_UNAVAILABLE",
@@ -6072,7 +6092,7 @@
           }
         },
         "x-permissions": "Customer chủ hold / Guest X-Hold-Token",
-        "description": "Auth trước; khóa showtime→hold→kho, còn hạn active chưa booking. Cùng danh sách no-op 200; khác danh sách mà version stale 409. Kiểm trạng thái sau đổi và ghế lẻ mới ở giữa, atomic, version+1, không đổi ID/TTL; lỗi rollback giữ ghế cũ còn hiệu lực. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock.",
+        "description": "Auth trước; khóa showtime→hold→kho, còn hạn active chưa booking. Cùng danh sách no-op 200; khác danh sách mà version stale 409. Kiểm trạng thái sau đổi và ghế lẻ mới ở giữa, atomic, version+1, không đổi ID/TTL; lỗi rollback giữ ghế cũ còn hiệu lực. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock. Giữ nguyên holdToken và credential_key_version, không dùng hold.version làm key version.",
         "parameters": [
           {
             "name": "holdId",
@@ -6512,6 +6532,26 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Dịch vụ tạm thời không khả dụng",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 503,
+                  "message": "Dịch vụ tạm thời không khả dụng",
+                  "error": {
+                    "code": "SERVICE_UNAVAILABLE",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6590,7 +6630,7 @@
             }
           }
         },
-        "description": "Auth/replay trước state; khóa showtime/hold/kho, version khớp, active còn hạn; contact đủ, combo optional=[], IDs unique, quantity nguyên dương int32, active đúng rạp, tổng <=MAX_SAFE_INTEGER. Chốt snapshot server; hold converted. total>0 pending_payment, paymentRequired=true, expiresAt=hold expiry, ghế held gắn booking. total=0 confirmed/paymentRequired=false, ghế sold, phát QR+outbox atomic, không gọi Payment. Guest bookingCode, Customer null; replay 7 ngày trả kết quả tạo. FE xác nhận tổng mới trước payment. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock.",
+        "description": "Auth/replay trước state; khóa showtime/hold/kho, version khớp, active còn hạn; contact đủ, combo optional=[], IDs unique, quantity nguyên dương int32, active đúng rạp, tổng <=MAX_SAFE_INTEGER. Chốt snapshot server; hold converted. total>0 pending_payment, paymentRequired=true, expiresAt=hold expiry, ghế held gắn booking. total=0 confirmed/paymentRequired=false, ghế sold, phát QR+outbox atomic, không gọi Payment. Guest bookingCode, Customer null; replay 7 ngày trả kết quả tạo. FE xác nhận tổng mới trước payment. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock. Mã booking Guest và QR dùng HMAC theo purpose booking/ticket, UUID và key version; replay DTO gốc tái tạo credential theo version đã lưu, Customer bookingCode=null.",
         "x-error-codes": {
           "409": [
             "HOLD_EXPIRED",
@@ -6840,6 +6880,26 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Dịch vụ tạm thời không khả dụng",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 503,
+                  "message": "Dịch vụ tạm thời không khả dụng",
+                  "error": {
+                    "code": "SERVICE_UNAVAILABLE",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
           }
         },
         "security": [],
@@ -6867,7 +6927,7 @@
             }
           }
         },
-        "description": "Guest user_id null, hash booking code; sai mã 404; mask contact, no-store/rate limit; valid QR khi booking confirmed, checked_in/void QR null."
+        "description": "Guest user_id null, hash booking code; sai mã 404; mask contact, no-store/rate limit; valid QR khi booking confirmed, checked_in/void QR null. Tra hash SHA-256 indexed; QR valid tái tạo HMAC theo ticket ID/key version, không trả hash/version; thiếu key 503."
       }
     },
     "/me/bookings": {
@@ -7335,6 +7395,26 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Dịch vụ tạm thời không khả dụng",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 503,
+                  "message": "Dịch vụ tạm thời không khả dụng",
+                  "error": {
+                    "code": "SERVICE_UNAVAILABLE",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7342,7 +7422,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "Chính chủ, sai chủ 404, QR chỉ valid+confirmed; checked_in/void null; pending quá hạn terminal."
+        "description": "Chính chủ, sai chủ 404, QR chỉ valid+confirmed; checked_in/void null; pending quá hạn terminal. QR valid tái tạo HMAC theo ticket ID/key version; không trả hash/version; thiếu key 503."
       }
     },
     "/bookings/{bookingId}/payments": {
@@ -8614,7 +8694,7 @@
             }
           }
         },
-        "description": "Hash token, sai mã/rạp 404; booking confirmed, vé valid, on_sale/started; start−30m<=now<=start+30m và now<end. Khóa showtime/booking/ticket; insert check-in unique + checked_in atomic; camera/nhập mã dùng chung.",
+        "description": "Hash token, sai mã/rạp 404; booking confirmed, vé valid, on_sale/started; start−30m<=now<=start+30m và now<end. Khóa showtime/booking/ticket; insert check-in unique + checked_in atomic; camera/nhập mã dùng chung. Tra SHA-256 hash QR; không cấp key hoặc token mới.",
         "x-error-codes": {
           "409": [
             "CHECK_IN_WINDOW_CLOSED",
@@ -23546,8 +23626,5 @@
         ]
       }
     }
-  },
-  "x-open-decisions": [
-    "C04"
-  ]
+  }
 }

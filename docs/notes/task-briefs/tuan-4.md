@@ -4,7 +4,7 @@
 
 **Phụ thuộc trong tuần** — Kiểm tra ba role của project Supabase đã chốt trước ngày deploy; chạy smoke Free trước khi quay video; khoá phạm vi mở rộng cho tới khi toàn bộ luồng bắt buộc được nghiệm thu.
 
-Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). C04 chỉ còn cơ chế lưu/tái tạo credential; các DTO đã xác định.
+Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). Cơ chế credential HMAC, key rotation và email action outbox được quy định tại Database Contract mục 3.2.
 
 ## N1 · Minh chứng xác thực và phân quyền
 
@@ -58,7 +58,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; C04 cần duyệt credential helper, không đổi API; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
+- [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; credential helper HMAC cố định theo purpose/UUID/key version, DB hash, PATCH/replay giữ mã, QR valid tái tạo, test purpose separation/key rotation/sai mã; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
 
 - [ ] Có kết quả tranh ghế, nhiều ghế rollback, hết hạn, mất ghế khi payment về muộn, cancel/check-in đua nhau và QR một lần. Đo API ghế khi ấm, mục tiêu dưới 100 ms; nếu trượt ghi kết quả và điều kiện.
 - [ ] QA-01/02: ghế lẻ giữa hàng (không chặn mép)/max8, total0/free cancellation và pending cancellation, pricing, idempotency concurrent/replay 7 ngày và invariant sau retention, expiry; đổi hold atomic thành công/rollback, giữ TTL, race đổi/giữ/tạo đơn/nhả/expiry, không đổi sau booking; fail terminal nhả ghế và 409 thanh toán lại, late/duplicate success refund.
@@ -99,7 +99,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; cập nhật C04 sau duyệt.
+- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; validate Core keyring HMAC/outbox riêng, seed demo dùng cùng helper, không secret trong log/FE/DB plaintext.
 
 - [ ] CI xanh, coverage services/api ≥60%, Lighthouse desktop ≥80 mục tiêu, có kết quả đo và bản ghi 5 luồng. Ghi URL SPA/Swagger, cách chạy Compose, repo có quyền chấm, báo cáo PDF và video ≤15 phút. Không tải video lớn vào Git.
 - [ ] CI QA-01..05, coverage Core >=60%, npm audit, body 413/rate 429; QA-06 bundle <=250 KB gzip, Lighthouse >=80, compression/cache và số đo SSR/CSR; QA-07 accessibility/responsive.

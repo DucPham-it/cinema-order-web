@@ -4,7 +4,7 @@
 
 **Phụ thuộc trong tuần** — N2 bàn giao seed/rạp/phim/suất sớm; N1 đưa middleware mẫu cho N2/N3; N3 và N4 test bằng request mẫu đã thống nhất.
 
-Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). C04 chỉ còn cơ chế lưu/tái tạo credential; các DTO đã xác định.
+Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). Cơ chế credential HMAC, key rotation và email action outbox được quy định tại Database Contract mục 3.2.
 
 ## N1 · Auth và quản trị người dùng
 
@@ -64,7 +64,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; C04 cần duyệt credential helper, không đổi API; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
+- [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; credential helper HMAC cố định theo purpose/UUID/key version, DB hash, PATCH/replay giữ mã, QR valid tái tạo, test purpose separation/key rotation/sai mã; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
 
 - [ ] Dùng gateway mock. Hai lệnh giữ cùng ghế chỉ có một lệnh thành công; giữ nhiều ghế thành công toàn bộ hoặc rollback; expired có thể giữ lại theo transaction. Chủ đơn xem được, sai chủ bị chặn; giá tính server; test giữ/lặp request, hủy và QR hai lần. Tạo migration bổ sung khi thiết kế idempotency theo bảng nghiệp vụ (D02-B); đồng bộ hướng nạp local cùng N5.
 - [ ] Migration DB-02/05 theo runner chung, không dùng trùng prefix 002; metadata idempotency seat_holds/bookings/payment_attempts, unique theo scope/operation, replay 7 ngày; unit pricing/ghế lẻ, all-or-none, expiry, sai chủ, combo khác rạp, QR unique và idempotency concurrent; rate limit lookup/hold/check-in; QA-01/02.
@@ -109,7 +109,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; cập nhật C04 sau duyệt.
+- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; validate Core keyring HMAC/outbox riêng, seed demo dùng cùng helper, không secret trong log/FE/DB plaintext.
 
 - [ ] Từ clone sạch, npm ci, test backend, build frontend chạy được; DB test tách DB thật. CI có log ca lỗi và hướng dẫn chạy lại. Các file cấu hình không chứa thông tin truy cập thật; không mở mail sandbox công khai.
 - [ ] Tailwind4/shadcn, Query5, RHF/resolver/Zod4, Recharts, nâng React Router 8.x (lockfile, Node/React tương thích, smoke Data Router), lazy route, provider/reducer skeleton; form/query/UI mẫu; packages/contracts, generator/Redocly; Vitest/Supertest/RTL/Playwright và DB test.

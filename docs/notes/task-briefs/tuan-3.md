@@ -4,7 +4,7 @@
 
 **Phụ thuộc trong tuần** — N1/N4 ghép xác thực email; N2/N3 thống nhất số liệu; N3/N4 ghép payment, refund và vé; N5 tích hợp các màn hình do AI sinh.
 
-Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). C04 chỉ còn cơ chế lưu/tái tạo credential; các DTO đã xác định.
+Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). Cơ chế credential HMAC, key rotation và email action outbox được quy định tại Database Contract mục 3.2.
 
 ## N1 · Ghép email, session và quyền
 
@@ -61,7 +61,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; C04 cần duyệt credential helper, không đổi API; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
+- [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; credential helper HMAC cố định theo purpose/UUID/key version, DB hash, PATCH/replay giữ mã, QR valid tái tạo, test purpose separation/key rotation/sai mã; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
 
 - [ ] Đặt vé guest và customer hoàn tất với cùng giá Core; thanh toán lỗi không phát vé. Event lặp không phát lại vé. Hủy hợp lệ cập nhật đơn/ghế, hủy muộn bị từ chối; QR sai rạp hoặc bị soát lần hai bị chặn.
 - [ ] Test đổi ghế trước booking bằng PATCH, thành công/rollback/tranh ghế, giữ nguyên TTL; đồng bộ SeatMap ba loại, polling, expiry, Flux, combo/tổng tiền, checkout và hủy. Sau booking không đổi ghế.
@@ -105,7 +105,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; cập nhật C04 sau duyệt.
+- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; validate Core keyring HMAC/outbox riêng, seed demo dùng cùng helper, không secret trong log/FE/DB plaintext.
 
 - [ ] Playwright bao phủ 5 luồng đề bài bằng API chạy thật. UI loading/lỗi/trống hoạt động; giữ ghế lỗi 409 phản hồi được. Kiểm tra 360/768/1280 px, tải lại URL và trang chia sẻ SSR.
 - [ ] Nghiệm thu FR theo vai trò và TECH-02..06; UI free booking bỏ qua payment, pending/free cancel nhả ngay, QR xem lại hợp lệ; UI payment fail hướng dẫn đặt mới, SeatMap polling 3s/max8/ghế lẻ/đổi atomic không reset countdown, lỗi đổi giữ nguyên lựa chọn cũ đã được server xác nhận; camera QR và nhập mã khi từ chối quyền/thiếu thiết bị, Admin tạo nhân viên/hủy hỗ trợ, dashboard Recharts.

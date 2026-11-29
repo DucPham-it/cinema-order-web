@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Cinema Payment API",
-    "version": "0.2.0-review",
-    "description": "Contract triển khai; C04 (cách lưu/tái tạo credential) còn mở, không ảnh hưởng DTO. Xem docs/design/database-contract.md. Chưa phải code thực thi."
+    "version": "0.2.0",
+    "description": "Contract triển khai đã chốt phạm vi cơ bản. Credential hold/booking/QR dùng HMAC-SHA256 tại Core, lưu hash và key version; xem docs/design/database-contract.md. Đây là đặc tả, chưa phải code thực thi."
   },
   "servers": [
     {
@@ -1137,8 +1137,5 @@
         ]
       }
     }
-  },
-  "x-open-decisions": [
-    "C04"
-  ]
+  }
 }

@@ -1,6 +1,6 @@
 # Yêu cầu bắt buộc và tiêu chí nghiệm thu
 
-Trạng thái: **contract triển khai; C04 còn mở về cơ chế lưu/tái tạo credential, không đổi API interface**. Phạm vi cơ bản: React SPA + 3 Express REST service, PostgreSQL 17 một DB ba schema/role, Payment giả lập, polling ghế, Vercel/Render/Supabase. Ba OpenAPI JSON là contract đích; SQL/code starter chưa được triển khai theo contract này.
+Trạng thái: **contract triển khai đã chốt phạm vi nghiệp vụ cơ bản**. Phạm vi cơ bản: React SPA + 3 Express REST service, PostgreSQL 17 một DB ba schema/role, Payment giả lập, polling ghế, Vercel/Render/Supabase. Ba OpenAPI JSON là contract đích; SQL/code starter chưa được triển khai theo contract này.
 
 Đọc cùng [thiết kế](thiet-ke-cinema-ticket-booking.md), [audit](../notes/audit/khoang-trong-thiet-ke-va-free.md) và phiếu [T1](../notes/task-briefs/tuan-1.md), [T2](../notes/task-briefs/tuan-2.md), [T3](../notes/task-briefs/tuan-3.md), [T4](../notes/task-briefs/tuan-4.md). Các phiếu giao việc quy định AC trực tiếp theo từng module; các mã dưới đây dùng để truy vết. Mã DB/API/TECH/SEC/QA/REP dùng để truy vết.
 
@@ -27,7 +27,7 @@ Trạng thái: **contract triển khai; C04 còn mở về cơ chế lưu/tái t
 | Mã | Hạng mục | Contract và AC | Chủ trì |
 |---|---|---|---|
 | DB-01 | Migration/seed | Knex migration theo service/schema; baseline kiểm tra trước đánh dấu DB đã init, seed idempotent, role DDL tách runtime; migrate DB trống, chạy lại no-op, rollback migration mới trên test, role không đọc/ghi schema khác. | N2/N5 |
-| DB-02 | Idempotency theo bảng nghiệp vụ | seat_holds tạo hold, bookings tạo/hủy, payment_attempts tạo payment: actor/key/hash/result/replay_until, partial UNIQUE, 7 ngày sau terminal; auth trước replay, cùng key/hash trả kết quả cũ, khác 409, không tạo trùng. C04 chỉ chờ chọn storage credential. | N3/N4 |
+| DB-02 | Idempotency theo bảng nghiệp vụ | seat_holds tạo hold, bookings tạo/hủy, payment_attempts tạo payment: actor/key/hash/result/replay_until, partial UNIQUE, 7 ngày sau terminal; auth trước replay, cùng key/hash trả kết quả cũ, khác 409, không tạo trùng. Replay tái tạo holdToken/bookingCode/qrToken bằng HMAC theo purpose/UUID/key version, không lưu raw token; test rotate key và cùng mã sau restart. | N3/N4 |
 | DB-03 | Payment projection | processed_payment_events lưu eventId/payloadHash/payment/refund identity/amount/currency/occurredAt, unique economic success; báo cáo net tổng/tách vé-combo theo snapshot; free=0 vẫn đếm vé, mismatch 409 không ghi revenue; test duplicate/late/refund. | N2/N3/N4 |
 | DB-04 | Snapshot kho ghế | showtime_seats snapshot row/seat/segment/kind/x/y khi mở bán, không sửa ảnh hưởng suất chưa kết thúc; capacity cố định, couple 1 vị trí; layout mới không đổi lịch sử. | N2/N3 |
 | DB-05 | Transaction | Khóa showtime→hold→booking→attempt→kho→tickets; hold5m/max8, ghế lẻ chỉ giữa hàng, PATCH atomic/version/TTL cũ; booking contact và giá snapshot, combo không cap nghiệp vụ; tổng0 confirm không Payment, fail terminal nhả ghế, pending cancel nhả ngay, paid cancel refund success mới trả ghế; test race và rollback. | N3/N2/N4 |
@@ -74,8 +74,8 @@ Dùng path tương đối /api/v1. [Core](../../contracts/openapi.core.json), [P
 | SEC-05 | Origin check refresh/logout →403 origin lạ; CORS configured origin, không wildcard credentials; test HTTPS same-origin cookie. | N1/N5 |
 | SEC-06 | Rate limit global + login/forgot/lookup/hold/check-in →429; body limit →413; pageSize<=100; statement_timeout và timeout REST; chống giữ ảo. | N1/N3/N4/N5 |
 | SEC-07 | API key timing-safe; webhook HMAC timestamp/raw body/eventId, sai sig hoặc quá 5 phút →401, replay không xử lý lại; Ed25519 service JWT aud/scope TTL<=60s, aud sai →401, secret tách env. | N4/N3 |
-| SEC-08 | DTO whitelist, lookup mask, 500 không lộ stack/DB, không hash/token; helmet CSP/HSTS/nosniff, HTTPS, no-store dữ liệu cá nhân. | N1–N5 |
-| SEC-09 | env validation, .env không commit, rà lịch sử Git/log/dist không secret, npm audit CI; không công khai dữ liệu demo nhạy cảm. | N5, cả nhóm |
+| SEC-08 | DTO whitelist, lookup mask, 500 không lộ stack/DB; chỉ trả credential đúng API và quyền, không hash/key version; helmet CSP/HSTS/nosniff, HTTPS, no-store dữ liệu cá nhân. | N1–N5 |
+| SEC-09 | env validation, .env không commit, rà lịch sử Git/log/dist không secret, npm audit CI; không công khai dữ liệu demo nhạy cảm. Core keyring HMAC và outbox AES-GCM độc lập, rotation giữ key cũ cần dùng, không ghi mã plaintext. Test replay, purpose separation, sai mã, key rotation, email retry. | N1/N3/N4/N5 |
 
 ## 6. FR và bằng chứng nghiệm thu giao diện
 
@@ -103,15 +103,4 @@ N5 vẫn phụ trách tích hợp UI sinh bởi AI như kế hoạch gốc. N1�
 
 ## 8. Quản lý thời lượng và thiết kế kỹ thuật
 
-Giữ mốc gốc 4 + 12 + 9 + 7 giờ mỗi người = 160 giờ-người, không mặc định cộng thêm giờ hay hứa hoàn thành toàn bộ trong ngân sách cũ. N5 dễ quá tải; cả nhóm review lại estimate/điều chuyển trách nhiệm trong tuần 1, giữ tổng 160 và ưu tiên bắt buộc. Contract quy định implementation; C04 cần duyệt để chốt cột credential, không chặn các module khác. Nhóm estimate lại trong 160 giờ, không cộng giờ mặc định; không dùng contract như minh chứng code đã chạy.
-
-## 9. Cơ chế lưu/tái tạo credential (C04 — cần lựa chọn)
-
-API holdToken, bookingCode, qrToken là opaque string, DB hash để kiểm tra. Guest phải dùng đúng credential, X-Guest-Session chỉ chống giữ ảo. Cần tái tạo mã gốc cho replay tạo đơn/hold, email retry và hiển thị QR valid. Chọn một cách:
-
-| Phương án | Cách thực hiện | Tác động DB |
-|---|---|---|
-| A (đề xuất) | HMAC SHA256 với key bí mật riêng, domain separation (purpose + UUID + version), base64url; hash token để verify; dùng key version khi replay, giữ khóa cũ đến khi credential hết hiệu lực. | Thêm credential_key_version vào seat_holds/bookings/tickets; không lưu ciphertext token riêng. |
-| B | Sinh token ngẫu nhiên >=32 byte, lưu SHA256 để verify, thêm AES-GCM ciphertext + nonce/tag/key version để giải mã lúc replay/QR/email. | Thêm ciphertext envelope vào ba bảng; quản lý khóa mã hóa. |
-
-Chưa mặc định lựa chọn. Không thay request/response dù chọn A hay B. Không dùng UUID đơn thuần làm mã bí mật; không log token, hash, key/ciphertext. N1/N3/N4 thống nhất credential helper trước triển khai replay và email. Token verify/reset/activation vẫn random, hash; outbox bảo vệ payload bằng mã hóa và xóa secret khi không còn cần.
+Giữ mốc gốc 4 + 12 + 9 + 7 giờ mỗi người = 160 giờ-người, không mặc định cộng thêm giờ hay hứa hoàn thành toàn bộ trong ngân sách cũ. N5 dễ quá tải; cả nhóm review lại estimate/điều chuyển trách nhiệm trong tuần 1, giữ tổng 160 và ưu tiên bắt buộc. Contract quy định implementation, bao gồm credential HMAC theo Database Contract. Không dùng contract như minh chứng code đã chạy.

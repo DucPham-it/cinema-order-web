@@ -4,7 +4,7 @@
 
 Các đường dẫn tính từ gốc repo, dùng `cinema-deploy-ready.zip` làm mốc. Baseline main chưa có workflow `.github/workflows/verify.yml` dù gói mô tả có CI; N5 cần tạo/xác nhận. Có SQL tại `database/` và hai trang React. Các README mới nằm trong cây module của Phần 3. Giữ vị trí SQL hiện tại trong Tuần 1 để Compose tiếp tục dùng cùng bộ schema/seed. Các endpoint bên dưới viết tương đối với `/api/v1`.
 
-Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). C04 chỉ còn cơ chế lưu/tái tạo credential; các DTO đã xác định.
+Nguồn contract: [Database Contract](../../design/database-contract.md), [Core OpenAPI](../../../contracts/openapi.core.json), [Payment OpenAPI](../../../contracts/openapi.payment.json), [Notification OpenAPI](../../../contracts/openapi.notification.json), [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md). Cơ chế credential HMAC, key rotation và email action outbox được quy định tại Database Contract mục 3.2.
 
 ## N1 · Tài khoản và phân quyền
 
@@ -82,7 +82,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; C04 cần duyệt credential helper, không đổi API; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
+- [ ] OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR; credential helper HMAC cố định theo purpose/UUID/key version, DB hash, PATCH/replay giữ mã, QR valid tái tạo, test purpose separation/key rotation/sai mã; test ghế lẻ mép/giữa, miễn phí, cancel pending, xem QR lại.
 
 - [ ] Có bộ ví dụ nối từ ghế của suất mẫu qua hold, booking, payment và ticket. Ví dụ giá là giá chốt phía Core. Đối chiếu cả khách đăng nhập và guest, gồm cách chứng minh quyền trên hold/booking.
 - [ ] Mô tả bốn tình huống bắt buộc: hai yêu cầu tranh một ghế thì chỉ một thành công và yêu cầu còn lại `409`; hold hết hạn thì giải phóng; thanh toán đến muộn sau khi mất ghế thì đưa vào xử lý hoàn tiền và không phát vé; QR hợp lệ chỉ được soát một lần.
@@ -137,7 +137,7 @@ Nguồn contract: [Database Contract](../../design/database-contract.md), [Core 
 
 **Nghiệm thu trước khi duyệt PR**
 
-- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; cập nhật C04 sau duyệt.
+- [ ] Mock phải cho PATCH trong CORS, sử dụng UUID fixture/schema mới; chọn __status=202 để mock paid cancellation, không dùng mock làm bằng chứng nghiệp vụ. Shared Zod sinh lại 3 spec và CI Redocly; validate Core keyring HMAC/outbox riêng, seed demo dùng cùng helper, không secret trong log/FE/DB plaintext.
 
 - [ ] Từ clone sạch, hướng dẫn chạy được `npm run mock` và `docker compose up -d --wait` ở hai chế độ. Chế độ Compose dùng URL PostgreSQL localhost, tạo đủ ba schema và nạp được suất mẫu. Kiểm tra ba `/health` trả `200` khi chạy ba tiến trình Express local.
 - [ ] CI chạy cài từ lockfile, `npm test` và build Vite. PR có link job. Có bản ghi smoke cho API phim, giữ ghế lỗi `409`, tạo payment và enqueue notification. Xác nhận mock đang phục vụ example của OpenAPI.

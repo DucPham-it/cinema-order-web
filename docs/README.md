@@ -5,7 +5,7 @@
 - [Triển khai Free và demo email](runbooks/deploy-free-and-email.md)
 - [Thiết kế tổng thể và danh mục API](design/thiet-ke-cinema-ticket-booking.md)
 - [Database Contract](design/database-contract.md) — schema đích, constraint, transaction và tích hợp.
-- OpenAPI 3.1: [Core](../contracts/openapi.core.json) · [Payment](../contracts/openapi.payment.json) · [Notification](../contracts/openapi.notification.json) — request/response/status/permission và example; C04 còn mở về credential storage.
+- OpenAPI 3.1: [Core](../contracts/openapi.core.json) · [Payment](../contracts/openapi.payment.json) · [Notification](../contracts/openapi.notification.json) — request/response/status/permission và example; cơ chế credential HMAC được quy định trong Database Contract.
 - [Yêu cầu bắt buộc và tiêu chí nghiệm thu](design/yeu-cau-bat-buoc-va-nghiem-thu.md) — công nghệ, database, API, FR, AC, bảo mật, kiểm thử, báo cáo và nghiệm thu.
 - [Đối chiếu đề bài và triển khai Free](notes/audit/khoang-trong-thiet-ke-va-free.md)
 - Phiếu giao việc cho 5 người theo [Tuần 1](notes/task-briefs/tuan-1.md), [Tuần 2](notes/task-briefs/tuan-2.md), [Tuần 3](notes/task-briefs/tuan-3.md), [Tuần 4](notes/task-briefs/tuan-4.md)
