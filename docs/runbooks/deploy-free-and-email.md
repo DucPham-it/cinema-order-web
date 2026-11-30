@@ -76,7 +76,7 @@ npm run demo:email -- ticket demo-ticket-1
 
 Kết quả mong đợi là `200` với `status: sent` và ID nhà cung cấp. Lần gửi lại cùng khóa và payload trả cùng ID. Dùng khóa khác khi cần một email mới. Mở thư và tệp `ve-1.png` trong inbox, kiểm tra Spam nếu chưa thấy. Nhà cung cấp chấp nhận thư là một bước, việc thư xuất hiện trong inbox là bước nghiệm thu riêng. Nếu Resend trả 403, xác nhận lại email người nhận và chế độ gửi thử. Dùng domain đã xác minh nếu sau này cần gửi tới địa chỉ khác.
 
-CLI gửi fixture kiểm tra đường từ Notification tới inbox. Link xác thực fixture mở trang chủ và QR fixture biểu diễn một vé mẫu. Khi nhóm ghép Auth/Booking, Core phải tạo link có token thật, chuyển mã QR của vé đã phát hành và gọi endpoint Notification với cùng cơ chế xác thực. CLI hiện kiểm tra được hai loại thư, chưa minh chứng xác thực tài khoản hoặc soát vé từ email.
+CLI gửi fixture kiểm tra đường từ Notification tới inbox. Link xác thực fixture mở trang chủ và QR fixture biểu diễn một vé mẫu. Khi nhóm ghép Auth/Booking, Core phải tạo link có token thật, chuyển mã QR của vé đã phát hành và gọi endpoint Notification với cùng cơ chế xác thực. CLI starter hiện kiểm tra được hai loại thư, chưa minh chứng xác thực tài khoản hoặc soát vé từ email. Contract đích có bốn template `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`; T2 triển khai đủ bốn, T3 tích hợp token/link/QR thật, T4 lưu minh chứng inbox.
 
 ## Demo local với Mailpit
 
@@ -97,7 +97,8 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U cinema_local -d cinema_loca
 
 - Health của Core, Payment, Notification trả 200 khi deploy. Từng role có quyền đúng schema của nó.
 - Endpoint gửi yêu cầu khóa dịch vụ và JWT Ed25519. Demo gửi sai hộp thư phải bị từ chối.
-- Inbox nhận hai email có nội dung rõ ràng, thư vé có QR PNG. Gửi lại cùng khóa cho kết quả cũ. Resend giữ khóa ở phía nhà cung cấp trong 24 giờ; app giới hạn ba lượt thử và cửa sổ retry 23 giờ. Local SMTP có thể gửi trùng khi mất kết nối ngay sau khi máy chủ SMTP chấp nhận thư.
+- Smoke starter: CLI gửi hai loại email, gửi lại cùng khóa trả kết quả cũ. Code starter `services/notification/src/modules/jobs/routes.js` đang giới hạn `attempts >= 3` (tối đa 3 lượt tổng cộng); đây không phải contract đích. Resend giữ khóa ở phía nhà cung cấp trong 24 giờ, cửa sổ replay app 23 giờ.
+- Nghiệm thu T2–T4 theo DB-06: một lượt gửi đầu tiên + tối đa ba retry = tối đa 4 lượt thực tế, backoff 5/30/120 giây, lease 60 giây; Core outbox chủ retry, 202 processing chỉ theo dõi cùng key, không tính là lượt gửi provider. N4 sửa giới hạn starter trong T2, kiểm thử hết retry/lease/restart/cùng key; T3–T4 kiểm tra đủ bốn template trong inbox demo và QR thực. Không thử lại vô hạn hoặc vượt cửa sổ replay 23 giờ mà chưa đối soát. SMTP có thể gửi trùng khi mất kết nối ngay sau khi máy chủ chấp nhận thư; không hứa exactly-once.
 - Render có thể sleep. Thử trước giờ demo và giữ bằng chứng local/Mailpit. Trạng thái giữ ghế dùng thời điểm hết hạn trong DB để không phụ thuộc cron.
 
 - [Render Free](https://render.com/docs/free)

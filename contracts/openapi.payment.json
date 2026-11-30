@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Cinema Payment API",
-    "version": "0.1.0"
+    "version": "0.2.0",
+    "description": "Contract triển khai đã chốt phạm vi cơ bản. Credential hold/booking/QR dùng HMAC-SHA256 tại Core, lưu hash và key version; xem docs/design/database-contract.md. Đây là đặc tả, chưa phải code thực thi."
   },
   "servers": [
     {
@@ -18,14 +19,15 @@
         "tags": [
           "internal"
         ],
-        "x-permissions": "Service · Core → Payment",
+        "x-permissions": "Core service · payments:create",
         "parameters": [
           {
             "name": "Idempotency-Key",
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
             },
             "example": "booking-demo-attempt-1"
           }
@@ -35,38 +37,89 @@
             "description": "Thành công",
             "content": {
               "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "statusCode": {
+                      "const": 201
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "attemptRef": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "bookingRef": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "amountVnd": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "currency": {
+                          "const": "VND"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "succeeded",
+                            "failed",
+                            "refunded"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "attemptRef",
+                        "bookingRef",
+                        "amountVnd",
+                        "currency",
+                        "status",
+                        "expiresAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "data"
+                  ]
+                },
                 "example": {
                   "success": true,
                   "statusCode": 201,
                   "message": "OK",
                   "data": {
-                    "id": "p1",
-                    "status": "pending"
-                  }
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "string"
-                        }
-                      }
-                    }
+                    "id": "00000000-0000-4000-8000-000000000014",
+                    "attemptRef": "00000000-0000-4000-8000-000000000013",
+                    "bookingRef": "00000000-0000-4000-8000-000000000012",
+                    "amountVnd": 160000,
+                    "currency": "VND",
+                    "status": "pending",
+                    "expiresAt": "2026-12-20T10:05:00Z"
                   }
                 }
               }
@@ -76,6 +129,9 @@
             "description": "JSON không hợp lệ",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 400,
@@ -85,127 +141,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dữ liệu không hợp lệ",
-            "content": {
-              "application/json": {
-                "example": {
-                  "success": false,
-                  "statusCode": 422,
-                  "message": "Dữ liệu không hợp lệ",
-                  "error": {
-                    "code": "VALIDATION_ERROR",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Xung đột trạng thái",
-            "content": {
-              "application/json": {
-                "example": {
-                  "success": false,
-                  "statusCode": 409,
-                  "message": "Xung đột trạng thái",
-                  "error": {
-                    "code": "CONFLICT",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -214,6 +149,9 @@
             "description": "Cần thông tin xác thực hợp lệ",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 401,
@@ -223,35 +161,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -260,6 +169,9 @@
             "description": "Không có quyền thực hiện thao tác",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 403,
@@ -269,35 +181,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -306,6 +189,9 @@
             "description": "Không tìm thấy tài nguyên",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 404,
@@ -315,35 +201,66 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_MISMATCH, ATTEMPT_ALREADY_EXISTS, PAYMENT_EXPIRED",
+            "content": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 409,
+                  "message": "Xung đột trạng thái",
+                  "error": {
+                    "code": "IDEMPOTENCY_MISMATCH",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Nội dung gửi quá lớn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 413,
+                  "message": "Nội dung gửi quá lớn",
+                  "error": {
+                    "code": "BODY_TOO_LARGE",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dữ liệu không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 422,
+                  "message": "Dữ liệu không hợp lệ",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
                 }
               }
             }
@@ -352,6 +269,9 @@
             "description": "Quá nhiều yêu cầu",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 429,
@@ -361,35 +281,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -398,6 +289,9 @@
             "description": "Lỗi hệ thống",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 500,
@@ -407,35 +301,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -451,38 +316,58 @@
           "required": true,
           "content": {
             "application/json": {
-              "example": {
-                "bookingRef": "b1",
-                "amountVnd": 160000,
-                "currency": "VND",
-                "expiresAt": "2026-12-20T11:05:00Z"
-              },
               "schema": {
                 "type": "object",
+                "additionalProperties": false,
                 "properties": {
+                  "attemptRef": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "bookingRef": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "uuid"
                   },
                   "amountVnd": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   },
                   "currency": {
-                    "type": "string"
+                    "const": "VND"
                   },
                   "expiresAt": {
-                    "type": "string"
+                    "type": "string",
+                    "format": "date-time"
                   }
                 },
                 "required": [
+                  "attemptRef",
                   "bookingRef",
                   "amountVnd",
                   "currency",
                   "expiresAt"
                 ]
+              },
+              "example": {
+                "attemptRef": "00000000-0000-4000-8000-000000000013",
+                "bookingRef": "00000000-0000-4000-8000-000000000012",
+                "amountVnd": 160000,
+                "currency": "VND",
+                "expiresAt": "2026-12-20T10:05:00Z"
               }
             }
           }
-        }
+        },
+        "description": "Chỉ amount>0; free không gọi Payment. attemptRef UNIQUE, key/hash; same replay kết quả tạo, khác 409, new expiry>now; không gọi Core trong transaction.",
+        "x-error-codes": {
+          "409": [
+            "IDEMPOTENCY_MISMATCH",
+            "ATTEMPT_ALREADY_EXISTS",
+            "PAYMENT_EXPIRED"
+          ]
+        },
+        "x-service-auth": "X-API-Key timing-safe + Ed25519 JWT EdDSA, iss cinema-core/cinema-payment, aud receiver, iat/exp<=60s, scope operation."
       }
     },
     "/internal/payments/{paymentId}/simulations": {
@@ -492,16 +377,17 @@
         "tags": [
           "internal"
         ],
-        "x-permissions": "Service · Core → Payment",
+        "x-permissions": "Core service · payments:simulate · demo only",
         "parameters": [
           {
             "name": "paymentId",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
-            "example": "p1"
+            "example": "00000000-0000-4000-8000-000000000014"
           }
         ],
         "responses": {
@@ -509,38 +395,53 @@
             "description": "Thành công",
             "content": {
               "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "statusCode": {
+                      "const": 202
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "const": "processing"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "data"
+                  ]
+                },
                 "example": {
                   "success": true,
                   "statusCode": 202,
                   "message": "OK",
                   "data": {
-                    "id": "p1",
+                    "id": "00000000-0000-4000-8000-000000000014",
                     "status": "processing"
-                  }
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "string"
-                        }
-                      }
-                    }
                   }
                 }
               }
@@ -550,6 +451,9 @@
             "description": "JSON không hợp lệ",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 400,
@@ -559,127 +463,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dữ liệu không hợp lệ",
-            "content": {
-              "application/json": {
-                "example": {
-                  "success": false,
-                  "statusCode": 422,
-                  "message": "Dữ liệu không hợp lệ",
-                  "error": {
-                    "code": "VALIDATION_ERROR",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Xung đột trạng thái",
-            "content": {
-              "application/json": {
-                "example": {
-                  "success": false,
-                  "statusCode": 409,
-                  "message": "Xung đột trạng thái",
-                  "error": {
-                    "code": "CONFLICT",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -688,6 +471,9 @@
             "description": "Cần thông tin xác thực hợp lệ",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 401,
@@ -697,35 +483,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -734,6 +491,9 @@
             "description": "Không có quyền thực hiện thao tác",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 403,
@@ -743,35 +503,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -780,6 +511,9 @@
             "description": "Không tìm thấy tài nguyên",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 404,
@@ -789,35 +523,66 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PAYMENT_OUTCOME_CONFLICT, PAYMENT_EXPIRED",
+            "content": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 409,
+                  "message": "Xung đột trạng thái",
+                  "error": {
+                    "code": "PAYMENT_OUTCOME_CONFLICT",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Nội dung gửi quá lớn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 413,
+                  "message": "Nội dung gửi quá lớn",
+                  "error": {
+                    "code": "BODY_TOO_LARGE",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dữ liệu không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 422,
+                  "message": "Dữ liệu không hợp lệ",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
                 }
               }
             }
@@ -826,6 +591,9 @@
             "description": "Quá nhiều yêu cầu",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 429,
@@ -835,35 +603,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -872,6 +611,9 @@
             "description": "Lỗi hệ thống",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 500,
@@ -881,35 +623,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -930,9 +643,12 @@
               },
               "schema": {
                 "type": "object",
+                "additionalProperties": false,
                 "properties": {
                   "outcome": {
                     "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
                     "enum": [
                       "succeeded",
                       "failed"
@@ -945,7 +661,15 @@
               }
             }
           }
-        }
+        },
+        "description": "Lock row pending→succeeded/failed trước expiry; same outcome replay 202, khác 409; ghi event occurredAt + delivery atomic; 202 chưa xác nhận booking.",
+        "x-error-codes": {
+          "409": [
+            "PAYMENT_OUTCOME_CONFLICT",
+            "PAYMENT_EXPIRED"
+          ]
+        },
+        "x-service-auth": "X-API-Key timing-safe + Ed25519 JWT EdDSA, iss cinema-core/cinema-payment, aud receiver, iat/exp<=60s, scope operation."
       }
     },
     "/internal/payments/{paymentId}/refunds": {
@@ -955,23 +679,25 @@
         "tags": [
           "internal"
         ],
-        "x-permissions": "Service · Core → Payment",
+        "x-permissions": "Core service · payments:refund",
         "parameters": [
           {
             "name": "paymentId",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             },
-            "example": "p1"
+            "example": "00000000-0000-4000-8000-000000000014"
           },
           {
             "name": "Idempotency-Key",
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
             },
             "example": "booking-demo-attempt-1"
           }
@@ -981,38 +707,64 @@
             "description": "Thành công",
             "content": {
               "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "statusCode": {
+                      "const": 202
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "refundId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "refundRef": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "succeeded",
+                            "failed"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "refundId",
+                        "refundRef",
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "data"
+                  ]
+                },
                 "example": {
                   "success": true,
                   "statusCode": 202,
                   "message": "OK",
                   "data": {
-                    "refundId": "rf1",
+                    "refundId": "00000000-0000-4000-8000-000000000015",
+                    "refundRef": "00000000-0000-4000-8000-000000000016",
                     "status": "pending"
-                  }
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "refundId": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "string"
-                        }
-                      }
-                    }
                   }
                 }
               }
@@ -1022,6 +774,9 @@
             "description": "JSON không hợp lệ",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 400,
@@ -1031,127 +786,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dữ liệu không hợp lệ",
-            "content": {
-              "application/json": {
-                "example": {
-                  "success": false,
-                  "statusCode": 422,
-                  "message": "Dữ liệu không hợp lệ",
-                  "error": {
-                    "code": "VALIDATION_ERROR",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Xung đột trạng thái",
-            "content": {
-              "application/json": {
-                "example": {
-                  "success": false,
-                  "statusCode": 409,
-                  "message": "Xung đột trạng thái",
-                  "error": {
-                    "code": "CONFLICT",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -1160,6 +794,9 @@
             "description": "Cần thông tin xác thực hợp lệ",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 401,
@@ -1169,35 +806,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -1206,6 +814,9 @@
             "description": "Không có quyền thực hiện thao tác",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 403,
@@ -1215,35 +826,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -1252,6 +834,9 @@
             "description": "Không tìm thấy tài nguyên",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 404,
@@ -1261,35 +846,66 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_MISMATCH, REFUND_NOT_ALLOWED, REFUND_ALREADY_EXISTS",
+            "content": {
+              "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 409,
+                  "message": "Xung đột trạng thái",
+                  "error": {
+                    "code": "IDEMPOTENCY_MISMATCH",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Nội dung gửi quá lớn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 413,
+                  "message": "Nội dung gửi quá lớn",
+                  "error": {
+                    "code": "BODY_TOO_LARGE",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dữ liệu không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 422,
+                  "message": "Dữ liệu không hợp lệ",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
                 }
               }
             }
@@ -1298,6 +914,9 @@
             "description": "Quá nhiều yêu cầu",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 429,
@@ -1307,35 +926,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -1344,6 +934,9 @@
             "description": "Lỗi hệ thống",
             "content": {
               "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
                 "example": {
                   "success": false,
                   "statusCode": 500,
@@ -1353,35 +946,6 @@
                     "details": []
                   },
                   "requestId": "req_demo"
-                },
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "statusCode": {
-                      "type": "integer"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "details": {
-                          "type": "array",
-                          "items": {}
-                        }
-                      }
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  }
                 }
               }
             }
@@ -1397,28 +961,51 @@
           "required": true,
           "content": {
             "application/json": {
-              "example": {
-                "amountVnd": 160000,
-                "reason": "booking_cancellation"
-              },
               "schema": {
                 "type": "object",
+                "additionalProperties": false,
                 "properties": {
+                  "refundRef": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "amountVnd": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   },
                   "reason": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "booking_cancellation",
+                      "late_payment",
+                      "duplicate_payment"
+                    ]
                   }
                 },
                 "required": [
+                  "refundRef",
                   "amountVnd",
                   "reason"
                 ]
+              },
+              "example": {
+                "refundRef": "00000000-0000-4000-8000-000000000016",
+                "amountVnd": 160000,
+                "reason": "booking_cancellation"
               }
             }
           }
-        }
+        },
+        "description": "Mock tự refund, fixture lỗi. Một full refund/payment; khóa payment, amount=full captured, refundRef/key/hash ổn định; same replay, khác 409. Worker 1+3 lần, success cập nhật payment/refund+webhook; hết retry failed+event refund.failed; operator retry cùng refundRef, không tạo refund thứ hai. Lệnh vận hành Payment: npm run jobs:retry -- --kind refund --id <refundRef>; lock failed, kiểm chưa hoàn thành, reset attempt counter và next_attempt_at, giữ nguyên identity, không public API.",
+        "x-error-codes": {
+          "409": [
+            "IDEMPOTENCY_MISMATCH",
+            "REFUND_NOT_ALLOWED",
+            "REFUND_ALREADY_EXISTS"
+          ]
+        },
+        "x-service-auth": "X-API-Key timing-safe + Ed25519 JWT EdDSA, iss cinema-core/cinema-payment, aud receiver, iat/exp<=60s, scope operation."
       }
     }
   },
@@ -1453,6 +1040,101 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-Webhook-Signature"
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "const": false
+          },
+          "statusCode": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "required": []
+                },
+                "minItems": 0
+              }
+            },
+            "required": [
+              "code",
+              "details"
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "error",
+          "requestId"
+        ]
+      },
+      "Pagination": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "total"
+        ]
       }
     }
   }

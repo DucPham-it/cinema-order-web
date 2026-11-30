@@ -2,34 +2,34 @@
 
 ## 1. Bảng phân công công việc (Task Allocation)
 
-Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment` và `notification`. Core quản lý người dùng, danh mục, lịch chiếu, ghế, đặt vé và soát vé. Payment mô phỏng giao dịch. Notification phát email xác thực và vé điện tử. Mỗi dịch vụ sở hữu dữ liệu trong schema riêng và trao đổi dữ liệu qua API. Nhóm đã chốt một project Supabase Free với ba schema/role runtime riêng. Bản cloud dùng Vercel cho SPA, Render cho ba API Express và Supabase cho PostgreSQL. Frontend do AI tạo, dùng OpenAPI và mock. N5 phụ trách nghiệm thu và tích hợp bản sinh ra.
+Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment` và `notification`. Core quản lý người dùng, danh mục, lịch chiếu, ghế, đặt vé và soát vé. Payment mô phỏng giao dịch. Notification phát email xác thực và vé điện tử. Mỗi dịch vụ sở hữu dữ liệu trong schema riêng và trao đổi dữ liệu qua API. Nhóm đã chốt một project Supabase Free với ba schema/role runtime riêng. Bản cloud dùng Vercel cho SPA, Render cho ba API Express và Supabase cho PostgreSQL. Frontend do AI tạo theo React 19, React Router 8 Data Router, TanStack Query 5, Tailwind CSS 4, shadcn/ui, React Hook Form + Zod 4, Context/useReducer và Recharts. N5 phụ trách kiến trúc, nghiệm thu và tích hợp; N1–N4 review UI và chịu trách nhiệm contract/module tương ứng. [Yêu cầu và tiêu chí nghiệm thu](yeu-cau-bat-buoc-va-nghiem-thu.md) quy định chi tiết công nghệ, kiểm thử và đầu ra của từng tuần.
 
 | Giai đoạn | Module/Tính năng | Chi tiết công việc | Người phụ trách | Đầu ra kỳ vọng (Deliverable) |
 |---|---|---|---|---|
 | Tuần 1 · 4 giờ/người | Tài khoản và quyền | Chốt 5 vai trò, phạm vi cụm rạp, JWT, refresh và quyền sở hữu đơn | N1 | Ma trận quyền, hợp đồng Auth |
 | Tuần 1 · 4 giờ/người | Danh mục và lịch chiếu | Chốt rạp, phòng, ghế, lịch, giá, combo và trường trailer của phim | N2 | ERD module, dữ liệu 1 suất chiếu mở bán |
-| Tuần 1 · 4 giờ/người | Đặt vé và soát vé | Chốt vòng đời giữ ghế, đặt vé, hủy, QR và invariant tranh chấp ghế | N3 | ERD giao dịch, hợp đồng Booking |
+| Tuần 1 · 4 giờ/người | Đặt vé và soát vé | Chốt vòng đời giữ/đổi/nhả ghế, đặt vé, hủy, QR và invariant tranh chấp ghế | N3 | ERD giao dịch, hợp đồng Booking |
 | Tuần 1 · 4 giờ/người | Giao tiếp liên dịch vụ | Chốt payment attempt, event, lặp lại, refund và email | N4 | Hợp đồng API nội bộ, payload mẫu |
-| Tuần 1 · 4 giờ/người | Setup repo | Tạo workspace, Compose, CI, OpenAPI và mock để AI bắt đầu dựng SPA | N5 | Repo khởi tạo, mock có thể gọi ngay |
+| Tuần 1 · 4 giờ/người | Setup repo | Xác nhận starter, Compose DB, CI smoke, OpenAPI baseline và mock; thiết kế stack/generator/keyring | N5 | Repo khởi tạo, mock có thể gọi ngay |
 | Tuần 2 · 12 giờ/người | Auth & users | Đăng ký, email verify, đăng nhập, JWT, rotate refresh, hồ sơ, quản lý vai trò | N1 | Module chạy được, seed tài khoản, test quyền |
 | Tuần 2 · 12 giờ/người | Catalog & showtimes | CRUD, sơ đồ ghế, giá/combo, autocomplete, lọc lịch và vòng đời suất; nhập và kiểm tra link trailer | N2 | Seed rạp/phòng/phim/suất, test lịch trùng và bộ lọc |
-| Tuần 2 · 12 giờ/người | Booking & ticket | Trạng thái ghế, giữ ghế, tạo đơn, guest lookup, lịch sử, hủy và check-in | N3 | Test giao dịch, tranh ghế, hết hạn và check-in lặp |
+| Tuần 2 · 12 giờ/người | Booking & ticket | Trạng thái ghế, giữ và đổi ghế atomic, tạo đơn, guest lookup, lịch sử, hủy và check-in | N3 | Test giao dịch, tranh/đổi ghế, rollback, hết hạn và check-in lặp |
 | Tuần 2 · 12 giờ/người | Payment & notification | Payment giả lập, webhook ký HMAC, SMTP/Mailpit, QR email, xử lý lặp | N4 | Hai API Express độc lập, test hợp đồng và xác minh webhook |
-| Tuần 2 · 12 giờ/người | CI và kiểm thử tích hợp | Docker Compose, CI, health checks, request ID, khung Playwright | N5 | Môi trường test tái lập và kiểm tra PR tự động |
+| Tuần 2 · 12 giờ/người | CI và kiểm thử tích hợp | Stack FE bắt buộc, shared Zod/OpenAPI generator, Docker Compose, migration/seed, CI, request ID, Vitest/Supertest/RTL/Playwright | N5 | Môi trường test tái lập và kiểm tra PR tự động |
 | Tuần 3 · 9 giờ/người | Tích hợp quyền và email | Ghép N1 với email N4, phạm vi rạp N2 và quyền sở hữu vé N3 | N1 | E2E đăng ký/xác thực, kiểm thử quyền theo rạp |
 | Tuần 3 · 9 giờ/người | Báo cáo và vận hành | Ghép số liệu đơn/vé N3, kiểm tra mở bán, bắt đầu, kết thúc suất | N2 | Dashboard có số liệu đối chiếu với dữ liệu đơn và vé |
 | Tuần 3 · 9 giờ/người | Booking → QR | Ghép giữ ghế, báo giá, payment, phát hành vé và quét QR | N3 | E2E hai kiểu khách, test giao dịch và hủy |
 | Tuần 3 · 9 giờ/người | Thanh toán và gửi vé | Ghép webhook, email xác thực/vé, refund, thử lỗi và retry | N4 | Mailpit có email đúng, event trùng xử lý một lần |
-| Tuần 3 · 9 giờ/người | Nghiệm thu SPA | Ghép bản AI với API, kiểm thử 5 luồng, responsive, router, form, trailer và trang chia sẻ SSR | N5 | Playwright trên stack tích hợp, danh sách lỗi có người xử lý |
+| Tuần 3 · 9 giờ/người | Nghiệm thu SPA | Ghép bản AI với API, kiểm thử 5 luồng, responsive, router, form, trailer, SSR; đo baseline hiệu năng | N5 | Playwright trên stack tích hợp, danh sách lỗi có người xử lý |
 | Tuần 4 · 7 giờ/người | Bảo mật và tài liệu | Chạy test JWT, cookie, quyền sở hữu và phạm vi; viết phần Auth | N1 | Bảng minh chứng bảo mật và mô tả phân quyền |
 | Tuần 4 · 7 giờ/người | Truy vấn và tài liệu | Tối ưu index, đo danh sách và đối chiếu số liệu báo cáo | N2 | Kế hoạch truy vấn, ERD và số đo danh sách |
-| Tuần 4 · 7 giờ/người | Kiểm thử giao dịch | Đo API ghế, chạy ca xung đột/hết hạn/thanh toán đến muộn | N3 | Minh chứng giao dịch đúng và số đo trạng thái ghế |
+| Tuần 4 · 7 giờ/người | Kiểm thử giao dịch | Đo API ghế, chạy ca xung đột/đổi ghế rollback/hết hạn/thanh toán đến muộn | N3 | Minh chứng giao dịch đúng và số đo trạng thái ghế |
 | Tuần 4 · 7 giờ/người | Kiểm thử liên dịch vụ | Kiểm chứng xác thực, replay, retry, mất kết nối và cấu hình mail demo | N4 | Minh chứng payment/email, log có request ID |
 | Tuần 4 · 7 giờ/người | Triển khai và nộp | Vercel, ba dịch vụ Render, PostgreSQL Supabase, Swagger UI, coverage, Lighthouse, PDF và video báo cáo | N5 + cả nhóm review | URL SPA/Swagger, PDF, video tối đa 15 phút, repo có quyền chấm |
 
 Mỗi người 32 giờ, tổng **160 giờ-người**. Chốt hợp đồng và seed trong tuần 1. Tuần 2 cả 5 người có thể làm song song với fixture. Khi N2 bàn giao suất chiếu mẫu và N4 bàn giao thanh toán thành công giả lập, N3 ghép ngay đường găng **suất mở bán → giữ ghế → đặt vé → thanh toán → vé QR → soát vé**.
 
-Điều kiện nộp gồm 5 luồng đề bài, ít nhất 2 ca unit mỗi module, Vitest + Supertest cho các API chính, tối thiểu hai component được kiểm thử bằng React Testing Library, Playwright trên Compose và coverage `services/api` ≥ 60%. Kiểm tra màn hình 360/768/1280 px, mục tiêu API danh sách < 200 ms, API ghế < 100 ms và Lighthouse desktop ≥ 80. Nhóm đính kèm số liệu CSR/SSR cho trang chia sẻ, `EXPLAIN ANALYZE` và minh chứng bảo mật. WebSocket, Google Login và thanh toán thật đứng sau phạm vi bắt buộc.
+Điều kiện nộp gồm 5 luồng đề bài, ít nhất 2 ca unit mỗi module, Vitest + Supertest cho các API chính, tối thiểu hai component được kiểm thử bằng React Testing Library, Playwright trên Compose và coverage `services/api` ≥ 60%. Kiểm tra màn hình 360/768/1280 px, mục tiêu API danh sách < 200 ms, API ghế < 100 ms và Lighthouse desktop ≥ 80. Nhóm chốt phương pháp đo ở T1, chuẩn bị fixture T2, đo baseline ở T3 và đo lại T4 theo [runbook hiệu năng](../runbooks/performance.md), đính kèm CSR/SSR, EXPLAIN ANALYZE và minh chứng bảo mật. [Ma trận truy vết](../notes/requirement-traceability.md) theo dõi từng yêu cầu đến task/PR/test/trạng thái; README cấp service và module đều có chức năng, endpoint, bảng dữ liệu, lệnh test. WebSocket, Google Login và thanh toán thật đứng sau phạm vi bắt buộc.
 
 ## 2. Thiết kế Database & Danh sách API Endpoints (API Contract)
 
@@ -50,164 +50,170 @@ N2 lưu một URL trailer tùy chọn trong `movies.trailer_url`. Admin nhập l
 
 Starter thống nhất URL YouTube dạng `https://www.youtube.com/watch?v=<videoId>`. Backend chuẩn hóa link hợp lệ về dạng này trước khi lưu; frontend tách ID, tạo URL embed từ hostname cố định của nhà cung cấp, chỉ tải trình phát khi người dùng bấm **Xem trailer**, giữ khung 16:9 và hiển thị liên kết mở trên YouTube nếu video không cho nhúng. Phim có `null` thì ẩn nút. N5 kiểm tra cả hai trường hợp và smartphone trước khi quay video báo cáo.
 
-### Database schema đề xuất
+### Database Contract
 
-PostgreSQL 17 và Knex 3. Dùng UUID cho ID, `timestamptz` cho thời gian, số nguyên VND cho tiền. Tên bảng/cột tiếng Anh `snake_case`. API trả thời gian ISO 8601 UTC, UI định dạng `Asia/Ho_Chi_Minh` và VND. PK mặc định là `id` trừ bảng nối và các khóa ghép được ghi rõ.
+[Database Contract chi tiết](database-contract.md) là nguồn chuẩn về bảng/cột/constraint, state machine và transaction. Bảng dưới là tổng quan; không dùng thay đặc tả chi tiết. PostgreSQL 17 và Knex 3. Dùng UUID cho ID, `timestamptz` cho thời gian, số nguyên VND cho tiền. Tên bảng/cột tiếng Anh `snake_case`. API trả thời gian ISO 8601 UTC, UI định dạng `Asia/Ho_Chi_Minh` và VND. PK mặc định là `id` trừ bảng nối và các khóa ghép được ghi rõ.
 
 | CSDL | Bảng | Trường chính và quan hệ |
 |---|---|---|
-| Core | `users` | id, email UNIQUE, password_hash, full_name, phone, role, cinema_id FK nullable, email_verified_at, disabled_at. Staff/manager phải có rạp. |
+| Core | `users` | id, email UNIQUE, password_hash, full_name, phone, role, cinema_id FK nullable, email_verified_at, disabled_at, auth_version. Staff/manager phải có rạp. |
 | Core | `refresh_sessions` | id, user_id FK, family_id, token_hash UNIQUE, expires_at, used_at, revoked_at; giữ phiên cũ để phát hiện dùng lại. |
-| Core | `email_tokens` | id, user_id FK, purpose, token_hash UNIQUE, expires_at, used_at; dùng cho xác thực và đặt lại mật khẩu. |
+| Core | `email_tokens` | id, user_id FK, purpose, token_hash UNIQUE, expires_at, used_at; dùng cho xác thực, đặt lại mật khẩu và activate_staff (24h). |
 | Core | `cinemas`, `auditoriums` | Rạp có name, address, status. Phòng có cinema_id FK, name, status; UNIQUE(cinema_id, name). |
-| Core | `seats` | auditorium_id FK, row_label, seat_number, kind, x, y, is_active; UNIQUE(auditorium_id, row_label, seat_number). Ghế đôi là một vị trí bán có số người phục vụ xác định. |
+| Core | `seats` | auditorium_id FK, row_label, seat_number, segment_no, kind, x, y, is_active; UNIQUE(auditorium_id, row_label, seat_number). Ghế đôi là một vị trí bán có số người phục vụ xác định. |
 | Core | `movies`, `genres`, `movie_genres` | Phim có title, slug UNIQUE, synopsis, poster_url, trailer_url nullable, duration_minutes, age_rating, release_date, status. Khóa ghép movie_id/genre_id ở bảng nối. |
-| Core | `showtimes` | movie_id, auditorium_id, format, starts_at, ends_at, status. Ràng buộc khoảng thời gian suất hoạt động cùng phòng không chồng lấn, kể cả tạo song song. |
+| Core | `showtimes` | movie_id, auditorium_id, format, starts_at, ends_at, occupied_until, status. Ràng buộc khoảng chiếm phòng từ starts_at đến ends_at + 15 phút dọn phòng không chồng lấn, kể cả tạo song song; migration DB-08, ends_at vẫn là giờ phim kết thúc. |
 | Core | `price_rules`, `combos` | Giá có cinema_id, format, seat_kind, amount_vnd, active. Quy tắc đang hoạt động duy nhất theo bộ khóa giá. Combo có cinema_id, name, price_vnd, active. |
-| Core | `showtime_seats` | PK(showtime_id, seat_id), status, hold_id nullable, hold_expires_at, booking_id nullable. Tạo hàng tồn ghế lúc mở bán; ghế phải thuộc phòng của suất. |
-| Core | `seat_holds` | showtime_id FK, customer_id nullable, guest_secret_hash nullable, expires_at, status; chỉ chủ phiên giữ mới tạo được đơn. |
-| Core | `bookings` | showtime_id FK, hold_id FK UNIQUE, user_id nullable, booking_code_hash UNIQUE, contact_name/email/phone, status, total_vnd, expires_at, confirmed_at, cancelled_at. |
+| Core | `showtime_seats` | PK(showtime_id, seat_id), snapshot row_label/seat_number/segment_no/kind/x/y, status, hold_id nullable, hold_expires_at, booking_id nullable. Tạo hàng tồn ghế lúc mở bán; ghế phải thuộc phòng của suất. |
+| Core | `seat_holds` | showtime_id FK, customer_id nullable, guest_secret_hash/guest_session_hash và credential_key_version nullable, expires_at, status, version, actor_key, create idempotency metadata; chỉ chủ phiên giữ mới được đổi/nhả ghế và tạo đơn. Đổi ghế cập nhật các hàng showtime_seats thuộc cùng hold trong transaction, không đổi expires_at hoặc hold ID, không cần bảng mới. |
+| Core | `bookings` | showtime_id FK, hold_id FK UNIQUE, user_id nullable, booking_code_hash nullable UNIQUE và credential_key_version nullable (chỉ Guest), contact_name/email/phone (bắt buộc cho đơn mới), status (pending_payment, confirmed, expired, payment_failed, cancellation_pending, cancelled), total_vnd, expires_at, confirmed_at, cancelled_at. |
 | Core | `booking_seats`, `booking_combos` | Khóa ghép theo booking_id và seat_id/combo_id. Lưu nhãn, loại ghế/giá, tên combo/đơn giá và số lượng tại thời điểm đặt. |
-| Core | `payment_attempts`, `processed_payment_events`, `outbox_events` | Lần thanh toán gắn booking_id và external_payment_id UNIQUE, amount_vnd, status. Event id UNIQUE chống xử lý lặp. Outbox có kind, payload, status, next_attempt_at. |
-| Core | `tickets`, `ticket_check_ins` | Vé gắn booking_id/seat_id, qr_token_hash UNIQUE, status. Soát vé có ticket_id UNIQUE, staff_id, checked_in_at. |
+| Core | `payment_attempts`, `processed_payment_events`, `outbox_events` | Lần thanh toán gắn booking_id và external_payment_id UNIQUE, amount_vnd, status. Event id UNIQUE chống xử lý lặp; bổ sung amount_vnd/currency/occurred_at và identity payment/refund; idempotency tạo payment lưu tại payment_attempts, tạo/hủy đơn tại bookings (DB-02). Outbox có kind, payload, status, next_attempt_at. |
+| Core | `tickets`, `ticket_check_ins` | Vé gắn booking_id/seat_id, qr_token_hash UNIQUE, credential_key_version, status. Soát vé có ticket_id UNIQUE, staff_id, checked_in_at. |
 | Payment | `payments`, `refunds`, `webhook_deliveries` | Payments có booking_ref, amount_vnd, currency, status, idempotency_key UNIQUE. Refund thuộc payment, key UNIQUE. Delivery có event_id UNIQUE, body và lịch retry. |
 | Notification | `notification_jobs` | idempotency_key UNIQUE, template, recipient, data, status, attempts, next_attempt_at, created_at, sent_at, provider_message_id; hạn chế lưu và ghi log dữ liệu cá nhân. |
 
-Khóa ngoại chỉ dùng trong từng schema dịch vụ. Các dịch vụ dùng ID ngoài làm tham chiếu qua hợp đồng API. Index ưu tiên `showtimes(movie_id, starts_at)`, `showtimes(auditorium_id, starts_at)`, `bookings(user_id, created_at)`, `bookings(showtime_id, status)` và trạng thái/expiry ở kho ghế. Index tìm kiếm phim theo truy vấn đo được. Dùng ràng buộc khoảng thời gian hoặc serialize theo phòng trong giao dịch để chống lịch trùng.
+Khóa ngoại chỉ dùng trong từng schema dịch vụ. Các dịch vụ dùng ID ngoài làm tham chiếu qua hợp đồng API. Index ưu tiên `showtimes(movie_id, starts_at)`, `showtimes(auditorium_id, starts_at)`, `bookings(user_id, created_at)`, `bookings(showtime_id, status)` và trạng thái/expiry ở kho ghế. Index tìm kiếm phim theo truy vấn đo được. Dùng ràng buộc khoảng chiếm phòng gồm 15 phút dọn phòng hoặc serialize theo phòng trong giao dịch để chống lịch trùng; migration kiểm tra dữ liệu cũ. DB-09 bổ sung kích hoạt tài khoản vận hành; DB-06 lease và giới hạn retry.
 
-**Quy tắc đề xuất cần nhóm duyệt trong tuần 1**
+**Quy tắc nghiệp vụ**
 
-- Giữ ghế **5 phút**, hủy vé chưa sử dụng tối thiểu **120 phút** trước suất. Cả hai là thông số demo. Suất chạy `draft → on_sale → started → completed`. Vé chạy `valid → checked_in` hoặc `valid → void`.
-- Giữ ghế theo giao dịch. Khóa các hàng `showtime_seats` theo thứ tự cố định, xét hết hạn bằng đồng hồ server và giữ toàn bộ danh sách hoặc trả `409`. Job dọn và API lấy ghế cùng dùng quy tắc hết hạn. Hàng của ghế đã thanh toán chỉ được giải phóng sau khi hủy hợp lệ.
-- Core chốt giá và hạn thanh toán khi tạo đơn. Cổng thanh toán nhận tiền chốt từ Core. Webhook giao dịch thành công chỉ xác nhận đơn khi đơn còn hiệu lực và vẫn giữ đủ ghế. Nếu tiền đến sau khi ghế hết hạn/đã được cấp lại, ghi nhận kết quả và đưa yêu cầu hoàn tiền vào outbox; ghế và vé của khách khác giữ nguyên. Ghi kết quả xử lý sự kiện, cập nhật vé và tạo outbox trong cùng giao dịch.
-- Soát vé kiểm tra rạp và trạng thái suất theo chính sách đề xuất `on_sale` hoặc `started`. Khóa vé khi hủy hoặc soát. Hủy đơn đã xác nhận chuyển sang `cancellation_pending`, vô hiệu hóa vé và xếp hàng hoàn tiền giả lập. Sau khi hoàn tất, chuyển `cancelled` và trả ghế. Refund lỗi được retry để tránh lệch số liệu.
-- Doanh thu là tiền thu trừ tiền đã hoàn trong phạm vi báo cáo. Số vé và tỷ lệ lấp đầy dùng vé còn hiệu lực/đã soát trên kho ghế mở bán. Lọc theo thời gian suất chiếu và quy đổi ngày từ giờ Việt Nam sang khoảng UTC. Ghế đôi đếm là một vị trí bán cho tử số và mẫu số.
+- Guest và Customer đặt vé; Staff/Manager/Admin không mua bằng tài khoản vận hành (D01). Contact tên/email/SĐT bắt buộc; Customer autofill từ hồ sơ, không tự gộp đơn Guest. Admin trực tiếp tạo Staff/Manager đúng rạp, gửi link activate_staff 24h để nhân viên tự đặt mật khẩu; không chuyển Customer thành tài khoản vận hành, chỉ đổi Staff↔Manager; password >=8 ký tự, verify 24 giờ, reset 30 phút, refresh 7 ngày, email đã verify mới login. JWT access 15 phút theo đề.
+- Giữ ghế **5 phút**, không gia hạn khi tạo đơn, không vượt giờ bắt đầu. Tối đa 8 vị trí bán (couple một vị trí); không tạo ghế lẻ mới ở giữa hai ghế không khả dụng trong cùng đoạn hàng; không chặn mép hàng, không tính xuyên lối đi; xét held/sold; khách được mua ghế lẻ đã tồn tại. Polling 3 giây, dừng khi rời màn, server quyết định. Guest dùng X-Guest-Session UUID per tab cho giới hạn một hold/booking pending mỗi suất và rate limit IP, không dùng session làm credential. Tạo hold yêu cầu Idempotency-Key. Khóa các hàng `showtime_seats` theo thứ tự cố định, xét hết hạn bằng đồng hồ server, giữ toàn bộ hoặc 409. Trước khi tạo booking, chủ phiên giữ còn hiệu lực có thể đổi danh sách ghế trong cùng transaction (D06-B). Khóa hold và các vị trí cũ/mới theo thứ tự thống nhất với tạo booking/nhả ghế; kiểm tra lại quyền, expiry, trạng thái suất và ghế lẻ trên trạng thái dự kiến sau đổi. Chỉ nhả ghế không còn chọn và giữ ghế mới nếu toàn bộ hợp lệ; nếu thất bại rollback, giữ nguyên danh sách cũ và thời hạn cũ. Hold ID và expires_at không đổi. Không cho đổi sau khi hold đã chuyển thành booking. Khi phiên đã hết hạn thì không khôi phục ghế cũ. Đồng bộ kiểm tra ghế lẻ với các transaction ảnh hưởng cùng đoạn hàng (khóa showtime trước, sau đó hold/booking/attempt/kho/tickets theo Database Contract).
+- Chốt giá khi tạo booking, hiển thị tổng mới nếu giá thay đổi; booking snapshot không đổi. Giá 0 hợp lệ; nếu tổng=0, xác nhận booking/sold/QR/email atomic, paymentRequired=false, không gọi Payment. Combo active đúng rạp, quantity nguyên dương, không quản tồn kho và không cap số lượng nghiệp vụ; vẫn có guard kỹ thuật.
+- Core nhận callback đã xác minh. `payment.failed` hợp lệ khi pending kết thúc booking và nhả ghế; khách phải đặt lại bằng hold/booking mới. Không thử payment lại trên đơn thất bại; retry transport/callback cùng key vẫn được. Success chỉ xác nhận khi đơn còn hiệu lực và đủ quyền giữ ghế. Success muộn sau hết hạn/thất bại hoặc thừa đi refund; event trùng/cũ không đảo confirmed hay phát thêm vé. Cập nhật event, vé, outbox trong cùng transaction.
+- Đơn pending chưa xác nhận được hủy ngay, nhả ghế; success đến muộn phải hoàn. Đơn confirmed chưa dùng vé chỉ hủy toàn bộ trước giờ chiếu ít nhất **120 phút**, hoàn 100% gồm combo; đơn free hủy/nhả ngay không gọi refund. Admin hỗ trợ hủy theo cùng policy; không override. Hủy đơn confirmed chuyển `cancellation_pending`, void vé, queue refund; refund success mới chuyển cancelled và nhả ghế. Retry job tối đa 3 lần sau lần đầu và phục hồi bằng lease; giữ trạng thái lỗi, không hứa exactly-once email.
+- Suất `draft → on_sale → started → completed` do Manager/Admin thao tác và server kiểm thời gian; khoảng chiếm phòng bao gồm 15 phút dọn phòng sau ends_at. Không sửa phim/phòng/giờ sau mở bán, không hủy suất đã mở bán. Không hard-delete dữ liệu đã tham chiếu; chặn sửa layout ảnh hưởng suất chưa kết thúc, giữ lịch sử snapshot.
+- Staff được xem suất rạp mình (GET, không ghi); QR camera HTTPS có nhập mã dự phòng. Check-in đúng rạp/suất, on_sale/started, từ 30 phút trước đến 30 phút sau starts_at, không vượt ends_at. Khóa vé khi hủy/soát; `valid → checked_in` hoặc `valid → void`; QR một lần.
+- Báo cáo theo ngày chiếu VN; doanh thu ròng tổng và tách vé/combo; số vé từng phát hành, void/hủy, còn hiệu lực valid + checked_in; occupancy = vị trí có vé hiệu lực / kho snapshot, ghế đôi tính một vị trí cả tử/mẫu. Chuẩn hóa `processed_payment_events` để đối soát, không tạo ledger riêng.
+- Idempotency Core theo từng bảng nghiệp vụ (seat_holds, bookings, payment_attempts), không thêm bảng chung; replay 7 ngày sau thao tác kết thúc, giữ invariant; hold/booking/QR dùng HMAC-SHA256 xác định theo purpose/UUID/key version, lưu SHA-256 hash, replay/tái tạo email/QR từ bản ghi; giữ nguyên mã khi PATCH hoặc rotate key active. Email action/refresh token vẫn ngẫu nhiên; key Core không chia sẻ với service khác. Knex migration theo service; shared Zod ở packages/contracts, N5 tích hợp UI, N1–N4 review module.
+
+Xem [Database Contract](database-contract.md) và [tiêu chí nghiệm thu](yeu-cau-bat-buoc-va-nghiem-thu.md). Ba OpenAPI JSON là nguồn chuẩn về DTO/path/status; SQL starter chưa migrate. Cơ chế credential HMAC và bảo vệ email action được quy định tại Database Contract mục 3.2. Các quyết định nghiệp vụ trong phạm vi cơ bản đã chốt.
 
 ### Quy ước hợp đồng API
 
-Các path công khai và quản trị được gọi trên Core. Payment và Notification có base URL riêng. Các ID ngắn trong ví dụ giúp đọc dễ hơn. Domain thật dùng UUID. `Public` gồm khách vãng lai. `User` là người đăng nhập. `Manager@rạp`, `Staff@rạp` chỉ truy cập tài nguyên thuộc phạm vi được gán. `Admin` toàn hệ thống. `Service` yêu cầu xác thực máy với máy. Admin có các quyền nghiệp vụ nội bộ trong phạm vi toàn hệ thống. Khách đăng nhập chỉ đọc hoặc thao tác trên đơn của mình.
-
-Danh sách mặc định `page=1&pageSize=20`, tối đa 100. Tham số ngày dùng `YYYY-MM-DD` theo giờ Việt Nam. Các API đặt vé, thanh toán và hủy có thể được gọi lại với `Idempotency-Key`; key phải gắn với tác nhân, thao tác và hash request. Cùng key và nội dung trả kết quả cũ, thay đổi nội dung trả `409`.
-
-Cột mẫu JSON trình bày phần `data`. Mã HTTP tương ứng được ghi cùng mẫu; lỗi dùng envelope ở phần 3. `openapi.*.json` có các ví dụ đầy đủ để nhập vào công cụ mock. Mẫu mô phỏng nhất quán cho một suất chiếu; mã định danh và thông tin xác thực chỉ dùng cho fixture.
-
+Ba file OpenAPI 3.1 là nguồn chuẩn về JSON schema, example, HTTP status, security và mô tả quy tắc từng operation: [Core](../../contracts/openapi.core.json), [Payment](../../contracts/openapi.payment.json), [Notification](../../contracts/openapi.notification.json). Browser chỉ gọi Core. Bảng dưới là danh mục operation (81 Core, 3 Payment, 1 Notification), không thay thế schema. UUID thật, camelCase JSON, ISO UTC, VN timezone, page default1/pageSize20 max100; query sai 422, empty list 200. Error envelope chung, 401 thiếu/sai auth, 403 sai role, 404 sai chủ/tài nguyên ngoài scope, 409 conflict theo `x-error-codes`, 413 body, 429 rate limit, 500 generic. Thành công `{success,statusCode,message,data}`, lỗi `{success,statusCode,message,error:{code,details},requestId}`; X-Request-Id xuyên service. Tất cả request/response có schema và ví dụ, không dùng ID ngắn trong mock. FE/BE dùng cùng Zod và sinh OpenAPI, JSON hiện tại là contract baseline cho việc đó.
 
 #### Xác thực và tài khoản
 
-| Method | Endpoint | Mô tả | Request Body / Params | Response mẫu (JSON) | Phân quyền |
+| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
 |---|---|---|---|---|---|
-| POST | `/api/v1/auth/register` | Đăng ký | `{"email":"linh@example.test","password":"demo-pass-123","fullName":"Nguyễn Linh"}` | 202 `{"accepted":true}` | Public |
-| POST | `/api/v1/auth/email-verifications` | Xác thực email | `{"token":"email_demo_token"}` | 200 `{"verified":true}` | Public |
-| POST | `/api/v1/auth/email-verification-requests` | Yêu cầu gửi lại email xác thực | `{"email":"linh@example.test"}` | 202 `{"accepted":true}` | Public |
-| POST | `/api/v1/auth/password-reset-requests` | Yêu cầu đặt lại mật khẩu | `{"email":"linh@example.test"}` | 202 `{"accepted":true}` | Public |
-| POST | `/api/v1/auth/password-resets` | Đổi mật khẩu bằng token một lần | `{"token":"reset_demo_token","newPassword":"demo-pass-456"}` | 200 `{"updated":true}` | Public |
-| POST | `/api/v1/auth/login` | Đăng nhập và set cookie refresh | `{"email":"linh@example.test","password":"demo-pass-123"}` | 200 `{"accessToken":"mock_access_token","expiresIn":900,"user":{"id":"u1","role":"customer"}}` | Public |
-| POST | `/api/v1/auth/refresh` | Xoay cookie refresh | `cookie refresh_token, header Origin` | 200 `{"accessToken":"mock_access_token_2","expiresIn":900}` | Refresh cookie |
-| POST | `/api/v1/auth/logout` | Thu hồi phiên và xóa cookie | `cookie refresh_token, header Origin` | 200 `{"loggedOut":true}` | Refresh cookie |
-| GET | `/api/v1/me` | Đọc hồ sơ | `—` | 200 `{"id":"u1","fullName":"Nguyễn Linh","email":"linh@example.test","role":"customer"}` | User |
-| PUT | `/api/v1/me` | Cập nhật hồ sơ | `{"fullName":"Nguyễn Linh","phone":"0900000000"}` | 200 `{"id":"u1","fullName":"Nguyễn Linh","phone":"0900000000"}` | User |
-| GET | `/api/v1/admin/users` | Danh sách tài khoản | `?role=staff&cinemaId=c1&page=1` | 200 `{"items":[{"id":"u2","role":"staff","cinemaId":"c1","disabled":false}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Admin |
-| PUT | `/api/v1/admin/users/{userId}/access` | Thay quyền và phạm vi rạp | `{"role":"staff","cinemaId":"c1","disabled":false}` | 200 `{"id":"u2","role":"staff","cinemaId":"c1","disabled":false}` | Admin |
+| POST | `/api/v1/auth/register` | Đăng ký | `email`, `password`, `fullName` | 202 | Public |
+| POST | `/api/v1/auth/email-verifications` | Xác thực email | `token` | 200 | Public |
+| POST | `/api/v1/auth/email-verification-requests` | Yêu cầu gửi lại email xác thực | `email` | 202 | Public |
+| POST | `/api/v1/auth/password-reset-requests` | Yêu cầu đặt lại mật khẩu | `email` | 202 | Public |
+| POST | `/api/v1/auth/password-resets` | Đổi mật khẩu bằng token một lần | `token`, `newPassword` | 200 | Public |
+| POST | `/api/v1/auth/login` | Đăng nhập và set cookie refresh | `email`, `password` | 200 | Public |
+| POST | `/api/v1/auth/refresh` | Xoay cookie refresh | `Origin` | 200 | Refresh cookie |
+| POST | `/api/v1/auth/logout` | Thu hồi phiên và xóa cookie | `Origin` | 200 | Refresh cookie |
+| GET | `/api/v1/me` | Đọc hồ sơ | — | 200 | User |
+| PUT | `/api/v1/me` | Cập nhật hồ sơ | `fullName`, `phone` | 200 | User |
+| GET | `/api/v1/admin/users` | Danh sách tài khoản | `role`, `cinemaId`, `page`, `pageSize` | 200 | Admin |
+| POST | `/api/v1/admin/users` | Tạo Staff/Manager | `email`, `fullName`, `role`, `cinemaId`, `phone` | 201 | Admin |
+| PUT | `/api/v1/admin/users/{userId}/access` | Thay quyền và phạm vi rạp | `userId`, `role`, `cinemaId`, `disabled` | 200 | Admin |
+| POST | `/api/v1/auth/staff-activations` | Kích hoạt Staff/Manager | `token`, `newPassword` | 200 | Public |
+| POST | `/api/v1/admin/users/{userId}/activation-requests` | Gửi lại lời mời kích hoạt | `userId` | 202 | Admin |
 
 #### Danh mục và lịch chiếu công khai
 
-| Method | Endpoint | Mô tả | Request Body / Params | Response mẫu (JSON) | Phân quyền |
+| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
 |---|---|---|---|---|---|
-| GET | `/api/v1/movies` | Tìm kiếm, lọc và phân trang phim | `?q=mat&genreId=g1&status=now_showing&page=1&pageSize=20` | 200 `{"items":[{"id":"m1","title":"Mặt Trời"}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Public |
-| GET | `/api/v1/movies/suggestions` | Autocomplete tên phim | `?q=mat&pageSize=5` | 200 `{"items":[{"id":"m1","title":"Mặt Trời"}]}` | Public |
-| GET | `/api/v1/movies/{movieId}` | Chi tiết phim và link trailer | `movieId` | 200 `{"id":"m1","title":"Mặt Trời","durationMinutes":100,"genreIds":["g1"],"posterUrl":"https://example.test/poster.jpg","trailerUrl":"https://www.youtube.com/watch?v=DEMO_VIDEO1"}` | Public |
-| GET | `/api/v1/genres` | Thể loại để lọc | `?page=1` | 200 `{"items":[{"id":"g1","name":"Phiêu lưu"}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Public |
-| GET | `/api/v1/cinemas` | Danh sách cụm rạp | `?page=1` | 200 `{"items":[{"id":"c1","name":"Cinema Quận 1"}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Public |
-| GET | `/api/v1/showtimes` | Lọc suất mở bán theo phim, rạp, ngày, định dạng và giờ | `?movieId=m1&cinemaId=c1&date=2026-12-20&format=2D&fromTime=18:00&toTime=22:00&page=1` | 200 `{"items":[{"id":"st1","cinemaId":"c1","startsAt":"2026-12-20T12:30:00Z","format":"2D","status":"on_sale"}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Public |
-| GET | `/api/v1/showtimes/{showtimeId}` | Thông tin suất | `showtimeId` | 200 `{"id":"st1","movieId":"m1","cinemaId":"c1","auditoriumId":"a1","startsAt":"2026-12-20T12:30:00Z","format":"2D","status":"on_sale"}` | Public |
-| GET | `/api/v1/showtimes/{showtimeId}/seats` | Sơ đồ và trạng thái ghế để polling | `showtimeId` | 200 `{"showtimeId":"st1","seats":[{"id":"s1","label":"A1","kind":"standard","status":"available","x":1,"y":1,"priceVnd":95000}]}` | Public |
-| GET | `/api/v1/cinemas/{cinemaId}/combos` | Combo được bán tại rạp | `?page=1` | 200 `{"items":[{"id":"co1","name":"Combo Bắp Nước","priceVnd":65000}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Public |
+| GET | `/api/v1/movies` | Tìm kiếm, lọc và phân trang phim | `q`, `genreId`, `status`, `page`, `pageSize` | 200 | Public |
+| GET | `/api/v1/movies/suggestions` | Autocomplete tên phim | `q`, `pageSize` | 200 | Public |
+| GET | `/api/v1/movies/{movieId}` | Chi tiết phim | `movieId` | 200 | Public |
+| GET | `/api/v1/genres` | Thể loại để lọc | `page`, `pageSize` | 200 | Public |
+| GET | `/api/v1/cinemas` | Danh sách cụm rạp | `page`, `pageSize` | 200 | Public |
+| GET | `/api/v1/showtimes` | Lọc suất mở bán theo phim, rạp, ngày, định dạng và giờ | `movieId`, `cinemaId`, `date`, `format`, `fromTime`, `toTime`, `page`, `pageSize` | 200 | Public |
+| GET | `/api/v1/showtimes/{showtimeId}` | Thông tin suất | `showtimeId` | 200 | Public |
+| GET | `/api/v1/showtimes/{showtimeId}/seats` | Sơ đồ và trạng thái ghế để polling | `showtimeId` | 200 | Public |
+| GET | `/api/v1/cinemas/{cinemaId}/combos` | Combo được bán tại rạp | `cinemaId`, `page`, `pageSize` | 200 | Public |
 
 #### Đặt vé và soát vé
 
-| Method | Endpoint | Mô tả | Request Body / Params | Response mẫu (JSON) | Phân quyền |
+| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
 |---|---|---|---|---|---|
-| POST | `/api/v1/showtimes/{showtimeId}/holds` | Giữ ghế và cấp holdToken cho guest | `{"seatIds":["s1"]}` | 201 `{"id":"h1","expiresAt":"2026-12-20T11:05:00Z","holdToken":"mock_guest_hold_token"}` | Public / User |
-| DELETE | `/api/v1/holds/{holdId}` | Giải phóng phiên giữ chưa tạo đơn | `holdId, guest gửi X-Hold-Token` | 200 `{"id":"h1","status":"released"}` | Chủ phiên giữ |
-| POST | `/api/v1/bookings` | Tạo đơn và chốt giá | `{"holdId":"h1","combos":[{"comboId":"co1","quantity":1}],"contact":{"name":"Nguyễn Linh","email":"linh@example.test","phone":"0900000000"}} · Idempotency-Key, guest gửi X-Hold-Token` | 201 `{"id":"b1","bookingCode":"DEMO-GUEST-CODE","status":"pending_payment","totalVnd":160000,"expiresAt":"2026-12-20T11:05:00Z"}` | Chủ phiên giữ |
-| POST | `/api/v1/bookings/lookup` | Tra cứu guest bằng mã trong body | `{"bookingCode":"DEMO-GUEST-CODE"}` | 200 `{"id":"b1","status":"confirmed","showtimeId":"st1","totalVnd":160000,"seats":["A1"]}` | Public + mã guest |
-| GET | `/api/v1/me/bookings` | Lịch sử vé của tài khoản | `?page=1` | 200 `{"items":[{"id":"b1","status":"confirmed","totalVnd":160000}],"pagination":{"page":1,"pageSize":20,"total":1}}` | User |
-| GET | `/api/v1/bookings/{bookingId}` | Chi tiết đơn của chính chủ | `bookingId` | 200 `{"id":"b1","showtimeId":"st1","status":"confirmed","totalVnd":160000,"tickets":[{"id":"t1","seatLabel":"A1","status":"valid"}]}` | Chủ đơn đăng nhập |
-| POST | `/api/v1/bookings/{bookingId}/payments` | Khởi tạo một lần thanh toán | `bookingId, Idempotency-Key, guest gửi X-Booking-Code` | 201 `{"paymentId":"p1","status":"pending","checkoutPath":"/api/v1/bookings/b1/payments/p1/simulations"}` | Chủ đơn |
-| POST | `/api/v1/bookings/{bookingId}/payments/{paymentId}/simulations` | Mô phỏng thao tác cổng thanh toán | `{"outcome":"succeeded"} · guest gửi X-Booking-Code` | 202 `{"paymentId":"p1","status":"processing"}` | Chủ đơn · môi trường demo |
-| POST | `/api/v1/bookings/{bookingId}/cancellations` | Hủy đơn theo chính sách | `bookingId, Idempotency-Key, guest gửi X-Booking-Code` | 202 `{"id":"b1","status":"cancellation_pending"}` | Chủ đơn |
-| POST | `/api/v1/ticket-check-ins` | Soát vé QR tại rạp | `{"qrToken":"mock_ticket_qr_token"}` | 201 `{"ticketId":"t1","seatLabel":"A1","checkedInAt":"2026-12-20T12:15:00Z"}` | Staff@rạp / Manager@rạp / Admin |
-| GET | `/api/v1/operations/showtimes/{showtimeId}/attendees` | Danh sách khách và trạng thái soát | `?page=1` | 200 `{"items":[{"ticketId":"t1","seatLabel":"A1","status":"checked_in"}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Staff@rạp / Manager@rạp / Admin |
-| GET | `/api/v1/operations/bookings` | Danh sách đơn quản lý theo rạp | `?cinemaId=c1&showtimeId=st1&status=confirmed&page=1` | 200 `{"items":[{"id":"b1","showtimeId":"st1","status":"confirmed","totalVnd":160000}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Manager@rạp / Admin |
-| GET | `/api/v1/operations/bookings/{bookingId}` | Chi tiết đơn trong phạm vi quản lý | `bookingId` | 200 `{"id":"b1","showtimeId":"st1","status":"confirmed","totalVnd":160000}` | Manager@rạp / Admin |
+| POST | `/api/v1/showtimes/{showtimeId}/holds` | Giữ ghế và cấp holdToken cho guest | `showtimeId`, `Idempotency-Key`, `X-Guest-Session`, `seatIds` | 201 | Guest / Customer |
+| DELETE | `/api/v1/holds/{holdId}` | Giải phóng phiên giữ chưa tạo đơn | `holdId` | 200 | Customer chủ hold / Guest X-Hold-Token |
+| PATCH | `/api/v1/holds/{holdId}` | Đổi ghế atomic | `holdId`, `seatIds`, `expectedVersion` | 200 | Customer chủ hold / Guest X-Hold-Token |
+| POST | `/api/v1/bookings` | Tạo đơn và chốt giá | `Idempotency-Key`, `holdId`, `holdVersion`, `combos`, `contact` | 201 | Customer chủ hold / Guest X-Hold-Token |
+| POST | `/api/v1/bookings/lookup` | Tra cứu guest bằng mã trong body | `bookingCode` | 200 | Public + mã guest |
+| GET | `/api/v1/me/bookings` | Lịch sử vé của tài khoản | `page`, `pageSize` | 200 | Customer |
+| GET | `/api/v1/bookings/{bookingId}` | Chi tiết đơn của chính chủ | `bookingId` | 200 | Customer chủ đơn |
+| POST | `/api/v1/bookings/{bookingId}/payments` | Khởi tạo một lần thanh toán | `bookingId`, `Idempotency-Key` | 201/202 | Customer chủ đơn / Guest X-Booking-Code |
+| POST | `/api/v1/bookings/{bookingId}/payments/{paymentId}/simulations` | Mô phỏng thao tác cổng thanh toán | `bookingId`, `paymentId`, `outcome` | 202 | Customer chủ đơn / Guest X-Booking-Code · demo only |
+| POST | `/api/v1/bookings/{bookingId}/cancellations` | Hủy đơn theo chính sách | `bookingId`, `Idempotency-Key` | 200/202 | Customer chủ đơn / Guest X-Booking-Code |
+| POST | `/api/v1/ticket-check-ins` | Soát vé QR tại rạp | `qrToken` | 201 | Staff@rạp / Manager@rạp / Admin |
+| GET | `/api/v1/operations/showtimes/{showtimeId}/attendees` | Danh sách khách và trạng thái soát | `showtimeId`, `page`, `pageSize` | 200 | Staff@rạp / Manager@rạp / Admin |
+| GET | `/api/v1/operations/bookings` | Danh sách đơn quản lý theo rạp | `cinemaId`, `showtimeId`, `status`, `page`, `pageSize` | 200 | Manager@rạp / Admin |
+| GET | `/api/v1/operations/bookings/{bookingId}` | Chi tiết đơn trong phạm vi quản lý | `bookingId` | 200 | Manager@rạp / Admin |
+| POST | `/api/v1/operations/bookings/{bookingId}/cancellations` | Admin hủy hỗ trợ | `bookingId`, `Idempotency-Key`, `reason` | 200/202 | Admin |
 
 #### Quản trị suất chiếu và thống kê
 
-| Method | Endpoint | Mô tả | Request Body / Params | Response mẫu (JSON) | Phân quyền |
+| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
 |---|---|---|---|---|---|
-| GET | `/api/v1/operations/showtimes` | Danh sách suất vận hành | `?cinemaId=c1&date=2026-12-20&status=on_sale&page=1` | 200 `{"items":[{"id":"st1","status":"on_sale"}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Manager@rạp / Admin |
-| POST | `/api/v1/operations/showtimes` | Tạo suất, kiểm tra lịch trùng | `{"movieId":"m1","auditoriumId":"a1","startsAt":"2026-12-20T12:30:00Z","format":"2D"}` | 201 `{"id":"st1","status":"draft"}` | Manager@rạp / Admin |
-| PUT | `/api/v1/operations/showtimes/{showtimeId}` | Cập nhật thông tin suất ở draft | `{"movieId":"m1","auditoriumId":"a1","startsAt":"2026-12-20T12:30:00Z","format":"2D"}` | 200 `{"id":"st1","status":"draft"}` | Manager@rạp / Admin |
-| PUT | `/api/v1/operations/showtimes/{showtimeId}/status` | Chuyển trạng thái suất hợp lệ | `{"status":"on_sale"}` | 200 `{"id":"st1","status":"on_sale"}` | Manager@rạp / Admin |
-| DELETE | `/api/v1/operations/showtimes/{showtimeId}` | Xóa suất draft chưa có giao dịch | `showtimeId` | 200 `{"id":"st1","deleted":true}` | Manager@rạp / Admin |
-| GET | `/api/v1/operations/reports/sales` | Báo cáo doanh thu, vé, lấp đầy | `?fromDate=2026-12-01&toDate=2026-12-31&cinemaId=c1&movieId=m1&groupBy=movie&page=1` | 200 `{"items":[{"movieId":"m1","netRevenueVnd":160000,"ticketCount":1,"soldSeatCount":1,"capacity":100,"occupancyRate":0.01}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Manager@rạp / Admin |
+| GET | `/api/v1/operations/showtimes` | Danh sách suất vận hành | `cinemaId`, `date`, `status`, `page`, `pageSize` | 200 | Staff@rạp / Manager@rạp / Admin |
+| POST | `/api/v1/operations/showtimes` | Tạo suất, kiểm tra lịch trùng | `movieId`, `auditoriumId`, `startsAt`, `format` | 201 | Manager@rạp / Admin |
+| PUT | `/api/v1/operations/showtimes/{showtimeId}` | Cập nhật thông tin suất ở draft | `showtimeId`, `movieId`, `auditoriumId`, `startsAt`, `format` | 200 | Manager@rạp / Admin |
+| DELETE | `/api/v1/operations/showtimes/{showtimeId}` | Xóa suất draft chưa có giao dịch | `showtimeId` | 200 | Manager@rạp / Admin |
+| PUT | `/api/v1/operations/showtimes/{showtimeId}/status` | Chuyển trạng thái suất hợp lệ | `showtimeId`, `status` | 200 | Manager@rạp / Admin |
+| GET | `/api/v1/operations/reports/sales` | Báo cáo doanh thu, vé, lấp đầy | `fromDate`, `toDate`, `cinemaId`, `movieId`, `groupBy`, `page`, `pageSize` | 200 | Manager@rạp / Admin |
 
 #### Quản trị danh mục
 
-| Method | Endpoint | Mô tả | Request Body / Params | Response mẫu (JSON) | Phân quyền |
+| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/cinemas` | Liệt kê cinemas | `?page=1` | 200 `{"items":[{"id":"c1","name":"Cinema Quận 1","address":"Quận 1, TP HCM","status":"active"}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Admin |
-| POST | `/api/v1/admin/cinemas` | Tạo cinemas | `{"name":"Cinema Quận 1","address":"Quận 1, TP HCM","status":"active"}` | 201 `{"id":"c1","name":"Cinema Quận 1","address":"Quận 1, TP HCM","status":"active"}` | Admin |
-| GET | `/api/v1/admin/cinemas/{id}` | Đọc chi tiết cinemas | `id` | 200 `{"id":"c1","name":"Cinema Quận 1","address":"Quận 1, TP HCM","status":"active"}` | Admin |
-| PUT | `/api/v1/admin/cinemas/{id}` | Cập nhật cinemas | `{"name":"Cinema Quận 1","address":"Quận 1, TP HCM","status":"active"}` | 200 `{"id":"c1","name":"Cinema Quận 1","address":"Quận 1, TP HCM","status":"active"}` | Admin |
-| DELETE | `/api/v1/admin/cinemas/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 `{"id":"c1","deleted":true}` | Admin |
-| GET | `/api/v1/admin/auditoriums` | Liệt kê auditoriums | `?page=1` | 200 `{"items":[{"id":"a1","cinemaId":"c1","name":"Phòng 1","status":"active"}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Admin |
-| POST | `/api/v1/admin/auditoriums` | Tạo auditoriums | `{"cinemaId":"c1","name":"Phòng 1","status":"active"}` | 201 `{"id":"a1","cinemaId":"c1","name":"Phòng 1","status":"active"}` | Admin |
-| GET | `/api/v1/admin/auditoriums/{id}` | Đọc chi tiết auditoriums | `id` | 200 `{"id":"a1","cinemaId":"c1","name":"Phòng 1","status":"active"}` | Admin |
-| PUT | `/api/v1/admin/auditoriums/{id}` | Cập nhật auditoriums | `{"cinemaId":"c1","name":"Phòng 1","status":"active"}` | 200 `{"id":"a1","cinemaId":"c1","name":"Phòng 1","status":"active"}` | Admin |
-| DELETE | `/api/v1/admin/auditoriums/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 `{"id":"a1","deleted":true}` | Admin |
-| GET | `/api/v1/admin/seats` | Liệt kê seats | `?page=1` | 200 `{"items":[{"id":"s1","auditoriumId":"a1","rowLabel":"A","seatNumber":1,"kind":"standard","x":1,"y":1,"isActive":true}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Admin |
-| POST | `/api/v1/admin/seats` | Tạo seats | `{"auditoriumId":"a1","rowLabel":"A","seatNumber":1,"kind":"standard","x":1,"y":1,"isActive":true}` | 201 `{"id":"s1","auditoriumId":"a1","rowLabel":"A","seatNumber":1,"kind":"standard","x":1,"y":1,"isActive":true}` | Admin |
-| GET | `/api/v1/admin/seats/{id}` | Đọc chi tiết seats | `id` | 200 `{"id":"s1","auditoriumId":"a1","rowLabel":"A","seatNumber":1,"kind":"standard","x":1,"y":1,"isActive":true}` | Admin |
-| PUT | `/api/v1/admin/seats/{id}` | Cập nhật seats | `{"auditoriumId":"a1","rowLabel":"A","seatNumber":1,"kind":"standard","x":1,"y":1,"isActive":true}` | 200 `{"id":"s1","auditoriumId":"a1","rowLabel":"A","seatNumber":1,"kind":"standard","x":1,"y":1,"isActive":true}` | Admin |
-| DELETE | `/api/v1/admin/seats/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 `{"id":"s1","deleted":true}` | Admin |
-| GET | `/api/v1/admin/genres` | Liệt kê genres | `?page=1` | 200 `{"items":[{"id":"g1","name":"Phiêu lưu"}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Admin |
-| POST | `/api/v1/admin/genres` | Tạo genres | `{"name":"Phiêu lưu"}` | 201 `{"id":"g1","name":"Phiêu lưu"}` | Admin |
-| GET | `/api/v1/admin/genres/{id}` | Đọc chi tiết genres | `id` | 200 `{"id":"g1","name":"Phiêu lưu"}` | Admin |
-| PUT | `/api/v1/admin/genres/{id}` | Cập nhật genres | `{"name":"Phiêu lưu"}` | 200 `{"id":"g1","name":"Phiêu lưu"}` | Admin |
-| DELETE | `/api/v1/admin/genres/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 `{"id":"g1","deleted":true}` | Admin |
-| GET | `/api/v1/admin/movies` | Liệt kê movies | `?page=1` | 200 `{"items":[{"id":"m1","title":"Mặt Trời","slug":"mat-troi","synopsis":"Phim mẫu","posterUrl":"https://example.test/poster.jpg","trailerUrl":"https://www.youtube.com/watch?v=DEMO_VIDEO1","durationMinutes":100,"ageRating":"P","releaseDate":"2026-12-20","genreIds":["g1"],"status":"now_showing"}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Admin |
-| POST | `/api/v1/admin/movies` | Tạo movies | `{"title":"Mặt Trời","slug":"mat-troi","synopsis":"Phim mẫu","posterUrl":"https://example.test/poster.jpg","trailerUrl":"https://www.youtube.com/watch?v=DEMO_VIDEO1","durationMinutes":100,"ageRating":"P","releaseDate":"2026-12-20","genreIds":["g1"],"status":"now_showing"}` | 201 `{"id":"m1","title":"Mặt Trời","slug":"mat-troi","synopsis":"Phim mẫu","posterUrl":"https://example.test/poster.jpg","trailerUrl":"https://www.youtube.com/watch?v=DEMO_VIDEO1","durationMinutes":100,"ageRating":"P","releaseDate":"2026-12-20","genreIds":["g1"],"status":"now_showing"}` | Admin |
-| GET | `/api/v1/admin/movies/{id}` | Đọc chi tiết movies | `id` | 200 `{"id":"m1","title":"Mặt Trời","slug":"mat-troi","synopsis":"Phim mẫu","posterUrl":"https://example.test/poster.jpg","trailerUrl":"https://www.youtube.com/watch?v=DEMO_VIDEO1","durationMinutes":100,"ageRating":"P","releaseDate":"2026-12-20","genreIds":["g1"],"status":"now_showing"}` | Admin |
-| PUT | `/api/v1/admin/movies/{id}` | Cập nhật movies | `{"title":"Mặt Trời","slug":"mat-troi","synopsis":"Phim mẫu","posterUrl":"https://example.test/poster.jpg","trailerUrl":"https://www.youtube.com/watch?v=DEMO_VIDEO1","durationMinutes":100,"ageRating":"P","releaseDate":"2026-12-20","genreIds":["g1"],"status":"now_showing"}` | 200 `{"id":"m1","title":"Mặt Trời","slug":"mat-troi","synopsis":"Phim mẫu","posterUrl":"https://example.test/poster.jpg","trailerUrl":"https://www.youtube.com/watch?v=DEMO_VIDEO1","durationMinutes":100,"ageRating":"P","releaseDate":"2026-12-20","genreIds":["g1"],"status":"now_showing"}` | Admin |
-| DELETE | `/api/v1/admin/movies/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 `{"id":"m1","deleted":true}` | Admin |
-| GET | `/api/v1/admin/price-rules` | Liệt kê price-rules | `?page=1` | 200 `{"items":[{"id":"pr1","cinemaId":"c1","format":"2D","seatKind":"standard","amountVnd":95000,"active":true}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Admin |
-| POST | `/api/v1/admin/price-rules` | Tạo price-rules | `{"cinemaId":"c1","format":"2D","seatKind":"standard","amountVnd":95000,"active":true}` | 201 `{"id":"pr1","cinemaId":"c1","format":"2D","seatKind":"standard","amountVnd":95000,"active":true}` | Admin |
-| GET | `/api/v1/admin/price-rules/{id}` | Đọc chi tiết price-rules | `id` | 200 `{"id":"pr1","cinemaId":"c1","format":"2D","seatKind":"standard","amountVnd":95000,"active":true}` | Admin |
-| PUT | `/api/v1/admin/price-rules/{id}` | Cập nhật price-rules | `{"cinemaId":"c1","format":"2D","seatKind":"standard","amountVnd":95000,"active":true}` | 200 `{"id":"pr1","cinemaId":"c1","format":"2D","seatKind":"standard","amountVnd":95000,"active":true}` | Admin |
-| DELETE | `/api/v1/admin/price-rules/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 `{"id":"pr1","deleted":true}` | Admin |
-| GET | `/api/v1/admin/combos` | Liệt kê combos | `?page=1` | 200 `{"items":[{"id":"co1","cinemaId":"c1","name":"Combo Bắp Nước","priceVnd":65000,"active":true}],"pagination":{"page":1,"pageSize":20,"total":1}}` | Admin |
-| POST | `/api/v1/admin/combos` | Tạo combos | `{"cinemaId":"c1","name":"Combo Bắp Nước","priceVnd":65000,"active":true}` | 201 `{"id":"co1","cinemaId":"c1","name":"Combo Bắp Nước","priceVnd":65000,"active":true}` | Admin |
-| GET | `/api/v1/admin/combos/{id}` | Đọc chi tiết combos | `id` | 200 `{"id":"co1","cinemaId":"c1","name":"Combo Bắp Nước","priceVnd":65000,"active":true}` | Admin |
-| PUT | `/api/v1/admin/combos/{id}` | Cập nhật combos | `{"cinemaId":"c1","name":"Combo Bắp Nước","priceVnd":65000,"active":true}` | 200 `{"id":"co1","cinemaId":"c1","name":"Combo Bắp Nước","priceVnd":65000,"active":true}` | Admin |
-| DELETE | `/api/v1/admin/combos/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 `{"id":"co1","deleted":true}` | Admin |
+| GET | `/api/v1/admin/cinemas` | Liệt kê cinemas | `page`, `pageSize` | 200 | Admin |
+| POST | `/api/v1/admin/cinemas` | Tạo cinemas | `name`, `address`, `status` | 201 | Admin |
+| GET | `/api/v1/admin/cinemas/{id}` | Đọc chi tiết cinemas | `id` | 200 | Admin |
+| PUT | `/api/v1/admin/cinemas/{id}` | Cập nhật cinemas | `id`, `name`, `address`, `status` | 200 | Admin |
+| DELETE | `/api/v1/admin/cinemas/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
+| GET | `/api/v1/admin/auditoriums` | Liệt kê auditoriums | `cinemaId`, `page`, `pageSize` | 200 | Admin |
+| POST | `/api/v1/admin/auditoriums` | Tạo auditoriums | `cinemaId`, `name`, `status` | 201 | Admin |
+| GET | `/api/v1/admin/auditoriums/{id}` | Đọc chi tiết auditoriums | `id` | 200 | Admin |
+| PUT | `/api/v1/admin/auditoriums/{id}` | Cập nhật auditoriums | `id`, `cinemaId`, `name`, `status` | 200 | Admin |
+| DELETE | `/api/v1/admin/auditoriums/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
+| GET | `/api/v1/admin/seats` | Liệt kê seats | `auditoriumId`, `page`, `pageSize` | 200 | Admin |
+| POST | `/api/v1/admin/seats` | Tạo seats | `auditoriumId`, `rowLabel`, `seatNumber`, `kind`, `x`, `y`, `isActive`, `segmentNo` | 201 | Admin |
+| GET | `/api/v1/admin/seats/{id}` | Đọc chi tiết seats | `id` | 200 | Admin |
+| PUT | `/api/v1/admin/seats/{id}` | Cập nhật seats | `id`, `auditoriumId`, `rowLabel`, `seatNumber`, `kind`, `x`, `y`, `isActive`, `segmentNo` | 200 | Admin |
+| DELETE | `/api/v1/admin/seats/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
+| GET | `/api/v1/admin/genres` | Liệt kê genres | `page`, `pageSize` | 200 | Admin |
+| POST | `/api/v1/admin/genres` | Tạo genres | `name` | 201 | Admin |
+| GET | `/api/v1/admin/genres/{id}` | Đọc chi tiết genres | `id` | 200 | Admin |
+| PUT | `/api/v1/admin/genres/{id}` | Cập nhật genres | `id`, `name` | 200 | Admin |
+| DELETE | `/api/v1/admin/genres/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
+| GET | `/api/v1/admin/movies` | Liệt kê movies | `page`, `pageSize` | 200 | Admin |
+| POST | `/api/v1/admin/movies` | Tạo movies | `title`, `slug`, `synopsis`, `posterUrl`, `durationMinutes`, `ageRating`, `releaseDate`, `genreIds`, `status`, `trailerUrl` | 201 | Admin |
+| GET | `/api/v1/admin/movies/{id}` | Đọc chi tiết movies | `id` | 200 | Admin |
+| PUT | `/api/v1/admin/movies/{id}` | Cập nhật movies | `id`, `title`, `slug`, `synopsis`, `posterUrl`, `durationMinutes`, `ageRating`, `releaseDate`, `genreIds`, `status`, `trailerUrl` | 200 | Admin |
+| DELETE | `/api/v1/admin/movies/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
+| GET | `/api/v1/admin/price-rules` | Liệt kê price-rules | `cinemaId`, `page`, `pageSize` | 200 | Admin |
+| POST | `/api/v1/admin/price-rules` | Tạo price-rules | `cinemaId`, `format`, `seatKind`, `amountVnd`, `active` | 201 | Admin |
+| GET | `/api/v1/admin/price-rules/{id}` | Đọc chi tiết price-rules | `id` | 200 | Admin |
+| PUT | `/api/v1/admin/price-rules/{id}` | Cập nhật price-rules | `id`, `cinemaId`, `format`, `seatKind`, `amountVnd`, `active` | 200 | Admin |
+| DELETE | `/api/v1/admin/price-rules/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
+| GET | `/api/v1/admin/combos` | Liệt kê combos | `cinemaId`, `page`, `pageSize` | 200 | Admin |
+| POST | `/api/v1/admin/combos` | Tạo combos | `cinemaId`, `name`, `priceVnd`, `active` | 201 | Admin |
+| GET | `/api/v1/admin/combos/{id}` | Đọc chi tiết combos | `id` | 200 | Admin |
+| PUT | `/api/v1/admin/combos/{id}` | Cập nhật combos | `id`, `cinemaId`, `name`, `priceVnd`, `active` | 200 | Admin |
+| DELETE | `/api/v1/admin/combos/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
 
 #### REST nội bộ giữa ba dịch vụ
 
-| Method | Endpoint | Mô tả | Request Body / Params | Response mẫu (JSON) | Phân quyền |
+| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
 |---|---|---|---|---|---|
-| POST | `/api/v1/internal/payments` · payment | Core yêu cầu tạo giao dịch | `{"bookingRef":"b1","amountVnd":160000,"currency":"VND","expiresAt":"2026-12-20T11:05:00Z"} · Idempotency-Key` | 201 `{"id":"p1","status":"pending"}` | Service · Core → Payment |
-| POST | `/api/v1/internal/payments/{paymentId}/simulations` · payment | Core yêu cầu mô phỏng kết quả | `{"outcome":"succeeded"}` | 202 `{"id":"p1","status":"processing"}` | Service · Core → Payment |
-| POST | `/api/v1/internal/payments/{paymentId}/refunds` · payment | Core yêu cầu hoàn tiền giả lập | `{"amountVnd":160000,"reason":"booking_cancellation"} · Idempotency-Key` | 202 `{"refundId":"rf1","status":"pending"}` | Service · Core → Payment |
-| POST | `/api/v1/internal/payment-events` | Nhận webhook thanh toán hoặc hoàn tiền | `{"eventId":"ev1","type":"payment.succeeded","paymentId":"p1","bookingRef":"b1","amountVnd":160000,"currency":"VND"} · X-Webhook-Timestamp, X-Webhook-Signature` | 200 `{"accepted":true}` | Service · Payment → Core + HMAC |
-| POST | `/api/v1/internal/notifications` · notification | Đưa email vào hàng gửi theo mẫu | `{"template":"ticket_issued","recipient":"linh@example.test","data":{"bookingId":"b1","bookingCode":"DEMO-GUEST-CODE","tickets":[{"seatLabel":"A1","qrToken":"mock_ticket_qr_token"}]}} · Idempotency-Key` | 200 `{"id":"n1","status":"sent","providerMessageId":"demo-provider-message-id"}`; 202 khi cùng yêu cầu đang xử lý | Service · Core → Notification |
+| POST | `/api/v1/internal/payment-events` · Core | Nhận webhook thanh toán hoặc hoàn tiền | `X-Webhook-Timestamp`, `JSON theo schema` | 200 | Payment service · payment-events:write |
+| POST | `/api/v1/internal/payments` · Payment | Core yêu cầu tạo giao dịch | `Idempotency-Key`, `attemptRef`, `bookingRef`, `amountVnd`, `currency`, `expiresAt` | 201 | Core service · payments:create |
+| POST | `/api/v1/internal/payments/{paymentId}/simulations` · Payment | Core yêu cầu mô phỏng kết quả | `paymentId`, `outcome` | 202 | Core service · payments:simulate · demo only |
+| POST | `/api/v1/internal/payments/{paymentId}/refunds` · Payment | Core yêu cầu hoàn tiền giả lập | `paymentId`, `Idempotency-Key`, `refundRef`, `amountVnd`, `reason` | 202 | Core service · payments:refund |
+| POST | `/api/v1/internal/notifications` · Notification | Đưa email vào hàng gửi theo mẫu | `Idempotency-Key`, `JSON theo schema` | 200/202 | Core service · notifications:send |
 
 **Chi tiết tích hợp**
 
-- Public đọc phim/lịch/sơ đồ ghế. Guest nhận `holdToken` khi giữ ghế và gửi `X-Hold-Token` khi tạo đơn hoặc nhả ghế. Tạo đơn trả mã tra cứu. Guest gửi mã trong body khi tra cứu và trong `X-Booking-Code` khi thao tác trên đơn. Client giữ mã trong bộ nhớ cho phiên checkout và cho phép người dùng nhập lại từ email. Log loại trừ các mã, token và contact. Lookup trả dữ liệu vé tối thiểu và được giới hạn tần suất.
-- Sau khi tạo payment, giao diện demo gửi kết quả mô phỏng qua Core, rồi polling `GET /bookings/{bookingId}` với tài khoản hoặc `POST /bookings/lookup` với guest. Core đổi trạng thái sau khi xác minh webhook. Hai kết quả mô phỏng là `succeeded` và `failed`. API mô phỏng chỉ mở khi bật cấu hình demo. Email vé chứa QR của từng ghế. Mẫu email xác thực và đặt lại mật khẩu dùng trường `data.actionUrl`; mẫu vé dùng `bookingId`, `bookingCode` và `tickets`.
+- Public đọc phim/lịch/sơ đồ ghế. Guest dùng X-Guest-Session + Idempotency-Key khi tạo hold, nhận holdToken, gửi X-Hold-Token khi đổi/nhả hoặc tạo đơn. PATCH dùng expectedVersion, tạo booking dùng holdVersion để tránh đặt nhầm ghế. Tạo đơn trả mã tra cứu. Guest gửi mã trong body khi tra cứu và trong `X-Booking-Code` khi thao tác trên đơn. Client giữ mã trong bộ nhớ cho phiên checkout và cho phép người dùng nhập lại từ email. Log loại trừ các mã, token và contact. Lookup trả dữ liệu vé tối thiểu và được giới hạn tần suất.
+- Booking tổng 0 xác nhận ngay và bỏ qua Payment; booking pending có thể hủy ngay, đơn free confirmed hủy đúng policy không refund. Sau khi tạo payment, giao diện demo gửi kết quả mô phỏng qua Core, rồi polling `GET /bookings/{bookingId}` với tài khoản hoặc `POST /bookings/lookup` với guest. Core đổi trạng thái sau khi xác minh webhook; failed kết thúc booking và nhả ghế, không retry thanh toán trên cùng booking. Hai kết quả mô phỏng là `succeeded` và `failed`. API mô phỏng chỉ mở khi bật cấu hình demo. Email vé chứa QR của từng ghế; Guest lookup và Customer detail hiển thị lại QR khi valid/confirmed; Staff/Manager/Admin không nhận raw QR từ DTO vận hành. Mẫu email xác thực, kích hoạt nhân viên và đặt lại mật khẩu dùng trường `data.actionUrl`; mẫu vé dùng `bookingId`, `bookingCode` và `tickets`.
 - Core cấp JWT 15 phút, xác minh thuật toán/chữ ký, `iss`, `aud`, `exp`; refresh là chuỗi ngẫu nhiên lưu hash, xoay liên tục và phát hiện dùng lại. Dùng cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`. Xác minh Origin ở endpoint dùng cookie. Khi triển khai, đặt SPA và Core cùng site HTTPS, ưu tiên reverse proxy qua cùng origin. Trong phát triển, cấu hình frontend/API nhất quán về hostname. Kiểm tra refresh thật trong môi trường HTTPS. Phân quyền theo vai trò, phạm vi rạp và sở hữu tài nguyên ngay tại server.
-- Nội bộ gửi token dịch vụ ký Ed25519, kiểm `aud`, `scope`, thời hạn tối đa 60 giây và API key riêng cho từng kết nối. Webhook dùng HMAC trên timestamp và raw body, kiểm thời gian tối đa 5 phút, so sánh chữ ký thời gian hằng, chống lặp theo event ID. Khi retry, ký lại bằng timestamp mới và giữ event ID. Kiểm tra account, key, rate limit, bảo mật thông tin và race condition trong CI.
+- Nội bộ gửi token dịch vụ ký Ed25519, kiểm `aud`, `scope`, thời hạn tối đa 60 giây và API key riêng cho từng kết nối. Webhook dùng HMAC SHA256 hex(timestamp ASCII + '.' + raw body bytes), timestamp epoch seconds, attemptRef Core và paymentId Payment tách biệt, kiểm thời gian tối đa 5 phút, so sánh chữ ký thời gian hằng, chống lặp theo event ID. Khi retry, ký lại bằng timestamp mới và giữ event ID. Kiểm tra account, key, rate limit, bảo mật thông tin và race condition trong CI.
 - Dùng Knex parameter binding, Zod và danh sách sort cho phép. Giới hạn request body, rate-limit theo route, giới hạn PostgreSQL statement timeout và timeout gọi dịch vụ. Trả DTO theo danh sách trường cho phép và giữ token khỏi log. Các endpoint thay đổi quyền, tạo đơn và webhook cần test nhánh lỗi theo mục bảo mật của đề.
 
 ## 3. Khung cấu hình mẫu & Cấu trúc thư mục (Project Skeleton & Config)
@@ -221,7 +227,7 @@ cinema-starter/
 ├── docker-compose.yml
 ├── package.json
 ├── README.md
-├── .github/workflows/ci.yml                # Tuần 1–2
+├── .github/workflows/verify.yml            # T1 smoke, T2 mở rộng
 ├── contracts/
 │   ├── openapi.core.json
 │   ├── openapi.payment.json
@@ -231,17 +237,20 @@ cinema-starter/
 │   └── http.js
 ├── services/
 │   ├── api/                               # Express 5 · Core
+│   │   ├── README.md
 │   │   ├── src/server.js
 │   │   ├── src/modules/                   # auth, users, catalog, showtimes,
 │   │   │                                  # booking, tickets, reporting
 │   │   ├── db/{migrations,seeds}/
 │   │   └── test/
 │   ├── payment/                           # Express 5 · Payment simulator
+│   │   ├── README.md
 │   │   ├── src/server.js
 │   │   ├── src/modules/                   # payments, refunds, webhooks
 │   │   ├── db/{migrations,seeds}/
 │   │   └── test/
 │   └── notification/                      # Express 5 · SMTP/templates
+│       ├── README.md
 │       ├── src/server.js
 │       ├── src/modules/                   # jobs, email, qr
 │       ├── db/{migrations,seeds}/
@@ -362,3 +371,4 @@ git add services/api contracts
 git commit -m "feat(booking): reserve seats atomically"
 git push -u origin feat/booking-seat-hold
 ```
+
