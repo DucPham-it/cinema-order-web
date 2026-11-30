@@ -102,6 +102,3 @@ N5 vẫn phụ trách tích hợp UI sinh bởi AI như kế hoạch gốc. N1�
 | REP-06 | SEC-01..09, so sánh API key/HMAC/service JWT; QA và coverage; EXPLAIN/Lighthouse | N1–N4/N5 T4; có kết quả thật, lệnh và minh chứng. |
 | REP-07 | Phân công, commit/PR từng người, khó khăn/bài học; README demo accounts, URL SPA/Swagger, quyền chấm; video <=15 phút đủ 5 luồng | N5 tổng hợp, cả nhóm cung cấp T4. |
 
-## 8. Quản lý thời lượng và thiết kế kỹ thuật
-
-Giữ mốc gốc 4 + 12 + 9 + 7 giờ mỗi người = 160 giờ-người, không mặc định cộng thêm giờ hay hứa hoàn thành toàn bộ trong ngân sách cũ. N5 dễ quá tải; cả nhóm review lại estimate/điều chuyển trách nhiệm trong tuần 1, giữ tổng 160 và ưu tiên bắt buộc. Contract quy định implementation, bao gồm credential HMAC theo Database Contract. Không dùng contract như minh chứng code đã chạy.
