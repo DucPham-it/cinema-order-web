@@ -87,7 +87,7 @@ Khóa ngoại chỉ dùng trong từng schema dịch vụ. Các dịch vụ dùn
 - Báo cáo theo ngày chiếu VN; doanh thu ròng tổng và tách vé/combo; số vé từng phát hành, void/hủy, còn hiệu lực valid + checked_in; occupancy = vị trí có vé hiệu lực / kho snapshot, ghế đôi tính một vị trí cả tử/mẫu. Chuẩn hóa `processed_payment_events` để đối soát, không tạo ledger riêng.
 - Idempotency Core theo từng bảng nghiệp vụ (seat_holds, bookings, payment_attempts), không thêm bảng chung; replay 7 ngày sau thao tác kết thúc, giữ invariant; hold/booking/QR dùng HMAC-SHA256 xác định theo purpose/UUID/key version, lưu SHA-256 hash, replay/tái tạo email/QR từ bản ghi; giữ nguyên mã khi PATCH hoặc rotate key active. Email action/refresh token vẫn ngẫu nhiên; key Core không chia sẻ với service khác. Knex migration theo service; shared Zod ở packages/contracts, N5 tích hợp UI, N1–N4 review module.
 
-Xem [Database Contract](database-contract.md) và [tiêu chí nghiệm thu](yeu-cau-bat-buoc-va-nghiem-thu.md). Ba OpenAPI JSON là nguồn chuẩn về DTO/path/status; SQL starter chưa migrate. Cơ chế credential HMAC và bảo vệ email action được quy định tại Database Contract mục 3.2. Các quyết định nghiệp vụ trong phạm vi cơ bản đã chốt.
+Xem [API Contract](api-contract.md) để tra cứu chi tiết 85 endpoint, [Database Contract](database-contract.md) và [tiêu chí nghiệm thu](yeu-cau-bat-buoc-va-nghiem-thu.md). Ba OpenAPI JSON là nguồn chuẩn về DTO/path/status; SQL starter chưa migrate. Cơ chế credential HMAC và bảo vệ email action được quy định tại Database Contract mục 3.2. Các quyết định nghiệp vụ trong phạm vi cơ bản đã chốt.
 
 ### Quy ước hợp đồng API
 
@@ -95,118 +95,118 @@ Ba file OpenAPI 3.1 là nguồn chuẩn về JSON schema, example, HTTP status, 
 
 #### Xác thực và tài khoản
 
-| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
+| Method | Endpoint | Chức năng | Input đầy đủ (Headers / Params / Body) | Output thành công (Status & Response data) | Quyền |
 |---|---|---|---|---|---|
-| POST | `/api/v1/auth/register` | Đăng ký | `email`, `password`, `fullName` | 202 | Public |
-| POST | `/api/v1/auth/email-verifications` | Xác thực email | `token` | 200 | Public |
-| POST | `/api/v1/auth/email-verification-requests` | Yêu cầu gửi lại email xác thực | `email` | 202 | Public |
-| POST | `/api/v1/auth/password-reset-requests` | Yêu cầu đặt lại mật khẩu | `email` | 202 | Public |
-| POST | `/api/v1/auth/password-resets` | Đổi mật khẩu bằng token một lần | `token`, `newPassword` | 200 | Public |
-| POST | `/api/v1/auth/login` | Đăng nhập và set cookie refresh | `email`, `password` | 200 | Public |
-| POST | `/api/v1/auth/refresh` | Xoay cookie refresh | `Origin` | 200 | Refresh cookie |
-| POST | `/api/v1/auth/logout` | Thu hồi phiên và xóa cookie | `Origin` | 200 | Refresh cookie |
-| GET | `/api/v1/me` | Đọc hồ sơ | — | 200 | User |
-| PUT | `/api/v1/me` | Cập nhật hồ sơ | `fullName`, `phone` | 200 | User |
-| GET | `/api/v1/admin/users` | Danh sách tài khoản | `role`, `cinemaId`, `page`, `pageSize` | 200 | Admin |
-| POST | `/api/v1/admin/users` | Tạo Staff/Manager | `email`, `fullName`, `role`, `cinemaId`, `phone` | 201 | Admin |
-| PUT | `/api/v1/admin/users/{userId}/access` | Thay quyền và phạm vi rạp | `userId`, `role`, `cinemaId`, `disabled` | 200 | Admin |
-| POST | `/api/v1/auth/staff-activations` | Kích hoạt Staff/Manager | `token`, `newPassword` | 200 | Public |
-| POST | `/api/v1/admin/users/{userId}/activation-requests` | Gửi lại lời mời kích hoạt | `userId` | 202 | Admin |
+| POST | `/api/v1/auth/register` | Đăng ký | body: { `email`*, `password`*, `fullName`* } | 202 `{"accepted":true}` | Public |
+| POST | `/api/v1/auth/email-verifications` | Xác thực email | body: { `token`* } | 200 `{"verified":true}` | Public |
+| POST | `/api/v1/auth/email-verification-requests` | Yêu cầu gửi lại email xác thực | body: { `email`* } | 202 `{"accepted":true}` | Public |
+| POST | `/api/v1/auth/password-reset-requests` | Yêu cầu đặt lại mật khẩu | body: { `email`* } | 202 `{"accepted":true}` | Public |
+| POST | `/api/v1/auth/password-resets` | Đổi mật khẩu bằng token một lần | body: { `token`*, `newPassword`* } | 200 `{"updated":true}` | Public |
+| POST | `/api/v1/auth/login` | Đăng nhập và set cookie refresh | body: { `email`*, `password`* } | 200 `{"accessToken":"mock_access_token","expiresIn":900,"user":{"id":"00000000-0000-4000-8000-000000000001","fullName":"Nguyễn Linh","email":"linh@example.test","phone":"0900000000","role":"customer","cinemaId":null,"emailVerified":true,"disabled":false}, ...}` | Public |
+| POST | `/api/v1/auth/refresh` | Xoay cookie refresh | header `Origin`*; cookie: `refresh_token`* | 200 `{"accessToken":"mock_access_token_2","expiresIn":900}` | Refresh cookie |
+| POST | `/api/v1/auth/logout` | Thu hồi phiên và xóa cookie | header `Origin`*; cookie: `refresh_token`* | 200 `{"loggedOut":true}` | Refresh cookie |
+| GET | `/api/v1/me` | Đọc hồ sơ | — | 200 `{"id":"00000000-0000-4000-8000-000000000001","fullName":"Nguyễn Linh","email":"linh@example.test","phone":"0900000000", ...}` | User |
+| PUT | `/api/v1/me` | Cập nhật hồ sơ | body: { `fullName`*, `phone`* } | 200 `{"id":"00000000-0000-4000-8000-000000000001","fullName":"Nguyễn Linh","email":"linh@example.test","phone":"0900000000", ...}` | User |
+| GET | `/api/v1/admin/users` | Danh sách tài khoản | query: `role`, `cinemaId`, `page`, `pageSize` | 200 `{ items: [...], pagination }` | Admin |
+| POST | `/api/v1/admin/users` | Tạo Staff/Manager | body: { `email`*, `fullName`*, `role`*, `cinemaId`*, `phone` } | 201 `{"id":"00000000-0000-4000-8000-000000000002","fullName":"Nhân viên","email":"staff@example.test","phone":null, ...}` | Admin |
+| PUT | `/api/v1/admin/users/{userId}/access` | Thay quyền và phạm vi rạp | path: `userId`; body: { `role`*, `cinemaId`*, `disabled`* } | 200 `{"id":"00000000-0000-4000-8000-000000000002","fullName":"Nhân viên","email":"staff@example.test","phone":null, ...}` | Admin |
+| POST | `/api/v1/auth/staff-activations` | Kích hoạt Staff/Manager | body: { `token`*, `newPassword`* } | 200 `{"activated":true}` | Public |
+| POST | `/api/v1/admin/users/{userId}/activation-requests` | Gửi lại lời mời kích hoạt | path: `userId` | 202 `{"accepted":true}` | Admin |
 
 #### Danh mục và lịch chiếu công khai
 
-| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
+| Method | Endpoint | Chức năng | Input đầy đủ (Headers / Params / Body) | Output thành công (Status & Response data) | Quyền |
 |---|---|---|---|---|---|
-| GET | `/api/v1/movies` | Tìm kiếm, lọc và phân trang phim | `q`, `genreId`, `status`, `page`, `pageSize` | 200 | Public |
-| GET | `/api/v1/movies/suggestions` | Autocomplete tên phim | `q`, `pageSize` | 200 | Public |
-| GET | `/api/v1/movies/{movieId}` | Chi tiết phim | `movieId` | 200 | Public |
-| GET | `/api/v1/genres` | Thể loại để lọc | `page`, `pageSize` | 200 | Public |
-| GET | `/api/v1/cinemas` | Danh sách cụm rạp | `page`, `pageSize` | 200 | Public |
-| GET | `/api/v1/showtimes` | Lọc suất mở bán theo phim, rạp, ngày, định dạng và giờ | `movieId`, `cinemaId`, `date`, `format`, `fromTime`, `toTime`, `page`, `pageSize` | 200 | Public |
-| GET | `/api/v1/showtimes/{showtimeId}` | Thông tin suất | `showtimeId` | 200 | Public |
-| GET | `/api/v1/showtimes/{showtimeId}/seats` | Sơ đồ và trạng thái ghế để polling | `showtimeId` | 200 | Public |
-| GET | `/api/v1/cinemas/{cinemaId}/combos` | Combo được bán tại rạp | `cinemaId`, `page`, `pageSize` | 200 | Public |
+| GET | `/api/v1/movies` | Tìm kiếm, lọc và phân trang phim | query: `q`, `genreId`, `status`, `page`, `pageSize` | 200 `{ items: [...], pagination }` | Public |
+| GET | `/api/v1/movies/suggestions` | Autocomplete tên phim | query: `q`*, `pageSize` | 200 `{"items":[{"id":"00000000-0000-4000-8000-000000000005","title":"Mặt Trời"}]}` | Public |
+| GET | `/api/v1/movies/{movieId}` | Chi tiết phim | path: `movieId` | 200 `{"id":"00000000-0000-4000-8000-000000000005","title":"Mặt Trời","durationMinutes":100,"genreIds":["00000000-0000-4000-8000-000000000006"], ...}` | Public |
+| GET | `/api/v1/genres` | Thể loại để lọc | query: `page`, `pageSize` | 200 `{ items: [...], pagination }` | Public |
+| GET | `/api/v1/cinemas` | Danh sách cụm rạp | query: `page`, `pageSize` | 200 `{ items: [...], pagination }` | Public |
+| GET | `/api/v1/showtimes` | Lọc suất mở bán theo phim, rạp, ngày, định dạng và giờ | query: `movieId`, `cinemaId`, `date`, `format`, `fromTime`, `toTime`, `page`, `pageSize` | 200 `{ items: [...], pagination }` | Public |
+| GET | `/api/v1/showtimes/{showtimeId}` | Thông tin suất | path: `showtimeId` | 200 `{"id":"00000000-0000-4000-8000-000000000009","movieId":"00000000-0000-4000-8000-000000000005","cinemaId":"00000000-0000-4000-8000-000000000003","auditoriumId":"00000000-0000-4000-8000-000000000004", ...}` | Public |
+| GET | `/api/v1/showtimes/{showtimeId}/seats` | Sơ đồ và trạng thái ghế để polling | path: `showtimeId` | 200 `{"showtimeId":"00000000-0000-4000-8000-000000000009","seats":[{"id":"00000000-0000-4000-8000-000000000007","label":"A1","rowLabel":"A","seatNumber":1,"segmentNo":1,"kind":"standard","status":"available","x":1,"y":1,"priceVnd":95000}], ...}` | Public |
+| GET | `/api/v1/cinemas/{cinemaId}/combos` | Combo được bán tại rạp | path: `cinemaId`; query: `page`, `pageSize` | 200 `{ items: [...], pagination }` | Public |
 
 #### Đặt vé và soát vé
 
-| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
+| Method | Endpoint | Chức năng | Input đầy đủ (Headers / Params / Body) | Output thành công (Status & Response data) | Quyền |
 |---|---|---|---|---|---|
-| POST | `/api/v1/showtimes/{showtimeId}/holds` | Giữ ghế và cấp holdToken cho guest | `showtimeId`, `Idempotency-Key`, `X-Guest-Session`, `seatIds` | 201 | Guest / Customer |
-| DELETE | `/api/v1/holds/{holdId}` | Giải phóng phiên giữ chưa tạo đơn | `holdId` | 200 | Customer chủ hold / Guest X-Hold-Token |
-| PATCH | `/api/v1/holds/{holdId}` | Đổi ghế atomic | `holdId`, `seatIds`, `expectedVersion` | 200 | Customer chủ hold / Guest X-Hold-Token |
-| POST | `/api/v1/bookings` | Tạo đơn và chốt giá | `Idempotency-Key`, `holdId`, `holdVersion`, `combos`, `contact` | 201 | Customer chủ hold / Guest X-Hold-Token |
-| POST | `/api/v1/bookings/lookup` | Tra cứu guest bằng mã trong body | `bookingCode` | 200 | Public + mã guest |
-| GET | `/api/v1/me/bookings` | Lịch sử vé của tài khoản | `page`, `pageSize` | 200 | Customer |
-| GET | `/api/v1/bookings/{bookingId}` | Chi tiết đơn của chính chủ | `bookingId` | 200 | Customer chủ đơn |
-| POST | `/api/v1/bookings/{bookingId}/payments` | Khởi tạo một lần thanh toán | `bookingId`, `Idempotency-Key` | 201/202 | Customer chủ đơn / Guest X-Booking-Code |
-| POST | `/api/v1/bookings/{bookingId}/payments/{paymentId}/simulations` | Mô phỏng thao tác cổng thanh toán | `bookingId`, `paymentId`, `outcome` | 202 | Customer chủ đơn / Guest X-Booking-Code · demo only |
-| POST | `/api/v1/bookings/{bookingId}/cancellations` | Hủy đơn theo chính sách | `bookingId`, `Idempotency-Key` | 200/202 | Customer chủ đơn / Guest X-Booking-Code |
-| POST | `/api/v1/ticket-check-ins` | Soát vé QR tại rạp | `qrToken` | 201 | Staff@rạp / Manager@rạp / Admin |
-| GET | `/api/v1/operations/showtimes/{showtimeId}/attendees` | Danh sách khách và trạng thái soát | `showtimeId`, `page`, `pageSize` | 200 | Staff@rạp / Manager@rạp / Admin |
-| GET | `/api/v1/operations/bookings` | Danh sách đơn quản lý theo rạp | `cinemaId`, `showtimeId`, `status`, `page`, `pageSize` | 200 | Manager@rạp / Admin |
-| GET | `/api/v1/operations/bookings/{bookingId}` | Chi tiết đơn trong phạm vi quản lý | `bookingId` | 200 | Manager@rạp / Admin |
-| POST | `/api/v1/operations/bookings/{bookingId}/cancellations` | Admin hủy hỗ trợ | `bookingId`, `Idempotency-Key`, `reason` | 200/202 | Admin |
+| POST | `/api/v1/showtimes/{showtimeId}/holds` | Giữ ghế và cấp holdToken cho guest | header `Idempotency-Key`*; header `X-Guest-Session`; path: `showtimeId`; body: { `seatIds`* } | 201 `{"id":"00000000-0000-4000-8000-000000000011","showtimeId":"00000000-0000-4000-8000-000000000009","seatIds":["00000000-0000-4000-8000-000000000007"],"version":1, ...}` | Guest / Customer |
+| DELETE | `/api/v1/holds/{holdId}` | Giải phóng phiên giữ chưa tạo đơn | guest: `X-Hold-Token`*; path: `holdId` | 200 `{"id":"00000000-0000-4000-8000-000000000011","status":"released"}` | Customer chủ hold / Guest X-Hold-Token |
+| PATCH | `/api/v1/holds/{holdId}` | Đổi ghế atomic | guest: `X-Hold-Token`*; path: `holdId`; body: { `seatIds`*, `expectedVersion`* } | 200 `{"id":"00000000-0000-4000-8000-000000000011","showtimeId":"00000000-0000-4000-8000-000000000009","seatIds":["00000000-0000-4000-8000-000000000008"],"version":2, ...}` | Customer chủ hold / Guest X-Hold-Token |
+| POST | `/api/v1/bookings` | Tạo đơn và chốt giá | header `Idempotency-Key`*; guest: `X-Hold-Token`*; body: { `holdId`*, `holdVersion`*, `combos`, `contact`* } | 201 `{"id":"00000000-0000-4000-8000-000000000012","bookingCode":"booking_abcdefghijklmnopqrstuvwxyz0123456789","status":"pending_payment","paymentRequired":true, ...}` | Customer chủ hold / Guest X-Hold-Token |
+| POST | `/api/v1/bookings/lookup` | Tra cứu guest bằng mã trong body | body: { `bookingCode`* } | 200 `{"id":"00000000-0000-4000-8000-000000000012","showtimeId":"00000000-0000-4000-8000-000000000009","status":"confirmed","totalVnd":160000, ...}` | Public + mã guest |
+| GET | `/api/v1/me/bookings` | Lịch sử vé của tài khoản | query: `page`, `pageSize` | 200 `{ items: [...], pagination }` | Customer |
+| GET | `/api/v1/bookings/{bookingId}` | Chi tiết đơn của chính chủ | path: `bookingId` | 200 `{"id":"00000000-0000-4000-8000-000000000012","showtimeId":"00000000-0000-4000-8000-000000000009","status":"confirmed","totalVnd":160000, ...}` | Customer chủ đơn |
+| POST | `/api/v1/bookings/{bookingId}/payments` | Khởi tạo một lần thanh toán | header `Idempotency-Key`*; guest: `X-Booking-Code`*; path: `bookingId` | 201 `{"paymentId":"00000000-0000-4000-8000-000000000013","status":"pending","checkoutPath":"/api/v1/bookings/00000000-0000-4000-8000-000000000012/payments/00000000-0000-4000-8000-000000000013/simulations", ...}` | Customer chủ đơn / Guest X-Booking-Code |
+| POST | `/api/v1/bookings/{bookingId}/payments/{paymentId}/simulations` | Mô phỏng thao tác cổng thanh toán | guest: `X-Booking-Code`*; path: `bookingId`, `paymentId`; body: { `outcome`* } | 202 `{"paymentId":"00000000-0000-4000-8000-000000000013","status":"processing"}` | Customer chủ đơn / Guest X-Booking-Code · demo only |
+| POST | `/api/v1/bookings/{bookingId}/cancellations` | Hủy đơn theo chính sách | header `Idempotency-Key`*; guest: `X-Booking-Code`*; path: `bookingId` | 200 `{"id":"00000000-0000-4000-8000-000000000012","status":"cancelled"}` | Customer chủ đơn / Guest X-Booking-Code |
+| POST | `/api/v1/ticket-check-ins` | Soát vé QR tại rạp | body: { `qrToken`* } | 201 `{"ticketId":"00000000-0000-4000-8000-000000000019","seatLabel":"A1","checkedInAt":"2026-12-20T12:15:00Z", ...}` | Staff@rạp / Manager@rạp / Admin |
+| GET | `/api/v1/operations/showtimes/{showtimeId}/attendees` | Danh sách khách và trạng thái soát | path: `showtimeId`; query: `page`, `pageSize` | 200 `{ items: [...], pagination }` | Staff@rạp / Manager@rạp / Admin |
+| GET | `/api/v1/operations/bookings` | Danh sách đơn quản lý theo rạp | query: `cinemaId`, `showtimeId`, `status`, `page`, `pageSize` | 200 `{ items: [...], pagination }` | Manager@rạp / Admin |
+| GET | `/api/v1/operations/bookings/{bookingId}` | Chi tiết đơn trong phạm vi quản lý | path: `bookingId` | 200 `{"id":"00000000-0000-4000-8000-000000000012","showtimeId":"00000000-0000-4000-8000-000000000009","status":"confirmed","totalVnd":160000, ...}` | Manager@rạp / Admin |
+| POST | `/api/v1/operations/bookings/{bookingId}/cancellations` | Admin hủy hỗ trợ | header `Idempotency-Key`*; path: `bookingId`; body: { `reason`* } | 200 `{"id":"00000000-0000-4000-8000-000000000012","status":"cancelled"}` | Admin |
 
 #### Quản trị suất chiếu và thống kê
 
-| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
+| Method | Endpoint | Chức năng | Input đầy đủ (Headers / Params / Body) | Output thành công (Status & Response data) | Quyền |
 |---|---|---|---|---|---|
-| GET | `/api/v1/operations/showtimes` | Danh sách suất vận hành | `cinemaId`, `date`, `status`, `page`, `pageSize` | 200 | Staff@rạp / Manager@rạp / Admin |
-| POST | `/api/v1/operations/showtimes` | Tạo suất, kiểm tra lịch trùng | `movieId`, `auditoriumId`, `startsAt`, `format` | 201 | Manager@rạp / Admin |
-| PUT | `/api/v1/operations/showtimes/{showtimeId}` | Cập nhật thông tin suất ở draft | `showtimeId`, `movieId`, `auditoriumId`, `startsAt`, `format` | 200 | Manager@rạp / Admin |
-| DELETE | `/api/v1/operations/showtimes/{showtimeId}` | Xóa suất draft chưa có giao dịch | `showtimeId` | 200 | Manager@rạp / Admin |
-| PUT | `/api/v1/operations/showtimes/{showtimeId}/status` | Chuyển trạng thái suất hợp lệ | `showtimeId`, `status` | 200 | Manager@rạp / Admin |
-| GET | `/api/v1/operations/reports/sales` | Báo cáo doanh thu, vé, lấp đầy | `fromDate`, `toDate`, `cinemaId`, `movieId`, `groupBy`, `page`, `pageSize` | 200 | Manager@rạp / Admin |
+| GET | `/api/v1/operations/showtimes` | Danh sách suất vận hành | query: `cinemaId`, `date`, `status`, `page`, `pageSize` | 200 `{ items: [...], pagination }` | Staff@rạp / Manager@rạp / Admin |
+| POST | `/api/v1/operations/showtimes` | Tạo suất, kiểm tra lịch trùng | body: { `movieId`*, `auditoriumId`*, `startsAt`*, `format`* } | 201 `{"id":"00000000-0000-4000-8000-000000000009","movieId":"00000000-0000-4000-8000-000000000005","cinemaId":"00000000-0000-4000-8000-000000000003","auditoriumId":"00000000-0000-4000-8000-000000000004", ...}` | Manager@rạp / Admin |
+| PUT | `/api/v1/operations/showtimes/{showtimeId}` | Cập nhật thông tin suất ở draft | path: `showtimeId`; body: { `movieId`*, `auditoriumId`*, `startsAt`*, `format`* } | 200 `{"id":"00000000-0000-4000-8000-000000000009","movieId":"00000000-0000-4000-8000-000000000005","cinemaId":"00000000-0000-4000-8000-000000000003","auditoriumId":"00000000-0000-4000-8000-000000000004", ...}` | Manager@rạp / Admin |
+| DELETE | `/api/v1/operations/showtimes/{showtimeId}` | Xóa suất draft chưa có giao dịch | path: `showtimeId` | 200 `{"id":"00000000-0000-4000-8000-000000000009","deleted":true}` | Manager@rạp / Admin |
+| PUT | `/api/v1/operations/showtimes/{showtimeId}/status` | Chuyển trạng thái suất hợp lệ | path: `showtimeId`; body: { `status`* } | 200 `{"id":"00000000-0000-4000-8000-000000000009","movieId":"00000000-0000-4000-8000-000000000005","cinemaId":"00000000-0000-4000-8000-000000000003","auditoriumId":"00000000-0000-4000-8000-000000000004", ...}` | Manager@rạp / Admin |
+| GET | `/api/v1/operations/reports/sales` | Báo cáo doanh thu, vé, lấp đầy | query: `fromDate`*, `toDate`*, `cinemaId`, `movieId`, `groupBy`, `page`, `pageSize` | 200 `{ items: [...], pagination }` | Manager@rạp / Admin |
 
 #### Quản trị danh mục
 
-| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
+| Method | Endpoint | Chức năng | Input đầy đủ (Headers / Params / Body) | Output thành công (Status & Response data) | Quyền |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/cinemas` | Liệt kê cinemas | `page`, `pageSize` | 200 | Admin |
-| POST | `/api/v1/admin/cinemas` | Tạo cinemas | `name`, `address`, `status` | 201 | Admin |
-| GET | `/api/v1/admin/cinemas/{id}` | Đọc chi tiết cinemas | `id` | 200 | Admin |
-| PUT | `/api/v1/admin/cinemas/{id}` | Cập nhật cinemas | `id`, `name`, `address`, `status` | 200 | Admin |
-| DELETE | `/api/v1/admin/cinemas/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
-| GET | `/api/v1/admin/auditoriums` | Liệt kê auditoriums | `cinemaId`, `page`, `pageSize` | 200 | Admin |
-| POST | `/api/v1/admin/auditoriums` | Tạo auditoriums | `cinemaId`, `name`, `status` | 201 | Admin |
-| GET | `/api/v1/admin/auditoriums/{id}` | Đọc chi tiết auditoriums | `id` | 200 | Admin |
-| PUT | `/api/v1/admin/auditoriums/{id}` | Cập nhật auditoriums | `id`, `cinemaId`, `name`, `status` | 200 | Admin |
-| DELETE | `/api/v1/admin/auditoriums/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
-| GET | `/api/v1/admin/seats` | Liệt kê seats | `auditoriumId`, `page`, `pageSize` | 200 | Admin |
-| POST | `/api/v1/admin/seats` | Tạo seats | `auditoriumId`, `rowLabel`, `seatNumber`, `kind`, `x`, `y`, `isActive`, `segmentNo` | 201 | Admin |
-| GET | `/api/v1/admin/seats/{id}` | Đọc chi tiết seats | `id` | 200 | Admin |
-| PUT | `/api/v1/admin/seats/{id}` | Cập nhật seats | `id`, `auditoriumId`, `rowLabel`, `seatNumber`, `kind`, `x`, `y`, `isActive`, `segmentNo` | 200 | Admin |
-| DELETE | `/api/v1/admin/seats/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
-| GET | `/api/v1/admin/genres` | Liệt kê genres | `page`, `pageSize` | 200 | Admin |
-| POST | `/api/v1/admin/genres` | Tạo genres | `name` | 201 | Admin |
-| GET | `/api/v1/admin/genres/{id}` | Đọc chi tiết genres | `id` | 200 | Admin |
-| PUT | `/api/v1/admin/genres/{id}` | Cập nhật genres | `id`, `name` | 200 | Admin |
-| DELETE | `/api/v1/admin/genres/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
-| GET | `/api/v1/admin/movies` | Liệt kê movies | `page`, `pageSize` | 200 | Admin |
-| POST | `/api/v1/admin/movies` | Tạo movies | `title`, `slug`, `synopsis`, `posterUrl`, `durationMinutes`, `ageRating`, `releaseDate`, `genreIds`, `status`, `trailerUrl` | 201 | Admin |
-| GET | `/api/v1/admin/movies/{id}` | Đọc chi tiết movies | `id` | 200 | Admin |
-| PUT | `/api/v1/admin/movies/{id}` | Cập nhật movies | `id`, `title`, `slug`, `synopsis`, `posterUrl`, `durationMinutes`, `ageRating`, `releaseDate`, `genreIds`, `status`, `trailerUrl` | 200 | Admin |
-| DELETE | `/api/v1/admin/movies/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
-| GET | `/api/v1/admin/price-rules` | Liệt kê price-rules | `cinemaId`, `page`, `pageSize` | 200 | Admin |
-| POST | `/api/v1/admin/price-rules` | Tạo price-rules | `cinemaId`, `format`, `seatKind`, `amountVnd`, `active` | 201 | Admin |
-| GET | `/api/v1/admin/price-rules/{id}` | Đọc chi tiết price-rules | `id` | 200 | Admin |
-| PUT | `/api/v1/admin/price-rules/{id}` | Cập nhật price-rules | `id`, `cinemaId`, `format`, `seatKind`, `amountVnd`, `active` | 200 | Admin |
-| DELETE | `/api/v1/admin/price-rules/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
-| GET | `/api/v1/admin/combos` | Liệt kê combos | `cinemaId`, `page`, `pageSize` | 200 | Admin |
-| POST | `/api/v1/admin/combos` | Tạo combos | `cinemaId`, `name`, `priceVnd`, `active` | 201 | Admin |
-| GET | `/api/v1/admin/combos/{id}` | Đọc chi tiết combos | `id` | 200 | Admin |
-| PUT | `/api/v1/admin/combos/{id}` | Cập nhật combos | `id`, `cinemaId`, `name`, `priceVnd`, `active` | 200 | Admin |
-| DELETE | `/api/v1/admin/combos/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | `id` | 200 | Admin |
+| GET | `/api/v1/admin/cinemas` | Liệt kê cinemas | query: `page`, `pageSize` | 200 `{ items: [...], pagination }` | Admin |
+| POST | `/api/v1/admin/cinemas` | Tạo cinemas | body: { `name`*, `address`*, `status`* } | 201 `{"id":"00000000-0000-4000-8000-000000000003","name":"Cinema Quận 1","address":"Quận 1, TP HCM","status":"active", ...}` | Admin |
+| GET | `/api/v1/admin/cinemas/{id}` | Đọc chi tiết cinemas | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000003","name":"Cinema Quận 1","address":"Quận 1, TP HCM","status":"active", ...}` | Admin |
+| PUT | `/api/v1/admin/cinemas/{id}` | Cập nhật cinemas | path: `id`; body: { `name`*, `address`*, `status`* } | 200 `{"id":"00000000-0000-4000-8000-000000000003","name":"Cinema Quận 1","address":"Quận 1, TP HCM","status":"active", ...}` | Admin |
+| DELETE | `/api/v1/admin/cinemas/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000003","deleted":true}` | Admin |
+| GET | `/api/v1/admin/auditoriums` | Liệt kê auditoriums | query: `cinemaId`, `page`, `pageSize` | 200 `{ items: [...], pagination }` | Admin |
+| POST | `/api/v1/admin/auditoriums` | Tạo auditoriums | body: { `cinemaId`*, `name`*, `status`* } | 201 `{"id":"00000000-0000-4000-8000-000000000004","cinemaId":"00000000-0000-4000-8000-000000000003","name":"Phòng 1","status":"active", ...}` | Admin |
+| GET | `/api/v1/admin/auditoriums/{id}` | Đọc chi tiết auditoriums | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000004","cinemaId":"00000000-0000-4000-8000-000000000003","name":"Phòng 1","status":"active", ...}` | Admin |
+| PUT | `/api/v1/admin/auditoriums/{id}` | Cập nhật auditoriums | path: `id`; body: { `cinemaId`*, `name`*, `status`* } | 200 `{"id":"00000000-0000-4000-8000-000000000004","cinemaId":"00000000-0000-4000-8000-000000000003","name":"Phòng 1","status":"active", ...}` | Admin |
+| DELETE | `/api/v1/admin/auditoriums/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000004","deleted":true}` | Admin |
+| GET | `/api/v1/admin/seats` | Liệt kê seats | query: `auditoriumId`, `page`, `pageSize` | 200 `{ items: [...], pagination }` | Admin |
+| POST | `/api/v1/admin/seats` | Tạo seats | body: { `auditoriumId`*, `rowLabel`*, `seatNumber`*, `kind`*, `x`*, `y`*, `isActive`*, `segmentNo`* } | 201 `{"id":"00000000-0000-4000-8000-000000000007","auditoriumId":"00000000-0000-4000-8000-000000000004","rowLabel":"A","seatNumber":1, ...}` | Admin |
+| GET | `/api/v1/admin/seats/{id}` | Đọc chi tiết seats | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000007","auditoriumId":"00000000-0000-4000-8000-000000000004","rowLabel":"A","seatNumber":1, ...}` | Admin |
+| PUT | `/api/v1/admin/seats/{id}` | Cập nhật seats | path: `id`; body: { `auditoriumId`*, `rowLabel`*, `seatNumber`*, `kind`*, `x`*, `y`*, `isActive`*, `segmentNo`* } | 200 `{"id":"00000000-0000-4000-8000-000000000007","auditoriumId":"00000000-0000-4000-8000-000000000004","rowLabel":"A","seatNumber":1, ...}` | Admin |
+| DELETE | `/api/v1/admin/seats/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000007","deleted":true}` | Admin |
+| GET | `/api/v1/admin/genres` | Liệt kê genres | query: `page`, `pageSize` | 200 `{ items: [...], pagination }` | Admin |
+| POST | `/api/v1/admin/genres` | Tạo genres | body: { `name`* } | 201 `{"id":"00000000-0000-4000-8000-000000000006","name":"Phiêu lưu"}` | Admin |
+| GET | `/api/v1/admin/genres/{id}` | Đọc chi tiết genres | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000006","name":"Phiêu lưu"}` | Admin |
+| PUT | `/api/v1/admin/genres/{id}` | Cập nhật genres | path: `id`; body: { `name`* } | 200 `{"id":"00000000-0000-4000-8000-000000000006","name":"Phiêu lưu"}` | Admin |
+| DELETE | `/api/v1/admin/genres/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000006","deleted":true}` | Admin |
+| GET | `/api/v1/admin/movies` | Liệt kê movies | query: `page`, `pageSize` | 200 `{ items: [...], pagination }` | Admin |
+| POST | `/api/v1/admin/movies` | Tạo movies | body: { `title`*, `slug`*, `synopsis`*, `posterUrl`*, `durationMinutes`*, `ageRating`*, `releaseDate`*, `genreIds`*, `status`*, `trailerUrl` } | 201 `{"id":"00000000-0000-4000-8000-000000000005","title":"Mặt Trời","slug":"mat-troi","synopsis":"Phim mẫu", ...}` | Admin |
+| GET | `/api/v1/admin/movies/{id}` | Đọc chi tiết movies | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000005","title":"Mặt Trời","slug":"mat-troi","synopsis":"Phim mẫu", ...}` | Admin |
+| PUT | `/api/v1/admin/movies/{id}` | Cập nhật movies | path: `id`; body: { `title`*, `slug`*, `synopsis`*, `posterUrl`*, `durationMinutes`*, `ageRating`*, `releaseDate`*, `genreIds`*, `status`*, `trailerUrl` } | 200 `{"id":"00000000-0000-4000-8000-000000000005","title":"Mặt Trời","slug":"mat-troi","synopsis":"Phim mẫu", ...}` | Admin |
+| DELETE | `/api/v1/admin/movies/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000005","deleted":true}` | Admin |
+| GET | `/api/v1/admin/price-rules` | Liệt kê price-rules | query: `cinemaId`, `page`, `pageSize` | 200 `{ items: [...], pagination }` | Admin |
+| POST | `/api/v1/admin/price-rules` | Tạo price-rules | body: { `cinemaId`*, `format`*, `seatKind`*, `amountVnd`*, `active`* } | 201 `{"id":"00000000-0000-4000-8000-000000000020","cinemaId":"00000000-0000-4000-8000-000000000003","format":"2D","seatKind":"standard", ...}` | Admin |
+| GET | `/api/v1/admin/price-rules/{id}` | Đọc chi tiết price-rules | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000020","cinemaId":"00000000-0000-4000-8000-000000000003","format":"2D","seatKind":"standard", ...}` | Admin |
+| PUT | `/api/v1/admin/price-rules/{id}` | Cập nhật price-rules | path: `id`; body: { `cinemaId`*, `format`*, `seatKind`*, `amountVnd`*, `active`* } | 200 `{"id":"00000000-0000-4000-8000-000000000020","cinemaId":"00000000-0000-4000-8000-000000000003","format":"2D","seatKind":"standard", ...}` | Admin |
+| DELETE | `/api/v1/admin/price-rules/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000020","deleted":true}` | Admin |
+| GET | `/api/v1/admin/combos` | Liệt kê combos | query: `cinemaId`, `page`, `pageSize` | 200 `{ items: [...], pagination }` | Admin |
+| POST | `/api/v1/admin/combos` | Tạo combos | body: { `cinemaId`*, `name`*, `priceVnd`*, `active`* } | 201 `{"id":"00000000-0000-4000-8000-000000000010","cinemaId":"00000000-0000-4000-8000-000000000003","name":"Combo Bắp Nước","priceVnd":65000, ...}` | Admin |
+| GET | `/api/v1/admin/combos/{id}` | Đọc chi tiết combos | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000010","cinemaId":"00000000-0000-4000-8000-000000000003","name":"Combo Bắp Nước","priceVnd":65000, ...}` | Admin |
+| PUT | `/api/v1/admin/combos/{id}` | Cập nhật combos | path: `id`; body: { `cinemaId`*, `name`*, `priceVnd`*, `active`* } | 200 `{"id":"00000000-0000-4000-8000-000000000010","cinemaId":"00000000-0000-4000-8000-000000000003","name":"Combo Bắp Nước","priceVnd":65000, ...}` | Admin |
+| DELETE | `/api/v1/admin/combos/{id}` | Xóa nếu chưa tham chiếu hoặc trả 409 | path: `id` | 200 `{"id":"00000000-0000-4000-8000-000000000010","deleted":true}` | Admin |
 
 #### REST nội bộ giữa ba dịch vụ
 
-| Method | Endpoint | Chức năng | Input chính | Thành công | Quyền |
+| Method | Endpoint | Chức năng | Input đầy đủ (Headers / Params / Body) | Output thành công (Status & Response data) | Quyền |
 |---|---|---|---|---|---|
-| POST | `/api/v1/internal/payment-events` · Core | Nhận webhook thanh toán hoặc hoàn tiền | `X-Webhook-Timestamp`, `JSON theo schema` | 200 | Payment service · payment-events:write |
-| POST | `/api/v1/internal/payments` · Payment | Core yêu cầu tạo giao dịch | `Idempotency-Key`, `attemptRef`, `bookingRef`, `amountVnd`, `currency`, `expiresAt` | 201 | Core service · payments:create |
-| POST | `/api/v1/internal/payments/{paymentId}/simulations` · Payment | Core yêu cầu mô phỏng kết quả | `paymentId`, `outcome` | 202 | Core service · payments:simulate · demo only |
-| POST | `/api/v1/internal/payments/{paymentId}/refunds` · Payment | Core yêu cầu hoàn tiền giả lập | `paymentId`, `Idempotency-Key`, `refundRef`, `amountVnd`, `reason` | 202 | Core service · payments:refund |
-| POST | `/api/v1/internal/notifications` · Notification | Đưa email vào hàng gửi theo mẫu | `Idempotency-Key`, `JSON theo schema` | 200/202 | Core service · notifications:send |
+| POST | `/api/v1/internal/payment-events` · Core | Nhận webhook thanh toán hoặc hoàn tiền | header `X-Webhook-Timestamp`*; header `X-API-Key`*; header `X-Webhook-Signature`*; body JSON | 200 `{"accepted":true}` | Payment service · payment-events:write |
+| POST | `/api/v1/internal/payments` · Payment | Core yêu cầu tạo giao dịch | header `Idempotency-Key`*; header `X-API-Key`*; body: { `attemptRef`*, `bookingRef`*, `amountVnd`*, `currency`*, `expiresAt`* } | 201 `{"id":"00000000-0000-4000-8000-000000000014","attemptRef":"00000000-0000-4000-8000-000000000013","bookingRef":"00000000-0000-4000-8000-000000000012","amountVnd":160000, ...}` | Core service · payments:create |
+| POST | `/api/v1/internal/payments/{paymentId}/simulations` · Payment | Core yêu cầu mô phỏng kết quả | header `X-API-Key`*; path: `paymentId`; body: { `outcome`* } | 202 `{"id":"00000000-0000-4000-8000-000000000014","status":"processing"}` | Core service · payments:simulate · demo only |
+| POST | `/api/v1/internal/payments/{paymentId}/refunds` · Payment | Core yêu cầu hoàn tiền giả lập | header `Idempotency-Key`*; header `X-API-Key`*; path: `paymentId`; body: { `refundRef`*, `amountVnd`*, `reason`* } | 202 `{"refundId":"00000000-0000-4000-8000-000000000015","refundRef":"00000000-0000-4000-8000-000000000016","status":"pending", ...}` | Core service · payments:refund |
+| POST | `/api/v1/internal/notifications` · Notification | Đưa email vào hàng gửi theo mẫu | header `Idempotency-Key`*; header `X-API-Key`*; body JSON | 200 `{"id":"00000000-0000-4000-8000-000000000018","status":"sent","providerMessageId":"demo-provider-message-id", ...}` | Core service · notifications:send |
 
 **Chi tiết tích hợp**
 
