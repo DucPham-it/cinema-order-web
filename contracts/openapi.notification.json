@@ -29,12 +29,13 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9._:-]{1,128}$"
             },
-            "example": "booking-demo-attempt-1"
+            "example": "demo-ticket-issued-12",
+            "description": "Giữ nguyên cho các lần retry hoặc kiểm tra trạng thái của cùng yêu cầu gửi email."
           }
         ],
         "responses": {
           "200": {
-            "description": "Thành công",
+            "description": "Đã gửi. Cùng key và payload trả lại kết quả đã lưu.",
             "content": {
               "application/json": {
                 "schema": {
@@ -100,7 +101,7 @@
             }
           },
           "202": {
-            "description": "Thành công",
+            "description": "Cùng yêu cầu đang được xử lý. Dùng lại key và payload khi kiểm tra trạng thái.",
             "content": {
               "application/json": {
                 "schema": {
@@ -236,7 +237,7 @@
             }
           },
           "409": {
-            "description": "IDEMPOTENCY_MISMATCH, DELIVERY_RETRY_EXHAUSTED",
+            "description": "IDEMPOTENCY_MISMATCH khi cùng key có payload khác. DELIVERY_RETRY_EXHAUSTED khi đã hết lượt hoặc hết thời hạn retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -336,7 +337,7 @@
             }
           },
           "503": {
-            "description": "Gửi email thất bại; retry cùng key/payload",
+            "description": "Nhà cung cấp email báo lỗi gửi (MAIL_DELIVERY_FAILED). Thử lại với cùng Idempotency-Key và payload theo chính sách retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -475,18 +476,53 @@
                   }
                 ]
               },
-              "example": {
-                "template": "ticket_issued",
-                "recipient": "linh@example.test",
-                "data": {
-                  "bookingId": "00000000-0000-4000-8000-000000000012",
-                  "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789",
-                  "tickets": [
-                    {
-                      "seatLabel": "A1",
-                      "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+              "examples": {
+                "verify_email": {
+                  "summary": "Xác thực email",
+                  "value": {
+                    "template": "verify_email",
+                    "recipient": "linh@example.test",
+                    "data": {
+                      "actionUrl": "https://example.test/verify_email?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
                     }
-                  ]
+                  }
+                },
+                "reset_password": {
+                  "summary": "Đặt lại mật khẩu",
+                  "value": {
+                    "template": "reset_password",
+                    "recipient": "linh@example.test",
+                    "data": {
+                      "actionUrl": "https://example.test/reset_password?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
+                    }
+                  }
+                },
+                "staff_activation": {
+                  "summary": "Kích hoạt tài khoản nhân viên",
+                  "value": {
+                    "template": "staff_activation",
+                    "recipient": "linh@example.test",
+                    "data": {
+                      "actionUrl": "https://example.test/staff_activation?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
+                    }
+                  }
+                },
+                "ticket_issued": {
+                  "summary": "Vé QR của khách Guest",
+                  "value": {
+                    "template": "ticket_issued",
+                    "recipient": "linh@example.test",
+                    "data": {
+                      "bookingId": "00000000-0000-4000-8000-000000000012",
+                      "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789",
+                      "tickets": [
+                        {
+                          "seatLabel": "A1",
+                          "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }

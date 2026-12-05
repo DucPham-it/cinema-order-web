@@ -29,12 +29,13 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9._:-]{1,128}$"
             },
-            "example": "booking-demo-attempt-1"
+            "example": "booking-demo-attempt-1",
+            "description": "Cùng Idempotency-Key và payload trả lại kết quả tạo giao dịch ban đầu (201). Dùng lại key với payload khác trả 409 IDEMPOTENCY_MISMATCH."
           }
         ],
         "responses": {
           "201": {
-            "description": "Thành công",
+            "description": "Cùng Idempotency-Key và payload trả lại kết quả tạo giao dịch ban đầu (201).",
             "content": {
               "application/json": {
                 "schema": {
@@ -392,7 +393,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Thành công",
+            "description": "Đã tiếp nhận kết quả giả lập. Core xác nhận trạng thái đơn qua webhook.",
             "content": {
               "application/json": {
                 "schema": {
@@ -638,9 +639,6 @@
           "required": true,
           "content": {
             "application/json": {
-              "example": {
-                "outcome": "succeeded"
-              },
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -658,6 +656,20 @@
                 "required": [
                   "outcome"
                 ]
+              },
+              "examples": {
+                "succeeded": {
+                  "summary": "Giao dịch giả lập thành công",
+                  "value": {
+                    "outcome": "succeeded"
+                  }
+                },
+                "failed": {
+                  "summary": "Giao dịch giả lập thất bại",
+                  "value": {
+                    "outcome": "failed"
+                  }
+                }
               }
             }
           }
@@ -699,12 +711,13 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9._:-]{1,128}$"
             },
-            "example": "booking-demo-attempt-1"
+            "example": "demo-refund-16",
+            "description": "Cùng Idempotency-Key, paymentId và payload trả lại kết quả tiếp nhận hoàn tiền ban đầu (202). Dùng lại key với payload khác trả 409 IDEMPOTENCY_MISMATCH."
           }
         ],
         "responses": {
           "202": {
-            "description": "Thành công",
+            "description": "Cùng Idempotency-Key, paymentId và payload trả lại kết quả tiếp nhận hoàn tiền ban đầu (202).",
             "content": {
               "application/json": {
                 "schema": {
