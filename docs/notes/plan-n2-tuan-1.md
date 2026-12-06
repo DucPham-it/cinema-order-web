@@ -4,22 +4,6 @@
 **Nguồn:** `docs/notes/task-briefs/tuan-1.md#w1-n2`  
 **Mục tiêu Tuần 1:** Chốt contract/mock, thiết kế README, fixture mẫu và smoke starter cho danh mục (phim, rạp, phòng, ghế, giá, combo) và báo cáo, để Tuần 2 triển khai song song. Không cài module mới, không migration đích, không chạy nghiệp vụ thật.
 
----
-
-## 1. Nodes gitnexus liên quan (đã xác minh qua đồ thị)
-
-| Node | Vai trò trong N2 Tuần 1 |
-|------|-------------------------|
-| `File:services/api/src/modules/catalog/routes.js` | `createCatalogRouter` khai báo 9 GET đọc: `/movies`, `/movies/suggestions`, `/movies/{movieId}`, `/genres`, `/cinemas`, `/cinemas/{cinemaId}/combos`, `/showtimes`, `/showtimes/{showtimeId}`, `/showtimes/{showtimeId}/seats`. `catalogPaths` liệt kê 10 path (thêm `/share/movies/:movieId`). |
-| `File:services/api/src/modules/catalog/repository.js` | `createCatalogRepository`: `showtimesQuery` lọc `status = on_sale`, `starts_at > now()`, múi giờ `+07:00`; `listShowtimes`, `showtimeById`, `showtimeSeats` (giao giá `price_rules`, trạng thái `held`/`available` theo `hold_expires_at`). |
-| `File:services/api/src/app.js` | `createCoreRoutes` gắn catalog router và build `liveSpec` từ `catalogPaths` (chỉ lấy path có trong contract). |
-| `File:contracts/openapi.core.json` | 9 path đọc đã có `example`; `POST /operations/showtimes` ĐÃ có `example` (requestBody + response 201) — xác minh lại bằng lệnh trực tiếp, KHÔNG cần bổ sung. GET|POST, PUT|DELETE `/{showtimeId}`, PUT `/{showtimeId}/status` đã có. |
-| `File:database/seed.sql` | Đã có suất `on_sale` tương lai (`cinema-demo:show:2`), ghế `available`, `price_rules` (cinema:1, 2D standard/vip/couple), `combos` (cinema:1). |
-
-> Dùng `query({search_query: "<khái niệm>"})` / `context({name: "<ký hiệu>"})` / `impact({target: "<ký hiệu>"})` để tra cứu thêm trước khi sửa bất kỳ node nào.
-
----
-
 ## 2. Nhiệm vụ giao việc (theo tuan-1.md §N2)
 
 ### File mới — tạo README
