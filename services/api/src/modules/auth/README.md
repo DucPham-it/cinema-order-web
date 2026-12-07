@@ -282,7 +282,7 @@ Không lưu Access Token trong `localStorage`.
 - Refresh token được sinh bằng randomBytes(32), biểu diễn dưới dạng base64url và lưu hash SHA-256.
 - Refresh rotation phải thực hiện trong transaction.
 - Max-Age của cookie sau rotation không vượt quá thời gian còn lại của refresh family.
-- Tài khoản bị khóa hoặc chưa xác thực email không được refresh và nhận HTTP 401.
+- Tài khoản disabled/locked hoặc **Customer** chưa xác thực email không được refresh (HTTP 401). **Staff/Manager active** do Admin tạo trực tiếp được refresh khi `emailVerified=false` (`email_verified_at IS NULL`); giữ `auth_version`, refresh rotation/reuse revoke và role/cinema scope.
 
 Chính sách:
 
@@ -311,7 +311,7 @@ Origin không hợp lệ trả `403`.
 1. Client gửi email và password đến `POST /auth/login`.
 2. Core chuẩn hóa email và tìm tài khoản.
 3. Core kiểm tra password bằng bcrypt.
-4. Core kiểm tra email đã xác thực và tài khoản không bị khóa.
+4. Core kiểm tra tài khoản không disabled/locked; chỉ **Customer** bắt buộc đã xác thực email. Staff/Manager active được Admin tạo trực tiếp vẫn đăng nhập dù `emailVerified=false`, không giả lập verified=true.
 5. Core cấp Access JWT hạn 15 phút.
 6. Core tạo refresh session và trả refresh cookie.
 7. Response chỉ trả các trường User an toàn.
@@ -319,7 +319,7 @@ Origin không hợp lệ trả `403`.
 Các trường hợp:
 
 - Sai email/password: `401 INVALID_CREDENTIALS`.
-- Tài khoản chưa xác thực hoặc bị khóa: `403 ACCOUNT_NOT_ACTIVE`.
+- **Customer** chưa xác thực email hoặc tài khoản disabled/locked: `403 ACCOUNT_NOT_ACTIVE`; **Staff/Manager active** chưa xác thực email được đăng nhập và sử dụng phiên bình thường theo role/cinema scope.
 - Đăng nhập thành công: HTTP `200`, có Access JWT, User DTO và `Set-Cookie`.
 
 Ví dụ thành công:
