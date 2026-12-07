@@ -18,7 +18,7 @@
 | `CORE_CREDENTIAL_ACTIVE_KEY_VERSION` | Số nguyên dương; version dùng cho mã giữ ghế, booking Guest, QR mới. |
 | `CORE_CREDENTIAL_KEYS_JSON` | JSON object version → base64 key 32 byte ngẫu nhiên; chỉ Core đọc; giữ version cũ khi còn bản ghi/lookup/replay/job cần dùng. |
 | `CORE_QR_LOOKUP_KEY` | Khóa HMAC-SHA256 lookup QR riêng, đủ entropy (32 byte ngẫu nhiên base64); Core-only, ổn định qua restart/deploy; không rotate cùng credential keyring; nếu đổi phải backfill hash nhất quán. |
-| `NOTIFICATION_REQUEST_HASH_KEY` | Khóa HMAC-SHA256 requestHash độc lập của Notification, 32 byte ngẫu nhiên base64; validate lúc startup, ổn định qua restart/deploy. |
+| `NOTIFICATION_REQUEST_HASH_KEY` | Khóa HMAC-SHA256 requestHash độc lập của Notification, 32 byte ngẫu nhiên base64; validate lúc startup, ổn định qua restart/deploy **khi còn Notification job cần idempotency replay**; không auto rotate, thay khóa phải xử lý hash job đang hiệu lực nhất quán. |
 | `CORE_OUTBOX_ACTIVE_KEY_VERSION` | Số nguyên dương dùng mã hóa email action token ngẫu nhiên. |
 | `CORE_OUTBOX_KEYS_JSON` | JSON object version → base64 key 32 byte ngẫu nhiên, độc lập với credential/JWT/webhook keys. |
 

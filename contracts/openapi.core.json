@@ -421,7 +421,7 @@
           "content": {
             "application/json": {
               "example": {
-                "token": "K7M29QXA"
+                "token": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
               },
               "schema": {
                 "type": "object",
@@ -1050,7 +1050,7 @@
           "content": {
             "application/json": {
               "example": {
-                "token": "K7M29QXA",
+                "token": "demo_abcdefghijklmnopqrstuvwxyz0123456789",
                 "newPassword": "demo-pass-456"
               },
               "schema": {
@@ -8414,7 +8414,7 @@
     "/ticket-check-ins": {
       "post": {
         "operationId": "post_ticket_check_ins",
-        "summary": "Soát vé QR tại rạp",
+        "summary": "Soát vé bằng nhập/dán mã tại rạp",
         "tags": [
           "booking"
         ],
@@ -8605,7 +8605,7 @@
             }
           },
           "422": {
-            "description": "Dữ liệu không hợp lệ",
+            "description": "Input thô sai kiểu/độ dài hoặc sai canonical sau normalization",
             "content": {
               "application/json": {
                 "schema": {
@@ -8625,7 +8625,7 @@
             }
           },
           "429": {
-            "description": "Quá nhiều yêu cầu",
+            "description": "Rate limit staff/IP, DB không thay đổi",
             "content": {
               "application/json": {
                 "schema": {
@@ -8681,9 +8681,8 @@
                   "qrToken": {
                     "type": "string",
                     "minLength": 8,
-                    "maxLength": 8,
-                    "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$",
-                    "description": "Canonical 8 ký tự; UI/email hiển thị nhóm 4-4, QR chứa canonical."
+                    "maxLength": 64,
+                    "description": "Raw input 8–64 ký tự, có thể chứa lowercase, '-' và whitespace; server uppercase và xóa '-' cùng whitespace rồi validate canonical ^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$; sai 422. Không dùng Ticket response schema cho request thô."
                   }
                 },
                 "required": [
@@ -8691,12 +8690,12 @@
                 ]
               },
               "example": {
-                "qrToken": "K7M29QXA"
+                "qrToken": " k7m2 - 9qxa "
               }
             }
           }
         },
-        "description": "Hash token, sai mã/rạp 404; booking confirmed, vé valid, on_sale/started; start−30m<=now<=start+30m và now<end. Khóa showtime/booking/ticket; insert check-in unique + checked_in atomic; chỉ nhập/dán mã. Normalize uppercase, bỏ dash/space, tra HMAC-SHA256 lookup QR qua CORE_QR_LOOKUP_KEY; 422 invalid format, 429 rate limit theo tài khoản và IP, không mutation; không cấp key hoặc token mới.",
+        "description": "Nhập/dán QR token raw 8–64 ký tự; Core normalize uppercase/xóa '-' và whitespace rồi validate canonical ^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$ (422); tra HMAC lookup key Core: 404 mã/sai rạp, 409 trạng thái/thời gian/đã dùng, 429 rate limit theo staff account + IP không mutation. Booking confirmed, vé valid, suất on_sale/started từ startsAt-30m đến startsAt+30m và trước endsAt; locking/transaction §3.1 giữ nguyên. Không camera hoặc endpoint khác.",
         "x-error-codes": {
           "409": [
             "CHECK_IN_WINDOW_CLOSED",
@@ -21990,7 +21989,7 @@
                 ]
               },
               "example": {
-                "token": "K7M29QXA",
+                "token": "demo_abcdefghijklmnopqrstuvwxyz0123456789",
                 "newPassword": "demo-staff-pass"
               }
             }
