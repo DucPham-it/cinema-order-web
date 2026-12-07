@@ -211,8 +211,9 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac19"></a>
 
-- [ ] **W2-N1-AC19** — **Notification ba template, HMAC requestHash và Zod.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+- [ ] **W2-N1-AC19** — **Notification schema, ba template, HMAC requestHash, Zod và API integration.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
   - Notification lưu kết quả và xử lý đúng payload/schema của ba template `verify_email`, `reset_password`, `ticket_issued`; kiểm success/error theo API-11. Notification requestHash HMAC-SHA256 toàn payload (cả tickets[].qrToken) bằng NOTIFICATION_REQUEST_HASH_KEY; không persist raw payload có credential; Zod chỉ canonical 8 ký tự. NOTIFICATION_REQUEST_HASH_KEY ổn định qua restart/deploy khi còn job cần idempotency replay; Zod Notification chỉ canonical 8 ký tự.
+  - N1 sở hữu POST `/internal/notifications`, Notification shared schema/Zod/route metadata/validation tests, test negative/REST auth, README và tích hợp OpenAPI generator do N5 sở hữu.
   - Notification xử lý đủ ba template verify_email/reset_password/ticket_issued trong stack tích hợp. N1 cập nhật services/notification/src/modules/jobs/routes.js, validate hash key startup, email QR canonical + mã chữ 4-4, không nhận Core credential key.
 
 
@@ -228,22 +229,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac21"></a>
 
-- [ ] **W2-N1-AC21** — **Notification job idempotency/replay/lease recovery.** N1 validate outbox/delivery/notification jobs theo schema/idempotency/lease/retry, test lỗi cấu hình và không gửi trùng; N5 env/CI. Cùng idempotency key/cùng payload replay; khác qrToken 409 dù cùng key; Notification requestHash HMAC độc lập ổn định qua deploy. Chạy test job còn hiệu lực qua restart vẫn cùng requestHash và replay; không rotate key khi còn job cần idempotency replay.
+- [ ] **W2-N1-AC21** — **Notification job/repository/service/delivery, README, retry/recovery và evidence.** N1 validate outbox/delivery/notification jobs theo schema/idempotency/lease/retry, test lỗi cấu hình và không gửi trùng; N5 env/CI. Cùng idempotency key/cùng payload replay; khác qrToken 409 dù cùng key; Notification requestHash HMAC độc lập ổn định qua deploy. Chạy test job còn hiệu lực qua restart vẫn cùng requestHash và replay; không rotate key khi còn job cần idempotency replay. N1 chịu trách nhiệm toàn bộ `services/notification/`, email provider SMTP/Resend/Mailpit, README, unit/API integration tests/evidence; bàn giao env key names, health/smoke/config mẫu cho N5. Notification chỉ nhận REST xác thực, không đọc Core DB hoặc nhận TICKET_SECRET/Hold/Booking keyring/Core outbox encryption key.
 
-
-<a name="w2-n1-ac22"></a>
-
-- [ ] **W2-N1-AC22** — **Notification schema, route metadata, validation.** N1 sở hữu Zod/route metadata, POST `/internal/notifications`, ba template, requestHash, unit/schema/API integration tests. N5 tích hợp generator/registry/CI.
-
-
-<a name="w2-n1-ac23"></a>
-
-- [ ] **W2-N1-AC23** — **Notification implementation và delivery.** N1 sở hữu toàn bộ `services/notification/`, repository/service/job/delivery, SMTP/Resend/Mailpit, retry/lease/restart/recovery/timeout, README/evidence, chống enqueue/gửi trùng. N3 giao ticket payload/fixture/outbox; N5 nhận env/health/smoke.
-
-
-<a name="w2-n1-ac24"></a>
-
-- [ ] **W2-N1-AC24** — **Notification security boundary.** N1 validate `NOTIFICATION_REQUEST_HASH_KEY`, REST auth, HMAC toàn payload, không đọc Core DB hoặc nhận `TICKET_SECRET`, Hold/Booking keyring hay Core outbox encryption key. Outbox Auth N1, Booking/Ticket N3, Payment webhook N4.
 
 ## N2 · Catalog, lịch chiếu, DB và soát vé
 
