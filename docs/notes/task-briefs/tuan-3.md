@@ -495,7 +495,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac14"></a>
 
-- [ ] **W3-N3-AC14** — N3 kiểm QR vé valid trên API thật: gọi helper N1 theo ticket ID/key version, không lưu raw QR trong DB; xác minh phát hành/lookup đúng quyền, không phải test keyring. Kiểm collision cưỡng bức nonce++ <=10 retries, rollback toàn transaction, restart/key rotation và replay giữ mã, outbox tái tạo đúng từ UUID/version/nonce. Collision bị giới hạn **10 lần thử tổng cộng** (nonce 0..9), không phải 10 retry sau lần đầu.
+- [ ] **W3-N3-AC14** — N3 kiểm QR vé valid trên API thật: gọi helper N1 theo ticket ID/key version, không lưu raw QR trong DB; xác minh phát hành/lookup đúng quyền, không phải test keyring. Kiểm collision cưỡng bức nonce++ tối đa 10 lần thử tổng cộng (lần đầu + tối đa 9 lần thử lại), rollback toàn transaction, restart/key rotation và replay giữ mã, outbox tái tạo đúng từ UUID/version/nonce. Collision bị giới hạn **10 lần thử tổng cộng** (nonce 0..9), không phải 10 retry sau lần đầu.
 
 <a name="w3-n3-ac15"></a>
 
