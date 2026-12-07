@@ -1,5 +1,9 @@
 # Users Module — User Profile & Account Management
 
+**Owner Tuần 2–3:** N1 Auth/Users/security/Core middleware/credentials, Auth outbox, Notification Service (`services/notification/`: REST API, ba template, Zod/route metadata, HMAC requestHash/idempotency, delivery/retry/lease/recovery, README/tests, email demo) và web performance. N2 DB/Catalog/Operations/check-in/API performance; N3 Booking/Tickets/refund business, immutable Ticket/Booking outbox; N4 Payment/webhook transport/retry và Checkout/Payment/Lookup/Bookings/Tickets frontend, Customer/Guest E2E; N5 frontend shared/những feature còn lại, CI/tooling/Supabase/Compose/Playwright runner và duy nhất quản lý env/secret/deploy Render/Vercel. Notification nhận REST xác thực, không truy cập DB Core/khóa Core; outbox retry thuộc từng producer. N4/N5 gen/chỉnh sửa frontend theo feature. N1 đo Lighthouse/CSR/SSR/bundle, N4 tối ưu feature N4, N5 tối ưu shared/feature N5 và giao build để N1 đo lại.
+
+**Auth policy:** Customer phải verify email trước login; Staff/Manager active do Admin tạo trực tiếp với password login/refresh ngay dù emailVerified=false/email_verified_at NULL; disabled/locked vẫn từ chối, giữ auth_version/rotation/revoke/role/cinema scope. Không activation token/link/TTL/endpoint/resend. Password bcrypt, từ 8 ký tự đến 72 byte UTF-8, Zod refinement; không lưu/log/trả password thô/hash, không gửi password qua email. Test create→login→refresh→scope→lock denied.
+
 ## 1. Tổng quan
 
 Users Module thuộc Core API Service, chịu trách nhiệm quản lý thông tin hồ sơ người dùng và quyền truy cập đối với dữ liệu tài khoản.
