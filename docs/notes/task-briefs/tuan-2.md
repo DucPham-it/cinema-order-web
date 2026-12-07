@@ -7,7 +7,7 @@
 - File đã có thì sửa, file mới thì tạo khi module cần.
 - Các file kiểm thử module ở `services/<dịch-vụ>/test/`.
 - Khởi tạo Supabase Free và schema/role trong tuần, DB test phải tách cloud/demo; không commit secret.
-- Frontend do AI sinh, N5 nghiệm thu và lắp ghép. Chỉ N5 có quyền triển khai lên workspace Render Free, chịu trách nhiệm deploy cả Core API, Payment, Notification trong Tuần 3 và SPA lên Vercel; N1–N4 chỉ bàn giao cấu hình/test/đầu ra module.
+- Frontend AI được chia theo feature trong một SPA: N4 Checkout/Payment/Lookup/Bookings/Tickets, N5 shared/SeatMap/Auth/Catalog/Admin/Operations/router/CI, duy nhất N5 deploy; N1–N3 không sửa frontend. Chỉ N5 có quyền triển khai lên workspace Render Free, chịu trách nhiệm deploy cả Core API, Payment, Notification trong Tuần 3 và SPA lên Vercel; N1–N4 chỉ bàn giao cấu hình/test/đầu ra module.
 
 ### Phụ thuộc trong tuần
 
@@ -15,7 +15,7 @@
 
 - N5 tạo Supabase và setup môi trường cùng N2 ngay đầu tuần; N2 chạy migration/seed, bàn giao phim/rạp/phòng/suất sớm; các lệnh DB cloud cần quyền được N2 soạn, N5 chạy rồi trả evidence;
 - N1 bàn giao middleware Core, credential helper/keyring và route mounting cho N2/N3/N4; N2 seed credential bằng helper N1.
-- N2 viết attendees/check-in, N3 Booking/Ticket issuance, N4 webhook receiver transport; dùng request/schema thống nhất và không cùng sửa file. N1 chuẩn bị công cụ đo web; N5 gen UI song song bằng mock/fixture.
+- N2 viết attendees/check-in, N3 Booking/Ticket issuance, N4 webhook receiver transport; dùng request/schema thống nhất và không cùng sửa file. N1 chuẩn bị công cụ đo web; N4 gen UI Checkout/Payment/Bookings/Tickets mock, N5 gen UI N5/shared bằng mock.
 
 ### Ranh giới file/module Core và quyền sửa
 
@@ -29,7 +29,8 @@ Các owner chỉ chia ranh giới mã nguồn **bên trong Core Express hiện c
 | `services/api/src/modules/payment-events/` (Core webhook transport), `services/payment/`, `services/notification/` | **N4** | N4 xác minh HMAC/JWT và forward event đã hợp lệ cho Booking handler của N3; N3 xử lý DB state, không viết lại lớp transport |
 | `packages/contracts/` generator/registry/Redocly và 3 OpenAPI JSON sinh tự động | **N5 tooling/CI; N1–N4 schema/route metadata riêng** | N5 triển khai generator/registry/lint/drift và giữ file sinh; N1 Auth/Users, N2 Catalog/Operations, N3 Booking/Tickets, N4 Payment/Notification/Webhooks tự sửa schema, metadata và unit validation |
 | `scripts/perf/web*`, minh chứng đo web | **N1** | N2 cung cấp manifest/fixture; N5 bàn giao build/origin và tối ưu khi trượt; N1 đo lại, không sửa frontend |
-| `apps/web/`, Compose/CI/env, Playwright shared runner | **N5** | N1–N4 chỉ review UI; tự làm fixture, README, unit/API integration/E2E và cập nhật AC evidence module, không sửa frontend |
+| `apps/web/src/features/{checkout,payment,bookings,tickets}/` | **N4** | N3 review business, N5 review frontend/shared interface; N4 giao exports |
+| `apps/web/src/app/`, `api/`, shared/hooks/context/reducer/theme, `features/{auth,catalog,profile,seatmap,admin,operations}/`, Compose/CI/env/Playwright runner | **N5** | N4 review SeatMap/Checkout handoff; N5 duy nhất sửa shared/router/client/deps/deploy |
 
 ### Milestone bàn giao và phối hợp
 
@@ -594,18 +595,19 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Nhánh:** `feat/payment-notification`
 - **Được review bởi:**
   - [N1 · W2-N1](tuan-2.md#w2-n1) — webhook HMAC/service JWT và email action Auth/Notification.
-  - [N3 · W2-N3](tuan-2.md#w2-n3) — payload Payment/refund, retry/event và hậu điều kiện Booking.
-  - [N5 · W2-N5](tuan-2.md#w2-n5) — OpenAPI mock/fixture Payment–Notification được frontend tiêu thụ, không review logic service.
+  - [N3 · W2-N3](tuan-2.md#w2-n3) — Payment/refund/outbox và frontend N4 về Booking price, state, cancel, Ticket contract.
+  - [N5 · W2-N5](tuan-2.md#w2-n5) — frontend N4 về shared interface/lazy/router/theme/RTL/responsive/accessibility; mock Payment–Notification.
 
 - **Chịu trách nhiệm review:**
   - [W2-N1](tuan-2.md#w2-n1) — email verify/reset/activate Staff, Auth outbox và contract Notification.
   - [W2-N3](tuan-2.md#w2-n3) — callback Payment, refund/outbox vé, identity và event replay.
+  - [W2-N5](tuan-2.md#w2-n5) — SeatMap→Checkout handoff, shared BookingContext, reducer, API client/router.
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N4 làm Payment/Notification, webhook sender và **Core receiver transport** (HMAC raw body, service JWT/audience, retry), forward event hợp lệ cho Booking N3; không chỉnh frontend.
-- **Ranh giới FE/kiểm thử:** N4 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
-- **Bàn giao sớm:** payload/trạng thái pending/success/fail, mock callback và QR/email fixture cho N5.
+- **Task tuần 2:** N4 làm Payment/Notification, webhook sender và **Core receiver transport** (HMAC raw body, service JWT/audience, retry), forward event hợp lệ cho Booking N3; đồng thời gen/sửa/tích hợp frontend Checkout/Payment/Bookings/Tickets theo feature N4.
+- **Ranh giới FE/kiểm thử:** N4 trực tiếp gen/sửa, RTL/component test frontend feature mình sở hữu; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
+- **Bàn giao sớm:** N3 giao Booking/Ticket DTO/fixture N4/N5; N5 giao SeatMap/hold state và Booking Context, N4 giao exports frontend cho N5 router.
 
 ### File giao việc
 
@@ -619,6 +621,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `packages/contracts/schemas/` Payment/Notification/Webhooks — N4 tự sửa schema/route metadata; N5 sinh JSON bằng generator chung
 
 - `packages/contracts/` schema Payment/Notification và outbox tests do N4 làm
+- `apps/web/src/features/{checkout,payment,bookings,tickets}/` và RTL/component tests thuộc N4; không sửa shared/router/API client/Booking Context/SeatMap của N5.
 
 ### API hoặc màn hình
 
@@ -719,9 +722,31 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N4-AC14** — **Core receiver webhook transport adapter.** N4 triển khai **transport adapter** webhook receiver trong Core tại path API hiện có: service JWT/audience + API key theo contract, HMAC raw body/timestamp, schema/identity và xử lý lỗi/duplicate/timeout; chỉ chuyển event hợp lệ đến Booking handler N3. Không đổi endpoint/contract/kiến trúc.
 
+#### Frontend Checkout/Payment/Bookings/Tickets — mock Tuần 2
+
+N4 viết RTL/component tests, gen UI của mình và xuất route/component exports N5; N5 giữ API client/router/Booking Context/SeatMap. N3 review contract nghiệp vụ, không test lại toàn UI.
+
 <a name="w2-n4-ac15"></a>
 
-- [ ] **W2-N4-AC15** — **Review chéo theo phạm vi được giao.** N4 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W2-N4-AC15** — **Checkout/Payment UI mock.** N4 trực tiếp gen/sửa `/checkout` (combo, contact, server total Guest/Customer), payment simulation & pending/processing/success/failed; dùng shared BookingContext/SeatMap N5 (`holdId`, `holdVersion`, TTL), không tự pricing/giữ ghế, 202 không tự coi success. Ca gốc: Với booking tổng 0, UI nhận confirmed/paymentRequired=false và bỏ qua màn payment. RTL/fixture mock validation/loading/409/free skip Payment/responsive.
+
+<a name="w2-n4-ac16"></a>
+
+- [ ] **W2-N4-AC16** — **Guest lookup/cancel UI mock.** N4 trực tiếp gen/sửa `/lookup` bookingCode, đơn/chi tiết/QR/cancel theo Core mock; không tự triển khai cancellation business. Ca gốc: UI hủy pending thành công, hiển thị kết quả và đồng bộ ghế đã nhả. RTL/fixture test 404/409/empty/loading/responsive.
+
+<a name="w2-n4-ac17"></a>
+
+- [ ] **W2-N4-AC17** — **Customer booking history/detail UI mock.** N4 gen `/me/bookings` và `/me/bookings/:bookingId`, list/detail/cancel Customer theo quyền, dùng N5 Auth/API client/router. Ca gốc: UI hủy booking free đủ điều kiện thành công, đồng bộ ghế đã nhả. RTL/fixture test 401/404/409/loading/empty/responsive.
+
+<a name="w2-n4-ac18"></a>
+
+- [ ] **W2-N4-AC18** — **Ticket QR/copy UI mock.** N4 gen Customer/Guest ticket UI từ Core, QR canonical, text 4-4 copy, không tự sinh credential/signature. Ca gốc: Trên UI vé/chi tiết đơn và tra cứu Guest/Customer **được phép xem** vé có booking `confirmed` và ticket `valid`, hiển thị **QR và chính `qrToken` dạng văn bản có thể sao chép** từ dữ liệu có sẵn; **không phát sinh credential mới**, không hiển thị token với vé `checked_in`/`void` hoặc người không có quyền. Kiểm mock/fixture Tuần 2, bảo vệ token khỏi log. Mã API canonical 8 ký tự; QR chứa đúng canonical, chữ hiển thị 4-4 và copy được. RTL test valid/confirmed, checked_in/void null, sai owner không lộ mã; responsive/empty/error.
+
+#### Review chéo trên GitHub
+
+<a name="w2-n4-ac19"></a>
+
+- [ ] **W2-N4-AC19** — **Review chéo theo phạm vi được giao.** N4 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 <a name="w2-n5"></a>
 
@@ -730,17 +755,18 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Task ID:** `W2-N5`
 - **Nhánh:** `chore/ci-and-e2e`
 - **Được review bởi:**
+  - [N4 · W2-N4](tuan-2.md#w2-n4) — SeatMap→Checkout interface, holdId/holdVersion/expiry/Booking Context.
   - [N1 · W2-N1](tuan-2.md#w2-n1) — UI Auth/activation/refresh mock, OpenAPI generator/registry/Redocly/drift đối chiếu schema Auth và CI/secret. N1 đối chiếu build/origin và issue hiệu năng web, N5 sửa frontend nếu trượt.
   - [N2 · W2-N2](tuan-2.md#w2-n2) — Supabase DB/seed/role trong Compose và mock Catalog/Operations.
 
 - **Chịu trách nhiệm review:**
   - [W2-N1](tuan-2.md#w2-n1) — phương pháp, cấu hình/fixture, production build và evidence đo web; không đo lại thay N1.
-  - [W2-N4](tuan-2.md#w2-n4) — OpenAPI mock/fixture Payment–Notification được frontend tiêu thụ, không review logic service.
+  - [W2-N4](tuan-2.md#w2-n4) — frontend N4 interface/lazy/theme/RTL/responsive/a11y và mock Payment/Notification; không review logic service.
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N5 setup Supabase Free/env/secret, Compose, CI/CD, Playwright framework/shared helpers; **trực tiếp triển khai/duy trì OpenAPI generator, registry, Redocly lint và drift check** theo thiết kế Tuần 1, đồng thời là người duy nhất gen/chỉnh sửa frontend. N1–N4 tự viết shared Zod/route metadata/validation tests/fixture/README/API integration/evidence và tự sửa lỗi schema nghiệp vụ; N5 chỉ tích hợp công cụ/CI.
-- **Màn hình gen UI Tuần 2:** đăng ký, đăng nhập, xác thực email, quên/đặt lại mật khẩu, hồ sơ; danh sách/chi tiết phim và chọn suất (hoàn thiện màn mẫu); SeatMap, giữ/đổi ghế, combo, checkout Guest/Customer; trạng thái thanh toán, tra cứu đơn bằng mã, **vé QR kèm văn bản `qrToken` có thể sao chép khi được phép xem vé valid/confirmed**; Admin danh sách/tạo/kích hoạt Staff/Manager; **Staff/Manager/Admin nhập hoặc dán `qrToken` vào biểu mẫu soát vé**.
+- **Task tuần 2:** N5 setup Supabase Free/env/secret, Compose, CI/CD, Playwright framework/shared helpers; **trực tiếp triển khai/duy trì OpenAPI generator, registry, Redocly lint và drift check** theo thiết kế Tuần 1, đồng thời gen/sửa frontend N5/shared; N4 gen/sửa feature Checkout/Payment/Bookings/Tickets và giao exports. N1–N4 tự viết shared Zod/route metadata/validation tests/fixture/README/API integration/evidence và tự sửa lỗi schema nghiệp vụ; N5 chỉ tích hợp công cụ/CI.
+- **Màn hình gen UI Tuần 2 N5:** Auth/verify/reset/profile, Catalog, chọn rạp/suất, SeatMap/hold/PATCH/countdown, Admin/Operations/check-in mock và shared SPA. Checkout/Payment/Lookup/Bookings/Tickets thuộc N4.
 - **Tiêu chí UI:** mỗi màn ghi route/component, thể hiện loading/error/empty/409/responsive; chạy mock/fixture theo contract, chưa nghiệm thu là API thật. Màn CRUD quản trị suất/rạp/phòng/giá, danh sách khán giả và dashboard doanh thu hoàn thiện trong Tuần 3; Tuần 2 có thể chuẩn bị skeleton UI quản trị nếu kịp, không bắt buộc.
 
 ### File giao việc
@@ -750,7 +776,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `docker-compose.yml`
 - `README.md`
 - `tests/e2e/` — Playwright framework/config/shared fixtures/helpers, smoke skeleton
-- `apps/web/src/api/client.js`
+- `apps/web/src/api/client.js`, `app/router.jsx`, shared components/hooks/context/reducer/design system và `features/{auth,catalog,profile,seatmap,admin,operations}/` — N5; N4 chỉ giao exports, không sửa shared code.
 
 ### API hoặc màn hình
 
@@ -802,7 +828,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac08"></a>
 
-- [ ] **W2-N5-AC08** — N5 dựng Playwright config/runner/shared helpers, Compose/DB test và CI orchestration; N1/N2/N4 viết E2E theo luồng (N4 cả Customer/Guest), N1–N4 tự viết unit/API integration/fixtures; N5 giữ RTL/frontend test.
+- [ ] **W2-N5-AC08** — N5 dựng Playwright config/runner/shared helpers, Compose/DB test và CI orchestration; N1/N2/N4 viết E2E theo luồng (N4 cả Customer/Guest), N1–N4 tự viết unit/API integration/fixtures; N5 RTL shared/feature N5, N4 RTL frontend feature N4, N5 chỉ tích hợp runner/CI.
 
 #### Compose và vận hành
 
@@ -828,7 +854,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac13"></a>
 
-- [ ] **W2-N5-AC13** — Kiểm thử giao diện mock/fixture: form và các màn có validation, loading, empty, success/error và lỗi 409, không dùng mock thay E2E API thật.
+- [ ] **W2-N5-AC13** — Kiểm mock/fixture UI thuộc N5 (Auth/SeatMap/Catalog/Admin/Operations) validation/loading/empty/error/409; N4 tự test Checkout/Payment/Bookings/Tickets, không lặp suite.
 
 
 #### SeatMap và tương tác giao diện
@@ -837,53 +863,41 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N5-AC14** — Giữ ghế lỗi 409 phản hồi được.
 
+
+
+
+
 <a name="w2-n5-ac15"></a>
 
-- [ ] **W2-N5-AC15** — Với booking tổng 0, UI nhận confirmed/paymentRequired=false và bỏ qua màn payment.
+- [ ] **W2-N5-AC15** — SeatMap polling 3 giây khi chọn ghế, dừng timer/polling khi rời màn, có test cleanup.
 
 <a name="w2-n5-ac16"></a>
 
-- [ ] **W2-N5-AC16** — UI hủy pending thành công, hiển thị kết quả và đồng bộ ghế đã nhả.
+- [ ] **W2-N5-AC16** — UI không cho chọn quá 8 vị trí ghế trong một hold.
 
 <a name="w2-n5-ac17"></a>
 
-- [ ] **W2-N5-AC17** — UI hủy booking free đủ điều kiện thành công, đồng bộ ghế đã nhả.
+- [ ] **W2-N5-AC17** — UI phản ánh lỗi ghế lẻ mới giữa segment; không chặn ghế sát mép vì quy tắc ghế lẻ.
 
 <a name="w2-n5-ac18"></a>
 
-- [ ] **W2-N5-AC18** — Trên UI vé/chi tiết đơn và tra cứu Guest/Customer **được phép xem** vé có booking `confirmed` và ticket `valid`, hiển thị **QR và chính `qrToken` dạng văn bản có thể sao chép** từ dữ liệu có sẵn; **không phát sinh credential mới**, không hiển thị token với vé `checked_in`/`void` hoặc người không có quyền. Kiểm mock/fixture Tuần 2, bảo vệ token khỏi log. Mã API canonical 8 ký tự; QR chứa đúng canonical, chữ hiển thị 4-4 và copy được.
+- [ ] **W2-N5-AC18** — Đổi ghế atomic thành công không reset countdown TTL.
 
 <a name="w2-n5-ac19"></a>
 
-- [ ] **W2-N5-AC19** — SeatMap polling 3 giây khi chọn ghế, dừng timer/polling khi rời màn, có test cleanup.
-
-<a name="w2-n5-ac20"></a>
-
-- [ ] **W2-N5-AC20** — UI không cho chọn quá 8 vị trí ghế trong một hold.
-
-<a name="w2-n5-ac21"></a>
-
-- [ ] **W2-N5-AC21** — UI phản ánh lỗi ghế lẻ mới giữa segment; không chặn ghế sát mép vì quy tắc ghế lẻ.
-
-<a name="w2-n5-ac22"></a>
-
-- [ ] **W2-N5-AC22** — Đổi ghế atomic thành công không reset countdown TTL.
-
-<a name="w2-n5-ac23"></a>
-
-- [ ] **W2-N5-AC23** — Lỗi đổi giữ nguyên lựa chọn cũ đã được server xác nhận.
+- [ ] **W2-N5-AC19** — Lỗi đổi giữ nguyên lựa chọn cũ đã được server xác nhận.
 
 #### Review chéo trên GitHub
 
-<a name="w2-n5-ac24"></a>
+<a name="w2-n5-ac20"></a>
 
-- [ ] **W2-N5-AC24** — N5 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W2-N5-AC20** — N5 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 ## Điều kiện chốt tuần
 
 - Project Supabase Free được tạo, schema/role và migration/seed chạy lại được, DB test tách biệt.
 - Auth/Users, catalog/showtimes, hold/booking/QR, Payment/Notification hoạt động trên DB test, gateway/email mock và fixture phù hợp contract.
-- N5 bàn giao các route/màn hình đã gen UI Tuần 2, gồm Admin tạo nhân viên, vé QR kèm `qrToken` văn bản sao chép có kiểm quyền và **form Staff/Manager/Admin nhập/dán mã để soát vé**; xử lý loading/error/404/409 bằng mock/fixture.
+- N4 bàn giao route exports Checkout/Payment/Booking/Ticket mock (QR copy), N5 bàn giao shared SPA/SeatMap/Auth/Admin/Operations và form nhập/dán mã check-in, tích hợp exports N4; xử lý loading/error/404/409 bằng mock/fixture.
 - CI/test/build chạy từ clone sạch; mock chưa thay thế kiểm thử API thật.
 - AC và minh chứng cập nhật theo PR
 
@@ -893,7 +907,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **N1** chỉ helper `services/api/src/modules/credentials/crypto.js`, config validation, Core middleware/rate limit và fixture/helper interfaces; review N2/N3.
 - **N2** sở hữu `operations/` check-in, `database/seed.sql`, migration schema phối hợp N3 (Tickets owner), check-in API/SQL; review N3 locking.
 - **N3** sở hữu `booking/`, `tickets/` issuance/lookup/collision/nonce/outbox, không sửa Operations; review N2 transaction và N4 retry payload.
-- **N4** sở hữu `services/notification/src/modules/jobs/routes.js`, Notification Zod/requestHash/mail và E2E Customer/Guest; không sửa frontend hoặc nhận Core credential key; review N3 outbox.
-- **N5** độc quyền `apps/web/`, OpenAPI generator/Redocly/drift, `packages/contracts/` tooling, Compose/CI/env/cloud; backend owner cung cấp schema/route metadata, N5 không viết module thay họ.
+- **N4** sở hữu Payment/Notification, E2E Customer/Guest và frontend `checkout/payment/bookings/tickets`, không sửa shared/SeatMap hoặc nhận Core key.
+- **N5** sở hữu shared SPA/router/API client/Context/reducer/theme, feature `catalog/auth/profile/seatmap/admin/operations`, tooling/CI/env/cloud, duy nhất deploy. N4/N5 gen/sửa frontend đúng feature; N1–N3 không sửa.
 
 **Soát vé:** chỉ dùng `POST /api/v1/ticket-check-ins` nhập/dán mã; không camera permission/stream/scanner/fallback/fake-camera/fixture hay test thiết bị. Giữ nguyên toàn bộ nghiệp vụ và transaction/locking khác.
