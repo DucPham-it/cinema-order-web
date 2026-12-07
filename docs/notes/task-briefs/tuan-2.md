@@ -907,9 +907,9 @@ N4 viết RTL/component tests, gen UI của mình và xuất route/component exp
 
 ### Ranh giới triển khai mã vé mới (không mở thêm scope)
 
-- **N1** chỉ helper `services/api/src/modules/credentials/crypto.js`, config validation, Core middleware/rate limit và fixture/helper interfaces; review N2/N3.
+- **N1** sở hữu Auth/Users, Core credential/Ticket HMAC helper `services/api/src/modules/credentials/crypto.js`, config validation, Core middleware/rate limit **và toàn bộ Notification Service** Tuần 2–3 (REST/schema/templates/delivery/retry/tests/deploy handoff); đo web và review N2/N3/N4/N5 đúng phạm vi. Trong riêng nghiệp vụ mã vé, N1 cung cấp helper cho N3 phát hành và N2 check-in.
 - **N2** sở hữu `operations/` check-in, `database/seed.sql`, migration schema phối hợp N3 (Tickets owner), check-in API/SQL; review N3 locking.
-- **N3** sở hữu `booking/`, `tickets/` issuance/lookup/collision public-code/outbox, không sửa Operations; review N2 transaction và N4 retry payload.
+- **N3** sở hữu `booking/`, `tickets/` issuance/lookup/collision public-code và immutable Booking/Ticket Core outbox, không sửa Operations; review N2 transaction, N1 ticket payload/Notification dedup-retry interface và N4 Payment event/refund contract.
 - **N4** sở hữu Payment Service và webhook sender/Core receiver transport/retry, E2E Customer/Guest và frontend `checkout/payment/lookup/bookings/tickets`, không sửa shared/SeatMap hoặc nhận Core key.
 - **N5** sở hữu shared SPA/router/API client/Context/reducer/theme, feature `catalog/auth/profile/seatmap/admin/operations`, tooling/CI/env/cloud, duy nhất deploy. N4/N5 gen/sửa frontend đúng feature; N1–N3 không sửa.
 
