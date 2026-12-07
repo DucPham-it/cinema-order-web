@@ -876,9 +876,9 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 ### Ranh giới triển khai mã vé mới (không mở thêm scope)
 
-- **N1** chỉ helper `services/api/src/modules/credentials/crypto.js`, config validation, Core middleware/rate limit và fixture/helper interfaces; review N2/N3.
+- **N1** sở hữu Auth/Users, Core credential/Ticket HMAC helper `services/api/src/modules/credentials/crypto.js`, config validation, Core middleware/rate limit **và toàn bộ Notification Service** Tuần 2–3 (REST/schema/templates/delivery/retry/tests/deploy handoff); đo web và review N2/N3/N4/N5 đúng phạm vi. Trong riêng nghiệp vụ mã vé, N1 cung cấp helper cho N3 phát hành và N2 check-in.
 - **N2** sở hữu `operations/` check-in, `database/seed.sql`, migration schema phối hợp N3 (Tickets owner), check-in API/SQL; review N3 locking.
-- **N3** sở hữu `booking/`, `tickets/` issuance/lookup/collision public-code/outbox, không sửa Operations; review N2 transaction và N4 retry payload.
+- **N3** sở hữu `booking/`, `tickets/` issuance/lookup/collision public-code và immutable Booking/Ticket Core outbox, không sửa Operations; review N2 transaction, N1 ticket payload/Notification dedup-retry interface và N4 Payment event/refund contract.
 - **N4** sở hữu Payment Service, webhook sender/Core receiver transport/retry, frontend `checkout/payment/lookup/bookings/tickets` và E2E Customer/Guest; không sửa shared/SeatMap hoặc nhận Core key.
 - **N5** sở hữu shared SPA/router/API client/Booking Context/reducer/theme, feature `catalog/auth/profile/seatmap/admin/operations`, tooling/CI/env/cloud và duy nhất deploy; N4/N5 cùng sửa FE đúng feature, N1–N3 không sửa.
 
