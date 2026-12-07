@@ -182,7 +182,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac18"></a>
 
-- [ ] **W3-N1-AC18** — **Rate limit 429 trên Core thật.** N1 test rate limit Core trên API thật: vượt ngưỡng trả 429 (lookup/hold/check-in/login theo cấu hình), không phát sinh mutation trái contract. Rate limit theo account/IP trên check-in trả 429 không mutate DB.
+- [ ] **W3-N1-AC18** — **Rate limit 429 hồi quy Core thật.** N1 chạy lại suite Tuần 2: staff account 5 lỗi 422/404 trong 5 phút → request tiếp 429, 409 không đếm, success không reset, window expiry phục hồi; bắn concurrent requests đảm bảo atomic counter không vượt ngưỡng, giữ IP limit và login/lookup/hold limit. Assert 429 không mutate ticket/booking/DB, không Redis, không log secret. Không viết lại unit tests Tuần 2; bổ sung API integration/negative evidence Core thật.
 
 <a name="w3-n1-ac19"></a>
 
