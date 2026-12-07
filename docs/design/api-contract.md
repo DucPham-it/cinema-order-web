@@ -1325,6 +1325,109 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
 
 ---
 
+### PUT `/api/v1/admin/users/{userId}/password`
+
+* **Chức năng:** Admin đặt lại mật khẩu Staff/Manager
+* **Dịch vụ tiếp nhận:** Core Service
+* **Quyền hạn truy cập:** `Admin`
+* **Xác thực thực tế:** Bearer access JWT bắt buộc.
+
+**Path:** `userId` UUID bắt buộc.
+
+**Request Body:** chỉ nhận `newPassword`. Mật khẩu mới 8–72 ký tự, tối đa 72 byte UTF-8.
+
+```json
+{
+  "newPassword": "demo-staff-reset-456"
+}
+```
+
+**Quy tắc xử lý nghiệp vụ:** Chỉ Admin active đặt lại mật khẩu Staff/Manager theo userId với newPassword, không cần mật khẩu hiện tại của target. Target Customer/Admin trả 403 FORBIDDEN, không tồn tại 404 NOT_FOUND. Target disabled có thể reset nhưng không tự mở khóa. Thành công 200 data.updated=true, không clear phiên Admin. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+
+**Phản hồi:** HTTP 200, `data` chỉ `{ "updated": true }`.
+
+```json
+{"success":true,"statusCode":200,"message":"OK","data":{"updated":true}}
+```
+
+- HTTP 400 INVALID_JSON; 401 UNAUTHENTICATED.
+- HTTP 403 FORBIDDEN (non-admin hoặc target Customer/Admin).
+- HTTP 404 NOT_FOUND.
+- HTTP 413 BODY_TOO_LARGE; 422 VALIDATION_ERROR; 429 RATE_LIMITED (IP/actor limiter hiện có); 500 INTERNAL_ERROR. Dùng ErrorResponse chung.
+
+---
+
+## 3. Phân hệ Danh mục & Lịch chiếu Công khai (Public Catalog & Showtimes)
+
+### GET `/api/v1/movies`
+
+* **Chức năng:** Tìm kiếm, lọc và phân trang phim
+* **Dịch vụ tiếp nhận:** Core Service
+* **Quyền hạn truy cập:** `Public`
+* **Xác thực thực tế:** Public: không yêu cầu access JWT.
+
+**Tham số Headers / Query / Path:**
+
+| Tên tham số | Vị trí | Kiểu | Bắt buộc | Mô tả & Ràng buộc |
+|---|---|---|---|---|
+| `q` | `query` | `string` | Không | Sau trim tối đa 100 ký tự theo quy tắc nghiệp vụ |
+| `genreId` | `query` | `string` | Không | UUID |
+| `status` | `query` | `string` | Không | Enum: `coming_soon`, `now_showing` |
+| `page` | `query` | `integer` | Không | 1–1.000.000; mặc định 1 |
+| `pageSize` | `query` | `integer` | Không | 1–100; mặc định 20 |
+
+**Request Body:** Không có.
+
+**Quy tắc xử lý nghiệp vụ:**
+
+- q trim tối đa 100 ký tự theo quy tắc nghiệp vụ; tìm contains ILIKE, escape wildcard.
+- Loại phim archived; các filter kết hợp AND; sort title,id; danh sách rỗng trả 200.
+
+**Phản hồi (Responses):**
+
+**Schema dữ liệu trả về (`data` trong envelope):**
+
+**HTTP `200` — `data`**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
+|---|---|---|---|
+| `items` | `array` | Có | Phần tử: `object`; tối thiểu 0 phần tử; Không nhận trường ngoài schema |
+| `items[].id` | `string` | Có | UUID |
+| `items[].title` | `string` | Có | 1–200 ký tự |
+| `items[].posterUrl` | `string hoặc null` | Có | URI nếu không null |
+| `items[].status` | `string` | Có | Enum: `coming_soon`, `now_showing` |
+| `pagination` | [`Pagination`](#schema-pagination) | Có | Object theo schema dùng chung |
+
+- **HTTP `200`**: Thành công
+  ```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "OK",
+  "data": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "title": "Mặt Trời",
+        "posterUrl": "https://example.test/poster.jpg",
+        "status": "now_showing"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "pageSize": 20,
+      "total": 1
+    }
+  }
+}
+  ```
+- **HTTP `404`**: Không tìm thấy tài nguyên
+- **HTTP `422`**: Dữ liệu không hợp lệ
+- **HTTP `429`**: Quá nhiều yêu cầu
+- **HTTP `500`**: Lỗi hệ thống
+
+---
+
 ### GET `/api/v1/movies/suggestions`
 
 * **Chức năng:** Autocomplete tên phim
@@ -1838,38 +1941,6 @@ Dùng schema [`Showtime`](#schema-showtime) tại mục 1.1.
 - **HTTP `422`**: Dữ liệu không hợp lệ
 - **HTTP `429`**: Quá nhiều yêu cầu
 - **HTTP `500`**: Lỗi hệ thống
-
----
-
-### PUT `/api/v1/admin/users/{userId}/password`
-
-* **Chức năng:** Admin đặt lại mật khẩu Staff/Manager
-* **Dịch vụ tiếp nhận:** Core Service
-* **Quyền hạn truy cập:** `Admin`
-* **Xác thực thực tế:** Bearer access JWT bắt buộc.
-
-**Path:** `userId` UUID bắt buộc.
-
-**Request Body:** chỉ nhận `newPassword`. Mật khẩu mới 8–72 ký tự, tối đa 72 byte UTF-8.
-
-```json
-{
-  "newPassword": "demo-staff-reset-456"
-}
-```
-
-**Quy tắc xử lý nghiệp vụ:** Chỉ Admin active đặt lại mật khẩu Staff/Manager theo userId với newPassword, không cần mật khẩu hiện tại của target. Target Customer/Admin trả 403 FORBIDDEN, không tồn tại 404 NOT_FOUND. Target disabled có thể reset nhưng không tự mở khóa. Thành công 200 data.updated=true, không clear phiên Admin. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
-
-**Phản hồi:** HTTP 200, `data` chỉ `{ "updated": true }`.
-
-```json
-{"success":true,"statusCode":200,"message":"OK","data":{"updated":true}}
-```
-
-- HTTP 400 INVALID_JSON; 401 UNAUTHENTICATED.
-- HTTP 403 FORBIDDEN (non-admin hoặc target Customer/Admin).
-- HTTP 404 NOT_FOUND.
-- HTTP 413 BODY_TOO_LARGE; 422 VALIDATION_ERROR; 429 RATE_LIMITED (IP/actor limiter hiện có); 500 INTERNAL_ERROR. Dùng ErrorResponse chung.
 
 ---
 
