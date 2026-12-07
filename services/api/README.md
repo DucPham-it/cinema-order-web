@@ -1,5 +1,7 @@
 # Core API Service
 
+**Owner Tuần 2–3:** N1 Auth/Users/security/Core middleware/credentials, Auth outbox, Notification Service (`services/notification/`: REST API, ba template, Zod/route metadata, HMAC requestHash/idempotency, delivery/retry/lease/recovery, README/tests, email demo) và web performance. N2 DB/Catalog/Operations/check-in/API performance; N3 Booking/Tickets/refund business, immutable Ticket/Booking outbox; N4 Payment/webhook transport/retry và Checkout/Payment/Lookup/Bookings/Tickets frontend, Customer/Guest E2E; N5 frontend shared/những feature còn lại, CI/tooling/Supabase/Compose/Playwright runner và duy nhất quản lý env/secret/deploy Render/Vercel. Notification nhận REST xác thực, không truy cập DB Core/khóa Core; outbox retry thuộc từng producer. N4/N5 gen/chỉnh sửa frontend theo feature. N1 đo Lighthouse/CSR/SSR/bundle, N4 tối ưu feature N4, N5 tối ưu shared/feature N5 và giao build để N1 đo lại.
+
 ## 1. Chức năng
 
 Core API là dịch vụ nghiệp vụ trung tâm của hệ thống Cinema Ticket Booking System, được xây dựng bằng Node.js 22, Express 5, PostgreSQL 17 và Knex 3.
