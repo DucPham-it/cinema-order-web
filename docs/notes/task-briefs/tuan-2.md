@@ -62,13 +62,13 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Task ID:** `W2-N1`
 - **Nhánh:** `feat/auth-users`
 - **Được review bởi:**
-  - [N3 · W2-N3](tuan-2.md#w2-n3) — quyền owner/scope khi Booking dùng Auth và helper HMAC/keyring/replay.
-  - [N4 · W2-N4](tuan-2.md#w2-n4) — Notification REST authentication/delivery, Auth outbox và contract Notification.
-  - [N5 · W2-N5](tuan-2.md#w2-n5) — kiểm phương pháp, cấu hình/fixture, production build và evidence đo web; không đo lại thay N1.
+  - [N3 · W2-N3](tuan-2.md#w2-n3) — quyền owner/scope, Ticket HMAC public-code, immutable ticket email payload/outbox, Notification dedup/retry interface; không chạy lại test N1.
+  - [N4 · W2-N4](tuan-2.md#w2-n4) — Notification REST authentication, service JWT/HMAC/API key và delivery contract; không test lại job nghiệp vụ.
+  - [N5 · W2-N5](tuan-2.md#w2-n5) — kiểm Notification schema/tooling integration, env/health/smoke/deploy handoff và production build/method/evidence đo web; không chạy lại Notification nghiệp vụ hoặc đo thay N1.
 
 - **Chịu trách nhiệm review:**
   - [W2-N2](tuan-2.md#w2-n2) — role/scope của Catalog/Operations và phối hợp seed credential với Auth.
-  - [W2-N4](tuan-2.md#w2-n4) — webhook HMAC/service JWT và email action Auth/Notification.
+  - [W2-N4](tuan-2.md#w2-n4) — Payment webhook HMAC/service JWT/timestamp, bảo mật giao tiếp liên dịch vụ.
   - [W2-N5](tuan-2.md#w2-n5) — UI Auth/Staff direct creation + login/refresh mock, OpenAPI generator/registry/Redocly/drift đối chiếu schema Auth và CI/secret. N1 đối chiếu build/origin và issue hiệu năng web, N4/N5 sửa theo feature/shared scope nếu trượt.
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
@@ -402,7 +402,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
   - [N4 · W2-N4](tuan-2.md#w2-n4) — callback Payment, refund/outbox vé, identity và event replay.
 
 - **Chịu trách nhiệm review:**
-  - [W2-N1](tuan-2.md#w2-n1) — quyền owner/scope khi Booking dùng Auth và helper HMAC/keyring/replay.
+  - [W2-N1](tuan-2.md#w2-n1) — quyền owner/scope, Ticket HMAC public-code, immutable ticket email payload/outbox, Notification dedup/retry interface; không chạy lại test N1.
   - [W2-N2](tuan-2.md#w2-n2) — snapshot ghế, điều kiện mở bán, locking và fixture Booking/benchmark.
   - [W2-N4](tuan-2.md#w2-n4) — payload Payment/refund, retry/event và hậu điều kiện Booking.
 
@@ -619,12 +619,12 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Task ID:** `W2-N4`
 - **Nhánh:** `feat/payment-notification`
 - **Được review bởi:**
-  - [N1 · W2-N1](tuan-2.md#w2-n1) — webhook HMAC/service JWT và email action Auth/Notification.
+  - [N1 · W2-N1](tuan-2.md#w2-n1) — Payment webhook HMAC/service JWT/timestamp, bảo mật giao tiếp liên dịch vụ.
   - [N3 · W2-N3](tuan-2.md#w2-n3) — Payment/refund/outbox và frontend N4 về Booking price, state, cancel, Ticket contract.
   - [N5 · W2-N5](tuan-2.md#w2-n5) — frontend N4 về shared interface/lazy/router/theme/RTL/responsive/accessibility; mock Payment; Notification mock do N1.
 
 - **Chịu trách nhiệm review:**
-  - [W2-N1](tuan-2.md#w2-n1) — Notification REST authentication/delivery, Auth outbox và contract Notification.
+  - [W2-N1](tuan-2.md#w2-n1) — Notification REST authentication, service JWT/HMAC/API key và delivery contract; không test lại job nghiệp vụ.
   - [W2-N3](tuan-2.md#w2-n3) — callback Payment, refund/outbox vé, identity và event replay.
   - [W2-N5](tuan-2.md#w2-n5) — SeatMap→Checkout handoff, shared BookingContext, reducer, API client/router.
 
@@ -765,8 +765,8 @@ N4 viết RTL/component tests, gen UI của mình và xuất route/component exp
   - [N2 · W2-N2](tuan-2.md#w2-n2) — Supabase DB/seed/role trong Compose và mock Catalog/Operations.
 
 - **Chịu trách nhiệm review:**
-  - [W2-N1](tuan-2.md#w2-n1) — phương pháp, cấu hình/fixture, production build và evidence đo web; không đo lại thay N1.
-  - [W2-N4](tuan-2.md#w2-n4) — frontend N4 interface/lazy/theme/RTL/responsive/a11y và mock Payment/Notification theo tooling; không review nghiệp vụ Payment/Notification.
+  - [W2-N1](tuan-2.md#w2-n1) — Notification schema/tooling/CI integration, env/health/smoke/deploy handoff và production build/evidence đo web; không kiểm thử lại Notification nghiệp vụ.
+  - [W2-N4](tuan-2.md#w2-n4) — frontend N4 shared interface/router/RTL/responsive/a11y và mock integration; không review lại Payment/Notification nghiệp vụ.
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
