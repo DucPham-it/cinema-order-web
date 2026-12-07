@@ -695,7 +695,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 
 **Quy tắc xử lý nghiệp vụ:**
 
-- Sai email/password trả 401; đúng password nhưng chưa verify hoặc disabled trả 403.
+- Sai email/password trả 401; Customer đúng mật khẩu nhưng chưa xác minh email trả 403; Staff/Manager tạo bởi Admin active và login ngay, không phụ thuộc email verification Customer; tài khoản disabled/locked trả 403.
 - Access JWT HS256 15 phút, kiểm iss/aud/exp/auth_version; mỗi request bảo vệ kiểm role/scope/disabled/version hiện hành trong DB.
 - Refresh token lưu hash, family 7 ngày; cookie Secure HttpOnly SameSite Strict.
 
