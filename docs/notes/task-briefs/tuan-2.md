@@ -220,7 +220,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac26"></a>
 
-- [ ] **W2-N1-AC26** — Credential helper thực thi Database Contract 3.2: HMAC theo purpose/UUID/key version, DB lưu hash; unit purpose separation/sai mã. Riêng ticket: 8 ký tự canonical theo alphabet/pattern, 40 bit HMAC purpose-ticket UUID/version/nonce; normalize uppercase/bỏ dash-space/giới hạn input; HMAC lookup với CORE_QR_LOOKUP_KEY độc lập; test alphabet, normalization, purpose separation.
+- [ ] **W2-N1-AC26** — Credential helper thực thi Database Contract 3.2: HMAC theo purpose/UUID/key version, DB lưu hash; unit purpose separation/sai mã. Riêng ticket: 8 ký tự canonical theo alphabet/pattern, 40 bit HMAC purpose-ticket UUID/version/nonce; normalize uppercase/bỏ dash-space/giới hạn input; HMAC lookup với CORE_QR_LOOKUP_KEY độc lập; test alphabet, normalization, purpose separation. N1 thống nhất helper `issueCredential("ticket", ticketUuid, keyVersion, { qrNonce })`, `normalizeQrTokenInput(raw)` và `hashQrLookup(canonical)` với N2/N3, test nonce=0/tăng nonce/restart tái tạo đúng mã.
 
 <a name="w2-n1-ac27"></a>
 
@@ -449,11 +449,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n2-ac37"></a>
 
-- [ ] **W2-N2-AC37** — N2 tạo seed/fixture credential HMAC hold, booking và ticket thông qua helper N1 (không tạo mã thủ công), lưu hash/keyVersion và tái chạy idempotent trên DB test; N5 chỉ chạy seed bằng Compose/CI. Seed ticket dùng mã canonical N1 + nonce, hash bằng CORE_QR_LOOKUP_KEY, không hardcode raw QR trong DB.
+- [ ] **W2-N2-AC37** — N2 tạo seed/fixture credential HMAC hold, booking và ticket thông qua helper N1 (không tạo mã thủ công), lưu hash/keyVersion và tái chạy idempotent trên DB test; N5 chỉ chạy seed bằng Compose/CI. Seed ticket dùng mã canonical N1 + nonce, hash bằng CORE_QR_LOOKUP_KEY, không hardcode raw QR trong DB. Seed ticket gọi helper N1 với `{ qrNonce }`, lưu HMAC lookup hash và nonce tương ứng, không lưu raw QR.
 
 <a name="w2-n2-ac38"></a>
 
-- [ ] **W2-N2-AC38** — N2 sở hữu API `GET /operations/showtimes/{showtimeId}/attendees` và `POST /ticket-check-ins` (đúng path Core OpenAPI hiện có): kiểm Auth/scope từ N1, QR/booking state từ N3, cửa sổ thời gian, 404/409, một lần check-in; unit/API integration trên DB test, không sửa Booking implementation. Normalize trước HMAC lookup, đúng 422/404/409/429, không thêm endpoint; giữ locking §3.1.
+- [ ] **W2-N2-AC38** — N2 sở hữu API `GET /operations/showtimes/{showtimeId}/attendees` và `POST /ticket-check-ins` (đúng path Core OpenAPI hiện có): kiểm Auth/scope từ N1, QR/booking state từ N3, cửa sổ thời gian, 404/409, một lần check-in; unit/API integration trên DB test, không sửa Booking implementation. Normalize trước HMAC lookup, đúng 422/404/409/429, không thêm endpoint; giữ locking §3.1. Zod check-in nhận input thô string 8–64 ký tự, uppercase/bỏ dấu `-` và whitespace trước validate regex canonical; lowercase/4-4/whitespace hợp lệ không bị 422; raw sai hoặc canonical sai mới 422. Không dùng schema Ticket response/Notification cho input thô.
 
 <a name="w2-n2-ac39"></a>
 
@@ -536,7 +536,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac05"></a>
 
-- [ ] **W2-N3-AC05** — Core Booking/Tickets dùng helper HMAC do N1 bàn giao: PATCH/replay giữ mã và TTL, QR hợp lệ tái tạo, credential sai bị từ chối; test luồng nghiệp vụ, N3 không viết keyring. Ticket phát bằng UUID/version/nonce; QR canonical 8 ký tự, hash HMAC lookup; key rotation/replay giữ nguyên mã.
+- [ ] **W2-N3-AC05** — Core Booking/Tickets dùng helper HMAC do N1 bàn giao: PATCH/replay giữ mã và TTL, QR hợp lệ tái tạo, credential sai bị từ chối; test luồng nghiệp vụ, N3 không viết keyring. Ticket phát bằng UUID/version/nonce; QR canonical 8 ký tự, hash HMAC lookup; key rotation/replay giữ nguyên mã. N3 gọi helper ticket có tham số nonce theo Database Contract §3.2–3.3, giữ UUID/keyVersion và tái tạo đúng mã ở replay.
 
 <a name="w2-n3-ac06"></a>
 
@@ -616,7 +616,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac24"></a>
 
-- [ ] **W2-N3-AC24** — Test không tạo QR trùng theo unique qr_token_hash. Collision UNIQUE: ON CONFLICT (qr_token_hash) DO NOTHING RETURNING id hoặc SAVEPOINT, không tiếp tục transaction đã lỗi; giữ UUID/version, nonce++, tối đa 10 lần, hết retry rollback không booking confirmed thiếu vé; không nuốt lỗi constraint khác.
+- [ ] **W2-N3-AC24** — Test không tạo QR trùng theo unique qr_token_hash. Collision UNIQUE: ON CONFLICT (qr_token_hash) DO NOTHING RETURNING id hoặc SAVEPOINT, không tiếp tục transaction đã lỗi; giữ UUID/version, nonce++, tối đa 10 lần, hết retry rollback không booking confirmed thiếu vé; không nuốt lỗi constraint khác. **Giới hạn 10 lần thử tổng cộng** gồm 1 lần đầu và tối đa 9 lần thử lại (nonce 0..9), không phải 10 retry sau lần đầu.
 
 <a name="w2-n3-ac25"></a>
 
@@ -740,7 +740,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac53"></a>
 
-- [ ] **W2-N3-AC53** — N3 tự viết shared Zod/route metadata của Hold/Booking/Ticket issuance/lookup và unit validation; credential helper do N1, operations/check-in do N2; bàn giao generator N5.
+- [ ] **W2-N3-AC53** — N3 tự viết shared Zod/route metadata của Hold/Booking/Ticket issuance/lookup và unit validation; credential helper do N1, operations/check-in do N2; bàn giao generator N5. Ticket response dùng schema canonical 8 ký tự/nullable, khác Zod raw check-in của N2.
 
 <a name="w2-n3-ac54"></a>
 
@@ -851,7 +851,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n4-ac12"></a>
 
-- [ ] **W2-N4-AC12** — Notification lưu kết quả và xử lý đúng payload/schema của bốn template `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`; kiểm success/error theo API-11. Notification requestHash HMAC-SHA256 toàn payload (cả tickets[].qrToken) bằng NOTIFICATION_REQUEST_HASH_KEY; không persist raw payload có credential; Zod chỉ canonical 8 ký tự.
+- [ ] **W2-N4-AC12** — Notification lưu kết quả và xử lý đúng payload/schema của bốn template `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`; kiểm success/error theo API-11. Notification requestHash HMAC-SHA256 toàn payload (cả tickets[].qrToken) bằng NOTIFICATION_REQUEST_HASH_KEY; không persist raw payload có credential; Zod chỉ canonical 8 ký tự. NOTIFICATION_REQUEST_HASH_KEY ổn định qua restart/deploy khi còn job cần idempotency replay; Zod Notification chỉ canonical 8 ký tự.
 
 <a name="w2-n4-ac13"></a>
 
@@ -917,7 +917,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n4-ac26"></a>
 
-- [ ] **W2-N4-AC26** — N4 validate outbox/delivery/notification jobs theo schema/idempotency/lease/retry, test lỗi cấu hình và không gửi trùng; N5 env/CI. Cùng idempotency key/cùng payload replay; khác qrToken 409 dù cùng key; Notification requestHash HMAC độc lập ổn định qua deploy.
+- [ ] **W2-N4-AC26** — N4 validate outbox/delivery/notification jobs theo schema/idempotency/lease/retry, test lỗi cấu hình và không gửi trùng; N5 env/CI. Cùng idempotency key/cùng payload replay; khác qrToken 409 dù cùng key; Notification requestHash HMAC độc lập ổn định qua deploy. Chạy test job còn hiệu lực qua restart vẫn cùng requestHash và replay; không rotate key khi còn job cần idempotency replay.
 
 #### Webhook, chất lượng web và E2E
 
@@ -999,7 +999,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac05"></a>
 
-- [ ] **W2-N5-AC05** — N5 **triển khai/duy trì bộ OpenAPI tooling** tại `packages/contracts/`: generator và registry dùng chung nhận Zod schema + route metadata do N1–N4 cung cấp; lệnh tái lập sinh **đủ 3 spec OpenAPI 3.1 JSON** cho Swagger/mock; cấu hình **Redocly lint + drift check** so sánh file sinh với file commit, exit code nonzero khi lệch/sai và có minh chứng chạy pass/fail. N5 tích hợp vào CI/CD; **N1–N4 tự viết/sửa schema, route metadata và validation unit tests theo module, N5 không viết thay**. OpenAPI generator/Redocly/drift cập nhật qrToken canonical và 422/404/409/429.
+- [ ] **W2-N5-AC05** — N5 **triển khai/duy trì bộ OpenAPI tooling** tại `packages/contracts/`: generator và registry dùng chung nhận Zod schema + route metadata do N1–N4 cung cấp; lệnh tái lập sinh **đủ 3 spec OpenAPI 3.1 JSON** cho Swagger/mock; cấu hình **Redocly lint + drift check** so sánh file sinh với file commit, exit code nonzero khi lệch/sai và có minh chứng chạy pass/fail. N5 tích hợp vào CI/CD; **N1–N4 tự viết/sửa schema, route metadata và validation unit tests theo module, N5 không viết thay**. OpenAPI generator/Redocly/drift cập nhật qrToken canonical và 422/404/409/429. Spec và mock phải tách check-in request raw 8–64 ký tự khỏi Ticket response/Notification canonical 8 ký tự, có ví dụ input lowercase/dash/whitespace và lỗi 422.
 
 #### Stack FE và test framework
 
@@ -1035,7 +1035,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac12"></a>
 
-- [ ] **W2-N5-AC12** — N5 dựng **biểu mẫu soát vé cho Staff/Manager/Admin** nhận `qrToken` bằng **nhập hoặc dán văn bản**; với OpenAPI mock/fixture Tuần 2, submit đúng `POST /api/v1/ticket-check-ins` và body `{ qrToken }`, render trạng thái hợp lệ/lỗi (gồm 404/409), validation/loading/error theo mock. Lưu test/screenshot có nhãn **mock**, không tạo credential mới hoặc coi mock là API thật. Chỉ form nhập/dán, mã 4-4, validation canonical, copy/loading/success/error 422/404/409/429; không camera/scanner/fake camera.
+- [ ] **W2-N5-AC12** — N5 dựng **biểu mẫu soát vé cho Staff/Manager/Admin** nhận `qrToken` bằng **nhập hoặc dán văn bản**; với OpenAPI mock/fixture Tuần 2, submit đúng `POST /api/v1/ticket-check-ins` và body `{ qrToken }`, render trạng thái hợp lệ/lỗi (gồm 404/409), validation/loading/error theo mock. Lưu test/screenshot có nhãn **mock**, không tạo credential mới hoặc coi mock là API thật. Chỉ form nhập/dán, mã 4-4, validation canonical, copy/loading/success/error 422/404/409/429; không camera/scanner/fake camera. Mock form thử nhập/dán canonical, lowercase, dấu gạch và whitespace; giữ validation, loading, 422/404/409/429.
 
 <a name="w2-n5-ac13"></a>
 

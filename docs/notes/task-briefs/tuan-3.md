@@ -345,7 +345,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n2-ac16"></a>
 
-- [ ] **W3-N2-AC16** — N2 viết Playwright E2E vận hành suất, danh sách khán giả và **soát vé bằng nhập/dán `qrToken` vào form Staff/Manager/Admin** trên Core API thật: mã hợp lệ check-in đúng rạp một lần, mã sai rạp/không hợp lệ trả **404**, gửi lại mã đã dùng trả **409**, kiểm role/scope và DB state. N3 cung cấp QR token fixture/test case từ helper HMAC hiện có, N5 cung cấp UI/Playwright runner. Form chỉ nhập/dán; sai format 422, sai mã/sai rạp 404, đã dùng 409, rate limit 429; không camera.
+- [ ] **W3-N2-AC16** — N2 viết Playwright E2E vận hành suất, danh sách khán giả và **soát vé bằng nhập/dán `qrToken` vào form Staff/Manager/Admin** trên Core API thật: mã hợp lệ check-in đúng rạp một lần, mã sai rạp/không hợp lệ trả **404**, gửi lại mã đã dùng trả **409**, kiểm role/scope và DB state. N3 cung cấp QR token fixture/test case từ helper HMAC hiện có, N5 cung cấp UI/Playwright runner. Form chỉ nhập/dán; sai format 422, sai mã/sai rạp 404, đã dùng 409, rate limit 429; không camera. E2E nhập raw lowercase/dash/whitespace phải được server normalize và check-in như canonical; chỉ raw/normalized sai mới trả 422.
 
 #### API vận hành, hiệu năng và dữ liệu
 
@@ -495,7 +495,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac14"></a>
 
-- [ ] **W3-N3-AC14** — N3 kiểm QR vé valid trên API thật: gọi helper N1 theo ticket ID/key version, không lưu raw QR trong DB; xác minh phát hành/lookup đúng quyền, không phải test keyring. Kiểm collision cưỡng bức nonce++ <=10 retries, rollback toàn transaction, restart/key rotation và replay giữ mã, outbox tái tạo đúng từ UUID/version/nonce.
+- [ ] **W3-N3-AC14** — N3 kiểm QR vé valid trên API thật: gọi helper N1 theo ticket ID/key version, không lưu raw QR trong DB; xác minh phát hành/lookup đúng quyền, không phải test keyring. Kiểm collision cưỡng bức nonce++ <=10 retries, rollback toàn transaction, restart/key rotation và replay giữ mã, outbox tái tạo đúng từ UUID/version/nonce. Collision bị giới hạn **10 lần thử tổng cộng** (nonce 0..9), không phải 10 retry sau lần đầu.
 
 <a name="w3-n3-ac15"></a>
 
@@ -708,7 +708,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n4-ac15"></a>
 
-- [ ] **W3-N4-AC15** — Notification xử lý đủ bốn template theo API-11: `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`. Notification HMAC requestHash toàn payload, key độc lập/validate startup, Zod canonical, email QR + chữ 4-4.
+- [ ] **W3-N4-AC15** — Notification xử lý đủ bốn template theo API-11: `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`. Notification HMAC requestHash toàn payload, key độc lập/validate startup, Zod canonical, email QR + chữ 4-4. NOTIFICATION_REQUEST_HASH_KEY phải giữ khi còn Notification job cần idempotency replay.
 
 <a name="w3-n4-ac16"></a>
 
@@ -933,34 +933,32 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac12"></a>
 
-- [ ] **W3-N5-AC12** — N5 tích hợp **form Staff/Manager/Admin nhập hoặc dán `qrToken`** với Core API **thật**: chỉ một phương thức nhập văn bản, gửi `POST /api/v1/ticket-check-ins` theo body/schema `{ qrToken }`, hiển thị trạng thái check-in/response, loading/validation/error; giữ role/scope và không tạo credential. N2 E2E/DB, N3 ticket fixture; không dùng mock để nghiệm thu API thật. API thật 422 sai format, 404 sai mã/rạp, 409 vé đã dùng, 429 rate limit; không camera.
+- [ ] **W3-N5-AC12** — N5 tích hợp **form Staff/Manager/Admin nhập hoặc dán `qrToken`** với Core API **thật**: chỉ một phương thức nhập văn bản, gửi `POST /api/v1/ticket-check-ins` theo body/schema `{ qrToken }`, hiển thị trạng thái check-in/response, loading/validation/error; giữ role/scope và không tạo credential. N2 E2E/DB, N3 ticket fixture; không dùng mock để nghiệm thu API thật. API thật 422 sai format, 404 sai mã/rạp, 409 vé đã dùng, 429 rate limit; không camera. Gộp toàn bộ nghiệm thu hiển thị 404 sai mã/sai rạp, 409 mã đã dùng, giữ nội dung nhập để sửa, không xác nhận lại trái chính sách; N2 E2E/DB assert không mutation sai, N3 hỗ trợ rule Ticket. Hồi quy cả mã raw lowercase/dash/whitespace trên API thật.
 
-<a name="w3-n5-ac13"></a>
 
-- [ ] **W3-N5-AC13** — UI Staff/Manager/Admin với API check-in thật hiển thị **404 khi `qrToken` sai/khác rạp**, **409 khi gửi lại `qrToken` vé đã soát**; giữ nội dung nhập cho phép sửa, không xác nhận lại trái policy, N2 E2E/DB assert không mutation sai, N3 hỗ trợ rule Ticket. Gộp nghiệm thu hiển thị kết quả và hồi quy form thật trong cùng nhóm đầu ra W3-N5-AC12; không tạo phương thức quét khác.
 
 
 > Phạm vi / lưu ý: Không assert access JWT đã phát bị vô hiệu ngay chỉ do logout.
 
+<a name="w3-n5-ac13"></a>
+
+- [ ] **W3-N5-AC13** — Kiểm logout với Core API thật: HTTP 200, refresh cookie bị xóa, client xóa access token RAM và protected route yêu cầu login; đối chiếu N1 evidence refresh family revoked, refresh cũ trả 401.
+
 <a name="w3-n5-ac14"></a>
 
-- [ ] **W3-N5-AC14** — Kiểm logout với Core API thật: HTTP 200, refresh cookie bị xóa, client xóa access token RAM và protected route yêu cầu login; đối chiếu N1 evidence refresh family revoked, refresh cũ trả 401.
+- [ ] **W3-N5-AC14** — RTL form và SeatMap (>=2 component).
 
 <a name="w3-n5-ac15"></a>
 
-- [ ] **W3-N5-AC15** — RTL form và SeatMap (>=2 component).
+- [ ] **W3-N5-AC15** — Reducer test kiểm các action chọn/đổi/nhả/reset ghế và combo theo state contract.
 
 <a name="w3-n5-ac16"></a>
 
-- [ ] **W3-N5-AC16** — Reducer test kiểm các action chọn/đổi/nhả/reset ghế và combo theo state contract.
+- [ ] **W3-N5-AC16** — WCAG/keyboard/label/alt/Intl, 360/768/1280 và admin tablet.
 
 <a name="w3-n5-ac17"></a>
 
-- [ ] **W3-N5-AC17** — WCAG/keyboard/label/alt/Intl, 360/768/1280 và admin tablet.
-
-<a name="w3-n5-ac18"></a>
-
-- [ ] **W3-N5-AC18** — Lưu sơ đồ route/component/Flux/state.
+- [ ] **W3-N5-AC17** — Lưu sơ đồ route/component/Flux/state.
 
 #### Hồi quy, kiểm thử và phát hành
 
@@ -972,53 +970,53 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `.github/workflows/verify.yml`, `packages/contracts/` generator/registry/Redocly/drift do N5 sở hữu
 - `docs/evidence/release.md`
 
-<a name="w3-n5-ac19"></a>
+<a name="w3-n5-ac18"></a>
 
-- [ ] **W3-N5-AC19** — N5 cập nhật **README gốc và bàn giao**: link README service/module và lệnh test của N1–N4, clone/Compose/CI/smoke, **URL SPA/Swagger/3 Render API** truy cập được, tài khoản demo và **cấp quyền repo cho người chấm**; N5 không viết lại hướng dẫn nghiệp vụ module.
+- [ ] **W3-N5-AC18** — N5 cập nhật **README gốc và bàn giao**: link README service/module và lệnh test của N1–N4, clone/Compose/CI/smoke, **URL SPA/Swagger/3 Render API** truy cập được, tài khoản demo và **cấp quyền repo cho người chấm**; N5 không viết lại hướng dẫn nghiệp vụ module.
 
 > Phạm vi / lưu ý: Không tải video lớn vào Git.
 
+<a name="w3-n5-ac19"></a>
+
+- [ ] **W3-N5-AC19** — N5 nghiệm thu **CI release** xanh trên commit final, lưu link workflow/job/SHA/artifact cho lint/test/build/Redocly drift/security/Playwright; tích hợp **npm audit**, lưu kết quả và phân lỗi dependency backend cho N1–N4 sửa, frontend N5 sửa; không báo xanh nếu check bắt buộc chưa đạt.
+
 <a name="w3-n5-ac20"></a>
 
-- [ ] **W3-N5-AC20** — N5 nghiệm thu **CI release** xanh trên commit final, lưu link workflow/job/SHA/artifact cho lint/test/build/Redocly drift/security/Playwright; tích hợp **npm audit**, lưu kết quả và phân lỗi dependency backend cho N1–N4 sửa, frontend N5 sửa; không báo xanh nếu check bắt buộc chưa đạt.
+- [ ] **W3-N5-AC20** — N5 thu coverage `services/api` từ CI đạt ≥60%, chuyển test thiếu cho đúng owner API bổ sung; N5 không tự viết unit/API integration test thay owner.
 
 <a name="w3-n5-ac21"></a>
 
-- [ ] **W3-N5-AC21** — N5 thu coverage `services/api` từ CI đạt ≥60%, chuyển test thiếu cho đúng owner API bổ sung; N5 không tự viết unit/API integration test thay owner.
-
-<a name="w3-n5-ac22"></a>
-
-- [ ] **W3-N5-AC22** — Hồi quy responsive/WCAG AA trên production build final (360/768/1280, keyboard/label/alt), lưu kết quả sau fix; khác kiểm tra responsive ban đầu [W3-N5-AC03](tuan-3.md#w3-n5-ac03) và accessibility [W3-N5-AC17](tuan-3.md#w3-n5-ac17).
+- [ ] **W3-N5-AC21** — Hồi quy responsive/WCAG AA trên production build final (360/768/1280, keyboard/label/alt), lưu kết quả sau fix; khác kiểm tra responsive ban đầu [W3-N5-AC03](tuan-3.md#w3-n5-ac03) và accessibility [W3-N5-AC16](tuan-3.md#w3-n5-ac16).
 
 > Phạm vi / lưu ý: Không ghi đạt khi chưa đo.
 
+<a name="w3-n5-ac22"></a>
+
+- [ ] **W3-N5-AC22** — N5 thiết lập/chạy pipeline Playwright trên Compose và **tổng hợp** năm luồng API thật: N1 Auth, N2 Admin/Operations, N4 Customer/Guest; lấy report/artifact từ owner, không tự viết hoặc chạy lại thủ công test nghiệp vụ.
+
 <a name="w3-n5-ac23"></a>
 
-- [ ] **W3-N5-AC23** — N5 thiết lập/chạy pipeline Playwright trên Compose và **tổng hợp** năm luồng API thật: N1 Auth, N2 Admin/Operations, N4 Customer/Guest; lấy report/artifact từ owner, không tự viết hoặc chạy lại thủ công test nghiệp vụ.
+- [ ] **W3-N5-AC23** — Từ clone sạch, chạy Compose **thành công theo lệnh README** với SPA, ba service và PostgreSQL; health/API smoke đạt, lưu lệnh và log.
 
 <a name="w3-n5-ac24"></a>
 
-- [ ] **W3-N5-AC24** — Từ clone sạch, chạy Compose **thành công theo lệnh README** với SPA, ba service và PostgreSQL; health/API smoke đạt, lưu lệnh và log.
+- [ ] **W3-N5-AC24** — **N5 trực tiếp deploy Core API, Payment, Notification trên Render Free và SPA trên Vercel**, cấu hình env/secret, kiểm HTTPS/health/Swagger/SPA/webhook/email demo; lưu URL, lệnh, log, PR/CI evidence. N1–N4 chỉ bàn giao cấu hình/test và sửa lỗi module, không cần quyền Render workspace.
 
 <a name="w3-n5-ac25"></a>
 
-- [ ] **W3-N5-AC25** — **N5 trực tiếp deploy Core API, Payment, Notification trên Render Free và SPA trên Vercel**, cấu hình env/secret, kiểm HTTPS/health/Swagger/SPA/webhook/email demo; lưu URL, lệnh, log, PR/CI evidence. N1–N4 chỉ bàn giao cấu hình/test và sửa lỗi module, không cần quyền Render workspace.
-
-<a name="w3-n5-ac26"></a>
-
-- [ ] **W3-N5-AC26** — N5 chỉ có **một AC tổng hợp nghiệm thu cuối kỳ** từ AC evidence/traceability: PR/CI artifacts và kết quả thực QA-01..05 (unit/API integration, RTL, coverage, **5 Playwright E2E API thật**), DB/SEC, performance API baseline/final N2 và web Lighthouse/CSR-SSR/bundle N4, route/Flux/SOA, cloud URLs cùng REP-01..07; nêu blocker/issue, phân biệt mock vs API thật và chỉ Done sau reviewer xác nhận. Không chạy lại test owner.
+- [ ] **W3-N5-AC25** — N5 chỉ có **một AC tổng hợp nghiệm thu cuối kỳ** từ AC evidence/traceability: PR/CI artifacts và kết quả thực QA-01..05 (unit/API integration, RTL, coverage, **5 Playwright E2E API thật**), DB/SEC, performance API baseline/final N2 và web Lighthouse/CSR-SSR/bundle N4, route/Flux/SOA, cloud URLs cùng REP-01..07; nêu blocker/issue, phân biệt mock vs API thật và chỉ Done sau reviewer xác nhận. Không chạy lại test owner.
 
 #### Tối ưu frontend
 
-<a name="w3-n5-ac27"></a>
+<a name="w3-n5-ac26"></a>
 
-- [ ] **W3-N5-AC27** — Nếu N4 đo Lighthouse/bundle/CSR-SSR không đạt ngưỡng, N5 trực tiếp tối ưu mã frontend/production build, bàn giao commit và URL/build cho N4 đo final/retest; N4 không sửa frontend, N5 không tự đo thay.
+- [ ] **W3-N5-AC26** — Nếu N4 đo Lighthouse/bundle/CSR-SSR không đạt ngưỡng, N5 trực tiếp tối ưu mã frontend/production build, bàn giao commit và URL/build cho N4 đo final/retest; N4 không sửa frontend, N5 không tự đo thay.
 
 #### Review chéo trên GitHub
 
-<a name="w3-n5-ac28"></a>
+<a name="w3-n5-ac27"></a>
 
-- [ ] **W3-N5-AC28** — N5 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W3-N5-AC27** — N5 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 ## Điều kiện chốt tuần
 
