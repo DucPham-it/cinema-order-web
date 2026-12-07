@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+
+const id = (value) => (typeof value === "string" && value.length > 0 ? value : randomUUID());
+
 export function createCatalogRepository(db) {
   const from = (table) => db.withSchema("cinema_core").from(table);
 
@@ -51,6 +55,8 @@ export function createCatalogRepository(db) {
     status: "s.status",
   };
 
+  /* ---------------- existing public catalog ---------------- */
+
   return {
     listMovies(filters) {
       return paginate(moviesQuery(filters), {
@@ -67,7 +73,6 @@ export function createCatalogRepository(db) {
         ageRating: "age_rating", status: "status",
       });
       if (!movie) return null;
-
       const genreIds = await from("movie_genres").where({ movie_id: id }).orderBy("genre_id").pluck("genre_id");
       return { ...movie, genreIds };
     },
@@ -109,8 +114,230 @@ export function createCatalogRepository(db) {
           status: db.raw("case when ?? = ? and ?? <= now() then ? else ?? end",
             ["stock.status", "held", "stock.hold_expires_at", "available", "stock.status"]),
         });
-
       return rows.map(({ priceVnd, ...seat }) => ({ ...seat, priceVnd: priceVnd === null ? null : Number(priceVnd) }));
+    },
+
+    /* ---------------- admin CRUD: cinemas ---------------- */
+    async listCinemasAdmin({ page = 1, pageSize = 20, status, q } = {}) {
+      let query = from("cinemas");
+      if (status) query.where("status", status);
+      if (q) {
+        const pattern = q.replace(/[\\%_]/g, "\\$&");
+        query.whereILike("name", `%${pattern}%`);
+      }
+      return paginate(query, ["id", "name", "address", "status"], ["name", "id"], page, pageSize);
+    },
+    async getCinemaAdmin(cinemaId) {
+      return from("cinemas").where({ id: cinemaId }).first(["id", "name", "address", "status"]);
+    },
+    async createCinema({ name, address, status }) {
+      const insertId = id();
+      await from("cinemas").insert({ id: insertId, name, address, status });
+      return { id: insertId, name, address, status };
+    },
+    async updateCinema(cinemaId, { name, address, status }) {
+      const exists = await from("cinemas").where({ id: cinemaId }).first("id");
+      if (!exists) return null;
+      await from("cinemas").where({ id: cinemaId }).update({ name, address, status });
+      return { id: cinemaId, name, address, status };
+    },
+    async deleteCinema(cinemaId) {
+      const exists = await from("cinemas").where({ id: cinemaId }).first("id");
+      if (!exists) return false;
+      await from("cinemas").where({ id: cinemaId }).del();
+      return true;
+    },
+
+    /* ---------------- admin CRUD: auditoriums ---------------- */
+    async listAuditoriumsAdmin({ page = 1, pageSize = 20, cinemaId, status } = {}) {
+      let query = from("auditoriums");
+      if (cinemaId) query.where("cinema_id", cinemaId);
+      if (status) query.where("status", status);
+      return paginate(query, ["id", "cinema_id as cinemaId", "name", "status"], ["name", "id"], page, pageSize);
+    },
+    async getAuditoriumAdmin(auditoriumId) {
+      return from("auditoriums").where({ id: auditoriumId }).first(["id", "cinema_id as cinemaId", "name", "status"]);
+    },
+    async createAuditorium({ cinemaId, name, status }) {
+      const insertId = id();
+      await from("auditoriums").insert({ id: insertId, cinema_id: cinemaId, name, status });
+      return { id: insertId, cinemaId, name, status };
+    },
+    async updateAuditorium(auditoriumId, { cinemaId, name, status }) {
+      const exists = await from("auditoriums").where({ id: auditoriumId }).first("id");
+      if (!exists) return null;
+      await from("auditoriums").where({ id: auditoriumId }).update({ cinema_id: cinemaId, name, status });
+      return { id: auditoriumId, cinemaId, name, status };
+    },
+    async deleteAuditorium(auditoriumId) {
+      const exists = await from("auditoriums").where({ id: auditoriumId }).first("id");
+      if (!exists) return false;
+      await from("auditoriums").where({ id: auditoriumId }).del();
+      return true;
+    },
+
+    /* ---------------- admin CRUD: seats ---------------- */
+    async listSeatsAdmin({ page = 1, pageSize = 20, auditoriumId, kind, isActive } = {}) {
+      let query = from("seats");
+      if (auditoriumId) query.where("auditorium_id", auditoriumId);
+      if (kind) query.where("kind", kind);
+      if (isActive !== undefined) query.where("is_active", isActive);
+      return paginate(query, ["id", "auditorium_id as auditoriumId", "row_label as rowLabel", "seat_number as seatNumber", "kind", "x", "y", "is_active as isActive"],
+        ["row_label", "seat_number"], page, pageSize);
+    },
+    async getSeatAdmin(seatId) {
+      return from("seats").where({ id: seatId }).first([
+        "id", "auditorium_id as auditoriumId", "row_label as rowLabel", "seat_number as seatNumber", "kind", "x", "y", "is_active as isActive",
+      ]);
+    },
+    async createSeat({ auditoriumId, rowLabel, seatNumber, kind, x, y, isActive }) {
+      const insertId = id();
+      await from("seats").insert({ id: insertId, auditorium_id: auditoriumId, row_label: rowLabel, seat_number: seatNumber, kind, x, y, is_active: isActive });
+      return { id: insertId, auditoriumId, rowLabel, seatNumber, kind, x, y, isActive };
+    },
+    async updateSeat(seatId, { rowLabel, seatNumber, kind, x, y, isActive }) {
+      const exists = await from("seats").where({ id: seatId }).first("id");
+      if (!exists) return null;
+      await from("seats").where({ id: seatId }).update({ row_label: rowLabel, seat_number: seatNumber, kind, x, y, is_active: isActive });
+      return { id: seatId, rowLabel, seatNumber, kind, x, y, isActive };
+    },
+    async deleteSeat(seatId) {
+      const exists = await from("seats").where({ id: seatId }).first("id");
+      if (!exists) return false;
+      await from("seats").where({ id: seatId }).del();
+      return true;
+    },
+
+    /* ---------------- admin CRUD: genres ---------------- */
+    async listGenresAdmin({ page = 1, pageSize = 20 } = {}) {
+      return paginate(from("genres"), ["id", "name"], ["name", "id"], page, pageSize);
+    },
+    async getGenreAdmin(genreId) {
+      return from("genres").where({ id: genreId }).first(["id", "name"]);
+    },
+    async createGenre({ name }) {
+      const insertId = id();
+      await from("genres").insert({ id: insertId, name });
+      return { id: insertId, name };
+    },
+    async updateGenre(genreId, { name }) {
+      const exists = await from("genres").where({ id: genreId }).first("id");
+      if (!exists) return null;
+      await from("genres").where({ id: genreId }).update({ name });
+      return { id: genreId, name };
+    },
+    async deleteGenre(genreId) {
+      const exists = await from("genres").where({ id: genreId }).first("id");
+      if (!exists) return false;
+      await from("genres").where({ id: genreId }).del();
+      return true;
+    },
+
+    /* ---------------- admin CRUD: movies ---------------- */
+    async listMoviesAdmin({ page = 1, pageSize = 20, status } = {}) {
+      let query = from("movies");
+      if (status) query.where("status", status);
+      return paginate(query, ["id", "title", "slug", "synopsis", "poster_url as posterUrl", "trailer_url as trailerUrl", "duration_minutes as durationMinutes", "age_rating as ageRating", "release_date as releaseDate", "status"], ["title", "id"], page, pageSize);
+    },
+    async getMovieAdmin(movieId) {
+      return from("movies").where({ id: movieId }).first([
+        "id", "title", "slug", "synopsis", "poster_url as posterUrl", "trailer_url as trailerUrl",
+        "duration_minutes as durationMinutes", "age_rating as ageRating", "release_date as releaseDate", "status",
+      ]);
+    },
+    async createMovie({ title, slug, synopsis, posterUrl, durationMinutes, ageRating, releaseDate, genreIds = [], status, trailerUrl = null }) {
+      const insertId = id();
+      await from("movies").insert({
+        id: insertId, title, slug, synopsis, poster_url: posterUrl, trailer_url: trailerUrl,
+        duration_minutes: durationMinutes, age_rating: ageRating, release_date: releaseDate, status,
+      });
+      if (genreIds.length) {
+        await from("movie_genres").insert(genreIds.map((genreId) => ({ movie_id: insertId, genre_id: genreId })));
+      }
+      return { id: insertId, title, slug, synopsis, posterUrl, trailerUrl, durationMinutes, ageRating, releaseDate, genreIds, status };
+    },
+    async updateMovie(movieId, { title, slug, synopsis, posterUrl, durationMinutes, ageRating, releaseDate, genreIds, status, trailerUrl }) {
+      const exists = await from("movies").where({ id: movieId }).first("id");
+      if (!exists) return null;
+      await from("movies").where({ id: movieId }).update({
+        title, slug, synopsis, poster_url: posterUrl, trailer_url: trailerUrl,
+        duration_minutes: durationMinutes, age_rating: ageRating, release_date: releaseDate, status,
+      });
+      if (genreIds !== undefined) {
+        await from("movie_genres").where({ movie_id: movieId }).del();
+        if (genreIds.length) {
+          await from("movie_genres").insert(genreIds.map((genreId) => ({ movie_id, genre_id: genreId })));
+        }
+      }
+      const movie = await this.getMovieAdmin(movieId);
+      movie.genreIds = await from("movie_genres").where({ movie_id: movieId }).orderBy("genre_id").pluck("genre_id");
+      return movie;
+    },
+    async deleteMovie(movieId) {
+      const exists = await from("movies").where({ id: movieId }).first("id");
+      if (!exists) return false;
+      await from("movies").where({ id: movieId }).del();
+      return true;
+    },
+
+    /* ---------------- admin CRUD: price rules ---------------- */
+    async listPriceRulesAdmin({ page = 1, pageSize = 20, cinemaId, format, seatKind, active } = {}) {
+      let query = from("price_rules");
+      if (cinemaId) query.where("cinema_id", cinemaId);
+      if (format) query.where("format", format);
+      if (seatKind) query.where("seat_kind", seatKind);
+      if (active !== undefined) query.where("active", active);
+      return paginate(query, ["id", "cinema_id as cinemaId", "format", "seat_kind as seatKind", "amount_vnd as amountVnd", "active"], ["format", "seat_kind", "id"], page, pageSize);
+    },
+    async getPriceRuleAdmin(priceRuleId) {
+      return from("price_rules").where({ id: priceRuleId }).first([
+        "id", "cinema_id as cinemaId", "format", "seat_kind as seatKind", "amount_vnd as amountVnd", "active",
+      ]);
+    },
+    async createPriceRule({ cinemaId, format, seatKind, amountVnd, active }) {
+      const insertId = id();
+      await from("price_rules").insert({ id: insertId, cinema_id: cinemaId, format, seat_kind: seatKind, amount_vnd: amountVnd, active });
+      return { id: insertId, cinemaId, format, seatKind, amountVnd, active };
+    },
+    async updatePriceRule(priceRuleId, { cinemaId, format, seatKind, amountVnd, active }) {
+      const exists = await from("price_rules").where({ id: priceRuleId }).first("id");
+      if (!exists) return null;
+      await from("price_rules").where({ id: priceRuleId }).update({ cinema_id: cinemaId, format, seat_kind: seatKind, amount_vnd: amountVnd, active });
+      return { id: priceRuleId, cinemaId, format, seatKind, amountVnd, active };
+    },
+    async deletePriceRule(priceRuleId) {
+      const exists = await from("price_rules").where({ id: priceRuleId }).first("id");
+      if (!exists) return false;
+      await from("price_rules").where({ id: priceRuleId }).del();
+      return true;
+    },
+
+    /* ---------------- admin CRUD: combos ---------------- */
+    async listCombosAdmin({ page = 1, pageSize = 20, cinemaId, active } = {}) {
+      let query = from("combos");
+      if (cinemaId) query.where("cinema_id", cinemaId);
+      if (active !== undefined) query.where("active", active);
+      return paginate(query, ["id", "cinema_id as cinemaId", "name", "price_vnd as priceVnd", "active"], ["name", "id"], page, pageSize);
+    },
+    async getComboAdmin(comboId) {
+      return from("combos").where({ id: comboId }).first(["id", "cinema_id as cinemaId", "name", "price_vnd as priceVnd", "active"]);
+    },
+    async createCombo({ cinemaId, name, priceVnd, active }) {
+      const insertId = id();
+      await from("combos").insert({ id: insertId, cinema_id: cinemaId, name, price_vnd: priceVnd, active });
+      return { id: insertId, cinemaId, name, priceVnd, active };
+    },
+    async updateCombo(comboId, { cinemaId, name, priceVnd, active }) {
+      const exists = await from("combos").where({ id: comboId }).first("id");
+      if (!exists) return null;
+      await from("combos").where({ id: comboId }).update({ cinema_id: cinemaId, name, price_vnd: priceVnd, active });
+      return { id: comboId, cinemaId, name, priceVnd, active };
+    },
+    async deleteCombo(comboId) {
+      const exists = await from("combos").where({ id: comboId }).first("id");
+      if (!exists) return false;
+      await from("combos").where({ id: comboId }).del();
+      return true;
     },
   };
 }
