@@ -1366,7 +1366,7 @@
             }
           }
         },
-        "description": "Sai email/password 401; đúng password nhưng chưa verify/disabled 403. JWT HS256 15m, iss/aud/exp/auth_version, DB check role/scope/disabled/version mỗi request; refresh hash 7d, cookie Secure HttpOnly SameSite Strict."
+        "description": "Sai email/password 401; đúng password nhưng chưa verify/disabled 403. JWT HS256 15m, iss/aud/exp/auth_version, DB check role/scope/disabled/version mỗi request; refresh hash 7d, cookie Secure HttpOnly SameSite Strict.\n\nAuth policy: Customer requires verified email to login. Active Staff/Manager directly created by Admin may login and refresh even when emailVerified=false (email_verified_at null). Disabled/locked accounts are rejected. Preserve auth_version, refresh rotation, revoke, and role/cinema scope."
       }
     },
     "/auth/refresh": {
@@ -1622,7 +1622,7 @@
             "refreshCookie": []
           }
         ],
-        "description": "Origin đúng WEB_ORIGIN, rotate token hash trong transaction, reuse revoke toàn family và 401; TTL tuyệt đối family 7d, không gia hạn; disabled/unverified 401."
+        "description": "Origin đúng WEB_ORIGIN, rotate token hash trong transaction, reuse revoke toàn family và 401; TTL tuyệt đối family 7d, không gia hạn; disabled/unverified 401.\n\nAuth policy: Customer requires verified email to login. Active Staff/Manager directly created by Admin may login and refresh even when emailVerified=false (email_verified_at null). Disabled/locked accounts are rejected. Preserve auth_version, refresh rotation, revoke, and role/cinema scope."
       }
     },
     "/auth/logout": {
@@ -6353,7 +6353,7 @@
                         "id": "00000000-0000-4000-8000-000000000019",
                         "seatLabel": "A1",
                         "status": "valid",
-                        "qrToken": "K7M29QXA"
+                        "qrToken": "K7M9Q3XA"
                       }
                     ]
                   }
@@ -6739,7 +6739,7 @@
                         "id": "00000000-0000-4000-8000-000000000019",
                         "seatLabel": "A1",
                         "status": "valid",
-                        "qrToken": "K7M29QXA"
+                        "qrToken": "K7M9Q3XA"
                       }
                     ],
                     "confirmedAt": "2026-12-20T10:02:00Z",
@@ -7274,7 +7274,7 @@
                         "id": "00000000-0000-4000-8000-000000000019",
                         "seatLabel": "A1",
                         "status": "valid",
-                        "qrToken": "K7M29QXA"
+                        "qrToken": "K7M9Q3XA"
                       }
                     ],
                     "confirmedAt": "2026-12-20T10:02:00Z",
