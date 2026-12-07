@@ -707,7 +707,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 ### File giao việc
 
-- Link report performance do N2 đo API list/seats và N1 đo web; N5 nhận issue tối ưu frontend, không đo thay
+- Link report performance do N2 đo API list/seats và N1 đo web; N1 chuyển issue web cho N4 tối ưu component/chunk feature N4 hoặc N5 tối ưu shared/build/feature N5, N5 bàn giao production build và N1 đo lại, không ai đo thay N1.
 - `apps/web/src/app/router.jsx`
 - `apps/web/src/features/{auth,catalog,profile,seatmap,admin,operations}/` và shared state/components — N5
 - `apps/web/src/features/{checkout,payment,bookings,tickets}/` — N4; chỉ giao component/route exports cho N5 mount.
