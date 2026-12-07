@@ -730,41 +730,41 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N4-AC09** — **Unit/schema/API integration signature/negative.** Signature/schema unit, API success/fail/refund/notification, key/payload trùng và sai.
 
-<a name="w2-n4-ac08"></a>
+<a name="w2-n4-ac10"></a>
 
-- [ ] **W2-N4-AC08** — **Shared Zod/metadata Payment/Webhooks/Notification.** N4 tự viết shared Zod/schema/route metadata Payment/Refunds/Webhooks và unit validation; N5 sở hữu generator/registry/Redocly/CI; N4 tự sửa lỗi schema nghiệp vụ.
+- [ ] **W2-N4-AC10** — **Shared Zod/metadata Payment/Webhooks/Notification.** N4 tự viết shared Zod/schema/route metadata Payment/Refunds/Webhooks và unit validation; N5 sở hữu generator/registry/Redocly/CI; N4 tự sửa lỗi schema nghiệp vụ.
 
 #### Webhook adapter và review
 
-<a name="w2-n4-ac09"></a>
+<a name="w2-n4-ac11"></a>
 
-- [ ] **W2-N4-AC09** — **Core receiver webhook transport adapter.** N4 triển khai **transport adapter** webhook receiver trong Core tại path API hiện có: service JWT/audience + API key theo contract, HMAC raw body/timestamp, schema/identity và xử lý lỗi/duplicate/timeout; chỉ chuyển event hợp lệ đến Booking handler N3. Không đổi endpoint/contract/kiến trúc.
+- [ ] **W2-N4-AC11** — **Core receiver webhook transport adapter.** N4 triển khai **transport adapter** webhook receiver trong Core tại path API hiện có: service JWT/audience + API key theo contract, HMAC raw body/timestamp, schema/identity và xử lý lỗi/duplicate/timeout; chỉ chuyển event hợp lệ đến Booking handler N3. Không đổi endpoint/contract/kiến trúc.
 
 #### Frontend Checkout/Payment/Bookings/Tickets — mock Tuần 2
 
 N4 viết RTL/component tests, gen UI của mình và xuất route/component exports N5; N5 giữ API client/router/Booking Context/SeatMap. N3 review contract nghiệp vụ, không test lại toàn UI.
 
-<a name="w2-n4-ac10"></a>
+<a name="w2-n4-ac12"></a>
 
-- [ ] **W2-N4-AC10** — **Checkout/Payment UI mock.** N4 trực tiếp gen/sửa `/checkout` (combo, contact, server total Guest/Customer), payment simulation & pending/processing/success/failed; dùng shared BookingContext/SeatMap N5 (`holdId`, `holdVersion`, TTL), không tự pricing/giữ ghế, 202 không tự coi success. Ca gốc: Với booking tổng 0, UI nhận confirmed/paymentRequired=false và bỏ qua màn payment. RTL/fixture mock validation/loading/409/free skip Payment/responsive.
+- [ ] **W2-N4-AC12** — **Checkout/Payment UI mock.** N4 trực tiếp gen/sửa `/checkout` (combo, contact, server total Guest/Customer), payment simulation & pending/processing/success/failed; dùng shared BookingContext/SeatMap N5 (`holdId`, `holdVersion`, TTL), không tự pricing/giữ ghế, 202 không tự coi success. Ca gốc: Với booking tổng 0, UI nhận confirmed/paymentRequired=false và bỏ qua màn payment. RTL/fixture mock validation/loading/409/free skip Payment/responsive.
 
 <a name="w2-n4-ac13"></a>
 
 - [ ] **W2-N4-AC13** — **Guest lookup/cancel UI mock.** N4 trực tiếp gen/sửa `/lookup` bookingCode, đơn/chi tiết/QR/cancel theo Core mock; không tự triển khai cancellation business. Ca gốc: UI hủy pending thành công, hiển thị kết quả và đồng bộ ghế đã nhả. RTL/fixture test 404/409/empty/loading/responsive.
 
-<a name="w2-n4-ac11"></a>
+<a name="w2-n4-ac14"></a>
 
-- [ ] **W2-N4-AC11** — **Customer booking history/detail UI mock.** N4 gen `/me/bookings` và `/me/bookings/:bookingId`, list/detail/cancel Customer theo quyền, dùng N5 Auth/API client/router. Ca gốc: UI hủy booking free đủ điều kiện thành công, đồng bộ ghế đã nhả. RTL/fixture test 401/404/409/loading/empty/responsive.
+- [ ] **W2-N4-AC14** — **Customer booking history/detail UI mock.** N4 gen `/me/bookings` và `/me/bookings/:bookingId`, list/detail/cancel Customer theo quyền, dùng N5 Auth/API client/router. Ca gốc: UI hủy booking free đủ điều kiện thành công, đồng bộ ghế đã nhả. RTL/fixture test 401/404/409/loading/empty/responsive.
 
-<a name="w2-n4-ac12"></a>
+<a name="w2-n4-ac15"></a>
 
-- [ ] **W2-N4-AC12** — **Ticket QR/copy UI mock.** N4 gen Customer/Guest ticket UI từ Core, QR canonical, text 4-4 copy, không tự sinh credential/signature. Ca gốc: Trên UI vé/chi tiết đơn và tra cứu Guest/Customer **được phép xem** vé có booking `confirmed` và ticket `valid`, hiển thị **QR và chính `qrToken` dạng văn bản có thể sao chép** từ dữ liệu có sẵn; **không phát sinh credential mới**, không hiển thị token với vé `checked_in`/`void` hoặc người không có quyền. Kiểm mock/fixture Tuần 2, bảo vệ token khỏi log. Mã API canonical 8 ký tự; QR chứa đúng canonical, chữ hiển thị 4-4 và copy được. RTL test valid/confirmed, checked_in/void null, sai owner không lộ mã; responsive/empty/error.
+- [ ] **W2-N4-AC15** — **Ticket QR/copy UI mock.** N4 gen Customer/Guest ticket UI từ Core, QR canonical, text 4-4 copy, không tự sinh credential/signature. Ca gốc: Trên UI vé/chi tiết đơn và tra cứu Guest/Customer **được phép xem** vé có booking `confirmed` và ticket `valid`, hiển thị **QR và chính `qrToken` dạng văn bản có thể sao chép** từ dữ liệu có sẵn; **không phát sinh credential mới**, không hiển thị token với vé `checked_in`/`void` hoặc người không có quyền. Kiểm mock/fixture Tuần 2, bảo vệ token khỏi log. Mã API canonical 8 ký tự; QR chứa đúng canonical, chữ hiển thị 4-4 và copy được. RTL test valid/confirmed, checked_in/void null, sai owner không lộ mã; responsive/empty/error.
 
 #### Review chéo trên GitHub
 
-<a name="w2-n4-ac13"></a>
+<a name="w2-n4-ac16"></a>
 
-- [ ] **W2-N4-AC13** — **Review chéo theo phạm vi được giao.** N4 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W2-N4-AC16** — **Review chéo theo phạm vi được giao.** N4 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 <a name="w2-n5"></a>
 
