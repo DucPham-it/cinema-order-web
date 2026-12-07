@@ -171,7 +171,7 @@ CI được cấu hình tại [verify.yml](../../.github/workflows/verify.yml).
 
 - **Tuần 2:** Unit Test và Integration Test bằng Vitest, Supertest và PostgreSQL test riêng.
 - **Tuần 3:** Kiểm thử tích hợp giữa Core, Payment, Notification và frontend.
-- **Tuần 4:** Kiểm thử hồi quy, bảo mật, hiệu năng và End-to-End Test.
+- **Cuối Tuần 3:** Kiểm thử hồi quy, bảo mật, performance final và E2E theo owner; N5 chạy/tổng hợp Playwright và CI.
 
 Các trường hợp kiểm thử chi tiết được mô tả trong README của từng module.
 

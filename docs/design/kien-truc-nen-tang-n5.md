@@ -36,7 +36,7 @@ flowchart LR
   - `/showtimes/:showtimeId/seats` (Chọn ghế & giữ ghế) · `/checkout` (Combo, thông tin, thanh toán giả lập)
   - `/lookup` (Tra cứu & hủy vé bằng mã đặt chỗ) · `/login`, `/register`, `/verify-email`, `/reset-password`, `/activate-staff`
 - **Customer (`customer`):** `/me` (Hồ sơ) · `/me/bookings` & `/me/bookings/:bookingId` (Lịch sử & chi tiết vé QR)
-- **Vận hành (`staff` / `manager`):** `/ops/check-in` (Soát vé QR bằng camera/nhập tay) · `/ops/showtimes` (Mở bán/bắt đầu/kết thúc suất & danh sách khán giả)
+- **Vận hành (`staff` / `manager`):** `/ops/check-in` (Soát vé bằng biểu mẫu nhập/dán `qrToken`) · `/ops/showtimes` (Mở bán/bắt đầu/kết thúc suất & danh sách khán giả)
 - **Quản trị (`manager` / `admin`):** `/admin/reports` (Doanh thu & lấp đầy Recharts) · `/admin/*` (Cụm rạp, phòng/sơ đồ ghế, phim, giá, combo, người dùng, hỗ trợ hủy đơn)
 
 > **Ghi chú:** Các route ngoài màn hình chính được tách bundle bằng `lazy` ở Tuần 2 để giữ bundle tải ban đầu `<= 250 KB` (gzip).
@@ -68,25 +68,30 @@ flowchart LR
 ## 3. Thiết kế Nền tảng cho Tuần 2 (`W1-N5-AC06`, `AC19`)
 
 ### 3.1. Shared Zod & Sinh OpenAPI (`packages/contracts`)
-- **Cấu trúc:** `packages/contracts/` chứa `schemas/` (Zod 4 dùng chung FE/BE), `registry/` (đăng ký path/status/example qua `zod-to-openapi`) và `scripts/generate-openapi.mjs`.
-- **Quy trình CI chống lệch (drift):**
+
+**Owner triển khai Tuần 2–3:** N1 làm Core credential HMAC helper/keyring/rotation, request ID/compression/body limit/rate limit và schema/validation Auth–Users, đo Lighthouse/CSR-SSR/bundle trên build N5; N2 làm schema/role DB, credential seed bằng helper N1, API attendees/check-in và đo performance API list/seats; N3 giữ Booking/Ticket issuance/lookup/cancel/refund business và tối ưu query ghế khi chậm; N4 làm Payment/Notification, Core webhook transport, E2E Customer/Guest. N5 **triển khai/duy trì OpenAPI generator/registry/Redocly lint/drift check đã thiết kế từ Tuần 1**, tích hợp CI/CD và giữ Supabase/env/Compose, Playwright framework, **trực tiếp deploy cả Core API, Payment và Notification lên Render Free và SPA lên Vercel** (duy nhất có quyền workspace) và độc quyền gen/chỉnh sửa/tối ưu frontend. N1–N4 **tự viết/sửa shared Zod schema, route metadata và validation tests của module**, tự sửa lỗi schema khi lint/drift phát hiện, N5 không viết thay; đồng thời bàn giao cấu hình, health/smoke tests; N2 cung cấp SQL test role/schema cloud để N5 chạy khi cần quyền. Không thay kiến trúc/contract.
+
+- **Cấu trúc và quyền sửa:** `packages/contracts/` chứa `schemas/` (**N1–N4 sở hữu schema theo module**), `registry/` (**N5 sở hữu registry chung nhận route metadata của N1–N4**) và `scripts/generate-openapi.mjs` (**N5**). N5 quản lý Redocly config và ba JSON sinh; N1–N4 tự viết path/status/examples/validation tests của module, không sửa công cụ chung.
+- **Quy trình CI chống lệch (drift) — N5 sở hữu:**
   1. Chạy script sinh 3 file `contracts/openapi.{core,payment,notification}.json`.
   2. Chạy `redocly lint` kiểm tra chuẩn OpenAPI 3.1.
-  3. Trong `.github/workflows/verify.yml`, chạy sinh lại và kiểm tra `git diff --exit-code contracts/` — nếu code sửa mà quên cập nhật spec thì CI báo lỗi ngay.
+  3. N5 tích hợp `.github/workflows/verify.yml`: chạy sinh lại và `git diff --exit-code contracts/`; code/schema/route metadata lệch spec thì fail. N5 sửa lỗi công cụ/CI; **owner N1–N4 tự sửa schema nghiệp vụ**. Generator/registry/Redocly/drift có chung một AC nghiệm thu.
 
 ### 3.2. Giao diện Keyring HMAC & Outbox AES-256-GCM
 Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [Database Contract §3.2](database-contract.md)):
-- **Hai bộ khóa tách biệt** đọc từ env (dạng `KEY_VERSION` + `KEYS_JSON` base64 32-byte, kiểm tra hợp lệ ngay lúc startup):
-  - `CORE_CREDENTIAL_*`: dùng cho `hold` (`X-Hold-Token`), `booking` (`X-Booking-Code`), `ticket` (`qrToken`).
+- **Ba nhóm khóa Core tách biệt:** credential và outbox dùng keyring versioned (`KEY_VERSION` + `KEYS_JSON` base64 32 byte); QR lookup dùng một khóa riêng ổn định, không tự rotate cùng keyring; kiểm tra hợp lệ lúc startup:
+  - `CORE_CREDENTIAL_*`: HMAC cấp `hold` (`X-Hold-Token`), `booking` (`X-Booking-Code`) và `ticket` (`qrToken`) theo purpose tách biệt.
+  - `CORE_QR_LOOKUP_KEY`: HMAC-SHA256 lookup mã ticket độc lập; giữ ổn định qua restart/deploy và backfill hash nhất quán nếu phải đổi khóa.
   - `CORE_OUTBOX_*`: dùng mã hóa AES-256-GCM cho `actionUrl` trong `outbox_events`.
 - **Interface hàm chính:**
-  - `issueCredential(purpose, id, keyVersion?) → { token, tokenHash, keyVersion }` (`HMAC-SHA256` xác định → 43 ký tự `base64url` + `SHA-256` hex).
-  - `verifyCredential(purpose, id, token, expectedHash, keyVersion) → boolean` (`timingSafeEqual`).
+  - `issueCredential(purpose, id, keyVersion?, options?) → { token, tokenHash, keyVersion, qrNonce? }`: hold/booking giữ cách gọi cũ, 43 ký tự base64url + SHA-256 hash; ticket gọi **`issueCredential("ticket", ticketUuid, keyVersion, { qrNonce })`**, với `qrNonce` integer không âm (phát mới mặc định 0; tái tạo từ `tickets.qr_nonce` đã lưu). Ticket trả canonical 8 ký tự từ 40 bit HMAC-SHA256 và `tokenHash` HMAC lookup key riêng. N2 seed và N3 phát/tái tạo cùng interface; collision tăng nonce, tối đa **10 lần thử tổng cộng** (1 đầu + 9 thử lại), không thay UUID/version.
+  - `verifyCredential(purpose, id, token, expectedHash, keyVersion) → boolean` (`timingSafeEqual`) cho hold/booking; ticket check-in tra HMAC lookup indexed sau khi chuẩn hóa (chưa biết ticket UUID từ mã thô).
+  - `normalizeQrTokenInput(raw) → canonical | validation error`: giới hạn input thô 8–64 ký tự, uppercase và xóa `-` cùng whitespace, sau đó validate `^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$` (422 nếu sai); `hashQrLookup(canonical) → HMAC-SHA256 hex` bằng `CORE_QR_LOOKUP_KEY`.
   - `encryptOutboxAction(outboxId, template, actionUrl)` / `decryptOutboxAction(outboxId, template, envelope)`.
 
 ### 3.3. Knex Migration, Seed đích & Nâng cấp Stack
 - **Knex 3 theo service:** Mỗi dịch vụ có thư mục `migrations/` và bảng theo dõi riêng; baseline kiểm tra nếu DB đã init từ `001_init_schema.sql` thì đánh dấu đã chạy thay vì chạy đè, đồng thời hỗ trợ `down` để test rollback trên DB kiểm thử.
-- **Seed đích (idempotent):** Sinh dữ liệu mẫu đa dạng (2 rạp, nhiều hàng/segment ghế, đủ trạng thái paid/free/fail/refund/check-in); các token Guest/QR demo được tính qua chính helper `issueCredential` để khớp `hash` + `credential_key_version`.
+- **Seed đích (idempotent):** N2 tạo/kiểm thử dữ liệu mẫu đa dạng (2 rạp, nhiều hàng/segment ghế, đủ trạng thái paid/free/fail/refund/check-in); token Guest/QR demo dùng helper N1: hold/booking như cũ; ticket gọi `issueCredential("ticket", ticketUuid, credential_key_version, { qrNonce })`, lưu hash/version/`qr_nonce` (không lưu raw token), N5 chỉ chạy seed trong Compose/CI.
 - **React Router 8.x & CI/Test:** Đã nâng `react-router` lên `8.5.3` (yêu cầu Node `>= 22.22.0`, React `>= 19.2.7` — khớp `19.3.1` hiện có); ở Tuần 2 tiếp tục bổ sung lazy route, cài stack FE còn lại và mở rộng `.github/workflows/verify.yml` thêm `Vitest`, `Supertest`, `RTL`, `Playwright`, `Redocly`, `npm audit`.
 
 ---
@@ -97,7 +102,7 @@ Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [D
 |---|---|---|
 | **Guest** | Tìm phim (autocomplete), xem sơ đồ ghế, chọn combo, thanh toán giả lập, nhận vé QR, tra cứu & hủy bằng mã | Giữ tối đa 8 ghế trong 5 phút; không tạo ghế lẻ giữa hàng; đơn 0đ bỏ qua Payment; hủy confirmed trước giờ chiếu `>= 120` phút |
 | **Customer** | Đăng ký, xác thực email, đăng nhập, sửa hồ sơ, đặt vé tự điền thông tin, xem lịch sử & hủy đơn | Access token 15 phút (RAM), Refresh token 7 ngày (cookie `HttpOnly` xoay vòng); chỉ xem/hủy đơn của chính mình |
-| **Staff** | Chọn suất của rạp mình, xem danh sách khán giả, soát vé QR bằng camera hoặc nhập tay | Chỉ thao tác đúng `cinema_id`; cửa sổ check-in `starts_at ± 30 phút` và `< ends_at`; mỗi vé chỉ soát 1 lần |
+| **Staff** | Chọn suất của rạp mình, xem danh sách khán giả, soát vé bằng nhập/dán `qrToken` có sẵn trên vé điện tử QR | Chỉ thao tác đúng `cinema_id`; cửa sổ check-in `starts_at ± 30 phút` và `< ends_at`; mỗi vé chỉ soát 1 lần |
 | **Manager** | Quyền của Staff + tạo/sửa suất `draft`, mở bán `on_sale`, chuyển `started`/`completed`, xem báo cáo rạp | Không xếp trùng phòng (kể cả **15 phút dọn phòng**); không hủy suất đã `on_sale`; báo cáo giới hạn trong rạp mình |
 | **Admin** | Toàn quyền cấu hình rạp, phòng/sơ đồ ghế, thể loại, phim, giá, combo, nhân sự, hỗ trợ hủy đơn & thống kê | Không xóa dữ liệu đã phát sinh giao dịch; tạo Staff/Manager qua link kích hoạt 24h; bảo vệ Admin hoạt động cuối cùng |
 
@@ -105,4 +110,4 @@ Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [D
 1. Chốt phương pháp & URL đo hiệu năng trong [Runbook hiệu năng](../runbooks/performance.md) (N2/N3/N4).
 2. Chốt ranh giới SOA và hợp đồng event giữa Core – Payment – Notification (N4).
 3. Chốt dữ liệu suất `on_sale` & fixture mẫu từ DB seed dùng chung (N2/N3).
-4. Rà lại phân bổ 160 giờ-người và lịch mở PR đầu tiên của từng thành viên (N1–N4).
+4. Rà lại phân công 3 tuần và lịch mở PR đầu tiên theo dependency của từng thành viên (N1–N4).
