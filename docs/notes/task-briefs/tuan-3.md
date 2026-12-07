@@ -226,8 +226,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac25"></a>
 
-- [ ] **W3-N1-AC25** — **Notification ba template, HMAC/replay/mail demo.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
-  - Notification xử lý đủ ba template theo API-11: `verify_email`, `reset_password`, `ticket_issued`. Notification HMAC requestHash toàn payload, key độc lập/validate startup, Zod canonical, email QR + chữ 4-4. NOTIFICATION_REQUEST_HASH_KEY phải giữ khi còn Notification job cần idempotency replay.
+- [ ] **W3-N1-AC25** — **Notification thật, ba template, HMAC/replay/mail demo và deploy handoff.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Notification xử lý đủ ba template theo API-11: `verify_email`, `reset_password`, `ticket_issued`. Notification HMAC requestHash toàn payload, key độc lập/validate startup, Zod canonical, email QR + chữ 4-4. NOTIFICATION_REQUEST_HASH_KEY phải giữ khi còn Notification job cần idempotency replay. N1 tích hợp Core qua REST, kiểm email verify/reset/ticket thực, QR canonical/chữ 4-4, unit/API/recovery evidence, README/env key names/health/smoke mẫu; N5 duy nhất quản lý secret và deploy, N4 chỉ kiểm hành vi email trong Customer/Guest E2E.
   - E2E liên dịch vụ với inbox demo: email xác thực Customer và vé thực gửi đúng người, QR hợp lệ; lưu minh chứng nhận thư/đường link hoạt động, không lộ secret. Email retry sau restart/key rotation giữ mã và payload; cùng idempotency key/khác qrToken trả 409, cùng payload replay.
   - Ghi rõ phương án Free đã chạy được.
 
@@ -236,10 +236,6 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W3-N1-AC26** — **Email delivery fail: N1 job evidence, N3 Booking evidence.** N1 assert Notification job/email retry lỗi nhưng không phát lại email hoặc báo sai trạng thái delivery; hậu điều kiện booking/ticket vẫn confirmed lấy bằng chứng Core do N3 cung cấp, không thực hiện lại DB test nghiệp vụ.
 
-
-<a name="w3-n1-ac27"></a>
-
-- [ ] **W3-N1-AC27** — **Notification real integration và cloud handoff.** N1 tích hợp Core qua REST và kiểm ba email thực tế verify/reset/ticket, QR canonical và chữ 4-4, retry/replay/recovery, unit/API evidence, README/env/health/smoke. N5 duy nhất deploy/quản lý secrets. N4 chỉ kiểm hành vi email trong Customer/Guest E2E.
 
 ## N2 · Vận hành suất, soát vé, báo cáo và API performance
 
