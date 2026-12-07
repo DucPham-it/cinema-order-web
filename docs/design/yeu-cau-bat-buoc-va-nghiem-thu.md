@@ -81,7 +81,7 @@ Dùng path tương đối /api/v1. [Core](../../contracts/openapi.core.json), [P
 
 ## 6. FR và bằng chứng nghiệm thu giao diện
 
-N5 độc quyền gen/chỉnh sửa/tối ưu frontend; N1–N4 chỉ review UI, cung cấp API/fixture/test case/evidence và sửa lỗi module; N4 viết Customer+Guest E2E và đo web nhưng không sửa frontend. Nếu không đạt performance web, N5 tối ưu; AI không phải tiêu chí nghiệm thu.
+N5 độc quyền gen/chỉnh sửa/tối ưu frontend; N1–N4 chỉ review UI, cung cấp API/fixture/test case/evidence và sửa lỗi module; N4 viết Customer+Guest E2E, N1 đo web; cả hai không sửa frontend. Nếu không đạt performance web, N5 tối ưu; AI không phải tiêu chí nghiệm thu.
 
 | Vai trò | Màn hình/chức năng bắt buộc | Bằng chứng |
 |---|---|---|
@@ -96,9 +96,9 @@ N5 độc quyền gen/chỉnh sửa/tối ưu frontend; N1–N4 chỉ review UI,
 | Mã | Nội dung PDF theo 4.1 | Chủ trì / AC |
 |---|---|---|
 | REP-01 | Giới thiệu, user story, use case chính, BR/FR | Cả nhóm T1, N5 tổng hợp; mapping 5 vai trò/5 luồng với task/test. |
-| REP-02 | Kiến trúc SOA, sơ đồ và lựa chọn CSR/SSR có số liệu | N4 đo baseline/final CSR/SSR/Lighthouse/bundle và SOA; N5 tối ưu frontend, tổng hợp số liệu thực |
+| REP-02 | Kiến trúc SOA, sơ đồ và lựa chọn CSR/SSR có số liệu | N1 đo baseline/final CSR/SSR/Lighthouse/bundle và SOA; N5 tối ưu frontend, tổng hợp số liệu thực |
 | REP-03 | API conventions/OpenAPI, ERD, bảng/constraint/index | N1–N4 T1–3, đồng bộ bản final |
 | REP-04 | Route tree, component diagram, Flux booking, nơi lưu từng state | N5 + N3 T1–3; sơ đồ phản ánh code. |
 | REP-05 | Chức năng chính, ảnh desktop/mobile | N5 + owner module T3. |
-| REP-06 | SEC-01..09, so sánh API key/HMAC/service JWT; QA và coverage; EXPLAIN/Lighthouse | N2 EXPLAIN/API list+seats; N4 Lighthouse/CSR-SSR/SOA; N1/N3 security; N5 tổng hợp kết quả thật |
+| REP-06 | SEC-01..09, so sánh API key/HMAC/service JWT; QA và coverage; EXPLAIN/Lighthouse | N2 EXPLAIN/API list+seats; N1 Lighthouse/CSR-SSR/SOA; N1/N3 security; N5 tổng hợp kết quả thật |
 | REP-07 | Phân công, commit/PR từng người, khó khăn/bài học; README demo accounts, URL SPA/Swagger, quyền chấm; video <=15 phút đủ 5 luồng | N1–N5 cung cấp GitHub PR review chéo có link/SHA/scope theo task, N1–N4 tự ghi evidence module/README, N5 tổng hợp T3; PDF/video/thuyết trình ngoài plan |

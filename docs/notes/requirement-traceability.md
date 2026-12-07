@@ -6,7 +6,7 @@ Nguồn yêu cầu: [TECH/DB/API/SEC/QA/REP và FR](../design/yeu-cau-bat-buoc-v
 
 Kế hoạch Tuần 2–3 sử dụng AC liên tục theo từng task; một AC có thể gồm nhiều assertion của cùng một đầu ra. **N5 trực tiếp triển khai/duy trì OpenAPI generator, registry, Redocly lint và drift check** theo thiết kế Tuần 1, tích hợp công cụ vào CI/CD; N1–N4 tự viết, sửa shared Zod/route metadata/validation tests trong module của mình. Khi lint/drift phát hiện bug schema nghiệp vụ, owner module sửa PR, **N5 không viết thay**.
 
-N5 cập nhật **một AC theo dõi tiến độ/evidence ở Tuần 2**, **một AC theo dõi tích hợp/blocker và một AC tổng hợp nghiệm thu ở Tuần 3** ngay trong [bảng evidence](ac-evidence.md) và ma trận này; không tạo tracker riêng. N1–N4 tự quản lý fixture/README, unit/API integration/E2E module và evidence; N2 đo API list/seats, N4 đo web và viết E2E Customer/Guest. N5 chỉ tích hợp Compose/CI/Playwright framework, độc quyền frontend/deploy ba API Render và SPA Vercel, **không thực hiện lại test owner**. N2 soạn SQL kiểm DB role/schema cloud, N5 thực thi/bàn giao output đã che secret nếu cần quyền.
+N5 cập nhật **một AC theo dõi tiến độ/evidence ở Tuần 2**, **một AC theo dõi tích hợp/blocker và một AC tổng hợp nghiệm thu ở Tuần 3** ngay trong [bảng evidence](ac-evidence.md) và ma trận này; không tạo tracker riêng. N1–N4 tự quản lý fixture/README, unit/API integration/E2E module và evidence; N2 đo API list/seats, N1 đo web, N4 viết E2E Customer/Guest. N5 chỉ tích hợp Compose/CI/Playwright framework, độc quyền frontend/deploy ba API Render và SPA Vercel, **không thực hiện lại test owner**. N2 soạn SQL kiểm DB role/schema cloud, N5 thực thi/bàn giao output đã che secret nếu cần quyền.
 
 Đối với Tuần 2–3, API-05/API-06/DB-02/DB-05/DB-06/SEC-06/SEC-09/QA-03/QA-04/FR-STAFF bao gồm Ticket/Notification QR canonical 8 ký tự, check-in input raw 8–64 ký tự normalize trước validate, nonce, HMAC lookup, Notification requestHash HMAC giữ khóa khi job còn replay, form 422/404/409/429 và retry không đổi mã. N1 helper/keyring/security → N2 Operations + N3 Tickets → N4 Notification → N5 OpenAPI/frontend/CI; N2↔N3 migration và race, N3↔N4 outbox/retry, N2↔N5 form. AC tại task-briefs và evidence là nguồn chi tiết, W1 không đổi.
 
@@ -21,15 +21,15 @@ Mỗi task có **Được review bởi** và **Chịu trách nhiệm review**, c
 | [W1-N3](task-briefs/tuan-1.md#w1-n3) | N3 | `docs/booking-contract` | [33 AC](ac-evidence.md#w1-n3-evidence) | — | — | Chưa xác minh |
 | [W1-N4](task-briefs/tuan-1.md#w1-n4) | N4 | `docs/internal-service-contracts` | [19 AC](ac-evidence.md#w1-n4-evidence) | — | — | Chưa xác minh |
 | [W1-N5](task-briefs/tuan-1.md#w1-n5) | N5 | `chore/week-1-integration` | [22 AC](ac-evidence.md#w1-n5-evidence) | — | — | Chưa xác minh |
-| [W2-N1](task-briefs/tuan-2.md#w2-n1) | N1 | `feat/auth-users` | [17 AC](ac-evidence.md#w2-n1-evidence) | — | — | Chưa xác minh |
+| [W2-N1](task-briefs/tuan-2.md#w2-n1) | N1 | `feat/auth-users` | [18 AC](ac-evidence.md#w2-n1-evidence) | — | — | Chưa xác minh |
 | [W2-N2](task-briefs/tuan-2.md#w2-n2) | N2 | `feat/catalog-showtimes-admin` | [19 AC](ac-evidence.md#w2-n2-evidence) | — | — | Chưa xác minh |
 | [W2-N3](task-briefs/tuan-2.md#w2-n3) | N3 | `feat/booking-and-tickets` | [29 AC](ac-evidence.md#w2-n3-evidence) | — | — | Chưa xác minh |
-| [W2-N4](task-briefs/tuan-2.md#w2-n4) | N4 | `feat/payment-notification` | [16 AC](ac-evidence.md#w2-n4-evidence) | — | — | Chưa xác minh |
+| [W2-N4](task-briefs/tuan-2.md#w2-n4) | N4 | `feat/payment-notification` | [15 AC](ac-evidence.md#w2-n4-evidence) | — | — | Chưa xác minh |
 | [W2-N5](task-briefs/tuan-2.md#w2-n5) | N5 | `chore/ci-and-e2e` | [24 AC](ac-evidence.md#w2-n5-evidence) | — | — | Chưa xác minh |
-| [W3-N1](task-briefs/tuan-3.md#w3-n1) | N1 | `feat/auth-integration` | [20 AC](ac-evidence.md#w3-n1-evidence) | — | — | Chưa xác minh |
+| [W3-N1](task-briefs/tuan-3.md#w3-n1) | N1 | `feat/auth-integration` | [24 AC](ac-evidence.md#w3-n1-evidence) | — | — | Chưa xác minh |
 | [W3-N2](task-briefs/tuan-3.md#w3-n2) | N2 | `feat/sales-reporting` | [17 AC](ac-evidence.md#w3-n2-evidence) | — | — | Chưa xác minh |
 | [W3-N3](task-briefs/tuan-3.md#w3-n3) | N3 | `feat/checkout-integration` | [21 AC](ac-evidence.md#w3-n3-evidence) | — | — | Chưa xác minh |
-| [W3-N4](task-briefs/tuan-3.md#w3-n4) | N4 | `feat/payment-email-integration` | [20 AC](ac-evidence.md#w3-n4-evidence) | — | — | Chưa xác minh |
+| [W3-N4](task-briefs/tuan-3.md#w3-n4) | N4 | `feat/payment-email-integration` | [16 AC](ac-evidence.md#w3-n4-evidence) | — | — | Chưa xác minh |
 | [W3-N5](task-briefs/tuan-3.md#w3-n5) | N5 | `test/primary-user-journeys` | [27 AC](ac-evidence.md#w3-n5-evidence) | — | — | Chưa xác minh |
 
 ## 2. Truy vết từng yêu cầu
@@ -84,14 +84,14 @@ Cột Task là phân công thực hiện/hỗ trợ theo kế hoạch (có thể
 | QA-03 | [W2-N5](task-briefs/tuan-2.md#w2-n5), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [7 AC](ac-evidence.md#req-qa-03) | N5 | — | N5 kiểm RTL/validation/loading/error cho UI và form nhập/dán `qrToken` bằng OpenAPI mock/fixture Tuần 2; mock không thay E2E API thật Tuần 3 | — | Chưa xác minh |
 | QA-04 | [W2-N5](task-briefs/tuan-2.md#w2-n5), [W3-N1](task-briefs/tuan-3.md#w3-n1), [W3-N2](task-briefs/tuan-3.md#w3-n2), [W3-N4](task-briefs/tuan-3.md#w3-n4), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [13 AC](ac-evidence.md#req-qa-04) | N1 Auth, N2 Admin/Staff, N4 Customer/Guest, N5 framework | — | N5 framework/CI, N1 Auth, N2 Admin/Operations kiểm soát vé bằng nhập/dán `qrToken` trên Core thật (đúng/sai rạp/đã dùng), N4 Customer/Guest và copyable QR token; N5 không viết lại test nghiệp vụ | — | Chưa xác minh |
 | QA-05 | [W2-N5](task-briefs/tuan-2.md#w2-n5), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [3 AC](ac-evidence.md#req-qa-05) | N5 CI, N1–N4 owners | — | N5 tích hợp CI/Playwright/Redocly+drift, phát hành artifact; N1–N4 tự viết test/schema và sửa lỗi, N5 không chạy lại test nghiệp vụ | — | Chưa xác minh |
-| QA-06 | [W1-N2](task-briefs/tuan-1.md#w1-n2), [W1-N3](task-briefs/tuan-1.md#w1-n3), [W1-N5](task-briefs/tuan-1.md#w1-n5), [W2-N2](task-briefs/tuan-2.md#w2-n2), [W2-N4](task-briefs/tuan-2.md#w2-n4), [W2-N5](task-briefs/tuan-2.md#w2-n5), [W3-N1](task-briefs/tuan-3.md#w3-n1), [W3-N2](task-briefs/tuan-3.md#w3-n2), [W3-N3](task-briefs/tuan-3.md#w3-n3), [W3-N4](task-briefs/tuan-3.md#w3-n4), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [16 AC](ac-evidence.md#req-qa-06) | N2 API, N4 web measure, N3/N5 optimize | — | N2 script/EXPLAIN đo list+seats baseline/final; N3 tối ưu Booking; N4 Lighthouse/CSR-SSR/bundle; N5 tối ưu frontend nếu trượt | — | Chưa xác minh |
+| QA-06 | [W1-N2](task-briefs/tuan-1.md#w1-n2), [W1-N3](task-briefs/tuan-1.md#w1-n3), [W1-N5](task-briefs/tuan-1.md#w1-n5), [W2-N1](task-briefs/tuan-2.md#w2-n1), [W2-N2](task-briefs/tuan-2.md#w2-n2), [W2-N5](task-briefs/tuan-2.md#w2-n5), [W3-N1](task-briefs/tuan-3.md#w3-n1), [W3-N2](task-briefs/tuan-3.md#w3-n2), [W3-N3](task-briefs/tuan-3.md#w3-n3), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [16 AC](ac-evidence.md#req-qa-06) | N2 API, N1 web measure, N3/N5 optimize | — | N2 script/EXPLAIN đo list+seats baseline/final; N3 tối ưu Booking; N1 Lighthouse/CSR-SSR/bundle; N5 tối ưu frontend nếu trượt | — | Chưa xác minh |
 | QA-07 | [W1-N5](task-briefs/tuan-1.md#w1-n5), [W2-N5](task-briefs/tuan-2.md#w2-n5), [W3-N1](task-briefs/tuan-3.md#w3-n1), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [8 AC](ac-evidence.md#req-qa-07) | N5 | — | 360/768/1280, keyboard/WCAG/Intl | — | Chưa xác minh |
 | REP-01 | [W1-N1](task-briefs/tuan-1.md#w1-n1), [W1-N3](task-briefs/tuan-1.md#w1-n3), [W1-N5](task-briefs/tuan-1.md#w1-n5), [W2-N5](task-briefs/tuan-2.md#w2-n5), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [10 AC](ac-evidence.md#req-rep-01) | N5 | — | user stories/use cases/FR/BR mapping | — | Chưa xác minh |
-| REP-02 | [W1-N4](task-briefs/tuan-1.md#w1-n4), [W1-N5](task-briefs/tuan-1.md#w1-n5), [W2-N4](task-briefs/tuan-2.md#w2-n4), [W3-N4](task-briefs/tuan-3.md#w3-n4), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [10 AC](ac-evidence.md#req-rep-02) | N4 đo web, N5 sửa frontend | — | N4 đo CSR/SSR/Lighthouse/bundle baseline/final và phân tích SOA, N5 bàn giao build và tối ưu frontend khi cần | — | Chưa xác minh |
+| REP-02 | [W1-N1](task-briefs/tuan-1.md#w1-n4), [W1-N5](task-briefs/tuan-1.md#w1-n5), [W2-N1](task-briefs/tuan-2.md#w2-n1), [W3-N1](task-briefs/tuan-3.md#w3-n1), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [10 AC](ac-evidence.md#req-rep-02) | N1 đo web, N5 sửa frontend | — | N1 đo CSR/SSR/Lighthouse/bundle baseline/final và phân tích SOA, N5 bàn giao build và tối ưu frontend khi cần | — | Chưa xác minh |
 | REP-03 | [W1-N1](task-briefs/tuan-1.md#w1-n1), [W1-N2](task-briefs/tuan-1.md#w1-n2), [W1-N3](task-briefs/tuan-1.md#w1-n3), [W1-N4](task-briefs/tuan-1.md#w1-n4), [W3-N2](task-briefs/tuan-3.md#w3-n2), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [11 AC](ac-evidence.md#req-rep-03) | N5 | — | ERD/table/constraints/index/API | — | Chưa xác minh |
 | REP-04 | [W1-N5](task-briefs/tuan-1.md#w1-n5), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [3 AC](ac-evidence.md#req-rep-04) | N5 | — | route/components/Flux/state diagrams | — | Chưa xác minh |
 | REP-05 | [W1-N5](task-briefs/tuan-1.md#w1-n5), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [2 AC](ac-evidence.md#req-rep-05) | N5 | — | desktop/mobile screenshots | — | Chưa xác minh |
-| REP-06 | [W3-N2](task-briefs/tuan-3.md#w3-n2), [W3-N4](task-briefs/tuan-3.md#w3-n4), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [6 AC](ac-evidence.md#req-rep-06) | N2 API/SQL, N4 web/SOA, N5 tổng hợp | — | N2 EXPLAIN và số đo API list/seats, N4 số đo web SOA/CSR-SSR/bundle, N5 tổng hợp links | — | Chưa xác minh |
+| REP-06 | [W3-N1](task-briefs/tuan-3.md#w3-n1), [W3-N2](task-briefs/tuan-3.md#w3-n2), [W3-N1](task-briefs/tuan-3.md#w3-n4), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [6 AC](ac-evidence.md#req-rep-06) | N2 API/SQL, N1 web/SOA, N5 tổng hợp | — | N2 EXPLAIN và số đo API list/seats, N1 số đo web SOA/CSR-SSR/bundle, N5 tổng hợp links | — | Chưa xác minh |
 | REP-07 | [W1-N1](task-briefs/tuan-1.md#w1-n1), [W1-N2](task-briefs/tuan-1.md#w1-n2), [W1-N3](task-briefs/tuan-1.md#w1-n3), [W1-N4](task-briefs/tuan-1.md#w1-n4), [W1-N5](task-briefs/tuan-1.md#w1-n5), [W2-N1](task-briefs/tuan-2.md#w2-n1), [W2-N2](task-briefs/tuan-2.md#w2-n2), [W2-N3](task-briefs/tuan-2.md#w2-n3), [W2-N4](task-briefs/tuan-2.md#w2-n4), [W2-N5](task-briefs/tuan-2.md#w2-n5), [W3-N1](task-briefs/tuan-3.md#w3-n1), [W3-N2](task-briefs/tuan-3.md#w3-n2), [W3-N3](task-briefs/tuan-3.md#w3-n3), [W3-N4](task-briefs/tuan-3.md#w3-n4), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [28 AC](ac-evidence.md#req-rep-07) | N1–N5 review chéo theo task; N5 tổng hợp | — | N1–N5 review chéo có link PR/SHA/phạm vi, owner N1–N4 tự ghi module evidence; N5 dùng cùng AC evidence/traceability để theo dõi và tổng hợp nghiệm thu, không lập bảng riêng | — | Chưa xác minh |
 | FR-GUEST | [W2-N3](task-briefs/tuan-2.md#w2-n3), [W2-N5](task-briefs/tuan-2.md#w2-n5), [W3-N4](task-briefs/tuan-3.md#w3-n4), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [5 AC](ac-evidence.md#req-fr-guest) | N3 | — | Guest browse/hold/paid/free/lookup/cancel và xem QR + văn bản `qrToken` copy được khi ticket `valid`/booking `confirmed`, N4 E2E API thật | — | Chưa xác minh |
 | FR-CUSTOMER | [W2-N1](task-briefs/tuan-2.md#w2-n1), [W2-N3](task-briefs/tuan-2.md#w2-n3), [W2-N5](task-briefs/tuan-2.md#w2-n5), [W3-N1](task-briefs/tuan-3.md#w3-n1), [W3-N4](task-briefs/tuan-3.md#w3-n4), [W3-N5](task-briefs/tuan-3.md#w3-n5) | [8 AC](ac-evidence.md#req-fr-customer) | N1 | — | Customer đăng ký/verify/login/profile/autofill/history/checkout, xem QR + văn bản `qrToken` có thể sao chép khi có quyền/valid/confirmed; N4 E2E API thật | — | Chưa xác minh |
@@ -101,9 +101,9 @@ Cột Task là phân công thực hiện/hỗ trợ theo kế hoạch (có thể
 
 ## 3. Gate theo tuần
 
-T1 giữ nguyên contract/mock/CI smoke và thiết kế generator/registry của N5. **T2 ngày 1–2:** N5 Supabase + khởi tạo OpenAPI generator/registry/Redocly, N2 migration/seed, N1 Core middleware/HMAC; **ngày 3–5:** N1–N4 làm API và **schema/metadata/validation tests** theo module, N5 hoàn thiện generator/lint/drift/CI/Compose + frontend, N1 mount route từng PR sẵn sàng; **ngày 6–7:** smoke backend + sinh/lint/drift ba spec, merge API/fixture. **T3 ngày 1–2:** N5 deploy thử Core/Payment/Notification/SPA và kiểm drift Swagger, N2 đo API baseline, N4 web baseline; **ngày 3–4:** N1 Auth E2E, N2 Admin/Staff, N4 Customer/Guest, N3 hồi quy Booking, N5 tích hợp; **ngày 5:** feature freeze; **ngày 6–7:** owner sửa module/schema khi CI báo lỗi, N2/N4 đo final, N5 release CI/cloud, tổng hợp nghiệm thu. PDF/video/thuyết trình ngoài plan, lưu technical evidence.
+T1 giữ nguyên contract/mock/CI smoke và thiết kế generator/registry của N5. **T2 ngày 1–2:** N5 Supabase + khởi tạo OpenAPI generator/registry/Redocly, N2 migration/seed, N1 Core middleware/HMAC; **ngày 3–5:** N1–N4 làm API và **schema/metadata/validation tests** theo module, N5 hoàn thiện generator/lint/drift/CI/Compose + frontend, N1 mount route từng PR sẵn sàng; **ngày 6–7:** smoke backend + sinh/lint/drift ba spec, merge API/fixture. **T3 ngày 1–2:** N5 deploy thử Core/Payment/Notification/SPA và kiểm drift Swagger, N2 đo API baseline, N1 web baseline; **ngày 3–4:** N1 Auth E2E, N2 Admin/Staff, N4 Customer/Guest, N3 hồi quy Booking, N5 tích hợp; **ngày 5:** feature freeze; **ngày 6–7:** owner sửa module/schema khi CI báo lỗi, N2/N1 đo final, N5 release CI/cloud, tổng hợp nghiệm thu. PDF/video/thuyết trình ngoài plan, lưu technical evidence.
 
-## 4. Đánh giá khối lượng thực tế (không điều chỉnh phân công)
+## 4. Đánh giá khối lượng thực tế
 
 **Phạm vi ước lượng:** cả ba tuần của năm người, gồm cả Tuần 1 nhưng **không chỉnh sửa phiếu Tuần 1**. Đơn vị giờ công của từng người (không phải giờ elapsed), dựa trên starter/mock/contract có sẵn, dùng lại suite Tuần 2, có AI hỗ trợ coding và không tính PDF, video, báo cáo/thuyết trình. Đây là dự báo lập kế hoạch, không phải giờ đã ghi nhận; sai số khoảng ±25%, không lấy số AC làm đơn vị quy đổi giờ. Các cột phân biệt *implementation*, *test*, *integration*, *review* và *sửa lỗi*; giờ review bao gồm review chéo theo mục đã phân công.
 
@@ -114,6 +114,7 @@ T1 giữ nguyên contract/mock/CI smoke và thiết kế generator/registry củ
 | N1 | Role/scope và Core HTTP security | 6 | 4 | 2 | 1 | 1 | **14** |
 | N1 | Credential/keyring/QR/rate limit | 5 | 3 | 2 | 1 | 1 | **12** |
 | N1 | Auth E2E, hồi quy, CI phối hợp | 2 | 4 | 1 | 1 | 1 | **9** |
+| N1 | Lighthouse/CSR/SSR/bundle | 2 | 3 | 3 | 0 | 1 | **9** |
 | N2 | Tuần 1 – contract/fixture/mock | 3 | 1 | 1 | 1 | 1 | **7** |
 | N2 | Migration/schema/seed/role DB | 6 | 3 | 3 | 1 | 1 | **14** |
 | N2 | Catalog/Showtimes/Operations | 9 | 5 | 3 | 1 | 1 | **19** |
@@ -129,33 +130,34 @@ T1 giữ nguyên contract/mock/CI smoke và thiết kế generator/registry củ
 | N4 | Payment/refund transport | 5 | 3 | 2 | 1 | 1 | **12** |
 | N4 | Notification HMAC/email/recovery | 7 | 4 | 3 | 1 | 1 | **16** |
 | N4 | Customer/Guest Playwright E2E | 5 | 7 | 3 | 1 | 1 | **17** |
-| N4 | Lighthouse/CSR/SSR/bundle | 2 | 3 | 3 | 0 | 1 | **9** |
 | N5 | Tuần 1 – nền tảng/mock/CI smoke | 6 | 2 | 2 | 1 | 1 | **12** |
 | N5 | Frontend AI UI và sửa màn hình | 15 | 7 | 5 | 1 | 2 | **30** |
 | N5 | Supabase/Compose/cloud | 8 | 4 | 3 | 1 | 1 | **17** |
 | N5 | OpenAPI generator/CI/E2E runner | 9 | 5 | 4 | 1 | 1 | **20** |
 | N5 | Tích hợp thật/regression/release | 4 | 5 | 4 | 1 | 2 | **16** |
-| **N1 tổng** | **—** | **23** | **16** | **8** | **5** | **5** | **57** |
+| **N1 tổng** | **—** | **25** | **19** | **11** | **5** | **6** | **66** |
 | **N2 tổng** | **—** | **26** | **17** | **12** | **4** | **5** | **64** |
 | **N3 tổng** | **—** | **35** | **23** | **13** | **5** | **6** | **82** |
-| **N4 tổng** | **—** | **33** | **24** | **16** | **5** | **7** | **85** |
+| **N4 tổng** | **—** | **31** | **21** | **13** | **5** | **6** | **76** |
 | **N5 tổng** | **—** | **42** | **23** | **18** | **5** | **7** | **95** |
 
 | Thành viên | Ước tính cả ba tuần | Ngân sách phân bổ đều tham chiếu | Chênh lệch |
 |---|---:|---:|---:|
-| N1 | 57 giờ | 32 giờ | +25 giờ |
+| N1 | 66 giờ | 32 giờ | +34 giờ |
 | N2 | 64 giờ | 32 giờ | +32 giờ |
 | N3 | 82 giờ | 32 giờ | +50 giờ |
-| N4 | 85 giờ | 32 giờ | +53 giờ |
+| N4 | 76 giờ | 32 giờ | +44 giờ |
 | N5 | 95 giờ | 32 giờ | +63 giờ |
 | **Cả nhóm** | **383 giờ** | **160 giờ** | **+223 giờ** |
 
 **Kết luận khả thi:** tổng dự báo 383 giờ ≈ 2.39 lần ngân sách 160 giờ. 32 giờ/người chỉ là chuẩn so sánh vì chưa có ngân sách giờ cá nhân được phân bổ; không coi 5 người phải làm bằng nhau. Gộp AC giảm công quản lý/truy vết, không xóa test, nghiệp vụ hoặc thời gian triển khai. Với 160 giờ hiện tại, **chưa có cơ sở nghiệm thu đủ scope đã chốt** nếu không tăng nguồn lực/thời gian hoặc được duyệt lại phạm vi; không tự cắt chức năng.
 
-### Phương án đề xuất, chưa áp dụng/chưa chuyển owner
+### Điều chỉnh đã áp dụng và hỗ trợ chéo đề xuất
+
+N1 tiếp nhận toàn bộ đo hiệu năng web Tuần 2–3 từ N4 (ước lượng 9 giờ); N5 giữ production build/frontend/CI/cloud, N2 cung cấp fixture. Không chuyển nghiệp vụ Payment/Notification hoặc E2E Customer/Guest.
 
 - **Giảm lặp bằng chứng, không bỏ assertion:** N4 chỉ chứng minh webhook auth/transport/delivery/lease/Notification và UI E2E, trích dẫn Core DB/ticket/refund invariant từ evidence N3 và số liệu report từ N2. N1–N4 bàn giao shared schema/fixture ngay tại đầu ra của mình; N5 dùng lại OpenAPI mock, test runner và evidence, không tạo suite copy. Đây là cách thực hiện hiện đã phản ánh trong AC; không chuyển owner.
 - **Hỗ trợ chéo độc lập nếu nhóm duyệt:** N1 có thể hỗ trợ N4 khoảng 4 giờ dựng negative fixture service JWT/HMAC (N4 vẫn owner webhook/Notification); N1 có thể hỗ trợ N5 khoảng 4 giờ kiểm CI security/contract smoke (N5 vẫn owner generator/CI/FE). N2 có thể chuẩn bị khoảng 4 giờ fixture DB race để N3 dùng (N3 vẫn owner Booking/Ticket). Các con số là **giờ dịch chuyển hỗ trợ**, không giảm tổng giờ nhóm; chỉ giúp san tải và rút thời gian chờ.
 - **Nếu vẫn giữ nguyên toàn bộ scope và test:** nhóm cần phê duyệt thêm tối thiểu khối lượng giờ ước tính hoặc kéo dài lịch/nguồn lực tương ứng. Không chỉnh owner nghiệp vụ, reviewer, kiến trúc, locking, quy ước credential, milestone ba tuần hay việc chỉ N5 sửa frontend/cloud trong tài liệu hiện tại.
 
-**Đường găng cần theo dõi:** N5 setup Supabase/tooling/CI → N2 migration + N1 helper → N3 Ticket/Booking fixture → N4 webhook/Notification/E2E → N5 tích hợp API thật/cloud. Phần đo web của N4 dùng production build N5 giao; N2 API benchmark và N3 chỉ tối ưu Booking khi N2 chỉ ra trượt ngưỡng. Mỗi owner tiếp tục cập nhật evidence theo AC mới và reviewer hiện có.
+**Đường găng cần theo dõi:** N5 setup Supabase/tooling/CI → N2 migration + N1 helper → N3 Ticket/Booking fixture → N4 webhook/Notification/E2E → N5 tích hợp API thật/cloud. Phần đo web của N1 dùng production build N5 giao; N2 API benchmark và N3 chỉ tối ưu Booking khi N2 chỉ ra trượt ngưỡng. Mỗi owner tiếp tục cập nhật evidence theo AC mới và reviewer hiện có.
