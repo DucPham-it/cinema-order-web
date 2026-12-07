@@ -82,11 +82,14 @@ WHERE a.name LIKE 'Phòng perf %'
   AND NOT (a.id = '11111111-1111-1111-1111-222222222222' AND g = 1)
 ON CONFLICT DO NOTHING;
 
--- Seat snapshot for every showtime (~120 x 60 = 7,200 rows)
+-- Seat snapshot for perf showtimes only (~120 x 60 = 7,200 rows)
+-- Lọc chỉ suất trong phòng perf để không chạm showtimes demo khác nếu seed chạy trên DB đã có dữ liệu demo.
 INSERT INTO showtime_seats (showtime_id, seat_id, auditorium_id, status)
 SELECT s.id, st.id, s.auditorium_id, 'available'
 FROM showtimes s
+JOIN auditoriums a ON a.id = s.auditorium_id
 JOIN seats st ON st.auditorium_id = s.auditorium_id AND st.is_active = true
+WHERE a.name LIKE 'Phòng perf %'
 ON CONFLICT (showtime_id, seat_id) DO NOTHING;
 
 COMMIT;
