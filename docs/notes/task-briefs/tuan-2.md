@@ -191,7 +191,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac16"></a>
 
-- [ ] **W2-N1-AC16** — **Core rate limit lookup/hold/check-in.** N1 cấu hình và kiểm thử rate limit Core trên lookup/hold/check-in theo contract; vượt ngưỡng trả 429, không ghi log secret hoặc thay đổi trạng thái nghiệp vụ. Check-in limit theo staff account và IP, trả 429 không mutation.
+- [ ] **W2-N1-AC16** — **Core rate limit lookup/hold/check-in (unit + API integration).** N1 giữ IP limiter; riêng check-in đếm lỗi raw format **422** hoặc public code/signature/scope **404** theo tài khoản Staff/Manager/Admin: **5 lần sai trong 5 phút**, các request tiếp theo 429 đến khi hết cửa sổ, success không reset bộ đếm, 409 trạng thái/time/used không đếm. Counter xử lý concurrent requests không vượt ngưỡng, không Redis/hạ tầng mới, 429 không mutate ticket/booking, không log mã/secret. Test wrong format/404/409/success/counter/race/blocked request.
 
 #### Chuẩn bị đo hiệu năng web
 
