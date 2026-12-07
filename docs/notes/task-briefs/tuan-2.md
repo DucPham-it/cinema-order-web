@@ -15,7 +15,7 @@
 - N1 đưa middleware mẫu cho N2/N3;
 - N3/N4 test bằng request mẫu thống nhất; N5 làm UI song song bằng mock/fixture.
 
-Theo dõi [ma trận truy vết](../requirement-traceability.md) và [bảng kết quả theo AC](../ac-evidence.md). AC gốc W3 được đưa lên tuần này vẫn giữ ID; mỗi checkbox có AC ID cố định; PR ghi AC ID → mã yêu cầu → test/minh chứng → kết quả. Chỉ tick khi chính AC đạt. Không đánh số lại khi sửa câu hoặc di chuyển; AC mới dùng số chưa cấp, không tái sử dụng mã đã bỏ.
+Theo dõi [ma trận truy vết](../requirement-traceability.md) và [bảng kết quả theo AC](../ac-evidence.md). Mỗi AC được đánh số theo Task ID Tuần 2; các AC mới nối tiếp số hiện có, không trùng với nhiệm vụ khác; PR ghi AC ID → mã yêu cầu → test/minh chứng → kết quả. Chỉ tick khi chính AC đạt. Không đánh số lại khi sửa câu hoặc di chuyển; AC mới dùng số chưa cấp, không tái sử dụng mã đã bỏ.
 
 ### Nguồn contract
 
@@ -174,33 +174,33 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N1-AC25** — Tài khoản vận hành không được tạo hold/booking với tư cách Customer.
 
-#### Bổ sung từ kế hoạch gốc Tuần 3 (giữ AC ID gốc)
+#### Triển khai bổ sung trong Tuần 2
 
-<a name="w3-n1-ac01"></a>
+<a name="w2-n1-ac26"></a>
 
-- [ ] **W3-N1-AC01** — Ba endpoint Auth/Admin tạo, kích hoạt và gửi lại lời mời Staff/Manager chạy với API thật.
+- [ ] **W2-N1-AC26** — Ba endpoint Auth/Admin tạo, kích hoạt và gửi lại lời mời Staff/Manager chạy với API thật.
 
-<a name="w3-n1-ac02"></a>
+<a name="w2-n1-ac27"></a>
 
-- [ ] **W3-N1-AC02** — Token kích hoạt hết hạn 24 giờ hoặc đã dùng bị từ chối theo contract.
+- [ ] **W2-N1-AC27** — Token kích hoạt hết hạn 24 giờ hoặc đã dùng bị từ chối theo contract.
 
-<a name="w3-n1-ac03"></a>
+<a name="w2-n1-ac28"></a>
 
-- [ ] **W3-N1-AC03** — API thật từ chối chuyển Customer sang tài khoản vận hành.
+- [ ] **W2-N1-AC28** — API thật từ chối chuyển Customer sang tài khoản vận hành.
 
-<a name="w3-n1-ac04"></a>
+<a name="w2-n1-ac29"></a>
 
-- [ ] **W3-N1-AC04** — Response User đúng DTO, không lộ password/hash/refresh token.
+- [ ] **W2-N1-AC29** — Response User đúng DTO, không lộ password/hash/refresh token.
 
 > Phạm vi / lưu ý: Không yêu cầu 401 ngay chỉ vì logout.
 
-<a name="w3-n1-ac05"></a>
+<a name="w2-n1-ac30"></a>
 
-- [ ] **W3-N1-AC05** — Liên kết email demo xác thực một lần.
+- [ ] **W2-N1-AC30** — Liên kết email demo xác thực một lần.
 
-<a name="w3-n1-ac06"></a>
+<a name="w2-n1-ac31"></a>
 
-- [ ] **W3-N1-AC06** — Refresh cookie hoạt động qua same-origin.
+- [ ] **W2-N1-AC31** — Refresh cookie hoạt động qua same-origin.
 
 <a name="w2-n2"></a>
 
@@ -329,61 +329,61 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N2-AC22** — Chặn layout ảnh hưởng suất chưa kết thúc.
 
-#### Bổ sung từ kế hoạch gốc Tuần 3 (giữ AC ID gốc)
+#### Triển khai bổ sung trong Tuần 2
 
-<a name="w3-n2-ac02"></a>
+<a name="w2-n2-ac23"></a>
 
-- [ ] **W3-N2-AC02** — Database Contract xác định segment_no, occupied_until, snapshot.
+- [ ] **W2-N2-AC23** — Database Contract xác định segment_no, occupied_until, snapshot.
 
-<a name="w3-n2-ac03"></a>
+<a name="w2-n2-ac24"></a>
 
-- [ ] **W3-N2-AC03** — Kiểm chứng giá 0 VND được lưu và trả đúng; không bị bỏ khỏi dữ liệu suất mở bán.
+- [ ] **W2-N2-AC24** — Kiểm chứng giá 0 VND được lưu và trả đúng; không bị bỏ khỏi dữ liệu suất mở bán.
 
-<a name="w3-n2-ac04"></a>
+<a name="w2-n2-ac25"></a>
 
-- [ ] **W3-N2-AC04** — Report DTO groupKey/label/movieId/cinemaId/date, totals toàn bộ bộ lọc.
+- [ ] **W2-N2-AC25** — Report DTO groupKey/label/movieId/cinemaId/date, totals toàn bộ bộ lọc.
 
-<a name="w3-n2-ac05"></a>
+<a name="w2-n2-ac26"></a>
 
-- [ ] **W3-N2-AC05** — Mở bán → started → completed đi đúng thứ tự.
+- [ ] **W2-N2-AC26** — Mở bán → started → completed đi đúng thứ tự.
 
-<a name="w3-n2-ac06"></a>
+<a name="w2-n2-ac27"></a>
 
-- [ ] **W3-N2-AC06** — Report lọc ngày Việt Nam, rạp, phim, nhóm theo chiều đã chốt.
+- [ ] **W2-N2-AC27** — Report lọc ngày Việt Nam, rạp, phim, nhóm theo chiều đã chốt.
 
-<a name="w3-n2-ac07"></a>
+<a name="w2-n2-ac28"></a>
 
-- [ ] **W3-N2-AC07** — Mẫu thu 2 đơn và hoàn 1 đơn đối chiếu đúng tiền/số vé/lấp đầy.
+- [ ] **W2-N2-AC28** — Mẫu thu 2 đơn và hoàn 1 đơn đối chiếu đúng tiền/số vé/lấp đầy.
 
-<a name="w3-n2-ac08"></a>
+<a name="w2-n2-ac29"></a>
 
-- [ ] **W3-N2-AC08** — Manager bị giới hạn rạp.
+- [ ] **W2-N2-AC29** — Manager bị giới hạn rạp.
 
-<a name="w3-n2-ac09"></a>
+<a name="w2-n2-ac30"></a>
 
-- [ ] **W3-N2-AC09** — Không đếm lặp tiền vì join ghế/combo.
+- [ ] **W2-N2-AC30** — Không đếm lặp tiền vì join ghế/combo.
 
 > Phạm vi / lưu ý: Liên kết kết quả vào DB-03/API-04/API-09.
 
-<a name="w3-n2-ac10"></a>
+<a name="w2-n2-ac31"></a>
 
-- [ ] **W3-N2-AC10** — Báo cáo lọc theo ngày chiếu tại Asia/Ho_Chi_Minh.
+- [ ] **W2-N2-AC31** — Báo cáo lọc theo ngày chiếu tại Asia/Ho_Chi_Minh.
 
-<a name="w3-n2-ac11"></a>
+<a name="w2-n2-ac32"></a>
 
-- [ ] **W3-N2-AC11** — Báo cáo trả đúng doanh thu ròng tổng và tách vé/combo theo snapshot.
+- [ ] **W2-N2-AC32** — Báo cáo trả đúng doanh thu ròng tổng và tách vé/combo theo snapshot.
 
-<a name="w3-n2-ac12"></a>
+<a name="w2-n2-ac33"></a>
 
-- [ ] **W3-N2-AC12** — Báo cáo trả số vé issued/void/active đúng trạng thái vé.
+- [ ] **W2-N2-AC33** — Báo cáo trả số vé issued/void/active đúng trạng thái vé.
 
-<a name="w3-n2-ac13"></a>
+<a name="w2-n2-ac34"></a>
 
-- [ ] **W3-N2-AC13** — Một groupBy movie/cinema/day (default day), totals trước pagination.
+- [ ] **W2-N2-AC34** — Một groupBy movie/cinema/day (default day), totals trước pagination.
 
-<a name="w3-n2-ac14"></a>
+<a name="w2-n2-ac35"></a>
 
-- [ ] **W3-N2-AC14** — Occupancy dùng sức chứa kho ghế snapshot; ghế đôi tính một vị trí.
+- [ ] **W2-N2-AC35** — Occupancy dùng sức chứa kho ghế snapshot; ghế đôi tính một vị trí.
 
 <a name="w2-n3"></a>
 
@@ -636,73 +636,73 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N3-AC51** — Thiếu tên, email hoặc điện thoại bắt buộc khiến tạo booking bị từ chối theo schema.
 
-#### Bổ sung từ kế hoạch gốc Tuần 3 (giữ AC ID gốc)
+#### Triển khai bổ sung trong Tuần 2
 
-<a name="w3-n3-ac11"></a>
+<a name="w2-n3-ac52"></a>
 
-- [ ] **W3-N3-AC11** — Đặt vé guest và customer hoàn tất với cùng giá Core.
+- [ ] **W2-N3-AC52** — Đặt vé guest và customer hoàn tất với cùng giá Core.
 
-<a name="w3-n3-ac12"></a>
+<a name="w2-n3-ac53"></a>
 
-- [ ] **W3-N3-AC12** — Thanh toán lỗi không phát vé.
+- [ ] **W2-N3-AC53** — Thanh toán lỗi không phát vé.
 
-<a name="w3-n3-ac13"></a>
+<a name="w2-n3-ac54"></a>
 
-- [ ] **W3-N3-AC13** — Event lặp không phát lại vé.
+- [ ] **W2-N3-AC54** — Event lặp không phát lại vé.
 
-<a name="w3-n3-ac14"></a>
+<a name="w2-n3-ac55"></a>
 
-- [ ] **W3-N3-AC14** — Hủy hợp lệ cập nhật đơn/ghế.
+- [ ] **W2-N3-AC55** — Hủy hợp lệ cập nhật đơn/ghế.
 
-<a name="w3-n3-ac15"></a>
+<a name="w2-n3-ac56"></a>
 
-- [ ] **W3-N3-AC15** — Hủy confirmed quá sát giờ chiếu (dưới 120 phút) bị từ chối theo policy.
+- [ ] **W2-N3-AC56** — Hủy confirmed quá sát giờ chiếu (dưới 120 phút) bị từ chối theo policy.
 
-<a name="w3-n3-ac16"></a>
+<a name="w2-n3-ac57"></a>
 
-- [ ] **W3-N3-AC16** — Staff check-in vé thuộc rạp khác trả 404, vé không đổi trạng thái.
+- [ ] **W2-N3-AC57** — Staff check-in vé thuộc rạp khác trả 404, vé không đổi trạng thái.
 
-<a name="w3-n3-ac17"></a>
+<a name="w2-n3-ac58"></a>
 
-- [ ] **W3-N3-AC17** — QR đã check-in bị từ chối khi quét lần hai; không thêm check-in thứ hai.
+- [ ] **W2-N3-AC58** — QR đã check-in bị từ chối khi quét lần hai; không thêm check-in thứ hai.
 
-<a name="w3-n3-ac22"></a>
+<a name="w2-n3-ac59"></a>
 
-- [ ] **W3-N3-AC22** — PATCH trước booking đổi ghế thành công, giữ nguyên TTL.
+- [ ] **W2-N3-AC59** — PATCH trước booking đổi ghế thành công, giữ nguyên TTL.
 
-<a name="w3-n3-ac23"></a>
+<a name="w2-n3-ac60"></a>
 
-- [ ] **W3-N3-AC23** — PATCH thất bại rollback, giữ nguyên danh sách ghế cũ còn hiệu lực.
+- [ ] **W2-N3-AC60** — PATCH thất bại rollback, giữ nguyên danh sách ghế cũ còn hiệu lực.
 
-<a name="w3-n3-ac24"></a>
+<a name="w2-n3-ac61"></a>
 
-- [ ] **W3-N3-AC24** — PATCH tranh ghế không phá invariant.
+- [ ] **W2-N3-AC61** — PATCH tranh ghế không phá invariant.
 
-<a name="w3-n3-ac25"></a>
+<a name="w2-n3-ac62"></a>
 
-- [ ] **W3-N3-AC25** — Đồng bộ SeatMap ba loại, polling, expiry, Flux, combo/tổng tiền, checkout và hủy.
+- [ ] **W2-N3-AC62** — Đồng bộ SeatMap ba loại, polling, expiry, Flux, combo/tổng tiền, checkout và hủy.
 
-<a name="w3-n3-ac26"></a>
+<a name="w2-n3-ac63"></a>
 
-- [ ] **W3-N3-AC26** — Hold đã converted thành booking không đổi được qua PATCH (409).
+- [ ] **W2-N3-AC63** — Hold đã converted thành booking không đổi được qua PATCH (409).
 
 > Phạm vi / lưu ý: API-02..07.
 
-<a name="w3-n3-ac27"></a>
+<a name="w2-n3-ac64"></a>
 
-- [ ] **W3-N3-AC27** — Booking tổng 0 chuyển confirmed, phát vé theo contract, không gọi Payment.
+- [ ] **W2-N3-AC64** — Booking tổng 0 chuyển confirmed, phát vé theo contract, không gọi Payment.
 
-<a name="w3-n3-ac28"></a>
+<a name="w2-n3-ac65"></a>
 
-- [ ] **W3-N3-AC28** — Hủy booking pending hợp lệ trả 200, giải phóng ghế ngay.
+- [ ] **W2-N3-AC65** — Hủy booking pending hợp lệ trả 200, giải phóng ghế ngay.
 
-<a name="w3-n3-ac29"></a>
+<a name="w2-n3-ac66"></a>
 
-- [ ] **W3-N3-AC29** — Hủy free đủ điều kiện 200 nhả ghế.
+- [ ] **W2-N3-AC66** — Hủy free đủ điều kiện 200 nhả ghế.
 
-<a name="w3-n3-ac37"></a>
+<a name="w2-n3-ac67"></a>
 
-- [ ] **W3-N3-AC37** — Tra cứu Guest bằng booking code đúng định dạng nhưng không khớp trả `404`, không trả dữ liệu đơn.
+- [ ] **W2-N3-AC67** — Tra cứu Guest bằng booking code đúng định dạng nhưng không khớp trả `404`, không trả dữ liệu đơn.
 
 <a name="w2-n4"></a>
 
@@ -800,11 +800,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n4-ac15"></a>
 
-> **W2-N4-AC15 — Retired.** Bàn giao receiver thật cho W3-N3 phối hợp W3-N4; cả ca sai amount và reference thuộc W3-N3-AC18/AC19. Xem [W3-N3-AC18](tuan-3.md#w3-n3-ac18).
+> **W2-N4-AC15 — Retired.** Bàn giao receiver thật cho W3-N3 phối hợp W3-N4; cả ca sai amount và reference thuộc W3-N3-AC11/AC19. Xem [W3-N3-AC11](tuan-3.md#w3-n3-ac11).
 
 <a name="w2-n4-ac16"></a>
 
-> **W2-N4-AC16 — Retired.** Bàn giao đối chiếu report thật trước/sau cho N2 tuần 3. Xem [W3-N2-AC17](tuan-3.md#w3-n2-ac17).
+> **W2-N4-AC16 — Retired.** Bàn giao đối chiếu report thật trước/sau cho N2 tuần 3. Xem [W3-N2-AC04](tuan-3.md#w3-n2-ac04).
 
 #### Payment và Notification
 
@@ -862,27 +862,27 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N4-AC28** — Kích hoạt nhân viên theo contract N1.
 
-#### Bổ sung từ kế hoạch gốc Tuần 3 (giữ AC ID gốc)
+#### Triển khai bổ sung trong Tuần 2
 
-<a name="w3-n4-ac09"></a>
+<a name="w2-n4-ac29"></a>
 
-- [ ] **W3-N4-AC09** — Notification xử lý đủ bốn template verify_email/reset_password/staff_activation/ticket_issued trong stack tích hợp.
+- [ ] **W2-N4-AC29** — Notification xử lý đủ bốn template verify_email/reset_password/staff_activation/ticket_issued trong stack tích hợp.
 
-<a name="w3-n4-ac10"></a>
+<a name="w2-n4-ac30"></a>
 
-- [ ] **W3-N4-AC10** — Webhook xác minh đúng body đã ký, chứng thực caller và dedup eventId.
+- [ ] **W2-N4-AC30** — Webhook xác minh đúng body đã ký, chứng thực caller và dedup eventId.
 
-<a name="w3-n4-ac11"></a>
+<a name="w2-n4-ac31"></a>
 
-- [ ] **W3-N4-AC11** — Retry thử lại cùng event, tổng tiền và ID nhất quán.
+- [ ] **W2-N4-AC31** — Retry thử lại cùng event, tổng tiền và ID nhất quán.
 
-<a name="w3-n4-ac13"></a>
+<a name="w2-n4-ac32"></a>
 
-- [ ] **W3-N4-AC13** — Inbox demo nhận đúng người, đúng QR, không gửi hai email trong ca event lặp.
+- [ ] **W2-N4-AC32** — Inbox demo nhận đúng người, đúng QR, không gửi hai email trong ca event lặp.
 
-<a name="w3-n4-ac16"></a>
+<a name="w2-n4-ac33"></a>
 
-- [ ] **W3-N4-AC16** — Email kích hoạt nhân viên, verify/reset/ticket, không gửi mật khẩu thật.
+- [ ] **W2-N4-AC33** — Email kích hoạt nhân viên, verify/reset/ticket, không gửi mật khẩu thật.
 
 <a name="w2-n5"></a>
 
@@ -1071,55 +1071,55 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N5-AC35** — Lưu test hoặc screenshot với mock được ghi rõ.
 
-#### Bổ sung từ kế hoạch gốc Tuần 3 (giữ AC ID gốc)
+#### Triển khai bổ sung trong Tuần 2
 
-<a name="w3-n5-ac09"></a>
+<a name="w2-n5-ac36"></a>
 
-- [ ] **W3-N5-AC09** — UI loading/lỗi/trống hoạt động.
+- [ ] **W2-N5-AC36** — UI loading/lỗi/trống hoạt động.
 
-<a name="w3-n5-ac10"></a>
+<a name="w2-n5-ac37"></a>
 
-- [ ] **W3-N5-AC10** — Giữ ghế lỗi 409 phản hồi được.
+- [ ] **W2-N5-AC37** — Giữ ghế lỗi 409 phản hồi được.
 
-<a name="w3-n5-ac13"></a>
+<a name="w2-n5-ac38"></a>
 
-- [ ] **W3-N5-AC13** — Với booking tổng 0, UI nhận confirmed/paymentRequired=false và bỏ qua màn payment.
+- [ ] **W2-N5-AC38** — Với booking tổng 0, UI nhận confirmed/paymentRequired=false và bỏ qua màn payment.
 
-<a name="w3-n5-ac14"></a>
+<a name="w2-n5-ac39"></a>
 
-- [ ] **W3-N5-AC14** — UI hủy pending thành công, hiển thị kết quả và đồng bộ ghế đã nhả.
+- [ ] **W2-N5-AC39** — UI hủy pending thành công, hiển thị kết quả và đồng bộ ghế đã nhả.
 
-<a name="w3-n5-ac15"></a>
+<a name="w2-n5-ac40"></a>
 
-- [ ] **W3-N5-AC15** — UI hủy booking free đủ điều kiện thành công, đồng bộ ghế đã nhả.
+- [ ] **W2-N5-AC40** — UI hủy booking free đủ điều kiện thành công, đồng bộ ghế đã nhả.
 
-<a name="w3-n5-ac16"></a>
+<a name="w2-n5-ac41"></a>
 
-- [ ] **W3-N5-AC16** — UI hiển thị lại QR của vé valid thuộc booking confirmed cho người có quyền.
+- [ ] **W2-N5-AC41** — UI hiển thị lại QR của vé valid thuộc booking confirmed cho người có quyền.
 
-<a name="w3-n5-ac18"></a>
+<a name="w2-n5-ac42"></a>
 
-- [ ] **W3-N5-AC18** — SeatMap polling 3 giây khi chọn ghế; dừng khi rời màn theo TECH-03.
+- [ ] **W2-N5-AC42** — SeatMap polling 3 giây khi chọn ghế; dừng khi rời màn theo TECH-03.
 
-<a name="w3-n5-ac19"></a>
+<a name="w2-n5-ac43"></a>
 
-- [ ] **W3-N5-AC19** — UI không cho chọn quá 8 vị trí ghế trong một hold.
+- [ ] **W2-N5-AC43** — UI không cho chọn quá 8 vị trí ghế trong một hold.
 
-<a name="w3-n5-ac20"></a>
+<a name="w2-n5-ac44"></a>
 
-- [ ] **W3-N5-AC20** — UI phản ánh lỗi ghế lẻ mới giữa segment; không chặn ghế sát mép vì quy tắc ghế lẻ.
+- [ ] **W2-N5-AC44** — UI phản ánh lỗi ghế lẻ mới giữa segment; không chặn ghế sát mép vì quy tắc ghế lẻ.
 
-<a name="w3-n5-ac21"></a>
+<a name="w2-n5-ac45"></a>
 
-- [ ] **W3-N5-AC21** — Đổi ghế atomic thành công không reset countdown TTL.
+- [ ] **W2-N5-AC45** — Đổi ghế atomic thành công không reset countdown TTL.
 
-<a name="w3-n5-ac22"></a>
+<a name="w2-n5-ac46"></a>
 
-- [ ] **W3-N5-AC22** — Lỗi đổi giữ nguyên lựa chọn cũ đã được server xác nhận.
+- [ ] **W2-N5-AC46** — Lỗi đổi giữ nguyên lựa chọn cũ đã được server xác nhận.
 
-<a name="w3-n5-ac23"></a>
+<a name="w2-n5-ac47"></a>
 
-- [ ] **W3-N5-AC23** — Camera QR và nhập mã khi từ chối quyền/thiếu thiết bị.
+- [ ] **W2-N5-AC47** — Camera QR và nhập mã khi từ chối quyền/thiếu thiết bị.
 
 ## Điều kiện chốt tuần
 
