@@ -259,7 +259,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N3-AC21](task-briefs/tuan-2.md#w2-n3-ac21) | Payment fail terminal: nhả ghế, không vé | API-03, DB-05, API-04 | — | — | Chưa xác minh |
 | [W2-N3-AC22](task-briefs/tuan-2.md#w2-n3-ac22) | Event thanh toán lặp: không phát lại vé | API-04, DB-03 | — | — | Chưa xác minh |
 | [W2-N3-AC23](task-briefs/tuan-2.md#w2-n3-ac23) | Ticket lookup valid/used/void | API-05 | — | — | Chưa xác minh |
-| [W2-N3-AC24](task-briefs/tuan-2.md#w2-n3-ac24) | Ticket issuance: collision/HMAC nonce/rollback | API-06, DB-05, QA-02 | — | — | Chưa xác minh |
+| [W2-N3-AC24](task-briefs/tuan-2.md#w2-n3-ac24) | Ticket issuance: collision ticket_public_code 10 thử/rollback | API-06, DB-05, QA-02 | — | — | Chưa xác minh |
 | [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25) | Booking free và outbox ticket_issued | API-03, DB-05, DB-02, SEC-09, API-11 | — | — | Chưa xác minh |
 | [W2-N3-AC26](task-briefs/tuan-2.md#w2-n3-ac26) | Guest booking lookup: mã sai trả 404 | API-05, SEC-03 | — | — | Chưa xác minh |
 | [W2-N3-AC27](task-briefs/tuan-2.md#w2-n3-ac27) | Cancellation pending/free/confirmed và policy | API-03, DB-05, QA-02 | — | — | Chưa xác minh |
@@ -281,7 +281,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05) | Payment Core mock 200/409 và delivery evidence | API-04, DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC06](task-briefs/tuan-2.md#w2-n4-ac06) | Payment timeout/5xx retry giữ eventId/refund identity | API-04, DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07) | Refund retry identity, duplicate/stale/restart | DB-06, API-04, API-03 | — | — | Chưa xác minh |
-| [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08) | Notification bốn template, HMAC requestHash và Zod | API-11 | — | — | Chưa xác minh |
+| [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08) | Notification ba template, HMAC requestHash và Zod | API-11 | — | — | Chưa xác minh |
 | [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09) | Demo mailbox/Mailpit, activation và QR email | API-11, TECH-11, DB-09, DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10) | Raw-body HMAC/shared transport, event dedup | SEC-07, SEC-06, DB-06, API-04 | — | — | Chưa xác minh |
 | [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11) | Unit/schema/API integration signature/negative | SEC-07, QA-01, QA-02, API-03, API-11, DB-02 | — | — | Chưa xác minh |
@@ -345,7 +345,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N1-AC12](task-briefs/tuan-3.md#w3-n1-ac12) | Tài khoản demo đúng role | REP-07 | — | — | Chưa xác minh |
 | [W3-N1-AC13](task-briefs/tuan-3.md#w3-n1-ac13) | E2E Customer đăng ký/verify/login | API-10, DB-09, QA-04, FR-CUSTOMER | — | — | Chưa xác minh |
 | [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14) | E2E Admin tạo/kích hoạt Staff/Manager | API-10, SEC-03, QA-04, FR-ADMIN, FR-STAFF | — | — | Chưa xác minh |
-| [W3-N1-AC15](task-briefs/tuan-3.md#w3-n1-ac15) | HMAC helper purpose/UUID/nonce và integration | DB-02, SEC-09 | — | — | Chưa xác minh |
+| [W3-N1-AC15](task-briefs/tuan-3.md#w3-n1-ac15) | HMAC helper Hold/Booking keyring và Ticket public HMAC và integration | DB-02, SEC-09 | — | — | Chưa xác minh |
 | [W3-N1-AC16](task-briefs/tuan-3.md#w3-n1-ac16) | Key rotation, restart và fail-closed | DB-02, SEC-09 | — | — | Chưa xác minh |
 | [W3-N1-AC17](task-briefs/tuan-3.md#w3-n1-ac17) | HTTP body limit và 413 | SEC-06 | — | — | Chưa xác minh |
 | [W3-N1-AC18](task-briefs/tuan-3.md#w3-n1-ac18) | Rate limit 429 trên Core thật | SEC-06 | — | — | Chưa xác minh |
@@ -428,7 +428,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N4-AC06](task-briefs/tuan-3.md#w3-n4-ac06) | X-Request-Id và không log credential | TECH-11, SEC-04, SEC-09 | — | — | Chưa xác minh |
 | [W3-N4-AC07](task-briefs/tuan-3.md#w3-n4-ac07) | Payment UI states/202, lỗi payment_failed | API-03, QA-03, QA-04 | — | — | Chưa xác minh |
 | [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08) | Refund retry/refundRef không đổi | API-03, DB-06 | — | — | Chưa xác minh |
-| [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09) | Notification bốn template, HMAC/replay/mail demo | API-11, DB-09, TECH-11 | — | — | Chưa xác minh |
+| [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09) | Notification ba template, HMAC/replay/mail demo | API-11, DB-09, TECH-11 | — | — | Chưa xác minh |
 | [W3-N4-AC10](task-briefs/tuan-3.md#w3-n4-ac10) | Email delivery fail: N4 job evidence, N3 Booking evidence | DB-06, API-11 | — | — | Chưa xác minh |
 | [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11) | Payment fail/late/refund: N4 transport, N3 Core state | API-04, DB-03, API-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N4-AC12](task-briefs/tuan-3.md#w3-n4-ac12) | SOA authentication architecture evidence | REP-06 | — | — | Chưa xác minh |
