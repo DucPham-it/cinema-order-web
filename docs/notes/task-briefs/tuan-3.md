@@ -165,7 +165,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac14"></a>
 
-- [ ] **W3-N1-AC14** — **E2E Admin tạo Staff/Manager trực tiếp.** Admin nhập email/fullName/role/cinemaId/password → 201 (không trả password/hash) → logout → Staff/Manager login trực tiếp, kiểm role/scope; negative duplicate email, password/role/cinema invalid, non-admin và disabled. Không email activation.
+- [ ] **W3-N1-AC14** — **E2E Admin tạo Staff/Manager trực tiếp.** Admin nhập email/fullName/role/cinemaId/password → 201 (không trả password/hash, `emailVerified=false`) → logout → Staff/Manager login trực tiếp → refresh thành công → kiểm role/cinema scope → khóa tài khoản thì login/refresh đều bị từ chối; middleware không chặn vì `email_verified_at` NULL. Negative duplicate email, password/role/cinema invalid, non-admin và disabled. Giữ auth_version/rotation/revoke; không email activation.
 
 <a name="w3-n1-ac15"></a>
 
