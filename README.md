@@ -67,3 +67,5 @@ npm --prefix apps/web run build
 ```
 
 [Tài liệu Render](https://render.com/docs/blueprint-spec) · [Vercel Vite](https://vercel.com/docs/frameworks/frontend/vite) · [Vercel Rewrites](https://vercel.com/docs/routing/rewrites) · [Supabase Connection Pooler](https://supabase.com/docs/guides/database/connecting-to-postgres)
+
+**Phân quyền frontend trong kế hoạch Tuần 2–3:** N4 trực tiếp thực hiện `/checkout`, payment simulation/states, `/lookup`, `/me/bookings`, `/me/bookings/:bookingId`, ticket QR dạng 4-4/copy (RTL và E2E Customer/Guest); N5 giữ shared/router/client/context/reducer/SeatMap/Catalog/Auth/Admin/Operations, OpenAPI tooling/CI/cloud và duy nhất deploy. Một SPA, không có API client/Context trùng, không sửa phiếu Tuần 1. Xem [kế hoạch Tuần 2](docs/notes/task-briefs/tuan-2.md) và [Tuần 3](docs/notes/task-briefs/tuan-3.md).

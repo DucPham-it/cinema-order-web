@@ -20,3 +20,5 @@
 
 
 **Mã vé và soát vé (Tuần 2–3):** xem [Database Contract §3.3](design/database-contract.md#33-quy-ước-riêng-cho-mã-vé-8-ký-tự), [API Contract](design/api-contract.md), [Configuration](runbooks/configuration.md) và [phiếu Tuần 2](notes/task-briefs/tuan-2.md)/[Tuần 3](notes/task-briefs/tuan-3.md). Vé 8 ký tự canonical, biểu mẫu nhập/dán (không camera); các phiếu Tuần 1 giữ nguyên.
+
+**Frontend Tuần 2–3:** N4 gen/sửa Checkout/Payment/Lookup/Bookings/Tickets và E2E/RTL Customer–Guest; N5 gen/sửa shared SPA/SeatMap/Auth/Catalog/Admin/Operations, tooling/CI và duy nhất deploy. Phiếu Tuần 1 giữ lịch sử; xem [kiến trúc](design/kien-truc-nen-tang-n5.md) và [traceability](notes/requirement-traceability.md).

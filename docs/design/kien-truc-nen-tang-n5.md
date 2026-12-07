@@ -39,13 +39,13 @@ flowchart LR
 - **Vận hành (`staff` / `manager`):** `/ops/check-in` (Soát vé bằng biểu mẫu nhập/dán `qrToken`) · `/ops/showtimes` (Mở bán/bắt đầu/kết thúc suất & danh sách khán giả)
 - **Quản trị (`manager` / `admin`):** `/admin/reports` (Doanh thu & lấp đầy Recharts) · `/admin/*` (Cụm rạp, phòng/sơ đồ ghế, phim, giá, combo, người dùng, hỗ trợ hủy đơn)
 
-> **Ghi chú:** Các route ngoài màn hình chính được tách bundle bằng `lazy` ở Tuần 2 để giữ bundle tải ban đầu `<= 250 KB` (gzip).
+> **Ghi chú:** N4 giao route/component exports cho N5 đăng ký lazy route Guest/Customer. N5 giữ router/build, N1 đo initial gzip <=250 KB và chuyển issue tối ưu đúng chunk owner.
 
 ### 2.2. Luồng Flux đặt vé & Nơi lưu từng loại State
 
 ```mermaid
 flowchart LR
-  UI["SeatMap / ComboPicker"] -->|"dispatch action"| Red["bookingReducer (useReducer)"]
+  UI["SeatMap N5 / ComboPicker N4"] -->|"dispatch action"| Red["bookingReducer (useReducer)"]
   Red -->|"state ghế, combo, hold"| Ctx["BookingContext"]
   UI -->|"POST/PATCH hold & polling 3s"| API["Core API"]
   API -->|"cập nhật ghế đã bán/giữ"| TQ["TanStack Query Cache"]
@@ -53,8 +53,8 @@ flowchart LR
 ```
 
 - **Quy tắc đồng bộ & giữ ghế:**
-  - **Polling 3 giây:** Chỉ chạy trên màn chọn ghế và checkout; tự dừng khi rời màn hoặc mất tiêu điểm; lùi nhịp khi lỗi.
-  - **Đổi ghế không reset TTL:** `PATCH /holds/{holdId}` gửi kèm `expectedVersion`; giữ nguyên `expiresAt` 5 phút ban đầu, lỗi `409` vẫn giữ danh sách ghế cũ.
+  - **Polling 3 giây:** Hook/shared lifecycle do N5 cung cấp cho SeatMap/Checkout N4 tiêu thụ, cleanup khi rời màn/mất focus, không nhân đôi polling.
+  - **Đổi ghế không reset TTL:** SeatMap N5 giữ `PATCH /holds/{holdId}`; Checkout N4 dùng holdId/holdVersion/expiresAt shared, muốn đổi ghế điều hướng SeatMap, không gia hạn TTL.
 
 | Loại State | Công cụ lưu | Ví dụ dữ liệu |
 |---|---|---|
@@ -65,11 +65,17 @@ flowchart LR
 
 ---
 
+### 2.3. Owner frontend, handoff và review Tuần 2–3
+
+**Quy ước frontend Tuần 2–3:** N4 và N5 cùng gen/chỉnh sửa/tích hợp/kiểm thử frontend bằng AI theo feature trong **một React SPA**. N4 sở hữu `/checkout`, payment simulation/pending/processing/success/failed, `/lookup`, `/me/bookings`, `/me/bookings/:bookingId`, vé QR & mã chữ 4-4/copy, hủy Guest/Customer, RTL và E2E Customer/Guest; mock Tuần 2, API thật Tuần 3. N5 sở hữu React Router/route registry, API client, Auth Context, Booking Context/reducer, TanStack Query, theme/design system/shared components/hooks, Catalog/Auth/Profile/SeatMap/Admin/Operations, CI/Compose/Supabase/OpenAPI tooling và duy nhất deploy. N1–N3 không sửa frontend. N3 bàn giao contract/fixture và review state/pricing/cancellation/QR của N4. N5 bàn giao holdId/holdVersion/expiresAt, SeatMap/shared interface; N4 chỉ tiêu thụ và xuất route/component exports cho N5 mount; không nhân đôi client/context, không sửa chung file, không tạo logic hold/pricing/cancel/refund/QR. N1 tiếp tục đo web performance, N4 sửa chunk/component N4, N5 sửa shared/build/feature N5 và N1 đo lại. Các thư mục feature mới chỉ là định hướng khi triển khai, không refactor trong commit tài liệu.
+
+**Review hai chiều:** N5 review frontend N4 về router/shared API, lazy loading, design system, RTL/responsive/a11y; N3 review Booking/Ticket pricing/state/cancellation/refund; N4 review SeatMap→Checkout handoff N5; không review lại toàn bộ suite owner.
+
 ## 3. Thiết kế Nền tảng cho Tuần 2 (`W1-N5-AC06`, `AC19`)
 
 ### 3.1. Shared Zod & Sinh OpenAPI (`packages/contracts`)
 
-**Owner triển khai Tuần 2–3:** N1 làm Core credential HMAC helper/keyring/rotation, request ID/compression/body limit/rate limit và schema/validation Auth–Users, đo Lighthouse/CSR-SSR/bundle trên build N5; N2 làm schema/role DB, credential seed bằng helper N1, API attendees/check-in và đo performance API list/seats; N3 giữ Booking/Ticket issuance/lookup/cancel/refund business và tối ưu query ghế khi chậm; N4 làm Payment/Notification, Core webhook transport, E2E Customer/Guest. N5 **triển khai/duy trì OpenAPI generator/registry/Redocly lint/drift check đã thiết kế từ Tuần 1**, tích hợp CI/CD và giữ Supabase/env/Compose, Playwright framework, **trực tiếp deploy cả Core API, Payment và Notification lên Render Free và SPA lên Vercel** (duy nhất có quyền workspace) và độc quyền gen/chỉnh sửa/tối ưu frontend. N1–N4 **tự viết/sửa shared Zod schema, route metadata và validation tests của module**, tự sửa lỗi schema khi lint/drift phát hiện, N5 không viết thay; đồng thời bàn giao cấu hình, health/smoke tests; N2 cung cấp SQL test role/schema cloud để N5 chạy khi cần quyền. Không thay kiến trúc/contract.
+**Owner triển khai Tuần 2–3:** N1 làm Core credential HMAC helper/keyring/rotation, request ID/compression/body limit/rate limit và schema/validation Auth–Users, đo Lighthouse/CSR-SSR/bundle trên build N5; N2 làm schema/role DB, credential seed bằng helper N1, API attendees/check-in và đo performance API list/seats; N3 giữ Booking/Ticket issuance/lookup/cancel/refund business và tối ưu query ghế khi chậm; N4 làm Payment/Notification, Core webhook transport, E2E Customer/Guest và frontend Checkout/Payment/Bookings/Tickets theo feature. N5 **triển khai/duy trì OpenAPI generator/registry/Redocly lint/drift check đã thiết kế từ Tuần 1**, tích hợp CI/CD và giữ Supabase/env/Compose, Playwright framework, **trực tiếp deploy cả Core API, Payment và Notification lên Render Free và SPA lên Vercel** (duy nhất có quyền workspace) và độc quyền gen/chỉnh sửa/tối ưu frontend. N1–N4 **tự viết/sửa shared Zod schema, route metadata và validation tests của module**, tự sửa lỗi schema khi lint/drift phát hiện, N5 không viết thay; đồng thời bàn giao cấu hình, health/smoke tests; N2 cung cấp SQL test role/schema cloud để N5 chạy khi cần quyền. Không thay kiến trúc/contract.
 
 - **Cấu trúc và quyền sửa:** `packages/contracts/` chứa `schemas/` (**N1–N4 sở hữu schema theo module**), `registry/` (**N5 sở hữu registry chung nhận route metadata của N1–N4**) và `scripts/generate-openapi.mjs` (**N5**). N5 quản lý Redocly config và ba JSON sinh; N1–N4 tự viết path/status/examples/validation tests của module, không sửa công cụ chung.
 - **Quy trình CI chống lệch (drift) — N5 sở hữu:**

@@ -14,7 +14,7 @@ N2 tạo fixture benchmark riêng trong `database/perf-fixture/` ở T2, không 
 | PERF-HOME-01 | SPA `/` production build (desktop Lighthouse) | N1 (N5 cung cấp build) |
 | PERF-CSR-01 | SPA `/movies/<movieId>`, tải trực tiếp URL | N1 |
 | PERF-SSR-01 | Core SSR `/share/movies/<movieId>` qua cùng origin reverse proxy | N1 (N5 hỗ trợ build/origin) |
-| PERF-BUNDLE-01 | Initial JS/CSS cần cho trang chủ, tổng gzip | N1 (N5 tối ưu frontend nếu trượt) |
+| PERF-BUNDLE-01 | Initial JS/CSS cần cho trang chủ, tổng gzip | N1 (N4 tối ưu chunk N4, N5 tối ưu shared/build/feature N5 nếu trượt) |
 
 Chốt ở T1 tên/format manifest, URL trên; T2 xác nhận fixture, lệnh, path script. N2 triển khai script API dùng chung tại `scripts/perf/api.mjs` đọc manifest, base URL qua biến môi trường, ghi JSON raw; CLI đích `node scripts/perf/api.mjs --base-url http://localhost:3000 --manifest database/perf-fixture/manifest.json --output <file>`. Đây là đầu ra task T2, chưa giả định file đã tồn tại. Web dùng Compose production frontend hoặc local reverse proxy đã build, cùng origin cho CSR/SSR; ghi base URL thực tế. Cloud Tuần 3 kiểm smoke riêng và ghi rõ nếu Vercel/Render/Supabase làm khác điều kiện local.
 
@@ -34,14 +34,14 @@ Chốt ở T1 tên/format manifest, URL trên; T2 xác nhận fixture, lệnh, p
 
 ## Bàn giao và minh chứng
 
-| Mốc | N2 — API list/seats | N1 — Lighthouse/CSR-SSR/bundle | N3/N5 — xử lý nếu không đạt |
+| Mốc | N2 — API list/seats | N1 — Lighthouse/CSR-SSR/bundle | N3/N4/N5 — xử lý nếu không đạt |
 |---|---|---|---|
 | T1 | Chốt fixture/URL/API manifest | Phương pháp web/cold-warm đã chốt trong Tuần 1 (N4/N5); N1 tiếp nhận từ T2 | N3 review rule seats; N5 chốt production build/route |
 | T2 | Tạo seed/manifest DB test, script `scripts/perf/api.mjs`, EXPLAIN; thử cả list + seats | Chuẩn bị và thử công cụ Lighthouse/CSR-SSR/bundle trên production build N5 | N3 review query/invariant; N5 cung cấp build và cấu hình origin |
-| Đầu T3 · baseline | `docs/evidence/perf/t3-baseline-api-list.md`, `t3-baseline-api-seats.md` + raw/EXPLAIN | `docs/evidence/perf/t3-baseline-web.md` + Lighthouse JSON/CSR-SSR/bundle raw | N2 tạo issue cho N3 nếu seat p95 trượt; N1 tạo issue cho N5 nếu web trượt |
-| Cuối T3 · final | `docs/evidence/perf/t3-final-api-list.md`, `t3-final-api-seats.md` + raw/EXPLAIN, so sánh baseline/final | `docs/evidence/perf/t3-final-web.md` + raw, so sánh baseline/final | N3 sửa Booking/query, N5 sửa frontend; **N2/N1** đo lại đúng phương pháp |
+| Đầu T3 · baseline | `docs/evidence/perf/t3-baseline-api-list.md`, `t3-baseline-api-seats.md` + raw/EXPLAIN | `docs/evidence/perf/t3-baseline-web.md` + Lighthouse JSON/CSR-SSR/bundle raw | N2 tạo issue cho N3 nếu seat p95 trượt; N1 giao issue đúng N4 hoặc N5 theo chunk/feature nếu web trượt |
+| Cuối T3 · final | `docs/evidence/perf/t3-final-api-list.md`, `t3-final-api-seats.md` + raw/EXPLAIN, so sánh baseline/final | `docs/evidence/perf/t3-final-web.md` + raw, so sánh baseline/final | N3 sửa Booking/query, N4 sửa feature N4, N5 sửa shared/build/feature N5; **N2/N1** đo lại đúng phương pháp |
 
-**Phân định phép đo và sửa lỗi:** N2 sở hữu fixture/script/số đo API list+seats; N1 sở hữu số đo web, không gen/sửa frontend. Nếu ghế chưa đạt p95 warm <100 ms, N3 chỉ tối ưu Booking logic/truy vấn rồi giao N2 đo lại. Nếu Lighthouse <80 hoặc bundle >250.000 byte hay CSR/SSR cần tối ưu, N5 trực tiếp sửa frontend rồi giao N1 chạy lại. N5 chỉ tổng hợp evidence của N2/N1 vào CI/nghiệm thu chung.
+**Phân định phép đo và sửa lỗi:** N2 sở hữu fixture/script/số đo API list+seats; N1 sở hữu số đo web, không gen/sửa frontend. Nếu ghế chưa đạt p95 warm <100 ms, N3 chỉ tối ưu Booking logic/truy vấn rồi giao N2 đo lại. Nếu Lighthouse <80 hoặc bundle >250.000 byte hay CSR/SSR cần tối ưu, N4 sửa chunk/component Checkout/Payment/Bookings/Tickets, N5 sửa shared/router/build/feature N5 rồi giao N1 đo lại. N5 chỉ tổng hợp evidence của N2/N1 vào CI/nghiệm thu chung.
 
 Mỗi evidence ghi commit, lệnh, môi trường, fixture, kết quả raw, số lần chạy, median/p95, mục tiêu, đạt/chưa đạt và issue/owner nếu trượt. Đặt raw nhỏ trong thư mục evidence; file lớn dùng link CI artifact còn truy cập được hoặc lưu kèm bài nộp. Không ghi token/secret/PII. Baseline đầu T3 không đạt vẫn bàn giao raw và issue; cuối T3 phải đo final và ghi rõ phần chưa đạt nếu không sửa kịp. Không yêu cầu autocannon hay tính năng mở rộng.
 
