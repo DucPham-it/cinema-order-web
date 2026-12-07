@@ -983,4 +983,4 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - Test/CI/E2E và assertion DB bao phủ cạnh tranh ghế, thanh toán/hủy/hoàn, idempotency, webhook mismatch, auth/role; kết quả minh chứng kỹ thuật gắn AC.
 - Compose từ clone sạch, Supabase Free, Render, Vercel và inbox email demo chạy được; không đòi mua domain/subdomain riêng.
 - Kiểm responsive, accessibility, Lighthouse/bundle, API warm/cold và cập nhật traceability.
-- Báo cáo PDF, video demo và thuyết trình được thực hiện riêng ngoài phân việc 3 tuần; phải giữ đầy đủ minh chứng kỹ thuật.
+
