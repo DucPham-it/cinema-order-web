@@ -306,7 +306,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 
 - JWT người dùng: ký HS256, kiểm chữ ký/algorithm whitelist, iss/aud/exp/auth_version; role, rạp, trạng thái tài khoản hiện hành được kiểm tại Core. FE chỉ lưu access token trong memory; refresh/logout qua same-origin, Origin đúng WEB_ORIGIN. Logout thu hồi refresh family nhưng access JWT cũ có thể còn hiệu lực đến exp (tối đa 15 phút).
 - Header `Authorization` là Service JWT EdDSA ở các API nội bộ, không phải access JWT người dùng. Xác minh X-API-Key timing-safe; webhook kiểm thêm chữ ký raw body và timestamp, tối đa lệch 300 giây. Browser không gọi Payment/Notification trực tiếp.
-- Guest `holdToken` và `bookingCode` giữ HMAC-SHA256 theo purpose/UUID/keyVersion, mã 43 ký tự base64url và SHA-256 hash (API opaque 32–512) như cũ. Riêng `qrToken` trong Ticket response/Notification request là canonical 8 ký tự từ 40 bit HMAC-SHA256 ticket UUID/keyVersion/`qr_nonce`; `qr_token_hash` HMAC-SHA256 bằng `CORE_QR_LOOKUP_KEY` độc lập, lưu keyVersion/nonce nhưng không lưu raw mã. Check-in nhận input thô 8–64 ký tự, có thể chữ thường, dấu `-` và whitespace; server normalize trước validate canonical. Customer không nhận Guest credential; token verify/reset/activation và refresh vẫn sinh ngẫu nhiên. Collision ticket tối đa 10 lần thử **tổng cộng** (1 đầu + tối đa 9 thử lại), rollback nếu hết; chi tiết [Database Contract §3.2–3.3](database-contract.md).
+- Hold/Booking Guest tiếp tục HMAC purpose/UUID/keyVersion 43 ký tự + SHA-256 hash. Riêng Ticket: 5 public ký tự alphabet `ABCDEFGHJKMNPQRTUVWXY346789` + 3 HMAC-SHA256(TICKET_SECRET,publicCode) từ toàn digest unsigned modulo 27³/base27. DB chỉ lưu `ticket_public_code` UNIQUE toàn hệ thống, không full qrToken/hash/nonce/version; Core tái tạo mã 8 ký tự, UI/email 4-4 và QR canonical.
 - Idempotency: auth trước replay; scope actor/operation/resource, canonical hash gồm method/path/resource/payload chuẩn hóa; replay giữ status/DTO/credential gốc. Cùng key khác hash 409; giữ metadata Core 7 ngày sau terminal; identity kinh tế và dedup event vẫn giữ độc lập. Không log credential/hash/key; các endpoint tra cứu/ghế/dữ liệu nhạy cảm dùng no-store theo contract.
 - Nguồn chuẩn machine-readable: [Core OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.core.json), [Payment OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.payment.json), [Notification OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.notification.json), [Database Contract](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/docs/design/database-contract.md). Shared Zod và generator sẽ triển khai theo kế hoạch tuần 2; tài liệu này diễn giải contract hiện có, không tạo contract mới.
 
@@ -1118,6 +1118,7 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
 | `fullName` | `string` | Có | 1–100 ký tự |
 | `role` | `string` | Có | Enum: `staff`, `manager` |
 | `cinemaId` | `string` | Có | UUID |
+| `password` | `string` | Có | 8–72 ký tự/≤72 byte UTF-8; bắt buộc, bcrypt hash, không log/trả mật khẩu |
 | `phone` | `string hoặc null` | Không | Pattern `^\+?[0-9]{8,15}$` nếu không null |
 
 *Ví dụ payload gửi lên:*
@@ -1126,14 +1127,15 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
   "email": "staff@example.test",
   "fullName": "Nhân viên",
   "role": "staff",
-  "cinemaId": "00000000-0000-4000-8000-000000000003"
+  "cinemaId": "00000000-0000-4000-8000-000000000003",
+  "password": "demo-staff-pass-123"
 }
 ```
 
 **Quy tắc xử lý nghiệp vụ:**
 
-- Admin tạo Staff/Manager đúng rạp active; email unique, password hash ngẫu nhiên không tiết lộ; email_verified_at null.
-- Token activate_staff 24 giờ và outbox trong transaction; không trả mật khẩu hoặc token kích hoạt.
+- Admin tạo Staff/Manager **active và đăng nhập được ngay**: kiểm quyền, email unique, role/cinemaId, bcrypt password ban đầu. `email_verified_at` null nếu chưa xác thực, không cản login Staff/Manager.
+- Không tạo token/link/outbox kích hoạt nhân viên, không lưu/log/gửi/trả mật khẩu hoặc password hash.
 
 **Phản hồi (Responses):**
 
@@ -1287,227 +1289,6 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
   | `LAST_ADMIN` | Thao tác làm mất Admin active cuối cùng. |
   | `CINEMA_INACTIVE` | Rạp được gán không active. |
 
-
----
-
-### POST `/api/v1/auth/staff-activations`
-
-* **Chức năng:** Kích hoạt Staff/Manager
-* **Dịch vụ tiếp nhận:** Core Service
-* **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
-
-**Request Body (`application/json`):**
-
-| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
-|---|---|---|---|
-| `token` | `string` | Có | 32–512 ký tự |
-| `newPassword` | `string` | Có | Tối thiểu 8 ký tự, tối đa 72 ký tự theo JSON Schema và 72 byte UTF-8 theo Zod refinement |
-
-*Ví dụ payload gửi lên:*
-```json
-{
-  "token": "demo_abcdefghijklmnopqrstuvwxyz0123456789",
-  "newPassword": "demo-staff-pass"
-}
-```
-
-**Quy tắc xử lý nghiệp vụ:**
-
-- Token activate_staff lưu hash, hạn 24 giờ, dùng một lần.
-- Chỉ Staff/Manager chưa verify, rạp active, không khóa.
-- Đặt mật khẩu và xác minh email atomic; không tự login.
-
-**Phản hồi (Responses):**
-
-**Schema dữ liệu trả về (`data` trong envelope):**
-
-**HTTP `200` — `data`**
-
-| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
-|---|---|---|---|
-| `activated` | `boolean` | Có | — |
-
-- **HTTP `200`**: Thành công
-  ```json
-{
-  "success": true,
-  "statusCode": 200,
-  "message": "OK",
-  "data": {
-    "activated": true
-  }
-}
-  ```
-- **HTTP `400`**: JSON không hợp lệ
-- **HTTP `409`**: TOKEN_INVALID_OR_EXPIRED, ACCOUNT_NOT_ACTIVATABLE
-  ```json
-{
-  "success": false,
-  "statusCode": 409,
-  "message": "Xung đột trạng thái",
-  "error": {
-    "code": "TOKEN_INVALID_OR_EXPIRED",
-    "details": []
-  },
-  "requestId": "req_demo"
-}
-  ```
-- **HTTP `413`**: Nội dung gửi quá lớn
-- **HTTP `422`**: Dữ liệu không hợp lệ
-- **HTTP `429`**: Quá nhiều yêu cầu
-- **HTTP `500`**: Lỗi hệ thống
-
-* **Mã lỗi nghiệp vụ (`error.code`):**
-  - HTTP `409`: `TOKEN_INVALID_OR_EXPIRED`, `ACCOUNT_NOT_ACTIVATABLE`
-
-  | Mã lỗi | Điều kiện phát sinh theo contract |
-  |---|---|
-  | `TOKEN_INVALID_OR_EXPIRED` | Token sai, hết hạn hoặc đã dùng. |
-  | `ACCOUNT_NOT_ACTIVATABLE` | Tài khoản không đủ điều kiện kích hoạt/gửi lại lời mời. |
-
-
----
-
-### POST `/api/v1/admin/users/{userId}/activation-requests`
-
-* **Chức năng:** Gửi lại lời mời kích hoạt
-* **Dịch vụ tiếp nhận:** Core Service
-* **Quyền hạn truy cập:** `Admin`
-* **Xác thực thực tế:** `Authorization: Bearer <access_jwt>` bắt buộc; kiểm quyền và scope đúng mục Quyền hạn truy cập.
-
-**Tham số Headers / Query / Path:**
-
-| Tên tham số | Vị trí | Kiểu | Bắt buộc | Mô tả & Ràng buộc |
-|---|---|---|---|---|
-| `userId` | `path` | `string` | Có | UUID |
-
-**Request Body:** Không có.
-
-**Quy tắc xử lý nghiệp vụ:**
-
-- Chỉ Staff/Manager chưa verify, không khóa, rạp active.
-- Vô hiệu token cũ và phát token mới 24 giờ.
-
-**Phản hồi (Responses):**
-
-**Schema dữ liệu trả về (`data` trong envelope):**
-
-**HTTP `202` — `data`**
-
-| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
-|---|---|---|---|
-| `accepted` | `boolean` | Có | — |
-
-- **HTTP `202`**: Đã tiếp nhận / đang xử lý (không mặc nhiên hoàn thành nghiệp vụ)
-  ```json
-{
-  "success": true,
-  "statusCode": 202,
-  "message": "OK",
-  "data": {
-    "accepted": true
-  }
-}
-  ```
-- **HTTP `401`**: Cần xác thực hợp lệ
-- **HTTP `403`**: Không có quyền
-- **HTTP `404`**: Không tìm thấy tài nguyên
-- **HTTP `409`**: ACCOUNT_NOT_ACTIVATABLE
-  ```json
-{
-  "success": false,
-  "statusCode": 409,
-  "message": "Xung đột trạng thái",
-  "error": {
-    "code": "ACCOUNT_NOT_ACTIVATABLE",
-    "details": []
-  },
-  "requestId": "req_demo"
-}
-  ```
-- **HTTP `422`**: Dữ liệu không hợp lệ
-- **HTTP `429`**: Quá nhiều yêu cầu
-- **HTTP `500`**: Lỗi hệ thống
-
-* **Mã lỗi nghiệp vụ (`error.code`):**
-  - HTTP `409`: `ACCOUNT_NOT_ACTIVATABLE`
-
-  | Mã lỗi | Điều kiện phát sinh theo contract |
-  |---|---|
-  | `ACCOUNT_NOT_ACTIVATABLE` | Tài khoản không đủ điều kiện kích hoạt/gửi lại lời mời. |
-
-
----
-
-## 3. Phân hệ Danh mục & Lịch chiếu Công khai (Public Catalog & Showtimes)
-
-### GET `/api/v1/movies`
-
-* **Chức năng:** Tìm kiếm, lọc và phân trang phim
-* **Dịch vụ tiếp nhận:** Core Service
-* **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
-
-**Tham số Headers / Query / Path:**
-
-| Tên tham số | Vị trí | Kiểu | Bắt buộc | Mô tả & Ràng buộc |
-|---|---|---|---|---|
-| `q` | `query` | `string` | Không | Sau trim tối đa 100 ký tự theo quy tắc nghiệp vụ |
-| `genreId` | `query` | `string` | Không | UUID |
-| `status` | `query` | `string` | Không | Enum: `coming_soon`, `now_showing` |
-| `page` | `query` | `integer` | Không | 1–1.000.000; mặc định 1 |
-| `pageSize` | `query` | `integer` | Không | 1–100; mặc định 20 |
-
-**Request Body:** Không có.
-
-**Quy tắc xử lý nghiệp vụ:**
-
-- q trim tối đa 100 ký tự theo quy tắc nghiệp vụ; tìm contains ILIKE, escape wildcard.
-- Loại phim archived; các filter kết hợp AND; sort title,id; danh sách rỗng trả 200.
-
-**Phản hồi (Responses):**
-
-**Schema dữ liệu trả về (`data` trong envelope):**
-
-**HTTP `200` — `data`**
-
-| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
-|---|---|---|---|
-| `items` | `array` | Có | Phần tử: `object`; tối thiểu 0 phần tử; Không nhận trường ngoài schema |
-| `items[].id` | `string` | Có | UUID |
-| `items[].title` | `string` | Có | 1–200 ký tự |
-| `items[].posterUrl` | `string hoặc null` | Có | URI nếu không null |
-| `items[].status` | `string` | Có | Enum: `coming_soon`, `now_showing` |
-| `pagination` | [`Pagination`](#schema-pagination) | Có | Object theo schema dùng chung |
-
-- **HTTP `200`**: Thành công
-  ```json
-{
-  "success": true,
-  "statusCode": 200,
-  "message": "OK",
-  "data": {
-    "items": [
-      {
-        "id": "00000000-0000-4000-8000-000000000005",
-        "title": "Mặt Trời",
-        "posterUrl": "https://example.test/poster.jpg",
-        "status": "now_showing"
-      }
-    ],
-    "pagination": {
-      "page": 1,
-      "pageSize": 20,
-      "total": 1
-    }
-  }
-}
-  ```
-- **HTTP `404`**: Không tìm thấy tài nguyên
-- **HTTP `422`**: Dữ liệu không hợp lệ
-- **HTTP `429`**: Quá nhiều yêu cầu
-- **HTTP `500`**: Lỗi hệ thống
 
 ---
 
@@ -2489,7 +2270,7 @@ Dùng schema [`Hold`](#schema-hold) tại mục 1.1.
 - Chỉ đơn Guest có user_id null, tra SHA-256 hash của booking code bằng index; mã sai trả 404.
 - Mask contact, no-store và rate limit.
 - Chỉ trả `qrToken` nếu booking `confirmed` và vé `valid`; vé `checked_in`/`void` trả `null`. Ở màn tra cứu/chi tiết vé **được phép xem**, frontend hiển thị QR và đúng `qrToken` dạng văn bản có thể sao chép từ response; không phát credential mới hoặc để lộ mã ngoài phạm vi quyền.
-- Tái tạo QR canonical 8 ký tự HMAC từ ticket UUID/credential_key_version/qr_nonce đã lưu; không trả hash/version/nonce.
+- Tái tạo QR canonical từ ticket_public_code và TICKET_SECRET; không trả hash/version/nonce.
 - Thiếu key trả 503.
 
 **Phản hồi (Responses):**
@@ -2551,7 +2332,7 @@ Dùng schema [`GuestBookingDetail`](#schema-guestbookingdetail) tại mục 1.1.
         "id": "00000000-0000-4000-8000-000000000019",
         "seatLabel": "A1",
         "status": "valid",
-        "qrToken": "K7M29QXA"
+        "qrToken": "K7M9Q3XA"
       }
     ],
     "confirmedAt": "2026-12-20T10:02:00Z",
@@ -2667,7 +2448,7 @@ Dùng schema [`GuestBookingDetail`](#schema-guestbookingdetail) tại mục 1.1.
 - Chỉ Customer chính chủ; sai chủ trả 404.
 - QR chỉ valid + confirmed; checked_in/void trả null.
 - Pending quá hạn chuyển terminal.
-- Tái tạo QR canonical 8 ký tự HMAC từ ticket UUID/credential_key_version/qr_nonce đã lưu; không trả hash/version/nonce, thiếu key trả 503.
+- Tái tạo QR canonical từ ticket_public_code và TICKET_SECRET; không trả hash/version/nonce, thiếu key trả 503.
 
 **Phản hồi (Responses):**
 
@@ -2728,7 +2509,7 @@ Dùng schema [`BookingDetail`](#schema-bookingdetail) tại mục 1.1.
         "id": "00000000-0000-4000-8000-000000000019",
         "seatLabel": "A1",
         "status": "valid",
-        "qrToken": "K7M29QXA"
+        "qrToken": "K7M9Q3XA"
       }
     ],
     "confirmedAt": "2026-12-20T10:02:00Z",
@@ -3050,19 +2831,19 @@ Dùng schema [`BookingDetail`](#schema-bookingdetail) tại mục 1.1.
 
 | Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
 |---|---|---|---|
-| `qrToken` | `string` (raw input) | Có | 8–64 ký tự trước normalization; chấp nhận chữ thường, dấu gạch `-` và whitespace. Core kiểm giới hạn độ dài, uppercase/bỏ `-` và whitespace rồi validate `^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$` (sai 422). |
+| `qrToken` | `string` (raw input) | Có | 8–64 ký tự trước normalization; chấp nhận chữ thường, dấu gạch `-` và whitespace. Core kiểm giới hạn độ dài, uppercase/bỏ `-` và whitespace rồi validate `^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$` (sai 422). |
 
 *Ví dụ payload gửi lên:*
 ```json
 {
-  "qrToken": " k7m2 - 9qxa "
+  "qrToken": " k7m9 - q3xa "
 }
 ```
 
 **Quy tắc xử lý nghiệp vụ:**
 
-- Kiểm input thô 8–64 ký tự, sau đó uppercase, bỏ dấu `-` và whitespace trước khi kiểm regex canonical `^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$` (422 nếu sai); **không dùng schema Ticket response/Notification request để validate input trước normalize**.
-- Tra HMAC-SHA256 lookup trên canonical bằng `CORE_QR_LOOKUP_KEY`; mã không tồn tại/sai rạp 404; rate limit theo tài khoản nhân viên và IP trả 429, không thay đổi DB.
+- Kiểm input thô 8–64 ký tự, sau đó uppercase, bỏ dấu `-` và whitespace trước khi kiểm regex canonical `^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$` (422 nếu sai); **không dùng schema Ticket response/Notification request để validate input trước normalize**.
+- Tra `tickets.ticket_public_code` theo 5 ký tự đầu, kiểm 3 ký tự cuối bằng HMAC-SHA256(TICKET_SECRET,publicCode), toàn digest unsigned modulo 27³/base27 và `timingSafeEqual`. Public code không tồn tại, sai chữ ký, sai rạp đều 404 giống nhau; staff 5 lần lỗi 422/404 trong 5 phút → các request tiếp theo 429 đến khi hết giới hạn, success không reset, 409 không tính, atomic chống race, giữ IP limit, 429 không mutation.
 - Booking confirmed, vé valid, suất on_sale/started; startsAt−30 phút <= now <= startsAt+30 phút và now < endsAt.
 - Khóa showtime/booking/ticket; insert check-in unique và đổi checked_in atomic.
 - Staff/Manager/Admin nhập hoặc dán `qrToken` vào biểu mẫu, gửi nguyên giá trị tới `POST /api/v1/ticket-check-ins`; không cấp token/key/credential mới, giữ nguyên phân quyền rạp, transaction/locking và 404/409.
@@ -7329,11 +7110,11 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 
 Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 
-**Email có actionUrl: verify_email/reset_password/staff_activation**
+**Email có actionUrl: verify_email/reset_password**
 
 | Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
 |---|---|---|---|
-| `template` | `string` | Có | Enum: `verify_email`, `reset_password`, `staff_activation` |
+| `template` | `string` | Có | Enum: `verify_email`, `reset_password` |
 | `recipient` | `string` | Có | Email hợp lệ; tối đa 254 ký tự |
 | `data` | `object` | Có | Không nhận trường ngoài schema |
 | `data.actionUrl` | `string` | Có | URI; tối đa 2.048 ký tự |
@@ -7349,7 +7130,7 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 | `data.bookingCode` | `string hoặc null` | Có | 32–512 ký tự nếu không null |
 | `data.tickets` | `array` | Có | Phần tử: `object`; tối thiểu 1, tối đa 8 phần tử; Không nhận trường ngoài schema |
 | `data.tickets[].seatLabel` | `string` | Có | 1–40 ký tự |
-| `data.tickets[].qrToken` | `string` | Có | **Canonical** đúng 8 ký tự, regex `^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$`; Notification/Zod không chấp nhận dạng nhóm 4-4, lowercase hay whitespace ở REST. |
+| `data.tickets[].qrToken` | `string` | Có | **Canonical** đúng 8 ký tự, regex `^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$`; Notification/Zod không chấp nhận dạng nhóm 4-4, lowercase hay whitespace ở REST. |
 
 *Ví dụ payload gửi lên:*
 ```json
@@ -7362,7 +7143,7 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
     "tickets": [
       {
         "seatLabel": "A1",
-        "qrToken": "K7M29QXA"
+        "qrToken": "K7M9Q3XA"
       }
     ]
   }
@@ -7391,24 +7172,13 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 }
 ```
 
-*Ví dụ payload `staff_activation` (URL minh họa; thực tế phải khớp MAIL_ACTION_ORIGIN và route FE):*
-```json
-{
-  "template": "staff_activation",
-  "recipient": "linh@example.test",
-  "data": {
-    "actionUrl": "https://example.test/staff_activation?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
-  }
-}
-```
-
 **Quy tắc xử lý nghiệp vụ:**
 
-- Bốn template; actionUrl đúng MAIL_ACTION_ORIGIN, HTTPS cloud, không userinfo; demo recipient allowlist.
+- Ba template; actionUrl đúng MAIL_ACTION_ORIGIN, HTTPS cloud, không userinfo; demo recipient allowlist.
 - Idempotency key/hash; sent replay 200, processing 202, provider fail 503.
 - Core outbox retry lần đầu + 3 retry cùng key/payload, lease 60s > timeout; backoff 5/30/120 giây theo DB-06; provider replay window 23 giờ, sau đó reconcile.
 - Không log credential, không hứa exactly-once SMTP.
-- Core tái tạo mã vé từ ticket UUID/credential_key_version/qr_nonce theo snapshot bất biến, không đổi khi restart/key rotation/email retry; `bookingCode` Guest tái tạo theo cơ chế riêng. Link verify/reset/activation dùng random token đã bảo vệ trong Core outbox, không thêm raw qrToken vào outbox.
+- Core đọc `ticket_public_code` để tái tạo mã với `TICKET_SECRET` ổn định khi email retry, dùng snapshot immutable outbox (không raw mã), không đổi payload theo trạng thái vé hiện tại. Link verify/reset Customer vẫn dùng random token.
 - Notification không có Core keyring, không lưu raw QR/link/payload chứa credential; tính `requestHash` bằng HMAC-SHA256 trên **toàn payload được chuẩn hóa/serialize nhất quán** (kể cả `tickets[].qrToken`) với `NOTIFICATION_REQUEST_HASH_KEY` độc lập, không SHA-256 trơn. Khóa validate lúc startup và giữ ổn định qua restart/deploy **khi còn Notification job cần idempotency replay**. Cùng key/payload replay, cùng key khác `qrToken` trả 409; DB chỉ lưu requestHash/delivery metadata.
 - Retry cùng key/payload; 202 không tính là sent.
 
