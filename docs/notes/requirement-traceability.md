@@ -23,15 +23,15 @@ Mỗi task có **Được review bởi** và **Chịu trách nhiệm review**, c
 | [W1-N3](task-briefs/tuan-1.md#w1-n3) | N3 | `docs/booking-contract` | [33 AC](ac-evidence.md#w1-n3-evidence) | — | — | Chưa xác minh |
 | [W1-N4](task-briefs/tuan-1.md#w1-n4) | N4 | `docs/internal-service-contracts` | [19 AC](ac-evidence.md#w1-n4-evidence) | — | — | Chưa xác minh |
 | [W1-N5](task-briefs/tuan-1.md#w1-n5) | N5 | `chore/week-1-integration` | [22 AC](ac-evidence.md#w1-n5-evidence) | — | — | Chưa xác minh |
-| [W2-N1](task-briefs/tuan-2.md#w2-n1) | N1 | `feat/auth-users` | [18 AC](ac-evidence.md#w2-n1-evidence) | — | — | Chưa xác minh |
+| [W2-N1](task-briefs/tuan-2.md#w2-n1) | N1 | `feat/auth-users` | [21 AC](ac-evidence.md#w2-n1-evidence) | — | — | Chưa xác minh |
 | [W2-N2](task-briefs/tuan-2.md#w2-n2) | N2 | `feat/catalog-showtimes-admin` | [19 AC](ac-evidence.md#w2-n2-evidence) | — | — | Chưa xác minh |
 | [W2-N3](task-briefs/tuan-2.md#w2-n3) | N3 | `feat/booking-and-tickets` | [29 AC](ac-evidence.md#w2-n3-evidence) | — | — | Chưa xác minh |
-| [W2-N4](task-briefs/tuan-2.md#w2-n4) | N4 | `feat/payment-notification` | [19 AC](ac-evidence.md#w2-n4-evidence) | — | — | Chưa xác minh |
+| [W2-N4](task-briefs/tuan-2.md#w2-n4) | N4 | `feat/payment-notification` | [16 AC](ac-evidence.md#w2-n4-evidence) | — | — | Chưa xác minh |
 | [W2-N5](task-briefs/tuan-2.md#w2-n5) | N5 | `chore/ci-and-e2e` | [20 AC](ac-evidence.md#w2-n5-evidence) | — | — | Chưa xác minh |
-| [W3-N1](task-briefs/tuan-3.md#w3-n1) | N1 | `feat/auth-integration` | [24 AC](ac-evidence.md#w3-n1-evidence) | — | — | Chưa xác minh |
+| [W3-N1](task-briefs/tuan-3.md#w3-n1) | N1 | `feat/auth-integration` | [26 AC](ac-evidence.md#w3-n1-evidence) | — | — | Chưa xác minh |
 | [W3-N2](task-briefs/tuan-3.md#w3-n2) | N2 | `feat/sales-reporting` | [17 AC](ac-evidence.md#w3-n2-evidence) | — | — | Chưa xác minh |
 | [W3-N3](task-briefs/tuan-3.md#w3-n3) | N3 | `feat/checkout-integration` | [21 AC](ac-evidence.md#w3-n3-evidence) | — | — | Chưa xác minh |
-| [W3-N4](task-briefs/tuan-3.md#w3-n4) | N4 | `feat/payment-email-integration` | [19 AC](ac-evidence.md#w3-n4-evidence) | — | — | Chưa xác minh |
+| [W3-N4](task-briefs/tuan-3.md#w3-n4) | N4 | `feat/payment-email-integration` | [17 AC](ac-evidence.md#w3-n4-evidence) | — | — | Chưa xác minh |
 | [W3-N5](task-briefs/tuan-3.md#w3-n5) | N5 | `test/primary-user-journeys` | [26 AC](ac-evidence.md#w3-n5-evidence) | — | — | Chưa xác minh |
 
 ## 2. Truy vết từng yêu cầu
