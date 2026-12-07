@@ -138,3 +138,7 @@ N1 tiếp nhận toàn bộ đo hiệu năng web Tuần 2–3 từ N4; N4 giữ 
 **Phụ thuộc và milestone:** N5 giao SeatMap, `holdId`/`holdVersion`/`expiresAt`, Booking Context/reducer, API client và route export contract đầu Tuần 2; N3 giao Booking/Ticket DTO, error state, pricing/cancel/QR fixtures; N4 hoàn thành mock/UI exports trong Tuần 2 và UI thật + RTL/E2E trong Tuần 3; N5 chỉ mount/register và deploy; N1 đo lại issue Lighthouse/bundle sau khi đúng owner N4/N5 sửa.
 
 **Phương án chưa áp dụng:** 377 giờ vẫn cao hơn ngân sách 160 giờ đáng kể; để giữ đầy đủ SOA/nghiệp vụ/acceptance/test, nhóm cần duyệt tăng thời gian/nguồn lực hoặc duyệt riêng quyết định thu hẹp scope. Không tự chuyển owner backend, không cắt test, không sửa giao thức hoặc Tuần 1.
+
+## 5. Giảm tải QR và Staff (ước lượng)
+
+Sau chuyển frontend N4/N5, dự báo **377 giờ**. Thay ticket UUID/keyVersion/nonce/HMAC lookup bằng public code + TICKET_SECRET ước giảm **12 giờ** ở N1/N2/N3/N5. Bỏ Staff activation token/email/template/endpoint/UI/E2E, thay bằng Admin tạo password trực tiếp ước giảm **10 giờ ròng** ở N1/N4/N5 (đã tính kiểm thử password). Tổng tiết kiệm **22 giờ**, còn **355 giờ**, vẫn vượt ngân sách 160 giờ **195 giờ**. Dự báo ±25%, không quy đổi theo số AC, không thay owner/tuần 1/test bắt buộc.
