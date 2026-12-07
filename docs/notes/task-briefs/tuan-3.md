@@ -363,7 +363,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
   - [W3-N1](tuan-3.md#w3-n1) — HMAC rotation/QR dùng trong Booking và ownership/role.
   - [W3-N2](tuan-3.md#w3-n2) — check-in/cancellation race, locking và bất biến Ticket/ghế.
   - [W3-N4](tuan-3.md#w3-n4) — webhook transport kết nối Booking handler, duplicate/late/refund và trạng thái vé.
-  - [W3-N5](tuan-3.md#w3-n5) — UI SeatMap/checkout/cancel/QR theo bất biến Booking.
+  - [W3-N5](tuan-3.md#w3-n5) — SeatMap/hold/shared Booking Context và handoff tới Checkout N4; N5 không sửa ticket/cancel UI của N4.
+  - [W3-N4](tuan-3.md#w3-n4) — frontend Checkout/Payment/Lookup/Bookings/Tickets về giá Core, booking state, cancellation/refund và qrToken; N3 chỉ review contract, không viết UI.
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
@@ -657,8 +658,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
   - N4 viết E2E Customer dùng API thật: PATCH hold đổi ghế lỗi rollback, ghế cũ còn hiệu lực và countdown UI không reset; N5 hỗ trợ fixture/runner/UI.
   - N4 viết E2E Customer booking miễn phí: confirmed, bỏ qua Payment và nhận QR đúng contract; N5 chỉ hỗ trợ UI/runner.
   - N4 viết E2E Customer hủy pending thành công, ghế nhả và UI cập nhật từ API thật; lưu assertion/evidence.
-  - N4 viết E2E Customer xem lại QR khi booking `confirmed`/ticket `valid` đúng quyền, **QR và văn bản `qrToken` sao chép được phải là cùng mã API trả về**; `checked_in`/`void` hoặc khác chủ không hiển thị raw QR/token; N5 cung cấp UI, N3 API/fixture, không sinh credential mới. Assert QR chứa canonical và chữ 4-4/copy khớp API.
-  - N4 viết Playwright E2E **Customer** từ login → suất/ghế/checkout paid/free → vé/QR/tra cứu/hủy; chạy cùng suite Guest N4 trên Compose API thật, lưu report/CI/evidence; N5 chỉ cung cấp UI/Playwright framework.
+  - N4 viết E2E Customer xem lại QR khi booking `confirmed`/ticket `valid` đúng quyền, **QR và văn bản `qrToken` sao chép được phải là cùng mã API trả về**; `checked_in`/`void` hoặc khác chủ không hiển thị raw QR/token; **N4 tự thực hiện UI tickets**, N5 cung cấp shared/router/API client, N3 API/fixture, không sinh credential mới. Assert QR chứa canonical và chữ 4-4/copy khớp API.
+  - N4 viết Playwright E2E **Customer** từ login → suất/ghế/checkout paid/free → vé/QR/tra cứu/hủy; chạy cùng suite Guest N4 trên Compose API thật, lưu report/CI/evidence; N5 chỉ cung cấp SeatMap/shared UI/Playwright framework; N4 sửa feature Customer/Guest.
 
 #### Frontend N4 – API thật, component test và performance
 
@@ -689,7 +690,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Được review bởi:**
   - [N1 · W3-N1](tuan-3.md#w3-n1) — UI Auth/activation/logout, token/cookie/role/scope và CI OpenAPI generator/drift dùng schema Auth. N1 đối chiếu build/origin và issue hiệu năng web, N5 sửa frontend nếu trượt.
   - [N2 · W3-N2](tuan-3.md#w3-n2) — UI Admin/Operations/check-in, report và dữ liệu thật.
-  - [N3 · W3-N3](tuan-3.md#w3-n3) — UI SeatMap/checkout/cancel/QR theo bất biến Booking.
+  - [N3 · W3-N3](tuan-3.md#w3-n3) — SeatMap/hold/shared Booking Context thuộc N5 theo locking/TTL; N3 review riêng UI Guest/Customer của N4.
   - [N4 · W3-N4](tuan-3.md#w3-n4) — SeatMap→Checkout handoff và shared Booking Context; N4 review phạm vi N5.
 
 - **Chịu trách nhiệm review:**
@@ -730,7 +731,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac01"></a>
 
-- [ ] **W3-N5-AC01** — N5 chỉ có **một AC theo dõi tích hợp/blocker Tuần 3** ngay trên `ac-evidence.md`/`requirement-traceability.md`: link PR/SHA/CI và API/E2E/DB/performance baseline/final do N1–N4 bàn giao, owner/issue và tiến độ xử lý; nhận review theo luồng N1 Auth/activation/logout, N2 Operations/check-in và DB role, N3 Booking/cancel/QR, N4 Payment/webhook/email và Customer–Guest E2E, chỉ tự sửa frontend khi cần. Không lập tracker khác hoặc chạy lại test module.
+- [ ] **W3-N5-AC01** — N5 chỉ có **một AC theo dõi tích hợp/blocker Tuần 3** ngay trên `ac-evidence.md`/`requirement-traceability.md`: link PR/SHA/CI và API/E2E/DB/performance baseline/final do N1–N4 bàn giao, owner/issue và tiến độ xử lý; nhận review theo luồng N1 Auth/activation/logout, N2 Operations/check-in và DB role, N3 Booking/cancel/QR, N4 Payment/webhook/email, frontend Checkout/Payment/Bookings/Tickets và Customer–Guest E2E; N5 chỉ sửa shared/feature N5 khi cần. Không lập tracker khác hoặc chạy lại test module.
 
 > Phạm vi / lưu ý: Không tạo lại nền tảng từ đầu.
 
