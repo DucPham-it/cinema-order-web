@@ -79,11 +79,11 @@ flowchart LR
 
 ### 3.2. Giao diện Keyring HMAC & Outbox AES-256-GCM
 Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [Database Contract §3.2](database-contract.md)):
-- **Hai bộ khóa tách biệt** đọc từ env (dạng `KEY_VERSION` + `KEYS_JSON` base64 32-byte, kiểm tra hợp lệ ngay lúc startup):
+- **Ba bộ khóa Core tách biệt** đọc từ env (dạng `KEY_VERSION` + `KEYS_JSON` base64 32-byte, kiểm tra hợp lệ ngay lúc startup):
   - `CORE_CREDENTIAL_*`: dùng cho `hold` (`X-Hold-Token`), `booking` (`X-Booking-Code`), `ticket` (`qrToken`).
   - `CORE_OUTBOX_*`: dùng mã hóa AES-256-GCM cho `actionUrl` trong `outbox_events`.
 - **Interface hàm chính:**
-  - `issueCredential(purpose, id, keyVersion?) → { token, tokenHash, keyVersion }` (`HMAC-SHA256` xác định → 43 ký tự `base64url` + `SHA-256` hex).
+  - `issueCredential(purpose, id, keyVersion?) → { token, tokenHash, keyVersion }` (hold/booking giữ 43 ký tự base64url + SHA-256; ticket dùng 8 ký tự canonical từ 40 bit HMAC-SHA256 + nonce, hash HMAC lookup riêng).
   - `verifyCredential(purpose, id, token, expectedHash, keyVersion) → boolean` (`timingSafeEqual`).
   - `encryptOutboxAction(outboxId, template, actionUrl)` / `decryptOutboxAction(outboxId, template, envelope)`.
 
@@ -109,3 +109,6 @@ Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [D
 2. Chốt ranh giới SOA và hợp đồng event giữa Core – Payment – Notification (N4).
 3. Chốt dữ liệu suất `on_sale` & fixture mẫu từ DB seed dùng chung (N2/N3).
 4. Rà lại phân công 3 tuần và lịch mở PR đầu tiên theo dependency của từng thành viên (N1–N4).
+
+
+**Quy ước mã vé/soát vé (áp dụng Tuần 2–3):** `holdToken` và `bookingCode` giữ nguyên. Chỉ `qrToken` vé dùng mã canonical 8 ký tự alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (2^40 mã), regex `^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$`; response trả `K7M29QXA`, UI/email hiển thị `K7M2-9QXA` và ảnh QR mã canonical. Server giới hạn kích thước input, uppercase, bỏ dấu gạch/khoảng trắng rồi validate (422 nếu sai). Core phát mã bằng HMAC-SHA256 purpose ticket/ticket UUID/keyVersion/nonce, 40 bit -> 8 ký tự; lưu `credential_key_version`, `qr_nonce` (integer >=0, mặc định 0) và `qr_token_hash = HMAC-SHA256(CORE_QR_LOOKUP_KEY, canonical)` UNIQUE/index, không lưu raw mã. Retry collision `INSERT ... ON CONFLICT (qr_token_hash) DO NOTHING RETURNING id` hoặc SAVEPOINT, giữ UUID/version, tăng nonce, tối đa 10 lần; hết retry rollback. Lookup key độc lập, bền qua restart, rotate chỉ kèm backfill nhất quán. Core `ticket_issued` outbox chứa recipient/bookingId/ticketIds/seatLabels và tham chiếu bất biến, không chứa raw mã; tái tạo với version/nonce khi gửi, replay/retry không đổi mã. Notification tính `requestHash` bằng HMAC-SHA256 trên toàn payload (kể cả tickets[].qrToken) với `NOTIFICATION_REQUEST_HASH_KEY` độc lập; validate startup; không lưu raw payload/QR trong DB. Chỉ nhập/dán mã tại `POST /api/v1/ticket-check-ins`, rate-limit theo tài khoản + IP, 429 không mutation; 422 sai format, 404 sai mã/rạp, 409 đã dùng/không hợp lệ; locking/phân quyền/thời gian hiện tại không đổi. Không triển khai camera/permission/stream/scanner/fake camera/fixture camera.

@@ -4,6 +4,8 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 ## Quy tắc nghiệm thu
 
+- **Cập nhật scope Tuần 2–3:** AC credential, migration, issuance/collision, lookup/check-in, Notification requestHash, email retry và frontend mock/API thật được mở rộng ngay trong AC sẵn có ở task brief, không tạo AC riêng cho từng assertion. Không có nhiệm vụ camera. Ticket canonical 8 ký tự, QR/chữ 4-4, HMAC lookup riêng và Notification requestHash HMAC; giữ nguyên W1. Mỗi owner tự nộp test/evidence cho assertion mới theo mã AC hiện hữu.
+
 - AC liên tục từ `AC01` trong từng task. Một AC có thể bao gồm nhiều assertion/test case của **cùng một đầu ra**, phải kiểm đầy đủ trước khi đánh Pass.
 - Tuần 2: DB test/mock/fixture. Tuần 3: API thật/Playwright và hồi quy sau tích hợp; **mock không thay bằng chứng API thật**. Soát vé bằng nhập/dán `qrToken` vào biểu mẫu, không yêu cầu đọc mã bằng thiết bị. Vé QR/email/HMAC giữ nguyên; UI có quyền xem vé `valid`/booking `confirmed` hiển thị `qrToken` dạng văn bản sao chép được, không sinh credential mới.
 - **OpenAPI tooling thuộc N5:** generator/registry, Redocly lint, drift check, Swagger/spec sinh 3 service, CI; **N1–N4 tự viết và sửa** shared Zod/route metadata/validation test theo module. N5 không tự sửa schema nghiệp vụ khi CI phát hiện lỗi.

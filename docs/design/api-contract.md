@@ -158,7 +158,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 | `id` | `string` | Có | UUID |
 | `seatLabel` | `string` | Có | 1–40 ký tự |
 | `status` | `string` | Có | Enum: `valid`, `checked_in`, `void` |
-| `qrToken` | `string hoặc null` | Có | 32–512 ký tự nếu không null |
+| `qrToken` | `string hoặc null` | Có | canonical 8 ký tự hoặc null |
 
 <a id="schema-bookingsummary"></a>
 
@@ -306,7 +306,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 
 - JWT người dùng: ký HS256, kiểm chữ ký/algorithm whitelist, iss/aud/exp/auth_version; role, rạp, trạng thái tài khoản hiện hành được kiểm tại Core. FE chỉ lưu access token trong memory; refresh/logout qua same-origin, Origin đúng WEB_ORIGIN. Logout thu hồi refresh family nhưng access JWT cũ có thể còn hiệu lực đến exp (tối đa 15 phút).
 - Header `Authorization` là Service JWT EdDSA ở các API nội bộ, không phải access JWT người dùng. Xác minh X-API-Key timing-safe; webhook kiểm thêm chữ ký raw body và timestamp, tối đa lệch 300 giây. Browser không gọi Payment/Notification trực tiếp.
-- Guest holdToken, bookingCode và QR phát mới bằng HMAC-SHA256 xác định theo purpose/UUID/key version, base64url 43 ký tự; API vẫn chấp nhận opaque string 32–512 ký tự theo schema. DB lưu SHA-256 hash và credential_key_version, không lưu raw mã. Rotate giữ khóa cũ khi còn credential cần tái tạo. Customer không nhận Guest holdToken/bookingCode; QR chỉ trả khi hợp lệ. Token verify/reset/activation và refresh dùng ngẫu nhiên, khác cơ chế HMAC này. Xem Database Contract mục 3.2 để triển khai helper, keyring và outbox mã hóa email action token.
+- Guest holdToken và bookingCode giữ nguyên HMAC-SHA256 xác định và base64url 43 ký tự/schema opaque hiện tại. Riêng qrToken canonical 8 ký tự với nonce, 40 bit HMAC-SHA256, lưu HMAC lookup hash bằng CORE_QR_LOOKUP_KEY riêng và credential_key_version/qr_nonce; không lưu raw mã. Rotate giữ khóa cũ khi còn credential cần tái tạo. Customer không nhận Guest holdToken/bookingCode; QR chỉ trả khi hợp lệ. Token verify/reset/activation và refresh dùng ngẫu nhiên, khác cơ chế HMAC này. Xem Database Contract mục 3.2 để triển khai helper, keyring và outbox mã hóa email action token.
 - Idempotency: auth trước replay; scope actor/operation/resource, canonical hash gồm method/path/resource/payload chuẩn hóa; replay giữ status/DTO/credential gốc. Cùng key khác hash 409; giữ metadata Core 7 ngày sau terminal; identity kinh tế và dedup event vẫn giữ độc lập. Không log credential/hash/key; các endpoint tra cứu/ghế/dữ liệu nhạy cảm dùng no-store theo contract.
 - Nguồn chuẩn machine-readable: [Core OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.core.json), [Payment OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.payment.json), [Notification OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.notification.json), [Database Contract](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/docs/design/database-contract.md). Shared Zod và generator sẽ triển khai theo kế hoạch tuần 2; tài liệu này diễn giải contract hiện có, không tạo contract mới.
 
@@ -2551,7 +2551,7 @@ Dùng schema [`GuestBookingDetail`](#schema-guestbookingdetail) tại mục 1.1.
         "id": "00000000-0000-4000-8000-000000000019",
         "seatLabel": "A1",
         "status": "valid",
-        "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+        "qrToken": "K7M29QXA"
       }
     ],
     "confirmedAt": "2026-12-20T10:02:00Z",
@@ -2728,7 +2728,7 @@ Dùng schema [`BookingDetail`](#schema-bookingdetail) tại mục 1.1.
         "id": "00000000-0000-4000-8000-000000000019",
         "seatLabel": "A1",
         "status": "valid",
-        "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+        "qrToken": "K7M29QXA"
       }
     ],
     "confirmedAt": "2026-12-20T10:02:00Z",
@@ -3050,18 +3050,18 @@ Dùng schema [`BookingDetail`](#schema-bookingdetail) tại mục 1.1.
 
 | Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
 |---|---|---|---|
-| `qrToken` | `string` | Có | 32–512 ký tự |
+| `qrToken` | `string` | Có | canonical 8 ký tự |
 
 *Ví dụ payload gửi lên:*
 ```json
 {
-  "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+  "qrToken": "K7M29QXA"
 }
 ```
 
 **Quy tắc xử lý nghiệp vụ:**
 
-- Tra hash SHA-256 QR; sai mã/rạp 404.
+- Tra HMAC-SHA256 lookup QR với CORE_QR_LOOKUP_KEY; sai mã/rạp 404.
 - Booking confirmed, vé valid, suất on_sale/started; startsAt−30 phút <= now <= startsAt+30 phút và now < endsAt.
 - Khóa showtime/booking/ticket; insert check-in unique và đổi checked_in atomic.
 - Staff/Manager/Admin nhập hoặc dán `qrToken` vào biểu mẫu, gửi nguyên giá trị tới `POST /api/v1/ticket-check-ins`; không cấp token/key/credential mới, giữ nguyên phân quyền rạp, transaction/locking và 404/409.
@@ -7348,7 +7348,7 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 | `data.bookingCode` | `string hoặc null` | Có | 32–512 ký tự nếu không null |
 | `data.tickets` | `array` | Có | Phần tử: `object`; tối thiểu 1, tối đa 8 phần tử; Không nhận trường ngoài schema |
 | `data.tickets[].seatLabel` | `string` | Có | 1–40 ký tự |
-| `data.tickets[].qrToken` | `string` | Có | 32–512 ký tự |
+| `data.tickets[].qrToken` | `string` | Có | canonical 8 ký tự |
 
 *Ví dụ payload gửi lên:*
 ```json
@@ -7361,7 +7361,7 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
     "tickets": [
       {
         "seatLabel": "A1",
-        "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+        "qrToken": "K7M29QXA"
       }
     ]
   }
@@ -7489,3 +7489,9 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 
 ---
 
+
+
+### Quy ước thống nhất qrToken vé và Notification
+
+
+**Quy ước mã vé/soát vé (áp dụng Tuần 2–3):** `holdToken` và `bookingCode` giữ nguyên. Chỉ `qrToken` vé dùng mã canonical 8 ký tự alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (2^40 mã), regex `^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$`; response trả `K7M29QXA`, UI/email hiển thị `K7M2-9QXA` và ảnh QR mã canonical. Server giới hạn kích thước input, uppercase, bỏ dấu gạch/khoảng trắng rồi validate (422 nếu sai). Core phát mã bằng HMAC-SHA256 purpose ticket/ticket UUID/keyVersion/nonce, 40 bit -> 8 ký tự; lưu `credential_key_version`, `qr_nonce` (integer >=0, mặc định 0) và `qr_token_hash = HMAC-SHA256(CORE_QR_LOOKUP_KEY, canonical)` UNIQUE/index, không lưu raw mã. Retry collision `INSERT ... ON CONFLICT (qr_token_hash) DO NOTHING RETURNING id` hoặc SAVEPOINT, giữ UUID/version, tăng nonce, tối đa 10 lần; hết retry rollback. Lookup key độc lập, bền qua restart, rotate chỉ kèm backfill nhất quán. Core `ticket_issued` outbox chứa recipient/bookingId/ticketIds/seatLabels và tham chiếu bất biến, không chứa raw mã; tái tạo với version/nonce khi gửi, replay/retry không đổi mã. Notification tính `requestHash` bằng HMAC-SHA256 trên toàn payload (kể cả tickets[].qrToken) với `NOTIFICATION_REQUEST_HASH_KEY` độc lập; validate startup; không lưu raw payload/QR trong DB. Chỉ nhập/dán mã tại `POST /api/v1/ticket-check-ins`, rate-limit theo tài khoản + IP, 429 không mutation; 422 sai format, 404 sai mã/rạp, 409 đã dùng/không hợp lệ; locking/phân quyền/thời gian hiện tại không đổi. Không triển khai camera/permission/stream/scanner/fake camera/fixture camera.

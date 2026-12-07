@@ -17,9 +17,14 @@
 |---|---|
 | `CORE_CREDENTIAL_ACTIVE_KEY_VERSION` | Số nguyên dương; version dùng cho mã giữ ghế, booking Guest, QR mới. |
 | `CORE_CREDENTIAL_KEYS_JSON` | JSON object version → base64 key 32 byte ngẫu nhiên; chỉ Core đọc; giữ version cũ khi còn bản ghi/lookup/replay/job cần dùng. |
+| `CORE_QR_LOOKUP_KEY` | Khóa HMAC-SHA256 lookup QR riêng, đủ entropy (32 byte ngẫu nhiên base64); Core-only, ổn định qua restart/deploy; không rotate cùng credential keyring; nếu đổi phải backfill hash nhất quán. |
+| `NOTIFICATION_REQUEST_HASH_KEY` | Khóa HMAC-SHA256 requestHash độc lập của Notification, 32 byte ngẫu nhiên base64; validate lúc startup, ổn định qua restart/deploy. |
 | `CORE_OUTBOX_ACTIVE_KEY_VERSION` | Số nguyên dương dùng mã hóa email action token ngẫu nhiên. |
 | `CORE_OUTBOX_KEYS_JSON` | JSON object version → base64 key 32 byte ngẫu nhiên, độc lập với credential/JWT/webhook keys. |
 
 Đây là cấu hình đích cần triển khai trong task; **N1 sở hữu helper/keyring HMAC và validate Core startup**, N2 dùng cùng helper để seed credential và test role/schema DB, N5 chỉ quản lý/phân phối secret vào env/Compose/CI/cloud, N4 sử dụng webhook HMAC/service JWT tách biệt; không đưa giá trị thật vào `.env.example`, repository hoặc Vercel/VITE. Thiếu khóa đang được tham chiếu phải fail closed. Xem [Database Contract mục 3.2](../design/database-contract.md#32-credential-contract--hmac-xác-định-và-tái-tạo-mã). Seed demo tạo credential bằng cùng helper; không đổi mã đã phát chỉ vì rotate active key.
 
 Backend dùng một project Supabase với ba schema và ba role. **N2 chịu trách nhiệm test role/schema isolation**: chạy DB test riêng, nếu thao tác cloud cần quyền thì N2 chuẩn bị SQL/lệnh, N5 thực thi và bàn giao output đã ẩn secret cho N2 kết luận, không cần cấp thêm quyền workspace. Demo email cloud dùng Resend HTTPS. Thứ tự khởi tạo SQL và cấu hình người nhận được ghi trong [runbook cloud](deploy-free-and-email.md).
+
+
+Không log mã vé, request hash, payload chứa credential hoặc secret. Core và Notification không chia sẻ credential keyring. N5 cấu hình secret trên CI/cloud; N1 validate Core, N4 validate Notification. Không thêm giá trị thật vào repository.

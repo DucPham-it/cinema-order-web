@@ -108,3 +108,8 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U cinema_local -d cinema_loca
 - [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys)
 
 **Phân công deploy kế hoạch 3 tuần:** **N5 là người duy nhất có quyền thao tác Render Free workspace**, trực tiếp deploy **Core API, Payment, Notification (Render)** và **SPA (Vercel)**; quản lý Supabase Free/env/secret/Compose/CI, `render.yaml`, `apps/web/vercel.json`, chạy health/smoke toàn stack và tổng hợp evidence. **N1–N4 không trực tiếp deploy hoặc cần quyền workspace Render**: N1 bàn giao Core Auth/middleware/HMAC/env keys và tests, N2 migration/seed/role DB và Operations/check-in, N3 Booking/Ticket/cancel/refund, N4 Payment/Notification/webhook transport cùng cấu hình keys/health/smoke, E2E Customer/Guest, performance web. Mỗi owner tự sửa lỗi module của mình khi N5 báo smoke fail. Nếu cần kiểm schema/role **trên Supabase cloud**, N2 chuẩn bị SQL/lệnh và kết quả kỳ vọng; N5 chạy với quyền đã có, che secret rồi gửi output/log để N2 xác minh và lưu AC evidence. N1 mount route module theo từng PR ngay khi sẵn sàng từ Tuần 2, không đợi cuối tuần. Cloud thử nghiệm ngày 1–2 Tuần 3, release/kiểm lại cuối tuần.
+
+
+## Vé QR và secret khi deploy
+
+Email `ticket_issued` gồm ảnh QR mang mã canonical 8 ký tự và mã chữ 4-4, ví dụ `K7M2-9QXA`. Core tái tạo từ ticket UUID/keyVersion/qr_nonce (không lưu raw mã trong outbox); Notification chỉ nhận qua REST xác thực và tính requestHash bằng `NOTIFICATION_REQUEST_HASH_KEY` riêng. N5 cấp `CORE_QR_LOOKUP_KEY` ổn định cho Core, `NOTIFICATION_REQUEST_HASH_KEY` ổn định cho Notification trên cloud; giữ credential key versions cũ để replay/retry email sau restart/rotate. Không log payload/mã/hash/secret; không yêu cầu camera hay kiểm thử thiết bị.

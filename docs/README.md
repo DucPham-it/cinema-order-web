@@ -17,3 +17,6 @@
 
 **Tiến độ của code:** chạy luồng đọc danh mục và lịch chiếu. Đặc tả, phiếu giao việc và audit ghi phạm vi còn lại. Bản triển khai Free dùng một project với ba schema/role theo phương án đã chốt. Notification có đường gửi thử; các luồng Auth/Booking/soát vé vẫn nằm trong kế hoạch.
 
+
+
+**Mã vé và soát vé (Tuần 2–3):** xem [Database Contract §3.3](design/database-contract.md#33-quy-ước-riêng-cho-mã-vé-8-ký-tự), [API Contract](design/api-contract.md), [Configuration](runbooks/configuration.md) và [phiếu Tuần 2](notes/task-briefs/tuan-2.md)/[Tuần 3](notes/task-briefs/tuan-3.md). Vé 8 ký tự canonical, biểu mẫu nhập/dán (không camera); các phiếu Tuần 1 giữ nguyên.
