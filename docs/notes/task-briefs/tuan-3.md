@@ -22,7 +22,7 @@
 
 ### Milestone bàn giao và phối hợp
 
-- **Giao nhận mới:** N1 → N2/N3 credential canonical/lookup/nonce; N2 ↔ N3 migration tickets và locking; N3 → N4 snapshot email/retry; N1–N4 → N5 schema/fixture/test. Review chéo N1↔N3 credential; N2↔N3 transaction/race; N3↔N4 outbox/email; N2↔N5 form check-in; N4↔N5 Checkout/SeatMap handoff, QR/RTL/CI; N1↔N5 build/đo web.
+- **Giao nhận mới:** N1 → N2/N3 ticket public code/HMAC/normalize; N2 ↔ N3 migration tickets và locking; N3 → N4 snapshot email/retry; N1–N4 → N5 schema/fixture/test. Review chéo N1↔N3 credential; N2↔N3 transaction/race; N3↔N4 outbox/email; N2↔N5 form check-in; N4↔N5 Checkout/SeatMap handoff, QR/RTL/CI; N1↔N5 build/đo web.
 
 - **Ngày 1–2:** ghép API thật; **N5 trực tiếp deploy thử Core API, Payment, Notification trên Render Free và SPA trên Vercel**; N1–N4 bàn giao env keys/health/smoke scripts, tự sửa lỗi module. N1 đo web baseline, N2 đo API list/seats baseline, N3 nhận issue Booking nếu chậm.
 - **Ngày 3–4:** N4 tích hợp UI Customer/Guest vào Core API thật; N5 hoàn thiện SeatMap/shared và route exports N4, nhận issue từ N1; N1 E2E Auth/credential/413/429, N2 E2E Admin/Operations/check-in, N4 E2E Customer+Guest và security webhook; N3 hồi quy Booking/refund.
@@ -118,14 +118,14 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W3-N1-AC05** — **Refresh HTTPS và same-origin.** Refresh cookie hoạt động qua HTTPS/same-origin đúng thuộc tính đã chốt.
 
-#### Kích hoạt và bảo mật
+#### Cấp tài khoản trực tiếp và bảo mật
 
 <a name="w3-n1-ac06"></a>
 
-- [ ] **W3-N1-AC06** — **Hồi quy provisioning/activation TTL một lần.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
-  - Hồi quy ba endpoint tạo/kích hoạt/gửi lại lời mời Staff/Manager theo API-10.
-  - Hồi quy token kích hoạt TTL 24h, chỉ dùng thành công một lần.
-  - Test kích hoạt Staff/Manager hết hạn/replay/role/rạp và TTL.
+- [ ] **W3-N1-AC06** — **Hồi quy tạo Staff/Manager trực tiếp và Auth policy.** Kiểm POST admin/users với password/hash/scope/role, active/login ngay và không trả secret; 401/403/409/422/disabled; loại bỏ activation endpoints/token TTL/email, Customer verify/reset vẫn chạy.
+  - Chỉ POST /admin/users tạo Staff/Manager; login trực tiếp, không còn endpoint activation/resend.
+  - Test password bcrypt, account active và scope rạp đúng ngay, không trả password/hash.
+  - Test password invalid, email trùng, role/rạp không hợp lệ, non-admin/disabled; Customer verify/reset vẫn còn.
 
 <a name="w3-n1-ac07"></a>
 
@@ -162,11 +162,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac14"></a>
 
-- [ ] **W3-N1-AC14** — **E2E Admin tạo/kích hoạt Staff/Manager.** N1 viết E2E Admin tạo Staff/Manager → email kích hoạt → login đúng role/rạp và token hết hạn/replay; N5 hỗ trợ UI/runner.
+- [ ] **W3-N1-AC14** — **E2E Admin tạo Staff/Manager trực tiếp.** Admin nhập email/fullName/role/cinemaId/password → 201 (không trả password/hash) → logout → Staff/Manager login trực tiếp, kiểm role/scope; negative duplicate email, password/role/cinema invalid, non-admin và disabled. Không email activation.
 
 <a name="w3-n1-ac15"></a>
 
-- [ ] **W3-N1-AC15** — **HMAC helper purpose/UUID/nonce và integration.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+- [ ] **W3-N1-AC15** — **HMAC helper Hold/Booking, Ticket public-code integration.** Unit/integration HMAC purpose/UUID/keyVersion/hash cho Hold/Booking; ticket 5 ký tự crypto.randomInt(27), 3 chữ ký HMAC TICKET_SECRET full digest modulo 27³/base27; verify timingSafeEqual, normalization, sai public/signature, stable restart, không ticket nonce/hash/version.
   - N1 kiểm helper HMAC deterministic theo purpose/UUID/key version, DB hash và purpose separation với integration Core thật; N3 chỉ tiêu thụ helper trong Booking/Ticket issuance. Ticket 8 ký tự canonical/nonce/HMAC lookup độc lập; kiểm tích hợp purpose separation và normalization.
   - N1 kiểm hồi quy credential HMAC purpose/UUID/version/hash qua Core API thật, token sai bị từ chối/replay không đổi token; test helper unit và integration, không viết logic Booking.
 
@@ -455,7 +455,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac10"></a>
 
-- [ ] **W3-N3-AC10** — N3 kiểm QR vé valid trên API thật: gọi helper N1 theo ticket ID/key version, không lưu raw QR trong DB; xác minh phát hành/lookup đúng quyền, không phải test keyring. Kiểm collision cưỡng bức nonce++ tối đa 10 lần thử tổng cộng (lần đầu + tối đa 9 lần thử lại), rollback toàn transaction, restart/key rotation và replay giữ mã, outbox tái tạo đúng từ UUID/version/nonce. Collision bị giới hạn **10 lần thử tổng cộng** (nonce 0..9), không phải 10 retry sau lần đầu.
+- [ ] **W3-N3-AC10** — N3 phát/tái tạo ticket bằng ticket_public_code và TICKET_SECRET qua helper N1, đúng alphabet/format 8 và quyền lookup, không lưu raw code; test forced collision public code 10 lần tổng cộng, rollback toàn transaction, stable secret restart/replay/email retry, không rotation ticket cùng keyring; giữ transaction/locking.
 
 <a name="w3-n3-ac11"></a>
 
@@ -623,9 +623,9 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n4-ac09"></a>
 
-- [ ] **W3-N4-AC09** — **Notification bốn template, HMAC/replay/mail demo.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
-  - Notification xử lý đủ bốn template theo API-11: `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`. Notification HMAC requestHash toàn payload, key độc lập/validate startup, Zod canonical, email QR + chữ 4-4. NOTIFICATION_REQUEST_HASH_KEY phải giữ khi còn Notification job cần idempotency replay.
-  - E2E liên dịch vụ với inbox demo: email xác thực/kích hoạt và vé thực gửi đúng người, QR hợp lệ; lưu minh chứng nhận thư/đường link hoạt động, không lộ secret. Email retry sau restart/key rotation giữ mã và payload; cùng idempotency key/khác qrToken trả 409, cùng payload replay.
+- [ ] **W3-N4-AC09** — **Notification ba template, HMAC/replay/mail demo.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Notification xử lý đủ ba template theo API-11: `verify_email`, `reset_password`, `ticket_issued`. Notification HMAC requestHash toàn payload, key độc lập/validate startup, Zod canonical, email QR + chữ 4-4. NOTIFICATION_REQUEST_HASH_KEY phải giữ khi còn Notification job cần idempotency replay.
+  - E2E liên dịch vụ với inbox demo: email xác thực Customer và vé thực gửi đúng người, QR hợp lệ; lưu minh chứng nhận thư/đường link hoạt động, không lộ secret. Email retry sau restart/key rotation giữ mã và payload; cùng idempotency key/khác qrToken trả 409, cùng payload replay.
   - Ghi rõ phương án Free đã chạy được.
 
 <a name="w3-n4-ac10"></a>
@@ -766,11 +766,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac09"></a>
 
-- [ ] **W3-N5-AC09** — N5 hoàn thiện UI Admin activation/login thật; N1 viết E2E nghiệp vụ, N5 làm UI/runner.
+- [ ] **W3-N5-AC09** — N5 tích hợp form Admin tạo Staff/Manager bằng email/fullName/role/cinemaId/password ban đầu trên Core thật; active/login trực tiếp, validation/duplicate/permission errors; N1 sở hữu E2E nghiệp vụ, không activation UI.
 
 <a name="w3-n5-ac10"></a>
 
-- [ ] **W3-N5-AC10** — Token kích hoạt hết hạn/dùng lại hiển thị lỗi từ API và không cho hoàn tất kích hoạt.
+- [ ] **W3-N5-AC10** — N5 bỏ UI/route/form/fixture Staff activation và resend; Admin tạo Staff/Manager bằng mật khẩu ban đầu, không log/hiển thị lại mật khẩu trong response; Customer verify/reset UI giữ nguyên.
 
 <a name="w3-n5-ac11"></a>
 
@@ -873,7 +873,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - **N1** chỉ helper `services/api/src/modules/credentials/crypto.js`, config validation, Core middleware/rate limit và fixture/helper interfaces; review N2/N3.
 - **N2** sở hữu `operations/` check-in, `database/seed.sql`, migration schema phối hợp N3 (Tickets owner), check-in API/SQL; review N3 locking.
-- **N3** sở hữu `booking/`, `tickets/` issuance/lookup/collision/nonce/outbox, không sửa Operations; review N2 transaction và N4 retry payload.
+- **N3** sở hữu `booking/`, `tickets/` issuance/lookup/collision public-code/outbox, không sửa Operations; review N2 transaction và N4 retry payload.
 - **N4** sở hữu Payment/Notification, E2E Customer/Guest và frontend `checkout/payment/bookings/tickets`; không sửa shared/SeatMap hoặc nhận Core key.
 - **N5** sở hữu shared SPA/router/API client/Booking Context/reducer/theme, feature `catalog/auth/profile/seatmap/admin/operations`, tooling/CI/env/cloud và duy nhất deploy; N4/N5 cùng sửa FE đúng feature, N1–N3 không sửa.
 
