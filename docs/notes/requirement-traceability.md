@@ -120,14 +120,14 @@ N1 tiếp nhận toàn bộ đo hiệu năng web Tuần 2–3 từ N4; N4 giữ 
 
 | Owner | Implementation | Test | Integration | Review | Fix | Tổng |
 |---|---:|---:|---:|---:|---:|---:|
-| N1 | 23 | 16 | 8 | 5 | 5 | **57** |
-| N2 | 26 | 17 | 12 | 4 | 5 | **64** |
-| N3 | 35 | 23 | 13 | 5 | 6 | **82** |
-| N4 | 44 | 27 | 17 | 5 | 6 | **99** |
-| N5 | 31 | 18 | 16 | 5 | 5 | **75** |
-| **Tổng** | **159** | **101** | **66** | **24** | **27** | **377** |
+| N1 | 19 | 14 | 7 | 5 | 5 | **50** |
+| N2 | 25 | 16 | 12 | 4 | 5 | **62** |
+| N3 | 33 | 21 | 13 | 5 | 6 | **78** |
+| N4 | 42 | 26 | 17 | 5 | 6 | **96** |
+| N5 | 28 | 16 | 15 | 5 | 5 | **69** |
+| **Tổng** | **147** | **93** | **64** | **24** | **27** | **355** |
 
-**So với trước khi chia frontend (ước lượng 383 giờ):** N1 57→57, N2 64→64, N3 82→82, N4 85→99, N5 95→75. N5 giảm khoảng **20 giờ** nhờ chuyển UI Checkout/Payment/Lookup/Bookings/Tickets; N4 tăng **14 giờ** vì dùng lại fixture/mock/Playwright hiện có, ước tính tiết kiệm khoảng 6 giờ làm lại test/integration. Tổng dự báo **377 giờ, vượt ngân sách 160 giờ 217 giờ**; phân công này giảm tải N5 nhưng chưa đủ làm plan khả thi trong 160 giờ.
+**Sau ba điều chỉnh gần nhất:** Bản sau chia frontend N4/N5 là 377 giờ (N1 57, N2 64, N3 82, N4 99, N5 75). Đơn giản hóa mã Ticket (public-code/HMAC, bỏ ticket nonce/hash/keyVersion) và Staff/Manager direct provisioning (bỏ activation/email/resend) ước tính **giảm thêm 22 giờ**: N1 −7, N2 −2, N3 −4, N4 −3, N5 −6. Dự báo mới **355 giờ**, vẫn vượt ngân sách 160 giờ **195 giờ**. Frontend N4/N5 vẫn chia theo feature; không chuyển owner backend, không giảm bất biến transaction, security hay test bắt buộc.
 
 | Nhóm FE chuyển từ N5 sang N4 | Khối lượng ước tính trước tái sử dụng | Kết quả |
 |---|---:|---|
@@ -135,9 +135,11 @@ N1 tiếp nhận toàn bộ đo hiệu năng web Tuần 2–3 từ N4; N4 giữ 
 | Guest `/lookup`, Customer booking history/detail và hủy | 7 giờ | N4 làm UI/RTL/E2E, N3 cung cấp business contract/fixtures |
 | Vé QR 4-4/copy, RTL, responsive và sửa chunk | 4 giờ | N4 làm feature/ticket UI; N1 đo hiệu năng, N5 tích hợp production build |
 
+**Tiết kiệm giờ theo nhóm nhiệm vụ:** Ticket public-code/HMAC đơn giản hóa helper N1 (~3h), migration/seed N2 (~2h), issuance/lookup/collision N3 (~4h), key/env/mock N5 (~1h). Bỏ Staff activation/resend/template/route/UI/E2E: N1 (~4h), N4 (~3h), N5 (~5h), tổng 22h. Giữ Customer verify/reset, HMAC Notification requestHash, 10-thử collision/rollback, staff rate limit 5 lỗi/5 phút và check-in locking. Đây là dự báo theo nhóm implementation/test/integration/review/fix, **không** dựa vào số AC.
+
 **Phụ thuộc và milestone:** N5 giao SeatMap, `holdId`/`holdVersion`/`expiresAt`, Booking Context/reducer, API client và route export contract đầu Tuần 2; N3 giao Booking/Ticket DTO, error state, pricing/cancel/QR fixtures; N4 hoàn thành mock/UI exports trong Tuần 2 và UI thật + RTL/E2E trong Tuần 3; N5 chỉ mount/register và deploy; N1 đo lại issue Lighthouse/bundle sau khi đúng owner N4/N5 sửa.
 
-**Phương án chưa áp dụng:** 377 giờ vẫn cao hơn ngân sách 160 giờ đáng kể; để giữ đầy đủ SOA/nghiệp vụ/acceptance/test, nhóm cần duyệt tăng thời gian/nguồn lực hoặc duyệt riêng quyết định thu hẹp scope. Không tự chuyển owner backend, không cắt test, không sửa giao thức hoặc Tuần 1.
+**Phương án chưa áp dụng:** 355 giờ vẫn cao hơn ngân sách 160 giờ đáng kể; để giữ đầy đủ SOA/nghiệp vụ/acceptance/test, nhóm cần duyệt tăng thời gian/nguồn lực hoặc duyệt riêng quyết định thu hẹp scope. Không tự chuyển owner backend, không cắt test, không sửa giao thức hoặc Tuần 1.
 
 ## 5. Giảm tải QR và Staff (ước lượng)
 
