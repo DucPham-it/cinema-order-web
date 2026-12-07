@@ -6935,7 +6935,7 @@
             }
           }
         },
-        "description": "Guest user_id null, hash booking code; sai mã 404; mask contact, no-store/rate limit; valid QR khi booking confirmed, checked_in/void QR null. Tra HMAC-SHA256 lookup indexed bằng CORE_QR_LOOKUP_KEY; QR canonical 8 ký tự tái tạo HMAC theo ticket ID/key version/nonce, không trả hash/version; thiếu key 503."
+        "description": "Guest user_id null, hash booking code; sai mã 404; mask contact, no-store/rate limit; valid QR khi booking confirmed, checked_in/void QR null. Tra theo tickets.ticket_public_code UNIQUE và verify HMAC-SHA256(TICKET_SECRET, publicCode) 3 ký tự base27 bằng timingSafeEqual; QR canonical 8 ký tự tái tạo từ public code + TICKET_SECRET, không ticket nonce/keyVersion, không trả hash/version; thiếu key 503."
       }
     },
     "/me/bookings": {
