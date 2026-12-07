@@ -1053,4 +1053,4 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - Auth/Users, catalog/showtimes, hold/booking/QR, Payment/Notification hoạt động trên DB test, gateway/email mock và fixture phù hợp contract.
 - N5 bàn giao các route và màn hình đã gen UI ở Tuần 2, gồm Admin tạo nhân viên và Staff check-in camera/nhập mã; xử lý loading/error/409.
 - CI/test/build chạy từ clone sạch; mock chưa thay thế kiểm thử API thật.
-- AC và minh chứng cập nhật theo PR, không giao sản phẩm báo cáo PDF hoặc video demo.
+- AC và minh chứng cập nhật theo PR
