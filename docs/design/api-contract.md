@@ -5,7 +5,7 @@
 Hệ thống Cinema Ticket Booking gồm **1 Front-end SPA (React)** và **3 Dịch vụ RESTful API (Express 5, Node.js 22 LTS)** theo kiến trúc hướng dịch vụ (SOA):
 - **Core API Service (`services/api`)**: Cổng nghiệp vụ chính quản lý tài khoản, danh mục, lịch chiếu, ghế, đặt vé, soát vé và báo cáo doanh thu. Base URL: `/api/v1` (Local: `http://localhost:3000/api/v1`, Cloud: qua Vercel rewrite hoặc Render HTTPS).
 - **Payment Service (`services/payment`)**: Dịch vụ mô phỏng giao dịch thanh toán và hoàn tiền, phát webhook HMAC sang Core API. Base URL: `/api/v1` (Local: `http://localhost:3001/api/v1`).
-- **Notification Service (`services/notification`)**: Dịch vụ nhận job gửi email xác thực tài khoản, kích hoạt nhân viên, reset mật khẩu và phát hành vé điện tử có mã QR qua SMTP/Resend. Base URL: `/api/v1` (Local: `http://localhost:3002/api/v1`).
+- **Notification Service (`services/notification`)**: Dịch vụ nhận job gửi email xác thực Customer, reset mật khẩu và phát hành vé điện tử có mã QR qua SMTP/Resend. Base URL: `/api/v1` (Local: `http://localhost:3002/api/v1`).
 
 ### 1.1. Cấu trúc Response Envelope chuẩn
 
@@ -2150,7 +2150,7 @@ Dùng schema [`Hold`](#schema-hold) tại mục 1.1.
 - Guest có bookingCode, Customer null; replay 7 ngày sau terminal trả kết quả tạo.
 - FE xác nhận tổng mới trước payment.
 - Lấy clock_timestamp() sau khi lock.
-- Booking code/QR dùng HMAC purpose booking/ticket, UUID và key version; replay tái tạo credential theo version đã lưu.
+- BookingCode giữ HMAC purpose/UUID/keyVersion; Ticket QR dùng 5 public code UNIQUE + 3 HMAC từ TICKET_SECRET, replay tái tạo bằng public code/secret cố định, không version/nonce riêng Ticket.
 
 **Phản hồi (Responses):**
 
