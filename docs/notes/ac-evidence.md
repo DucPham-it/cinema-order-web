@@ -175,7 +175,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 <a name="w2-n1-evidence"></a>
 
-### W2-N1 — 24 AC
+### W2-N1 — 21 AC
 
 [W2-N1](task-briefs/tuan-2.md#w2-n1) · Owner N1
 
@@ -203,9 +203,6 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N1-AC19](task-briefs/tuan-2.md#w2-n1-ac19) | Notification ba template, HMAC requestHash và Zod | API-11 | — | — | Chưa xác minh |
 | [W2-N1-AC20](task-briefs/tuan-2.md#w2-n1-ac20) | Demo mailbox Customer verify/reset và ticket QR | API-11, TECH-11, DB-09, DB-06 | — | — | Chưa xác minh |
 | [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21) | Notification job idempotency/replay/lease recovery | DB-06, API-04, API-11, SEC-09 | — | — | Chưa xác minh |
-| [W2-N1-AC22](task-briefs/tuan-2.md#w2-n1-ac22) | Notification schema/Zod | API-11, QA-01 | — | — | Chưa xác minh |
-| [W2-N1-AC23](task-briefs/tuan-2.md#w2-n1-ac23) | Notification implementation/tests | API-11, DB-06, REP-07 | — | — | Chưa xác minh |
-| [W2-N1-AC24](task-briefs/tuan-2.md#w2-n1-ac24) | REST/trust boundary | API-11, SEC-09 | — | — | Chưa xác minh |
 
 <a name="w2-n2-evidence"></a>
 
@@ -333,7 +330,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 <a name="w3-n1-evidence"></a>
 
-### W3-N1 — 27 AC
+### W3-N1 — 26 AC
 
 [W3-N1](task-briefs/tuan-3.md#w3-n1) · Owner N1
 
@@ -366,7 +363,6 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25) | Notification ba template, HMAC/replay/mail demo | API-11, DB-09, TECH-11 | — | — | Chưa xác minh |
 | [W3-N1-AC26](task-briefs/tuan-3.md#w3-n1-ac26) | Email delivery fail: N4 job evidence, N3 Booking evidence | DB-06, API-11 | — | — | Chưa xác minh |
-| [W3-N1-AC27](task-briefs/tuan-3.md#w3-n1-ac27) | Notification integration/email demo/handoff | API-11, TECH-11 | — | — | Chưa xác minh |
 
 <a name="w3-n2-evidence"></a>
 
