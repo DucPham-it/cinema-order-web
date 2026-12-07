@@ -1,8 +1,5 @@
 # Phiếu giao việc Tuần 3 · Tích hợp API thật, hồi quy và triển khai (kế hoạch 3 tuần)
 
-**Owner Tuần 2–3 (hiện hành):** N1 Auth/Users/security/Core middleware/credentials/Notification Service (3 templates), Auth outbox và đo web. N2 DB/Catalog/Showtimes/Reporting/Operations/check-in và API performance. N3 Booking/Ticket issuance/lookup, Checkout/refund business, Booking/Ticket immutable outbox. N4 Payment/webhook transport/retry, frontend Checkout/Payment/Lookup/Bookings/Tickets và E2E Customer/Guest. N5 shared frontend/router/API client/Context/reducer, Catalog/Auth/Profile/SeatMap/Admin/Operations UI, tooling/CI/Supabase/Compose/Playwright runner, duy nhất quản lý secrets/deploy Render 3 backend và Vercel SPA. N4/N5 cùng gen/sửa frontend đúng feature, N1–N3 không sửa. N1 chỉ đo Lighthouse/CSR/SSR/bundle, N4/N5 tối ưu theo feature/shared ownership, N5 giao production build, N1 đo lại. Notification REST auth không truy cập Core DB/secrets; Core outbox retry tiếp tục thuộc từng producer.
-
-
 ### Phạm vi và quy ước
 
 - Các API viết tương đối với `/api/v1` trừ `/health`.
