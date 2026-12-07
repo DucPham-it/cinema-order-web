@@ -45,4 +45,3 @@ Chốt ở T1 tên/format manifest, URL trên; T2 xác nhận fixture, lệnh, p
 
 Mỗi evidence ghi commit, lệnh, môi trường, fixture, kết quả raw, số lần chạy, median/p95, mục tiêu, đạt/chưa đạt và issue/owner nếu trượt. Đặt raw nhỏ trong thư mục evidence; file lớn dùng link CI artifact còn truy cập được hoặc lưu kèm bài nộp. Không ghi token/secret/PII. Baseline đầu T3 không đạt vẫn bàn giao raw và issue; cuối T3 phải đo final và ghi rõ phần chưa đạt nếu không sửa kịp. Không yêu cầu autocannon hay tính năng mở rộng.
 
-PDF, video demo và thuyết trình sử dụng kết quả/đồ thị từ evidence nhưng là đầu ra riêng ngoài kế hoạch 3 tuần, không bỏ bước lưu minh chứng kỹ thuật.
