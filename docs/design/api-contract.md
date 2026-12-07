@@ -2488,7 +2488,7 @@ Dùng schema [`Hold`](#schema-hold) tại mục 1.1.
 
 - Chỉ đơn Guest có user_id null, tra SHA-256 hash của booking code bằng index; mã sai trả 404.
 - Mask contact, no-store và rate limit.
-- Chỉ trả qrToken nếu booking confirmed và vé valid; checked_in/void trả null.
+- Chỉ trả `qrToken` nếu booking `confirmed` và vé `valid`; vé `checked_in`/`void` trả `null`. Ở màn tra cứu/chi tiết vé **được phép xem**, frontend hiển thị QR và đúng `qrToken` dạng văn bản có thể sao chép từ response; không phát credential mới hoặc để lộ mã ngoài phạm vi quyền.
 - Tái tạo QR HMAC theo ticket ID/key version; không trả hash/version.
 - Thiếu key trả 503.
 
@@ -3041,7 +3041,7 @@ Dùng schema [`BookingDetail`](#schema-bookingdetail) tại mục 1.1.
 
 ### POST `/api/v1/ticket-check-ins`
 
-* **Chức năng:** Soát vé QR tại rạp
+* **Chức năng:** Soát vé tại rạp bằng biểu mẫu nhập hoặc dán `qrToken` có sẵn trên vé điện tử QR
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Staff@rạp / Manager@rạp / Admin`
 * **Xác thực thực tế:** `Authorization: Bearer <access_jwt>` bắt buộc; kiểm quyền và scope đúng mục Quyền hạn truy cập.
@@ -3064,7 +3064,7 @@ Dùng schema [`BookingDetail`](#schema-bookingdetail) tại mục 1.1.
 - Tra hash SHA-256 QR; sai mã/rạp 404.
 - Booking confirmed, vé valid, suất on_sale/started; startsAt−30 phút <= now <= startsAt+30 phút và now < endsAt.
 - Khóa showtime/booking/ticket; insert check-in unique và đổi checked_in atomic.
-- Camera/nhập mã dùng chung API; không cấp token/key mới.
+- Staff/Manager/Admin nhập hoặc dán `qrToken` vào biểu mẫu, gửi nguyên giá trị tới `POST /api/v1/ticket-check-ins`; không cấp token/key/credential mới, giữ nguyên phân quyền rạp, transaction/locking và 404/409.
 
 **Phản hồi (Responses):**
 

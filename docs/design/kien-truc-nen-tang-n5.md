@@ -36,7 +36,7 @@ flowchart LR
   - `/showtimes/:showtimeId/seats` (Chọn ghế & giữ ghế) · `/checkout` (Combo, thông tin, thanh toán giả lập)
   - `/lookup` (Tra cứu & hủy vé bằng mã đặt chỗ) · `/login`, `/register`, `/verify-email`, `/reset-password`, `/activate-staff`
 - **Customer (`customer`):** `/me` (Hồ sơ) · `/me/bookings` & `/me/bookings/:bookingId` (Lịch sử & chi tiết vé QR)
-- **Vận hành (`staff` / `manager`):** `/ops/check-in` (Soát vé QR bằng camera/nhập tay) · `/ops/showtimes` (Mở bán/bắt đầu/kết thúc suất & danh sách khán giả)
+- **Vận hành (`staff` / `manager`):** `/ops/check-in` (Soát vé bằng biểu mẫu nhập/dán `qrToken`) · `/ops/showtimes` (Mở bán/bắt đầu/kết thúc suất & danh sách khán giả)
 - **Quản trị (`manager` / `admin`):** `/admin/reports` (Doanh thu & lấp đầy Recharts) · `/admin/*` (Cụm rạp, phòng/sơ đồ ghế, phim, giá, combo, người dùng, hỗ trợ hủy đơn)
 
 > **Ghi chú:** Các route ngoài màn hình chính được tách bundle bằng `lazy` ở Tuần 2 để giữ bundle tải ban đầu `<= 250 KB` (gzip).
@@ -100,7 +100,7 @@ Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [D
 |---|---|---|
 | **Guest** | Tìm phim (autocomplete), xem sơ đồ ghế, chọn combo, thanh toán giả lập, nhận vé QR, tra cứu & hủy bằng mã | Giữ tối đa 8 ghế trong 5 phút; không tạo ghế lẻ giữa hàng; đơn 0đ bỏ qua Payment; hủy confirmed trước giờ chiếu `>= 120` phút |
 | **Customer** | Đăng ký, xác thực email, đăng nhập, sửa hồ sơ, đặt vé tự điền thông tin, xem lịch sử & hủy đơn | Access token 15 phút (RAM), Refresh token 7 ngày (cookie `HttpOnly` xoay vòng); chỉ xem/hủy đơn của chính mình |
-| **Staff** | Chọn suất của rạp mình, xem danh sách khán giả, soát vé QR bằng camera hoặc nhập tay | Chỉ thao tác đúng `cinema_id`; cửa sổ check-in `starts_at ± 30 phút` và `< ends_at`; mỗi vé chỉ soát 1 lần |
+| **Staff** | Chọn suất của rạp mình, xem danh sách khán giả, soát vé bằng nhập/dán `qrToken` có sẵn trên vé điện tử QR | Chỉ thao tác đúng `cinema_id`; cửa sổ check-in `starts_at ± 30 phút` và `< ends_at`; mỗi vé chỉ soát 1 lần |
 | **Manager** | Quyền của Staff + tạo/sửa suất `draft`, mở bán `on_sale`, chuyển `started`/`completed`, xem báo cáo rạp | Không xếp trùng phòng (kể cả **15 phút dọn phòng**); không hủy suất đã `on_sale`; báo cáo giới hạn trong rạp mình |
 | **Admin** | Toàn quyền cấu hình rạp, phòng/sơ đồ ghế, thể loại, phim, giá, combo, nhân sự, hỗ trợ hủy đơn & thống kê | Không xóa dữ liệu đã phát sinh giao dịch; tạo Staff/Manager qua link kích hoạt 24h; bảo vệ Admin hoạt động cuối cùng |
 

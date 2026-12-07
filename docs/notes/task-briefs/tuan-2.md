@@ -256,7 +256,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N2 làm migration/seed, Catalog/Showtimes/Reporting, **API danh sách khán giả và check-in QR**, DB schema/role isolation, seed credential bằng helper N1; viết script API và chuẩn bị phép đo list/seats, E2E/fixture nghiệp vụ vận hành.
+- **Task tuần 2:** N2 làm migration/seed, Catalog/Showtimes/Reporting, **API danh sách khán giả và check-in bằng qrToken nhập/dán**, DB schema/role isolation, seed credential bằng helper N1; viết script API và chuẩn bị phép đo list/seats, E2E/fixture nghiệp vụ vận hành.
 - **Ranh giới FE/kiểm thử:** N2 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 - **Thứ tự DB:** N5 tạo Supabase Free trước; N2 rà `database/001_init_schema.sql`, `002_notification_delivery.sql`, `003_supabase_roles.sql` (các file schema/role, không phải seed) rồi `database/seed.sql` và migration Knex tương ứng; kiểm DB trống/re-run, DB test riêng.
 
@@ -437,11 +437,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n2-ac35"></a>
 
-- [ ] **W2-N2-AC35** — N2 kiểm API check-in trên DB test: Staff quét vé khác rạp trả 404, không thay đổi ticket/check-in; sử dụng middleware phân quyền N1 và fixture QR N3.
+- [ ] **W2-N2-AC35** — N2 kiểm API check-in trên DB test: Staff/Manager nhập hoặc dán `qrToken` của vé khác rạp trả 404, không thay đổi ticket/check-in; sử dụng middleware phân quyền N1 và fixture QR N3.
 
 <a name="w2-n2-ac36"></a>
 
-- [ ] **W2-N2-AC36** — N2 kiểm API check-in trên DB test: vé đã check-in quét lại trả 409, không tạo check-in thứ hai, giữ trạng thái ticket.
+- [ ] **W2-N2-AC36** — N2 kiểm API check-in trên DB test: gửi lại cùng `qrToken` của vé đã check-in trả 409, không tạo check-in thứ hai, giữ trạng thái ticket.
 
 <a name="w2-n2-ac37"></a>
 
@@ -947,7 +947,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
 - **Task tuần 2:** N5 setup Supabase Free/env/secret, Compose, CI/CD, Playwright framework/shared helpers; **trực tiếp triển khai/duy trì OpenAPI generator, registry, Redocly lint và drift check** theo thiết kế Tuần 1, đồng thời là người duy nhất gen/chỉnh sửa frontend. N1–N4 tự viết shared Zod/route metadata/validation tests/fixture/README/API integration/evidence và tự sửa lỗi schema nghiệp vụ; N5 chỉ tích hợp công cụ/CI.
-- **Màn hình gen UI Tuần 2:** đăng ký, đăng nhập, xác thực email, quên/đặt lại mật khẩu, hồ sơ; danh sách/chi tiết phim và chọn suất (hoàn thiện màn mẫu); chọn/đổi ghế SeatMap, giữ ghế/countdown, chọn combo, checkout Guest/Customer; trạng thái thanh toán, tra cứu đơn bằng mã, vé QR/xem lại vé; Admin danh sách/tạo/kích hoạt Staff/Manager; Staff quét QR hoặc nhập mã check-in.
+- **Màn hình gen UI Tuần 2:** đăng ký, đăng nhập, xác thực email, quên/đặt lại mật khẩu, hồ sơ; danh sách/chi tiết phim và chọn suất (hoàn thiện màn mẫu); SeatMap, giữ/đổi ghế, combo, checkout Guest/Customer; trạng thái thanh toán, tra cứu đơn bằng mã, **vé QR kèm văn bản `qrToken` có thể sao chép khi được phép xem vé valid/confirmed**; Admin danh sách/tạo/kích hoạt Staff/Manager; **Staff/Manager/Admin nhập hoặc dán `qrToken` vào biểu mẫu soát vé**.
 - **Tiêu chí UI:** mỗi màn ghi route/component, thể hiện loading/error/empty/409/responsive; chạy mock/fixture theo contract, chưa nghiệm thu là API thật. Màn CRUD quản trị suất/rạp/phòng/giá, danh sách khán giả và dashboard doanh thu hoàn thiện trong Tuần 3; Tuần 2 có thể chuẩn bị skeleton UI quản trị nếu kịp, không bắt buộc.
 
 ### File giao việc
@@ -1031,80 +1031,65 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n5-ac12"></a>
 
-- [ ] **W2-N5-AC12** — Màn hình Staff check-in chạy với OpenAPI mock/fixture.
+- [ ] **W2-N5-AC12** — N5 dựng **biểu mẫu soát vé cho Staff/Manager/Admin** nhận `qrToken` bằng **nhập hoặc dán văn bản**; với OpenAPI mock/fixture Tuần 2, submit đúng `POST /api/v1/ticket-check-ins` và body `{ qrToken }`, render trạng thái hợp lệ/lỗi (gồm 404/409), validation/loading/error theo mock. Lưu test/screenshot có nhãn **mock**, không tạo credential mới hoặc coi mock là API thật.
 
 <a name="w2-n5-ac13"></a>
 
 - [ ] **W2-N5-AC13** — Kiểm thử giao diện mock/fixture: form và các màn có validation, loading, empty, success/error và lỗi 409, không dùng mock thay E2E API thật.
 
-<a name="w2-n5-ac14"></a>
-
-- [ ] **W2-N5-AC14** — Trên **mock/fixture Tuần 2**, Staff mở màn quét mới gọi camera qua **HTTPS hoặc localhost secure context**; cấp quyền thì video hiển thị và đọc đúng ảnh/QR fixture, không xin camera trước thao tác; có test permission/scan.
-
-<a name="w2-n5-ac15"></a>
-
-- [ ] **W2-N5-AC15** — Trên mock/fixture Tuần 2, cả **từ chối quyền camera** lẫn **không có thiết bị** đều hiển thị lỗi tương ứng và có fallback nhập mã/QR thủ công để tiếp tục check-in; test hai nhánh.
-
-<a name="w2-n5-ac16"></a>
-
-- [ ] **W2-N5-AC16** — Camera dừng stream khi đóng chức năng hoặc rời màn.
-
-<a name="w2-n5-ac17"></a>
-
-- [ ] **W2-N5-AC17** — Trên mock/fixture Tuần 2, test bằng **fake camera/ảnh QR fixture**; cả scan QR và nhập mã thủ công gửi request check-in đúng **DTO** và render response/error từ OpenAPI mock, lưu test/screenshot gắn nhãn **mock**; không dùng thay bằng chứng API thật.
 
 #### SeatMap và tương tác giao diện
 
+<a name="w2-n5-ac14"></a>
+
+- [ ] **W2-N5-AC14** — Giữ ghế lỗi 409 phản hồi được.
+
+<a name="w2-n5-ac15"></a>
+
+- [ ] **W2-N5-AC15** — Với booking tổng 0, UI nhận confirmed/paymentRequired=false và bỏ qua màn payment.
+
+<a name="w2-n5-ac16"></a>
+
+- [ ] **W2-N5-AC16** — UI hủy pending thành công, hiển thị kết quả và đồng bộ ghế đã nhả.
+
+<a name="w2-n5-ac17"></a>
+
+- [ ] **W2-N5-AC17** — UI hủy booking free đủ điều kiện thành công, đồng bộ ghế đã nhả.
+
 <a name="w2-n5-ac18"></a>
 
-- [ ] **W2-N5-AC18** — Giữ ghế lỗi 409 phản hồi được.
+- [ ] **W2-N5-AC18** — Trên UI vé/chi tiết đơn và tra cứu Guest/Customer **được phép xem** vé có booking `confirmed` và ticket `valid`, hiển thị **QR và chính `qrToken` dạng văn bản có thể sao chép** từ dữ liệu có sẵn; **không phát sinh credential mới**, không hiển thị token với vé `checked_in`/`void` hoặc người không có quyền. Kiểm mock/fixture Tuần 2, bảo vệ token khỏi log.
 
 <a name="w2-n5-ac19"></a>
 
-- [ ] **W2-N5-AC19** — Với booking tổng 0, UI nhận confirmed/paymentRequired=false và bỏ qua màn payment.
+- [ ] **W2-N5-AC19** — SeatMap polling 3 giây khi chọn ghế, dừng timer/polling khi rời màn, có test cleanup.
 
 <a name="w2-n5-ac20"></a>
 
-- [ ] **W2-N5-AC20** — UI hủy pending thành công, hiển thị kết quả và đồng bộ ghế đã nhả.
+- [ ] **W2-N5-AC20** — UI không cho chọn quá 8 vị trí ghế trong một hold.
 
 <a name="w2-n5-ac21"></a>
 
-- [ ] **W2-N5-AC21** — UI hủy booking free đủ điều kiện thành công, đồng bộ ghế đã nhả.
+- [ ] **W2-N5-AC21** — UI phản ánh lỗi ghế lẻ mới giữa segment; không chặn ghế sát mép vì quy tắc ghế lẻ.
 
 <a name="w2-n5-ac22"></a>
 
-- [ ] **W2-N5-AC22** — UI hiển thị lại QR của vé valid thuộc booking confirmed cho người có quyền.
+- [ ] **W2-N5-AC22** — Đổi ghế atomic thành công không reset countdown TTL.
 
 <a name="w2-n5-ac23"></a>
 
-- [ ] **W2-N5-AC23** — SeatMap polling 3 giây khi chọn ghế, dừng timer/polling khi rời màn, có test cleanup.
-
-<a name="w2-n5-ac24"></a>
-
-- [ ] **W2-N5-AC24** — UI không cho chọn quá 8 vị trí ghế trong một hold.
-
-<a name="w2-n5-ac25"></a>
-
-- [ ] **W2-N5-AC25** — UI phản ánh lỗi ghế lẻ mới giữa segment; không chặn ghế sát mép vì quy tắc ghế lẻ.
-
-<a name="w2-n5-ac26"></a>
-
-- [ ] **W2-N5-AC26** — Đổi ghế atomic thành công không reset countdown TTL.
-
-<a name="w2-n5-ac27"></a>
-
-- [ ] **W2-N5-AC27** — Lỗi đổi giữ nguyên lựa chọn cũ đã được server xác nhận.
+- [ ] **W2-N5-AC23** — Lỗi đổi giữ nguyên lựa chọn cũ đã được server xác nhận.
 
 #### Review chéo trên GitHub
 
-<a name="w2-n5-ac28"></a>
+<a name="w2-n5-ac24"></a>
 
-- [ ] **W2-N5-AC28** — N5 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W2-N5-AC24** — N5 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 ## Điều kiện chốt tuần
 
 - Project Supabase Free được tạo, schema/role và migration/seed chạy lại được, DB test tách biệt.
 - Auth/Users, catalog/showtimes, hold/booking/QR, Payment/Notification hoạt động trên DB test, gateway/email mock và fixture phù hợp contract.
-- N5 bàn giao các route và màn hình đã gen UI ở Tuần 2, gồm Admin tạo nhân viên và Staff check-in camera/nhập mã; xử lý loading/error/409.
+- N5 bàn giao các route/màn hình đã gen UI Tuần 2, gồm Admin tạo nhân viên, vé QR kèm `qrToken` văn bản sao chép có kiểm quyền và **form Staff/Manager/Admin nhập/dán mã để soát vé**; xử lý loading/error/404/409 bằng mock/fixture.
 - CI/test/build chạy từ clone sạch; mock chưa thay thế kiểm thử API thật.
 - AC và minh chứng cập nhật theo PR
