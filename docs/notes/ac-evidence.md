@@ -283,15 +283,15 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [w2-n1-ac21](task-briefs/tuan-2.md#w2-n1-ac21) | Guest lookup/cancellation pending mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
 
 | [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment và Notification | REP-07 | — | — | Chưa xác minh |
-| [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker retry tối đa 4 lượt, lease > timeout | DB-06, API-11 | — | — | Chưa xác minh |
+| [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker retry tối đa 4 lượt, lease > timeout | DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03) | Payment event schema/identity/idempotency | API-04, DB-02, API-03 | — | — | Chưa xác minh |
 | [W2-N4-AC04](task-briefs/tuan-2.md#w2-n4-ac04) | Caller service JWT/API key/HMAC auth | SEC-07 | — | — | Chưa xác minh |
 | [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05) | Payment Core mock 200/409 và delivery evidence | API-04, DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC06](task-briefs/tuan-2.md#w2-n4-ac06) | Payment timeout/5xx retry giữ eventId/refund identity | API-04, DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07) | Refund retry identity, duplicate/stale/restart | DB-06, API-04, API-03 | — | — | Chưa xác minh |
 | [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08) | Raw-body HMAC/shared transport, event dedup | SEC-07, SEC-06, DB-06, API-04 | — | — | Chưa xác minh |
-| [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09) | Unit/schema/API integration signature/negative | SEC-07, QA-01, QA-02, API-03, API-11, DB-02 | — | — | Chưa xác minh |
-| [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10) | Shared Zod/metadata Payment/Webhooks/Notification | TECH-09, API-04, API-11, API-12 | — | — | Chưa xác minh |
+| [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09) | Unit/schema/API integration signature/negative | SEC-07, QA-01, QA-02, API-03, DB-02 | — | — | Chưa xác minh |
+| [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10) | Shared Zod/metadata Payment/Webhooks | TECH-09, API-04, API-12 | — | — | Chưa xác minh |
 | [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11) | Core receiver webhook transport adapter | API-04, SEC-06, DB-03, DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12) | Checkout/Payment mock Guest/Customer | API-03, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
 | [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13) | Guest lookup/cancellation pending mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
@@ -442,7 +442,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09) | Payment fail/late/refund: N4 transport, N3 Core state | API-04, DB-03, API-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N4-AC10](task-briefs/tuan-3.md#w3-n4-ac10) | SOA authentication architecture evidence | REP-06 | — | — | Chưa xác minh |
 | [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11) | Playwright Guest paid/lookup/QR/cancel journey | API-02, API-03, API-05, QA-04, FR-GUEST | — | — | Chưa xác minh |
-| [W3-N4-AC12](task-briefs/tuan-3.md#w3-n4-ac12) | Render Free handoff: env/health/smoke/evidence cho N5 | TECH-11, API-04, API-11, DB-06 | — | — | Chưa xác minh |
+| [W3-N4-AC12](task-briefs/tuan-3.md#w3-n4-ac12) | Render Free handoff: env/health/smoke/evidence cho N5 | TECH-11, API-04, DB-06 | — | — | Chưa xác minh |
 | [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13) | Playwright Customer: PATCH/free/pending/cancel/QR/paid | API-02, QA-04, API-03, API-05, FR-CUSTOMER | — | — | Chưa xác minh |
 | [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14) | Checkout/Payment UI Core thật | API-03, API-04, QA-03, QA-04, TECH-05, FR-GUEST, FR-CUSTOMER | — | — | Chưa xác minh |
 | [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15) | Guest lookup/Customer history/Ticket UI Core thật | API-03, API-05, SEC-03, QA-03, QA-04, TECH-05, FR-GUEST, FR-CUSTOMER | — | — | Chưa xác minh |
@@ -800,15 +800,13 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 
 <a name="req-api-11"></a>
 
-### API-11 — 20 AC
+### API-11 — 16 AC
 
 - [W1-N1 — bảng kết quả](#w1-n1-evidence): [W1-N1-AC12](task-briefs/tuan-1.md#w1-n1-ac12), [W1-N1-AC19](task-briefs/tuan-1.md#w1-n1-ac19)
 - [W1-N4 — bảng kết quả](#w1-n4-evidence): [W1-N4-AC03](task-briefs/tuan-1.md#w1-n4-ac03), [W1-N4-AC07](task-briefs/tuan-1.md#w1-n4-ac07), [W1-N4-AC11](task-briefs/tuan-1.md#w1-n4-ac11), [W1-N4-AC12](task-briefs/tuan-1.md#w1-n4-ac12), [W1-N4-AC13](task-briefs/tuan-1.md#w1-n4-ac13), [W1-N4-AC18](task-briefs/tuan-1.md#w1-n4-ac18), [W1-N4-AC19](task-briefs/tuan-1.md#w1-n4-ac19)
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13), [W2-N1-AC19](task-briefs/tuan-2.md#w2-n1-ac19), [W2-N1-AC20](task-briefs/tuan-2.md#w2-n1-ac20), [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02), [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09), [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25), [W3-N1-AC26](task-briefs/tuan-3.md#w3-n1-ac26)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC12](task-briefs/tuan-3.md#w3-n4-ac12)
 
 <a name="req-api-12"></a>
 
