@@ -377,9 +377,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Chịu trách nhiệm review:**
   - [W3-N1](tuan-3.md#w3-n1) — HMAC rotation/QR, immutable ticket email payload/outbox và Notification retry/dedup interface; không kiểm thử lại Notification backend.
   - [W3-N2](tuan-3.md#w3-n2) — check-in/cancellation race, locking và bất biến Ticket/ghế.
-  - [W3-N4](tuan-3.md#w3-n4) — webhook transport kết nối Booking handler, duplicate/late/refund và trạng thái vé.
+  - [W3-N4](tuan-3.md#w3-n4) — Payment event và webhook transport kết nối Booking handler, duplicate/late/refund, bất biến Ticket; review frontend Checkout/Payment/Lookup/Bookings/Tickets về giá Core, booking state, cancellation/refund và `qrToken`. N3 chỉ review contract/fixture, không triển khai UI hoặc chạy lại suite N4.
   - [W3-N5](tuan-3.md#w3-n5) — SeatMap/hold/shared Booking Context và handoff tới Checkout N4; N5 không sửa ticket/cancel UI của N4.
-  - [W3-N4](tuan-3.md#w3-n4) — frontend Checkout/Payment/Lookup/Bookings/Tickets về giá Core, booking state, cancellation/refund và qrToken; N3 chỉ review contract, không viết UI.
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
