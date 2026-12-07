@@ -4,7 +4,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 ## Quy tắc nghiệm thu
 
-- **Cập nhật scope Tuần 2–3:** AC credential, migration, issuance/collision, lookup/check-in, Notification requestHash, email retry và frontend mock/API thật được mở rộng ngay trong AC sẵn có ở task brief, không tạo AC riêng cho từng assertion. Không có nhiệm vụ camera. Ticket canonical 8 ký tự, QR/chữ 4-4, HMAC lookup riêng và Notification requestHash HMAC; giữ nguyên W1. Mỗi owner tự nộp test/evidence cho assertion mới theo mã AC hiện hữu.
+- **Cập nhật scope Tuần 2–3:** AC credential, migration, issuance/collision, lookup/check-in, Notification requestHash, email retry và frontend mock/API thật được mở rộng ngay trong AC sẵn có ở task brief, không tạo AC riêng cho từng assertion. Không có nhiệm vụ camera. Ticket canonical 8 ký tự gồm 5 ký tự `ticket_public_code` UNIQUE toàn hệ thống + 3 ký tự chữ ký HMAC; check-in/lookup tra `ticket_public_code` rồi xác minh HMAC signature 3 ký tự bằng `TICKET_SECRET` (không lưu/tra ticket lookup hash); QR canonical, UI/email chữ 4-4; Notification requestHash HMAC độc lập; giữ nguyên W1. Mỗi owner tự nộp test/evidence cho assertion mới theo mã AC hiện hữu.
 
 - AC liên tục từ `AC01` trong từng task. Một AC có thể bao gồm nhiều assertion/test case của **cùng một đầu ra**, phải kiểm đầy đủ trước khi đánh Pass.
 - Tuần 2: DB test/mock/fixture. Tuần 3: API thật/Playwright và hồi quy sau tích hợp; **mock không thay bằng chứng API thật**. Soát vé bằng nhập/dán `qrToken` vào biểu mẫu, không yêu cầu đọc mã bằng thiết bị. Vé QR/email/HMAC giữ nguyên; UI có quyền xem vé `valid`/booking `confirmed` hiển thị `qrToken` dạng văn bản sao chép được, không sinh credential mới.
@@ -175,7 +175,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 <a name="w2-n1-evidence"></a>
 
-### W2-N1 — 18 AC
+### W2-N1 — 21 AC
 
 [W2-N1](task-briefs/tuan-2.md#w2-n1) · Owner N1
 
@@ -183,22 +183,26 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 |---|---|---|---|---|---|
 | [W2-N1-AC01](task-briefs/tuan-2.md#w2-n1-ac01) | README Core HTTP/Auth/Users/Credentials | REP-07 | — | — | Chưa xác minh |
 | [W2-N1-AC02](task-briefs/tuan-2.md#w2-n1-ac02) | Điều phối route/middleware với N2/N3 | REP-07 | — | — | Chưa xác minh |
-| [W2-N1-AC03](task-briefs/tuan-2.md#w2-n1-ac03) | Đăng ký, verify email và login | API-10, FR-CUSTOMER, QA-02 | — | — | Chưa xác minh |
+| [W2-N1-AC03](task-briefs/tuan-2.md#w2-n1-ac03) | Đăng ký, verify email và login; seed Auth/Users | API-10, FR-CUSTOMER, QA-02, DB-01 | — | — | Chưa xác minh |
 | [W2-N1-AC04](task-briefs/tuan-2.md#w2-n1-ac04) | Refresh rotation và same-origin cookie | SEC-02, SEC-05 | — | — | Chưa xác minh |
 | [W2-N1-AC05](task-briefs/tuan-2.md#w2-n1-ac05) | Logout và revoke refresh family | SEC-02 | — | — | Chưa xác minh |
 | [W2-N1-AC06](task-briefs/tuan-2.md#w2-n1-ac06) | Role, cinema scope và cấm vận hành checkout | SEC-03, API-06, FR-STAFF, API-03 | — | — | Chưa xác minh |
 | [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07) | Dependencies và Core HTTP/JWT middleware | TECH-10, SEC-01, SEC-02, SEC-03, SEC-05, SEC-06, TECH-11, QA-02 | — | — | Chưa xác minh |
 | [W2-N1-AC08](task-briefs/tuan-2.md#w2-n1-ac08) | Admin tạo Staff/Manager: unique, role, cinema, authorization | API-10, DB-09, FR-ADMIN, SEC-03 | — | — | Chưa xác minh |
-| [W2-N1-AC09](task-briefs/tuan-2.md#w2-n1-ac09) | Token/password TTL, verify và activation replay | API-10, DB-09 | — | — | Chưa xác minh |
+| [W2-N1-AC09](task-briefs/tuan-2.md#w2-n1-ac09) | Customer verify/reset TTL, đổi mật khẩu và Admin reset | API-10, DB-09, SEC-02, SEC-03, QA-02 | — | — | Chưa xác minh |
 | [W2-N1-AC10](task-briefs/tuan-2.md#w2-n1-ac10) | Cấm chuyển Customer thành Staff/Manager | API-10, DB-09 | — | — | Chưa xác minh |
 | [W2-N1-AC11](task-briefs/tuan-2.md#w2-n1-ac11) | User response DTO và bảo mật dữ liệu | API-10, SEC-08 | — | — | Chưa xác minh |
 | [W2-N1-AC12](task-briefs/tuan-2.md#w2-n1-ac12) | Shared Zod/route metadata Auth/Users | TECH-09, API-10, API-12 | — | — | Chưa xác minh |
-| [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13) | Auth outbox verify/reset/staff activation | DB-09, SEC-09, API-11 | — | — | Chưa xác minh |
-| [W2-N1-AC14](task-briefs/tuan-2.md#w2-n1-ac14) | Credential HMAC helper ticket/hold/booking | DB-02, SEC-09, QA-01 | — | — | Chưa xác minh |
+| [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13) | Auth Customer verify/reset outbox | DB-09, SEC-09, API-11 | — | — | Chưa xác minh |
+| [W2-N1-AC14](task-briefs/tuan-2.md#w2-n1-ac14) | Credential Hold/Booking keyring + ticket 5+3 HMAC helper | DB-02, SEC-09, QA-01 | — | — | Chưa xác minh |
 | [W2-N1-AC15](task-briefs/tuan-2.md#w2-n1-ac15) | Rotation, keyring config và replay | DB-02, SEC-09, API-05 | — | — | Chưa xác minh |
-| [W2-N1-AC16](task-briefs/tuan-2.md#w2-n1-ac16) | Core rate limit lookup/hold/check-in | SEC-06 | — | — | Chưa xác minh |
+| [W2-N1-AC16](task-briefs/tuan-2.md#w2-n1-ac16) | Core rate limit lookup/hold/check-in, Map single process | SEC-06 | — | — | Chưa xác minh |
 | [W2-N1-AC17](task-briefs/tuan-2.md#w2-n1-ac17) | Lighthouse/CSR/SSR/bundle measurement setup | QA-06, REP-02 | — | — | Chưa xác minh |
 | [W2-N1-AC18](task-briefs/tuan-2.md#w2-n1-ac18) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
+
+| [W2-N1-AC19](task-briefs/tuan-2.md#w2-n1-ac19) | Notification REST/Zod/route metadata, ba template, HMAC requestHash và API tests | API-11 | — | — | Chưa xác minh |
+| [W2-N1-AC20](task-briefs/tuan-2.md#w2-n1-ac20) | Demo mailbox Customer verify/reset và ticket QR | API-11, TECH-11, DB-09, DB-06 | — | — | Chưa xác minh |
+| [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21) | N1 Notification repository/job/delivery, README, idempotency/retry/recovery/evidence; seed Notification | DB-06, API-04, API-11, SEC-09, DB-01 | — | — | Chưa xác minh |
 
 <a name="w2-n2-evidence"></a>
 
@@ -217,8 +221,8 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N2-AC07](task-briefs/tuan-2.md#w2-n2-ac07) | Occupied_until 15 phút và lịch conflict/concurrency | DB-08, API-08 | — | — | Chưa xác minh |
 | [W2-N2-AC08](task-briefs/tuan-2.md#w2-n2-ac08) | Showtime open-sale inventory/lifecycle | DB-04, API-08, FR-MANAGER | — | — | Chưa xác minh |
 | [W2-N2-AC09](task-briefs/tuan-2.md#w2-n2-ac09) | Catalog filters/Zod/seed fixture API | DB-01, QA-02, API-01, API-08, SEC-03, SEC-04, TECH-09, QA-01 | — | — | Chưa xác minh |
-| [W2-N2-AC10](task-briefs/tuan-2.md#w2-n2-ac10) | Migration/schema runner, role isolation | TECH-08, DB-01, SEC-08, QA-02 | — | — | Chưa xác minh |
-| [W2-N2-AC11](task-briefs/tuan-2.md#w2-n2-ac11) | HMAC credential seed/fixture từ N1 | DB-01, SEC-09 | — | — | Chưa xác minh |
+| [W2-N2-AC10](task-briefs/tuan-2.md#w2-n2-ac10) | Baseline DDL theo Database Contract, runner và role isolation | TECH-08, DB-01, SEC-08, QA-02 | — | — | Chưa xác minh |
+| [W2-N2-AC11](task-briefs/tuan-2.md#w2-n2-ac11) | Seed Catalog/Showtimes/Pricing và tích hợp seed module | DB-01, SEC-09 | — | — | Chưa xác minh |
 | [W2-N2-AC12](task-briefs/tuan-2.md#w2-n2-ac12) | Bảo vệ sửa/xóa/archive referenced assets | API-08, DB-04 | — | — | Chưa xác minh |
 | [W2-N2-AC13](task-briefs/tuan-2.md#w2-n2-ac13) | Reporting ngày chiếu timezone Việt Nam | API-09 | — | — | Chưa xác minh |
 | [W2-N2-AC14](task-briefs/tuan-2.md#w2-n2-ac14) | Reporting net revenue/combo/refund/duplicate | API-09, DB-03, DB-04 | — | — | Chưa xác minh |
@@ -238,8 +242,8 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 |---|---|---|---|---|---|
 | [W2-N3-AC01](task-briefs/tuan-2.md#w2-n3-ac01) | README Booking/Tickets | REP-07 | — | — | Chưa xác minh |
 | [W2-N3-AC02](task-briefs/tuan-2.md#w2-n3-ac02) | Shared Zod, OpenAPI, DTO Hold/Booking/Ticket | API-02, TECH-09, API-03, API-06, API-12 | — | — | Chưa xác minh |
-| [W2-N3-AC03](task-briefs/tuan-2.md#w2-n3-ac03) | Credential helper HMAC và replay | DB-02, API-02, API-06, SEC-09 | — | — | Chưa xác minh |
-| [W2-N3-AC04](task-briefs/tuan-2.md#w2-n3-ac04) | Migration module Booking và idempotency | DB-01, DB-02, TECH-08, DB-05 | — | — | Chưa xác minh |
+| [W2-N3-AC03](task-briefs/tuan-2.md#w2-n3-ac03) | Ticket public-code HMAC helper integration/replay | DB-02, API-02, API-06, SEC-09 | — | — | Chưa xác minh |
+| [W2-N3-AC04](task-briefs/tuan-2.md#w2-n3-ac04) | Review baseline Booking/idempotency và seed module | DB-01, DB-02, TECH-08, DB-05 | — | — | Chưa xác minh |
 | [W2-N3-AC05](task-briefs/tuan-2.md#w2-n3-ac05) | Idempotency scope, replay và concurrent | API-02, DB-02, QA-02 | — | — | Chưa xác minh |
 | [W2-N3-AC06](task-briefs/tuan-2.md#w2-n3-ac06) | X-Guest-Session khi tạo hold | API-02, SEC-06 | — | — | Chưa xác minh |
 | [W2-N3-AC07](task-briefs/tuan-2.md#w2-n3-ac07) | Giới hạn 8 vị trí hold | API-02, DB-05 | — | — | Chưa xác minh |
@@ -259,7 +263,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N3-AC21](task-briefs/tuan-2.md#w2-n3-ac21) | Payment fail terminal: nhả ghế, không vé | API-03, DB-05, API-04 | — | — | Chưa xác minh |
 | [W2-N3-AC22](task-briefs/tuan-2.md#w2-n3-ac22) | Event thanh toán lặp: không phát lại vé | API-04, DB-03 | — | — | Chưa xác minh |
 | [W2-N3-AC23](task-briefs/tuan-2.md#w2-n3-ac23) | Ticket lookup valid/used/void | API-05 | — | — | Chưa xác minh |
-| [W2-N3-AC24](task-briefs/tuan-2.md#w2-n3-ac24) | Ticket issuance: collision/HMAC nonce/rollback | API-06, DB-05, QA-02 | — | — | Chưa xác minh |
+| [W2-N3-AC24](task-briefs/tuan-2.md#w2-n3-ac24) | Ticket collision UNIQUE(public_code), 10 tries/rollback | API-06, DB-05, QA-02 | — | — | Chưa xác minh |
 | [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25) | Booking free và outbox ticket_issued | API-03, DB-05, DB-02, SEC-09, API-11 | — | — | Chưa xác minh |
 | [W2-N3-AC26](task-briefs/tuan-2.md#w2-n3-ac26) | Guest booking lookup: mã sai trả 404 | API-05, SEC-03 | — | — | Chưa xác minh |
 | [W2-N3-AC27](task-briefs/tuan-2.md#w2-n3-ac27) | Cancellation pending/free/confirmed và policy | API-03, DB-05, QA-02 | — | — | Chưa xác minh |
@@ -268,31 +272,33 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 <a name="w2-n4-evidence"></a>
 
-### W2-N4 — 15 AC
+### W2-N4 — 16 AC
 
 [W2-N4](task-briefs/tuan-2.md#w2-n4) · Owner N4
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment và Notification | REP-07 | — | — | Chưa xác minh |
-| [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker retry tối đa 4 lượt, lease > timeout | DB-06, API-11 | — | — | Chưa xác minh |
+
+| [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment | REP-07 | — | — | Chưa xác minh |
+| [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker retry tối đa 4 lượt, lease > timeout | DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03) | Payment event schema/identity/idempotency | API-04, DB-02, API-03 | — | — | Chưa xác minh |
 | [W2-N4-AC04](task-briefs/tuan-2.md#w2-n4-ac04) | Caller service JWT/API key/HMAC auth | SEC-07 | — | — | Chưa xác minh |
 | [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05) | Payment Core mock 200/409 và delivery evidence | API-04, DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC06](task-briefs/tuan-2.md#w2-n4-ac06) | Payment timeout/5xx retry giữ eventId/refund identity | API-04, DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07) | Refund retry identity, duplicate/stale/restart | DB-06, API-04, API-03 | — | — | Chưa xác minh |
-| [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08) | Notification bốn template, HMAC requestHash và Zod | API-11 | — | — | Chưa xác minh |
-| [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09) | Demo mailbox/Mailpit, activation và QR email | API-11, TECH-11, DB-09, DB-06 | — | — | Chưa xác minh |
-| [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10) | Raw-body HMAC/shared transport, event dedup | SEC-07, SEC-06, DB-06, API-04 | — | — | Chưa xác minh |
-| [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11) | Unit/schema/API integration signature/negative | SEC-07, QA-01, QA-02, API-03, API-11, DB-02 | — | — | Chưa xác minh |
-| [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12) | Shared Zod/metadata Payment/Webhooks/Notification | TECH-09, API-04, API-11, API-12 | — | — | Chưa xác minh |
-| [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13) | Notification job idempotency/replay/lease recovery | DB-06, API-04, API-11, SEC-09 | — | — | Chưa xác minh |
-| [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14) | Core receiver webhook transport adapter | API-04, SEC-06, DB-03, DB-06 | — | — | Chưa xác minh |
-| [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
+| [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08) | Raw-body HMAC/shared transport, event dedup | SEC-07, SEC-06, DB-06, API-04 | — | — | Chưa xác minh |
+| [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09) | Unit/schema/API integration signature/negative; seed Payment/Refund/Webhook | SEC-07, QA-01, QA-02, API-03, DB-02, DB-01 | — | — | Chưa xác minh |
+| [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10) | Shared Zod/metadata Payment/Webhooks | TECH-09, API-04, API-12 | — | — | Chưa xác minh |
+| [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11) | Core receiver webhook transport adapter | API-04, SEC-06, DB-03, DB-06 | — | — | Chưa xác minh |
+| [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12) | Checkout/Payment mock Guest/Customer | API-03, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
+| [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13) | Guest lookup/cancellation pending mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
+| [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14) | Customer booking history/detail/free cancellation mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
+| [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15) | Ticket QR 4-4/copy mock | API-05, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
+| [W2-N4-AC16](task-briefs/tuan-2.md#w2-n4-ac16) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
 
 <a name="w2-n5-evidence"></a>
 
-### W2-N5 — 24 AC
+### W2-N5 — 20 AC
 
 [W2-N5](task-briefs/tuan-2.md#w2-n5) · Owner N5
 
@@ -307,25 +313,21 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N5-AC07](task-briefs/tuan-2.md#w2-n5-ac07) | Stack FE và test framework | TECH-03, TECH-05 | — | — | Chưa xác minh |
 | [W2-N5-AC08](task-briefs/tuan-2.md#w2-n5-ac08) | Stack FE và test framework | QA-01, QA-02, QA-03, QA-04 | — | — | Chưa xác minh |
 | [W2-N5-AC09](task-briefs/tuan-2.md#w2-n5-ac09) | Dockerfile/Compose/DB test | TECH-11, DB-01, SEC-06, SEC-09, REP-07, TECH-07, TECH-08, QA-02 | — | — | Chưa xác minh |
-| [W2-N5-AC10](task-briefs/tuan-2.md#w2-n5-ac10) | Mốc UI T2 (mock/fixture) | API-10, FR-ADMIN, QA-03 | — | — | Chưa xác minh |
-| [W2-N5-AC11](task-briefs/tuan-2.md#w2-n5-ac11) | Mốc UI T2 (mock/fixture) | API-10, DB-09, QA-03 | — | — | Chưa xác minh |
+| [W2-N5-AC10](task-briefs/tuan-2.md#w2-n5-ac10) | Admin tạo Staff/Manager có password – mock | API-10, FR-ADMIN, QA-03 | — | — | Chưa xác minh |
+| [W2-N5-AC11](task-briefs/tuan-2.md#w2-n5-ac11) | Staff login trực tiếp, đổi/reset mật khẩu UI mock | API-10, DB-09, QA-03, SEC-02 | — | — | Chưa xác minh |
 | [W2-N5-AC12](task-briefs/tuan-2.md#w2-n5-ac12) | Form nhập/dán qrToken – mock | API-06, FR-STAFF, QA-03 | — | — | Chưa xác minh |
 | [W2-N5-AC13](task-briefs/tuan-2.md#w2-n5-ac13) | Mốc UI T2 (mock/fixture) | QA-03, QA-07 | — | — | Chưa xác minh |
 | [W2-N5-AC14](task-briefs/tuan-2.md#w2-n5-ac14) | E2E và responsive | API-02, QA-07 | — | — | Chưa xác minh |
-| [W2-N5-AC15](task-briefs/tuan-2.md#w2-n5-ac15) | Nghiệm thu UI theo nghiệp vụ | API-03, FR-GUEST, FR-CUSTOMER | — | — | Chưa xác minh |
-| [W2-N5-AC16](task-briefs/tuan-2.md#w2-n5-ac16) | Nghiệm thu UI theo nghiệp vụ | API-03 | — | — | Chưa xác minh |
-| [W2-N5-AC17](task-briefs/tuan-2.md#w2-n5-ac17) | Nghiệm thu UI theo nghiệp vụ | API-03 | — | — | Chưa xác minh |
-| [W2-N5-AC18](task-briefs/tuan-2.md#w2-n5-ac18) | Vé QR và qrToken sao chép – mock | API-05, FR-GUEST, FR-CUSTOMER | — | — | Chưa xác minh |
-| [W2-N5-AC19](task-briefs/tuan-2.md#w2-n5-ac19) | Nghiệm thu UI theo nghiệp vụ | TECH-03, API-02 | — | — | Chưa xác minh |
-| [W2-N5-AC20](task-briefs/tuan-2.md#w2-n5-ac20) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
-| [W2-N5-AC21](task-briefs/tuan-2.md#w2-n5-ac21) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
-| [W2-N5-AC22](task-briefs/tuan-2.md#w2-n5-ac22) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
-| [W2-N5-AC23](task-briefs/tuan-2.md#w2-n5-ac23) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
-| [W2-N5-AC24](task-briefs/tuan-2.md#w2-n5-ac24) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
+| [W2-N5-AC15](task-briefs/tuan-2.md#w2-n5-ac15) | Nghiệm thu UI theo nghiệp vụ | TECH-03, API-02 | — | — | Chưa xác minh |
+| [W2-N5-AC16](task-briefs/tuan-2.md#w2-n5-ac16) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
+| [W2-N5-AC17](task-briefs/tuan-2.md#w2-n5-ac17) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
+| [W2-N5-AC18](task-briefs/tuan-2.md#w2-n5-ac18) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
+| [W2-N5-AC19](task-briefs/tuan-2.md#w2-n5-ac19) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
+| [W2-N5-AC20](task-briefs/tuan-2.md#w2-n5-ac20) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 <a name="w3-n1-evidence"></a>
 
-### W3-N1 — 24 AC
+### W3-N1 — 26 AC
 
 [W3-N1](task-briefs/tuan-3.md#w3-n1) · Owner N1
 
@@ -336,7 +338,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N1-AC03](task-briefs/tuan-3.md#w3-n1-ac03) | Vận hành không checkout Customer | SEC-03, API-03 | — | — | Chưa xác minh |
 | [W3-N1-AC04](task-briefs/tuan-3.md#w3-n1-ac04) | Phối hợp N5 verify/reset/profile UI | API-10, API-05, SEC-02, SEC-03, FR-CUSTOMER, QA-07 | — | — | Chưa xác minh |
 | [W3-N1-AC05](task-briefs/tuan-3.md#w3-n1-ac05) | Refresh HTTPS và same-origin | SEC-05 | — | — | Chưa xác minh |
-| [W3-N1-AC06](task-briefs/tuan-3.md#w3-n1-ac06) | Hồi quy provisioning/activation TTL một lần | API-10, DB-09 | — | — | Chưa xác minh |
+| [W3-N1-AC06](task-briefs/tuan-3.md#w3-n1-ac06) | Direct Staff provisioning và đổi/reset mật khẩu regression | API-10, DB-09, SEC-02, SEC-03, QA-02 | — | — | Chưa xác minh |
 | [W3-N1-AC07](task-briefs/tuan-3.md#w3-n1-ac07) | Từ chối promotion Customer | API-10, DB-09 | — | — | Chưa xác minh |
 | [W3-N1-AC08](task-briefs/tuan-3.md#w3-n1-ac08) | User DTO privacy | API-10, SEC-08 | — | — | Chưa xác minh |
 | [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09) | Bộ ca JWT, Origin, IDOR, refresh reuse | SEC-01, SEC-02, SEC-03, SEC-05, QA-02, SEC-08, SEC-09 | — | — | Chưa xác minh |
@@ -344,17 +346,20 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N1-AC11](task-briefs/tuan-3.md#w3-n1-ac11) | Evidence không lộ cookie/token | SEC-08, SEC-09 | — | — | Chưa xác minh |
 | [W3-N1-AC12](task-briefs/tuan-3.md#w3-n1-ac12) | Tài khoản demo đúng role | REP-07 | — | — | Chưa xác minh |
 | [W3-N1-AC13](task-briefs/tuan-3.md#w3-n1-ac13) | E2E Customer đăng ký/verify/login | API-10, DB-09, QA-04, FR-CUSTOMER | — | — | Chưa xác minh |
-| [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14) | E2E Admin tạo/kích hoạt Staff/Manager | API-10, SEC-03, QA-04, FR-ADMIN, FR-STAFF | — | — | Chưa xác minh |
-| [W3-N1-AC15](task-briefs/tuan-3.md#w3-n1-ac15) | HMAC helper purpose/UUID/nonce và integration | DB-02, SEC-09 | — | — | Chưa xác minh |
+| [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14) | E2E Admin create, Staff login/refresh/đổi/reset mật khẩu | API-10, SEC-03, QA-04, FR-ADMIN, FR-STAFF, SEC-02 | — | — | Chưa xác minh |
+| [W3-N1-AC15](task-briefs/tuan-3.md#w3-n1-ac15) | Hold/Booking HMAC và Ticket public-code integration | DB-02, SEC-09 | — | — | Chưa xác minh |
 | [W3-N1-AC16](task-briefs/tuan-3.md#w3-n1-ac16) | Key rotation, restart và fail-closed | DB-02, SEC-09 | — | — | Chưa xác minh |
 | [W3-N1-AC17](task-briefs/tuan-3.md#w3-n1-ac17) | HTTP body limit và 413 | SEC-06 | — | — | Chưa xác minh |
-| [W3-N1-AC18](task-briefs/tuan-3.md#w3-n1-ac18) | Rate limit 429 trên Core thật | SEC-06 | — | — | Chưa xác minh |
+| [W3-N1-AC18](task-briefs/tuan-3.md#w3-n1-ac18) | Rate limit 429, Map/mutex/restart regression | SEC-06 | — | — | Chưa xác minh |
 | [W3-N1-AC19](task-briefs/tuan-3.md#w3-n1-ac19) | Compression, security/cache headers | QA-06, TECH-03 | — | — | Chưa xác minh |
 | [W3-N1-AC20](task-briefs/tuan-3.md#w3-n1-ac20) | Web performance baseline và tách cold/warm/cloud | REP-02, QA-06 | — | — | Chưa xác minh |
 | [W3-N1-AC21](task-briefs/tuan-3.md#w3-n1-ac21) | Initial gzip JS/CSS bundle, threshold 250 KB | QA-06 | — | — | Chưa xác minh |
 | [W3-N1-AC22](task-briefs/tuan-3.md#w3-n1-ac22) | Final Lighthouse/CSR/SSR và ngưỡng perf | QA-06, REP-02, REP-06 | — | — | Chưa xác minh |
 | [W3-N1-AC23](task-briefs/tuan-3.md#w3-n1-ac23) | Tổng hợp REP-02/06 web SOA performance | REP-02, REP-06 | — | — | Chưa xác minh |
 | [W3-N1-AC24](task-briefs/tuan-3.md#w3-n1-ac24) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
+
+| [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25) | N1 Notification Core integration, ba email template, HMAC/replay, mail demo và deploy handoff | API-11, DB-09, TECH-11 | — | — | Chưa xác minh |
+| [W3-N1-AC26](task-briefs/tuan-3.md#w3-n1-ac26) | Email delivery fail: N1 Notification job evidence, N3 Booking outbox evidence | DB-06, API-11 | — | — | Chưa xác minh |
 
 <a name="w3-n2-evidence"></a>
 
@@ -399,7 +404,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N3-AC07](task-briefs/tuan-3.md#w3-n3-ac07) | Payment success muộn/thừa và refund | API-03, API-04, DB-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC08](task-briefs/tuan-3.md#w3-n3-ac08) | Cancellation confirmed/refund fail/success | API-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC09](task-briefs/tuan-3.md#w3-n3-ac09) | PATCH API thật: atomic/rollback/replay/converted | DB-02, API-02, DB-05 | — | — | Chưa xác minh |
-| [W3-N3-AC10](task-briefs/tuan-3.md#w3-n3-ac10) | Ticket issuance, collision, restart/key rotation | API-05, DB-02 | — | — | Chưa xác minh |
+| [W3-N3-AC10](task-briefs/tuan-3.md#w3-n3-ac10) | Ticket issuance/public-code collision/restart | API-05, DB-02 | — | — | Chưa xác minh |
 | [W3-N3-AC11](task-briefs/tuan-3.md#w3-n3-ac11) | Ticket lookup theo quyền và trạng thái | API-05 | — | — | Chưa xác minh |
 | [W3-N3-AC12](task-briefs/tuan-3.md#w3-n3-ac12) | Concurrency giữ ghế, atomic và rollback | API-02, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC13](task-briefs/tuan-3.md#w3-n3-ac13) | Hold expiry, release/converted và chống giữ ảo | API-02, DB-05, SEC-06 | — | — | Chưa xác minh |
@@ -414,32 +419,34 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 <a name="w3-n4-evidence"></a>
 
-### W3-N4 — 16 AC
+### W3-N4 — 17 AC
 
 [W3-N4](task-briefs/tuan-3.md#w3-n4) · Owner N4
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
+
 | [W3-N4-AC01](task-briefs/tuan-3.md#w3-n4-ac01) | Payment thật gửi vào Core thật qua transport | API-04, SEC-07 | — | — | Chưa xác minh |
 | [W3-N4-AC02](task-briefs/tuan-3.md#w3-n4-ac02) | Webhook auth: JWT, key, raw HMAC, freshness/dedup | API-04, DB-03, SEC-07 | — | — | Chưa xác minh |
 | [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03) | Signed mismatch 409: transport N4, DB N3, report N2 | API-04, DB-03, DB-05, API-09, DB-06 | — | — | Chưa xác minh |
 | [W3-N4-AC04](task-briefs/tuan-3.md#w3-n4-ac04) | Retry timeout/5xx, 409 terminal, tối đa 4 attempts | API-04, DB-06, DB-02, SEC-06 | — | — | Chưa xác minh |
 | [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05) | Stale/invalid event và lease/restart recovery | API-04, SEC-07, DB-06 | — | — | Chưa xác minh |
 | [W3-N4-AC06](task-briefs/tuan-3.md#w3-n4-ac06) | X-Request-Id và không log credential | TECH-11, SEC-04, SEC-09 | — | — | Chưa xác minh |
-| [W3-N4-AC07](task-briefs/tuan-3.md#w3-n4-ac07) | Payment UI state/202 review N5 | API-03 | — | — | Chưa xác minh |
+| [W3-N4-AC07](task-briefs/tuan-3.md#w3-n4-ac07) | Payment UI states/202, lỗi payment_failed | API-03, QA-03, QA-04 | — | — | Chưa xác minh |
 | [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08) | Refund retry/refundRef không đổi | API-03, DB-06 | — | — | Chưa xác minh |
-| [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09) | Notification bốn template, HMAC/replay/mail demo | API-11, DB-09, TECH-11 | — | — | Chưa xác minh |
-| [W3-N4-AC10](task-briefs/tuan-3.md#w3-n4-ac10) | Email delivery fail: N4 job evidence, N3 Booking evidence | DB-06, API-11 | — | — | Chưa xác minh |
-| [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11) | Payment fail/late/refund: N4 transport, N3 Core state | API-04, DB-03, API-03, DB-05 | — | — | Chưa xác minh |
-| [W3-N4-AC12](task-briefs/tuan-3.md#w3-n4-ac12) | SOA authentication architecture evidence | REP-06 | — | — | Chưa xác minh |
-| [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13) | Playwright Guest paid/lookup/QR/cancel journey | API-02, API-03, API-05, QA-04, FR-GUEST | — | — | Chưa xác minh |
-| [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14) | Render Free handoff: env/health/smoke/evidence cho N5 | TECH-11, API-04, API-11, DB-06 | — | — | Chưa xác minh |
-| [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15) | Playwright Customer: PATCH/free/pending/cancel/QR/paid | API-02, QA-04, API-03, API-05, FR-CUSTOMER | — | — | Chưa xác minh |
-| [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
+| [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09) | Payment fail/late/refund: N4 transport, N3 Core state | API-04, DB-03, API-03, DB-05 | — | — | Chưa xác minh |
+| [W3-N4-AC10](task-briefs/tuan-3.md#w3-n4-ac10) | SOA authentication architecture evidence | REP-06 | — | — | Chưa xác minh |
+| [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11) | Playwright Guest paid/lookup/QR/cancel journey | API-02, API-03, API-05, QA-04, FR-GUEST | — | — | Chưa xác minh |
+| [W3-N4-AC12](task-briefs/tuan-3.md#w3-n4-ac12) | Render Free handoff: env/health/smoke/evidence cho N5 | TECH-11, API-04, DB-06 | — | — | Chưa xác minh |
+| [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13) | Playwright Customer: PATCH/free/pending/cancel/QR/paid | API-02, QA-04, API-03, API-05, FR-CUSTOMER | — | — | Chưa xác minh |
+| [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14) | Checkout/Payment UI Core thật | API-03, API-04, QA-03, QA-04, TECH-05, FR-GUEST, FR-CUSTOMER | — | — | Chưa xác minh |
+| [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15) | Guest lookup/Customer history/Ticket UI Core thật | API-03, API-05, SEC-03, QA-03, QA-04, TECH-05, FR-GUEST, FR-CUSTOMER | — | — | Chưa xác minh |
+| [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16) | RTL/responsive/feature performance N4 | TECH-04, TECH-05, QA-01, QA-03, QA-06, QA-07, REP-02 | — | — | Chưa xác minh |
+| [W3-N4-AC17](task-briefs/tuan-3.md#w3-n4-ac17) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
 
 <a name="w3-n5-evidence"></a>
 
-### W3-N5 — 27 AC
+### W3-N5 — 26 AC
 
 [W3-N5](task-briefs/tuan-3.md#w3-n5) · Owner N5
 
@@ -449,29 +456,28 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N5-AC02](task-briefs/tuan-3.md#w3-n5-ac02) | CI generator/drift/schema integration | TECH-09, SEC-09, DB-01, API-12, DB-02 | — | — | Chưa xác minh |
 | [W3-N5-AC03](task-briefs/tuan-3.md#w3-n5-ac03) | E2E và responsive | QA-07, TECH-02, REP-02 | — | — | Chưa xác minh |
 | [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04) | FR theo vai trò + QR/token sao chép | FR-GUEST, FR-CUSTOMER, FR-STAFF, FR-MANAGER, FR-ADMIN, TECH-02, TECH-03, TECH-04, TECH-05, TECH-06, API-05 | — | — | Chưa xác minh |
-| [W3-N5-AC05](task-briefs/tuan-3.md#w3-n5-ac05) | Nghiệm thu UI theo nghiệp vụ | API-03 | — | — | Chưa xác minh |
-| [W3-N5-AC06](task-briefs/tuan-3.md#w3-n5-ac06) | Nghiệm thu UI theo nghiệp vụ | API-10, DB-09, FR-ADMIN | — | — | Chưa xác minh |
-| [W3-N5-AC07](task-briefs/tuan-3.md#w3-n5-ac07) | Nghiệm thu UI theo nghiệp vụ | API-07, FR-ADMIN | — | — | Chưa xác minh |
-| [W3-N5-AC08](task-briefs/tuan-3.md#w3-n5-ac08) | Nghiệm thu UI theo nghiệp vụ | API-09, TECH-04 | — | — | Chưa xác minh |
-| [W3-N5-AC09](task-briefs/tuan-3.md#w3-n5-ac09) | Mốc UI T3 (API thật) | QA-04 | — | — | Chưa xác minh |
-| [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10) | Mốc UI T3 (API thật) | API-10, DB-09, FR-ADMIN, QA-04 | — | — | Chưa xác minh |
-| [W3-N5-AC11](task-briefs/tuan-3.md#w3-n5-ac11) | Mốc UI T3 (API thật) | API-10, DB-09, QA-07 | — | — | Chưa xác minh |
-| [W3-N5-AC12](task-briefs/tuan-3.md#w3-n5-ac12) | Form nhập/dán qrToken, 404/409 và hồi quy – API thật | API-06, SEC-03, FR-STAFF, QA-04 | — | — | Chưa xác minh |
-| [W3-N5-AC13](task-briefs/tuan-3.md#w3-n5-ac13) | Logout UI | SEC-02, API-10 | — | — | Chưa xác minh |
-| [W3-N5-AC14](task-briefs/tuan-3.md#w3-n5-ac14) | Component test và E2E | QA-03 | — | — | Chưa xác minh |
-| [W3-N5-AC15](task-briefs/tuan-3.md#w3-n5-ac15) | Component test và E2E | QA-01, TECH-06 | — | — | Chưa xác minh |
-| [W3-N5-AC16](task-briefs/tuan-3.md#w3-n5-ac16) | Component test và E2E | QA-07 | — | — | Chưa xác minh |
-| [W3-N5-AC17](task-briefs/tuan-3.md#w3-n5-ac17) | Component test và E2E | REP-04 | — | — | Chưa xác minh |
-| [W3-N5-AC18](task-briefs/tuan-3.md#w3-n5-ac18) | README release/URLs/quyền chấm | REP-07, TECH-11 | — | — | Chưa xác minh |
-| [W3-N5-AC19](task-briefs/tuan-3.md#w3-n5-ac19) | CI release/npm audit | TECH-11, SEC-09 | — | — | Chưa xác minh |
-| [W3-N5-AC20](task-briefs/tuan-3.md#w3-n5-ac20) | CI và bàn giao kỹ thuật | QA-05 | — | — | Chưa xác minh |
-| [W3-N5-AC21](task-briefs/tuan-3.md#w3-n5-ac21) | Ngưỡng kiểm thử và hiệu năng | QA-07 | — | — | Chưa xác minh |
-| [W3-N5-AC22](task-briefs/tuan-3.md#w3-n5-ac22) | E2E và phát hành | QA-04 | — | — | Chưa xác minh |
-| [W3-N5-AC23](task-briefs/tuan-3.md#w3-n5-ac23) | E2E và phát hành | TECH-11, DB-01, REP-07 | — | — | Chưa xác minh |
-| [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24) | E2E và phát hành | TECH-11, API-12 | — | — | Chưa xác minh |
-| [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25) | Tổng hợp nghiệm thu cuối kỳ | REP-01, REP-02, REP-03, REP-04, REP-05, REP-06, REP-07, QA-01, QA-02, QA-03, QA-04, QA-05 | — | — | Chưa xác minh |
-| [W3-N5-AC26](task-briefs/tuan-3.md#w3-n5-ac26) | Tối ưu frontend | QA-06, TECH-04, REP-02 | — | — | Chưa xác minh |
-| [W3-N5-AC27](task-briefs/tuan-3.md#w3-n5-ac27) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
+| [W3-N5-AC05](task-briefs/tuan-3.md#w3-n5-ac05) | Nghiệm thu UI theo nghiệp vụ | API-10, DB-09, FR-ADMIN | — | — | Chưa xác minh |
+| [W3-N5-AC06](task-briefs/tuan-3.md#w3-n5-ac06) | Nghiệm thu UI theo nghiệp vụ | API-07, FR-ADMIN | — | — | Chưa xác minh |
+| [W3-N5-AC07](task-briefs/tuan-3.md#w3-n5-ac07) | Nghiệm thu UI theo nghiệp vụ | API-09, TECH-04 | — | — | Chưa xác minh |
+| [W3-N5-AC08](task-briefs/tuan-3.md#w3-n5-ac08) | Mốc UI T3 (API thật) | QA-04 | — | — | Chưa xác minh |
+| [W3-N5-AC09](task-briefs/tuan-3.md#w3-n5-ac09) | Admin create Staff/Manager với password API thật | API-10, DB-09, FR-ADMIN, QA-04 | — | — | Chưa xác minh |
+| [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10) | Giữ Customer verify/reset, đổi/reset mật khẩu UI thật | API-10, DB-09, QA-07, SEC-02, QA-03 | — | — | Chưa xác minh |
+| [W3-N5-AC11](task-briefs/tuan-3.md#w3-n5-ac11) | Form nhập/dán qrToken, 404/409 và hồi quy – API thật | API-06, SEC-03, FR-STAFF, QA-04 | — | — | Chưa xác minh |
+| [W3-N5-AC12](task-briefs/tuan-3.md#w3-n5-ac12) | Logout UI | SEC-02, API-10 | — | — | Chưa xác minh |
+| [W3-N5-AC13](task-briefs/tuan-3.md#w3-n5-ac13) | Component test và E2E | QA-03 | — | — | Chưa xác minh |
+| [W3-N5-AC14](task-briefs/tuan-3.md#w3-n5-ac14) | Component test và E2E | QA-01, TECH-06 | — | — | Chưa xác minh |
+| [W3-N5-AC15](task-briefs/tuan-3.md#w3-n5-ac15) | Component test và E2E | QA-07 | — | — | Chưa xác minh |
+| [W3-N5-AC16](task-briefs/tuan-3.md#w3-n5-ac16) | Component test và E2E | REP-04 | — | — | Chưa xác minh |
+| [W3-N5-AC17](task-briefs/tuan-3.md#w3-n5-ac17) | README release/URLs/quyền chấm | REP-07, TECH-11 | — | — | Chưa xác minh |
+| [W3-N5-AC18](task-briefs/tuan-3.md#w3-n5-ac18) | CI release/npm audit | TECH-11, SEC-09 | — | — | Chưa xác minh |
+| [W3-N5-AC19](task-briefs/tuan-3.md#w3-n5-ac19) | CI và bàn giao kỹ thuật | QA-05 | — | — | Chưa xác minh |
+| [W3-N5-AC20](task-briefs/tuan-3.md#w3-n5-ac20) | Ngưỡng kiểm thử và hiệu năng | QA-07 | — | — | Chưa xác minh |
+| [W3-N5-AC21](task-briefs/tuan-3.md#w3-n5-ac21) | E2E và phát hành | QA-04 | — | — | Chưa xác minh |
+| [W3-N5-AC22](task-briefs/tuan-3.md#w3-n5-ac22) | E2E và phát hành | TECH-11, DB-01, REP-07 | — | — | Chưa xác minh |
+| [W3-N5-AC23](task-briefs/tuan-3.md#w3-n5-ac23) | E2E và phát hành | TECH-11, API-12 | — | — | Chưa xác minh |
+| [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24) | Tổng hợp nghiệm thu cuối kỳ | REP-01, REP-02, REP-03, REP-04, REP-05, REP-06, REP-07, QA-01, QA-02, QA-03, QA-04, QA-05 | — | — | Chưa xác minh |
+| [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25) | Tối ưu frontend | QA-06, TECH-04, REP-02 | — | — | Chưa xác minh |
+| [W3-N5-AC26](task-briefs/tuan-3.md#w3-n5-ac26) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 ## Chỉ mục theo mã yêu cầu
 
@@ -498,26 +504,29 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC18](task-briefs/tuan-1.md#w1-n5-ac18)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC28](task-briefs/tuan-2.md#w2-n3-ac28)
-- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC06](task-briefs/tuan-2.md#w2-n5-ac06), [W2-N5-AC07](task-briefs/tuan-2.md#w2-n5-ac07), [W2-N5-AC19](task-briefs/tuan-2.md#w2-n5-ac19)
+- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC06](task-briefs/tuan-2.md#w2-n5-ac06), [W2-N5-AC07](task-briefs/tuan-2.md#w2-n5-ac07), [W2-N5-AC15](task-briefs/tuan-2.md#w2-n5-ac15)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC19](task-briefs/tuan-3.md#w3-n1-ac19)
 - [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04)
 
 <a name="req-tech-04"></a>
 
-### TECH-04 — 7 AC
+### TECH-04 — 8 AC
 
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC18](task-briefs/tuan-1.md#w1-n5-ac18)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC28](task-briefs/tuan-2.md#w2-n3-ac28)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC06](task-briefs/tuan-2.md#w2-n5-ac06)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC06](task-briefs/tuan-3.md#w3-n2-ac06)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04), [W3-N5-AC08](task-briefs/tuan-3.md#w3-n5-ac08), [W3-N5-AC26](task-briefs/tuan-3.md#w3-n5-ac26)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04), [W3-N5-AC07](task-briefs/tuan-3.md#w3-n5-ac07), [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
 
 <a name="req-tech-05"></a>
 
-### TECH-05 — 4 AC
+### TECH-05 — 11 AC
 
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC18](task-briefs/tuan-1.md#w1-n5-ac18)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12), [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13), [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14), [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC06](task-briefs/tuan-2.md#w2-n5-ac06), [W2-N5-AC07](task-briefs/tuan-2.md#w2-n5-ac07)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14), [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15), [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16)
 - [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04)
 
 <a name="req-tech-06"></a>
@@ -527,7 +536,7 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC18](task-briefs/tuan-1.md#w1-n5-ac18)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC28](task-briefs/tuan-2.md#w2-n3-ac28)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC06](task-briefs/tuan-2.md#w2-n5-ac06)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04), [W3-N5-AC15](task-briefs/tuan-3.md#w3-n5-ac15)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04), [W3-N5-AC14](task-briefs/tuan-3.md#w3-n5-ac14)
 
 <a name="req-tech-07"></a>
 
@@ -554,7 +563,7 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC12](task-briefs/tuan-2.md#w2-n1-ac12)
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC09](task-briefs/tuan-2.md#w2-n2-ac09), [W2-N2-AC17](task-briefs/tuan-2.md#w2-n2-ac17)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC02](task-briefs/tuan-2.md#w2-n3-ac02)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC04](task-briefs/tuan-2.md#w2-n5-ac04), [W2-N5-AC05](task-briefs/tuan-2.md#w2-n5-ac05)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC01](task-briefs/tuan-3.md#w3-n3-ac01)
 - [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC02](task-briefs/tuan-3.md#w3-n5-ac02)
@@ -571,23 +580,25 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 ### TECH-11 — 15 AC
 
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC08](task-briefs/tuan-1.md#w1-n5-ac08), [W1-N5-AC09](task-briefs/tuan-1.md#w1-n5-ac09), [W1-N5-AC10](task-briefs/tuan-1.md#w1-n5-ac10), [W1-N5-AC18](task-briefs/tuan-1.md#w1-n5-ac18)
-- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07), [W2-N1-AC20](task-briefs/tuan-2.md#w2-n1-ac20)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC04](task-briefs/tuan-2.md#w2-n5-ac04), [W2-N5-AC09](task-briefs/tuan-2.md#w2-n5-ac09)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC06](task-briefs/tuan-3.md#w3-n4-ac06), [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09), [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC18](task-briefs/tuan-3.md#w3-n5-ac18), [W3-N5-AC19](task-briefs/tuan-3.md#w3-n5-ac19), [W3-N5-AC23](task-briefs/tuan-3.md#w3-n5-ac23), [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
+- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC06](task-briefs/tuan-3.md#w3-n4-ac06), [W3-N4-AC12](task-briefs/tuan-3.md#w3-n4-ac12)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC17](task-briefs/tuan-3.md#w3-n5-ac17), [W3-N5-AC18](task-briefs/tuan-3.md#w3-n5-ac18), [W3-N5-AC22](task-briefs/tuan-3.md#w3-n5-ac22), [W3-N5-AC23](task-briefs/tuan-3.md#w3-n5-ac23)
 
 <a name="req-db-01"></a>
 
-### DB-01 — 14 AC
+### DB-01 — 17 AC
 
 - [W1-N2 — bảng kết quả](#w1-n2-evidence): [W1-N2-AC05](task-briefs/tuan-1.md#w1-n2-ac05), [W1-N2-AC06](task-briefs/tuan-1.md#w1-n2-ac06), [W1-N2-AC11](task-briefs/tuan-1.md#w1-n2-ac11)
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC06](task-briefs/tuan-1.md#w1-n5-ac06), [W1-N5-AC09](task-briefs/tuan-1.md#w1-n5-ac09), [W1-N5-AC19](task-briefs/tuan-1.md#w1-n5-ac19)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC03](task-briefs/tuan-2.md#w2-n1-ac03), [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21)
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC09](task-briefs/tuan-2.md#w2-n2-ac09), [W2-N2-AC10](task-briefs/tuan-2.md#w2-n2-ac10), [W2-N2-AC11](task-briefs/tuan-2.md#w2-n2-ac11)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC04](task-briefs/tuan-2.md#w2-n3-ac04)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC09](task-briefs/tuan-2.md#w2-n5-ac09)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC16](task-briefs/tuan-3.md#w3-n2-ac16)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC02](task-briefs/tuan-3.md#w3-n5-ac02), [W3-N5-AC23](task-briefs/tuan-3.md#w3-n5-ac23)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC02](task-briefs/tuan-3.md#w3-n5-ac02), [W3-N5-AC22](task-briefs/tuan-3.md#w3-n5-ac22)
 
 <a name="req-db-02"></a>
 
@@ -596,8 +607,8 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC04](task-briefs/tuan-1.md#w1-n3-ac04), [W1-N3-AC15](task-briefs/tuan-1.md#w1-n3-ac15)
 - [W1-N4 — bảng kết quả](#w1-n4-evidence): [W1-N4-AC07](task-briefs/tuan-1.md#w1-n4-ac07), [W1-N4-AC08](task-briefs/tuan-1.md#w1-n4-ac08)
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC14](task-briefs/tuan-2.md#w2-n1-ac14), [W2-N1-AC15](task-briefs/tuan-2.md#w2-n1-ac15)
-- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC03](task-briefs/tuan-2.md#w2-n3-ac03), [W2-N3-AC05](task-briefs/tuan-2.md#w2-n3-ac05), [W2-N3-AC04](task-briefs/tuan-2.md#w2-n3-ac04), [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03), [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11)
+- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC03](task-briefs/tuan-2.md#w2-n3-ac03), [W2-N3-AC04](task-briefs/tuan-2.md#w2-n3-ac04), [W2-N3-AC05](task-briefs/tuan-2.md#w2-n3-ac05), [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03), [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC15](task-briefs/tuan-3.md#w3-n1-ac15), [W3-N1-AC16](task-briefs/tuan-3.md#w3-n1-ac16)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC05](task-briefs/tuan-3.md#w3-n3-ac05), [W3-N3-AC09](task-briefs/tuan-3.md#w3-n3-ac09), [W3-N3-AC10](task-briefs/tuan-3.md#w3-n3-ac10)
 - [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC04](task-briefs/tuan-3.md#w3-n4-ac04)
@@ -611,10 +622,10 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W1-N4 — bảng kết quả](#w1-n4-evidence): [W1-N4-AC06](task-briefs/tuan-1.md#w1-n4-ac06), [W1-N4-AC09](task-briefs/tuan-1.md#w1-n4-ac09), [W1-N4-AC15](task-briefs/tuan-1.md#w1-n4-ac15), [W1-N4-AC16](task-briefs/tuan-1.md#w1-n4-ac16), [W1-N4-AC17](task-briefs/tuan-1.md#w1-n4-ac17)
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC14](task-briefs/tuan-2.md#w2-n2-ac14)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC22](task-briefs/tuan-2.md#w2-n3-ac22)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC03](task-briefs/tuan-3.md#w3-n2-ac03), [W3-N2-AC05](task-briefs/tuan-3.md#w3-n2-ac05), [W3-N2-AC08](task-briefs/tuan-3.md#w3-n2-ac08)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC02](task-briefs/tuan-3.md#w3-n3-ac02), [W3-N3-AC03](task-briefs/tuan-3.md#w3-n3-ac03), [W3-N3-AC06](task-briefs/tuan-3.md#w3-n3-ac06), [W3-N3-AC07](task-briefs/tuan-3.md#w3-n3-ac07)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03), [W3-N4-AC02](task-briefs/tuan-3.md#w3-n4-ac02), [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC02](task-briefs/tuan-3.md#w3-n4-ac02), [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03), [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09)
 
 <a name="req-db-04"></a>
 
@@ -630,18 +641,20 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC06](task-briefs/tuan-1.md#w1-n3-ac06), [W1-N3-AC08](task-briefs/tuan-1.md#w1-n3-ac08), [W1-N3-AC09](task-briefs/tuan-1.md#w1-n3-ac09), [W1-N3-AC10](task-briefs/tuan-1.md#w1-n3-ac10), [W1-N3-AC14](task-briefs/tuan-1.md#w1-n3-ac14), [W1-N3-AC16](task-briefs/tuan-1.md#w1-n3-ac16), [W1-N3-AC17](task-briefs/tuan-1.md#w1-n3-ac17), [W1-N3-AC18](task-briefs/tuan-1.md#w1-n3-ac18), [W1-N3-AC19](task-briefs/tuan-1.md#w1-n3-ac19), [W1-N3-AC21](task-briefs/tuan-1.md#w1-n3-ac21), [W1-N3-AC22](task-briefs/tuan-1.md#w1-n3-ac22), [W1-N3-AC23](task-briefs/tuan-1.md#w1-n3-ac23), [W1-N3-AC24](task-briefs/tuan-1.md#w1-n3-ac24), [W1-N3-AC25](task-briefs/tuan-1.md#w1-n3-ac25), [W1-N3-AC26](task-briefs/tuan-1.md#w1-n3-ac26), [W1-N3-AC27](task-briefs/tuan-1.md#w1-n3-ac27), [W1-N3-AC29](task-briefs/tuan-1.md#w1-n3-ac29)
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC18](task-briefs/tuan-2.md#w2-n2-ac18)
-- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC08](task-briefs/tuan-2.md#w2-n3-ac08), [W2-N3-AC27](task-briefs/tuan-2.md#w2-n3-ac27), [W2-N3-AC09](task-briefs/tuan-2.md#w2-n3-ac09), [W2-N3-AC10](task-briefs/tuan-2.md#w2-n3-ac10), [W2-N3-AC12](task-briefs/tuan-2.md#w2-n3-ac12), [W2-N3-AC04](task-briefs/tuan-2.md#w2-n3-ac04), [W2-N3-AC13](task-briefs/tuan-2.md#w2-n3-ac13), [W2-N3-AC24](task-briefs/tuan-2.md#w2-n3-ac24), [W2-N3-AC16](task-briefs/tuan-2.md#w2-n3-ac16), [W2-N3-AC17](task-briefs/tuan-2.md#w2-n3-ac17), [W2-N3-AC18](task-briefs/tuan-2.md#w2-n3-ac18), [W2-N3-AC20](task-briefs/tuan-2.md#w2-n3-ac20), [W2-N3-AC21](task-briefs/tuan-2.md#w2-n3-ac21), [W2-N3-AC07](task-briefs/tuan-2.md#w2-n3-ac07), [W2-N3-AC14](task-briefs/tuan-2.md#w2-n3-ac14), [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25)
+- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC04](task-briefs/tuan-2.md#w2-n3-ac04), [W2-N3-AC07](task-briefs/tuan-2.md#w2-n3-ac07), [W2-N3-AC08](task-briefs/tuan-2.md#w2-n3-ac08), [W2-N3-AC09](task-briefs/tuan-2.md#w2-n3-ac09), [W2-N3-AC10](task-briefs/tuan-2.md#w2-n3-ac10), [W2-N3-AC12](task-briefs/tuan-2.md#w2-n3-ac12), [W2-N3-AC13](task-briefs/tuan-2.md#w2-n3-ac13), [W2-N3-AC14](task-briefs/tuan-2.md#w2-n3-ac14), [W2-N3-AC16](task-briefs/tuan-2.md#w2-n3-ac16), [W2-N3-AC17](task-briefs/tuan-2.md#w2-n3-ac17), [W2-N3-AC18](task-briefs/tuan-2.md#w2-n3-ac18), [W2-N3-AC20](task-briefs/tuan-2.md#w2-n3-ac20), [W2-N3-AC21](task-briefs/tuan-2.md#w2-n3-ac21), [W2-N3-AC24](task-briefs/tuan-2.md#w2-n3-ac24), [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25), [W2-N3-AC27](task-briefs/tuan-2.md#w2-n3-ac27)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC14](task-briefs/tuan-3.md#w3-n2-ac14), [W3-N2-AC15](task-briefs/tuan-3.md#w3-n2-ac15)
-- [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC02](task-briefs/tuan-3.md#w3-n3-ac02), [W3-N3-AC08](task-briefs/tuan-3.md#w3-n3-ac08), [W3-N3-AC12](task-briefs/tuan-3.md#w3-n3-ac12), [W3-N3-AC13](task-briefs/tuan-3.md#w3-n3-ac13), [W3-N3-AC07](task-briefs/tuan-3.md#w3-n3-ac07), [W3-N3-AC14](task-briefs/tuan-3.md#w3-n3-ac14), [W3-N3-AC15](task-briefs/tuan-3.md#w3-n3-ac15), [W3-N3-AC16](task-briefs/tuan-3.md#w3-n3-ac16), [W3-N3-AC17](task-briefs/tuan-3.md#w3-n3-ac17), [W3-N3-AC09](task-briefs/tuan-3.md#w3-n3-ac09), [W3-N3-AC18](task-briefs/tuan-3.md#w3-n3-ac18), [W3-N3-AC04](task-briefs/tuan-3.md#w3-n3-ac04)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03), [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11)
+- [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC02](task-briefs/tuan-3.md#w3-n3-ac02), [W3-N3-AC04](task-briefs/tuan-3.md#w3-n3-ac04), [W3-N3-AC07](task-briefs/tuan-3.md#w3-n3-ac07), [W3-N3-AC08](task-briefs/tuan-3.md#w3-n3-ac08), [W3-N3-AC09](task-briefs/tuan-3.md#w3-n3-ac09), [W3-N3-AC12](task-briefs/tuan-3.md#w3-n3-ac12), [W3-N3-AC13](task-briefs/tuan-3.md#w3-n3-ac13), [W3-N3-AC14](task-briefs/tuan-3.md#w3-n3-ac14), [W3-N3-AC15](task-briefs/tuan-3.md#w3-n3-ac15), [W3-N3-AC16](task-briefs/tuan-3.md#w3-n3-ac16), [W3-N3-AC17](task-briefs/tuan-3.md#w3-n3-ac17), [W3-N3-AC18](task-briefs/tuan-3.md#w3-n3-ac18)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03), [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09)
 
 <a name="req-db-06"></a>
 
 ### DB-06 — 17 AC
 
 - [W1-N4 — bảng kết quả](#w1-n4-evidence): [W1-N4-AC04](task-briefs/tuan-1.md#w1-n4-ac04), [W1-N4-AC13](task-briefs/tuan-1.md#w1-n4-ac13), [W1-N4-AC17](task-briefs/tuan-1.md#w1-n4-ac17)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02), [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05), [W2-N4-AC06](task-briefs/tuan-2.md#w2-n4-ac06), [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07), [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10), [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09), [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13), [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC04](task-briefs/tuan-3.md#w3-n4-ac04), [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05), [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03), [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08), [W3-N4-AC10](task-briefs/tuan-3.md#w3-n4-ac10), [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC20](task-briefs/tuan-2.md#w2-n1-ac20), [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02), [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05), [W2-N4-AC06](task-briefs/tuan-2.md#w2-n4-ac06), [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07), [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08), [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11)
+- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC26](task-briefs/tuan-3.md#w3-n1-ac26)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03), [W3-N4-AC04](task-briefs/tuan-3.md#w3-n4-ac04), [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05), [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08), [W3-N4-AC12](task-briefs/tuan-3.md#w3-n4-ac12)
 
 <a name="req-db-07"></a>
 
@@ -650,7 +663,7 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W1-N2 — bảng kết quả](#w1-n2-evidence): [W1-N2-AC01](task-briefs/tuan-1.md#w1-n2-ac01)
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC01](task-briefs/tuan-1.md#w1-n3-ac01)
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC01](task-briefs/tuan-2.md#w2-n2-ac01), [W2-N2-AC03](task-briefs/tuan-2.md#w2-n2-ac03)
-- [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC01](task-briefs/tuan-3.md#w3-n2-ac01), [W3-N2-AC10](task-briefs/tuan-3.md#w3-n2-ac10), [W3-N2-AC02](task-briefs/tuan-3.md#w3-n2-ac02)
+- [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC01](task-briefs/tuan-3.md#w3-n2-ac01), [W3-N2-AC02](task-briefs/tuan-3.md#w3-n2-ac02), [W3-N2-AC10](task-briefs/tuan-3.md#w3-n2-ac10)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC20](task-briefs/tuan-3.md#w3-n3-ac20)
 
 <a name="req-db-08"></a>
@@ -666,12 +679,10 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 ### DB-09 — 18 AC
 
 - [W1-N1 — bảng kết quả](#w1-n1-evidence): [W1-N1-AC03](task-briefs/tuan-1.md#w1-n1-ac03), [W1-N1-AC04](task-briefs/tuan-1.md#w1-n1-ac04), [W1-N1-AC05](task-briefs/tuan-1.md#w1-n1-ac05), [W1-N1-AC18](task-briefs/tuan-1.md#w1-n1-ac18), [W1-N1-AC19](task-briefs/tuan-1.md#w1-n1-ac19)
-- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC08](task-briefs/tuan-2.md#w2-n1-ac08), [W2-N1-AC09](task-briefs/tuan-2.md#w2-n1-ac09), [W2-N1-AC10](task-briefs/tuan-2.md#w2-n1-ac10), [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC08](task-briefs/tuan-2.md#w2-n1-ac08), [W2-N1-AC09](task-briefs/tuan-2.md#w2-n1-ac09), [W2-N1-AC10](task-briefs/tuan-2.md#w2-n1-ac10), [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13), [W2-N1-AC20](task-briefs/tuan-2.md#w2-n1-ac20)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC11](task-briefs/tuan-2.md#w2-n5-ac11)
-- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC06](task-briefs/tuan-3.md#w3-n1-ac06), [W3-N1-AC07](task-briefs/tuan-3.md#w3-n1-ac07), [W3-N1-AC13](task-briefs/tuan-3.md#w3-n1-ac13)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC06](task-briefs/tuan-3.md#w3-n5-ac06), [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10), [W3-N5-AC11](task-briefs/tuan-3.md#w3-n5-ac11)
+- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC06](task-briefs/tuan-3.md#w3-n1-ac06), [W3-N1-AC07](task-briefs/tuan-3.md#w3-n1-ac07), [W3-N1-AC13](task-briefs/tuan-3.md#w3-n1-ac13), [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC05](task-briefs/tuan-3.md#w3-n5-ac05), [W3-N5-AC09](task-briefs/tuan-3.md#w3-n5-ac09), [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10)
 
 <a name="req-api-01"></a>
 
@@ -687,50 +698,49 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 
 - [W1-N2 — bảng kết quả](#w1-n2-evidence): [W1-N2-AC05](task-briefs/tuan-1.md#w1-n2-ac05), [W1-N2-AC10](task-briefs/tuan-1.md#w1-n2-ac10)
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC03](task-briefs/tuan-1.md#w1-n3-ac03), [W1-N3-AC05](task-briefs/tuan-1.md#w1-n3-ac05), [W1-N3-AC07](task-briefs/tuan-1.md#w1-n3-ac07), [W1-N3-AC08](task-briefs/tuan-1.md#w1-n3-ac08), [W1-N3-AC09](task-briefs/tuan-1.md#w1-n3-ac09), [W1-N3-AC12](task-briefs/tuan-1.md#w1-n3-ac12), [W1-N3-AC16](task-briefs/tuan-1.md#w1-n3-ac16), [W1-N3-AC17](task-briefs/tuan-1.md#w1-n3-ac17), [W1-N3-AC18](task-briefs/tuan-1.md#w1-n3-ac18), [W1-N3-AC19](task-briefs/tuan-1.md#w1-n3-ac19), [W1-N3-AC20](task-briefs/tuan-1.md#w1-n3-ac20), [W1-N3-AC21](task-briefs/tuan-1.md#w1-n3-ac21)
-- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC02](task-briefs/tuan-2.md#w2-n3-ac02), [W2-N3-AC03](task-briefs/tuan-2.md#w2-n3-ac03), [W2-N3-AC08](task-briefs/tuan-2.md#w2-n3-ac08), [W2-N3-AC09](task-briefs/tuan-2.md#w2-n3-ac09), [W2-N3-AC10](task-briefs/tuan-2.md#w2-n3-ac10), [W2-N3-AC05](task-briefs/tuan-2.md#w2-n3-ac05), [W2-N3-AC16](task-briefs/tuan-2.md#w2-n3-ac16), [W2-N3-AC17](task-briefs/tuan-2.md#w2-n3-ac17), [W2-N3-AC18](task-briefs/tuan-2.md#w2-n3-ac18), [W2-N3-AC19](task-briefs/tuan-2.md#w2-n3-ac19), [W2-N3-AC20](task-briefs/tuan-2.md#w2-n3-ac20), [W2-N3-AC07](task-briefs/tuan-2.md#w2-n3-ac07), [W2-N3-AC06](task-briefs/tuan-2.md#w2-n3-ac06), [W2-N3-AC28](task-briefs/tuan-2.md#w2-n3-ac28)
-- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC14](task-briefs/tuan-2.md#w2-n5-ac14), [W2-N5-AC19](task-briefs/tuan-2.md#w2-n5-ac19), [W2-N5-AC20](task-briefs/tuan-2.md#w2-n5-ac20), [W2-N5-AC21](task-briefs/tuan-2.md#w2-n5-ac21), [W2-N5-AC22](task-briefs/tuan-2.md#w2-n5-ac22), [W2-N5-AC23](task-briefs/tuan-2.md#w2-n5-ac23)
+- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC02](task-briefs/tuan-2.md#w2-n3-ac02), [W2-N3-AC03](task-briefs/tuan-2.md#w2-n3-ac03), [W2-N3-AC05](task-briefs/tuan-2.md#w2-n3-ac05), [W2-N3-AC06](task-briefs/tuan-2.md#w2-n3-ac06), [W2-N3-AC07](task-briefs/tuan-2.md#w2-n3-ac07), [W2-N3-AC08](task-briefs/tuan-2.md#w2-n3-ac08), [W2-N3-AC09](task-briefs/tuan-2.md#w2-n3-ac09), [W2-N3-AC10](task-briefs/tuan-2.md#w2-n3-ac10), [W2-N3-AC16](task-briefs/tuan-2.md#w2-n3-ac16), [W2-N3-AC17](task-briefs/tuan-2.md#w2-n3-ac17), [W2-N3-AC18](task-briefs/tuan-2.md#w2-n3-ac18), [W2-N3-AC19](task-briefs/tuan-2.md#w2-n3-ac19), [W2-N3-AC20](task-briefs/tuan-2.md#w2-n3-ac20), [W2-N3-AC28](task-briefs/tuan-2.md#w2-n3-ac28)
+- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC14](task-briefs/tuan-2.md#w2-n5-ac14), [W2-N5-AC15](task-briefs/tuan-2.md#w2-n5-ac15), [W2-N5-AC16](task-briefs/tuan-2.md#w2-n5-ac16), [W2-N5-AC17](task-briefs/tuan-2.md#w2-n5-ac17), [W2-N5-AC18](task-briefs/tuan-2.md#w2-n5-ac18), [W2-N5-AC19](task-briefs/tuan-2.md#w2-n5-ac19)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC01](task-briefs/tuan-3.md#w3-n3-ac01), [W3-N3-AC09](task-briefs/tuan-3.md#w3-n3-ac09), [W3-N3-AC12](task-briefs/tuan-3.md#w3-n3-ac12), [W3-N3-AC13](task-briefs/tuan-3.md#w3-n3-ac13), [W3-N3-AC14](task-briefs/tuan-3.md#w3-n3-ac14), [W3-N3-AC18](task-briefs/tuan-3.md#w3-n3-ac18), [W3-N3-AC20](task-briefs/tuan-3.md#w3-n3-ac20)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13), [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11), [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13)
 
 <a name="req-api-03"></a>
 
-### API-03 — 51 AC
+### API-03 — 52 AC
 
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC03](task-briefs/tuan-1.md#w1-n3-ac03), [W1-N3-AC05](task-briefs/tuan-1.md#w1-n3-ac05), [W1-N3-AC06](task-briefs/tuan-1.md#w1-n3-ac06), [W1-N3-AC10](task-briefs/tuan-1.md#w1-n3-ac10), [W1-N3-AC19](task-briefs/tuan-1.md#w1-n3-ac19), [W1-N3-AC21](task-briefs/tuan-1.md#w1-n3-ac21), [W1-N3-AC22](task-briefs/tuan-1.md#w1-n3-ac22), [W1-N3-AC23](task-briefs/tuan-1.md#w1-n3-ac23), [W1-N3-AC24](task-briefs/tuan-1.md#w1-n3-ac24), [W1-N3-AC25](task-briefs/tuan-1.md#w1-n3-ac25), [W1-N3-AC26](task-briefs/tuan-1.md#w1-n3-ac26), [W1-N3-AC27](task-briefs/tuan-1.md#w1-n3-ac27), [W1-N3-AC28](task-briefs/tuan-1.md#w1-n3-ac28), [W1-N3-AC29](task-briefs/tuan-1.md#w1-n3-ac29), [W1-N3-AC30](task-briefs/tuan-1.md#w1-n3-ac30)
 - [W1-N4 — bảng kết quả](#w1-n4-evidence): [W1-N4-AC11](task-briefs/tuan-1.md#w1-n4-ac11), [W1-N4-AC12](task-briefs/tuan-1.md#w1-n4-ac12), [W1-N4-AC16](task-briefs/tuan-1.md#w1-n4-ac16)
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC06](task-briefs/tuan-2.md#w2-n1-ac06)
-- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC02](task-briefs/tuan-2.md#w2-n3-ac02), [W2-N3-AC27](task-briefs/tuan-2.md#w2-n3-ac27), [W2-N3-AC12](task-briefs/tuan-2.md#w2-n3-ac12), [W2-N3-AC13](task-briefs/tuan-2.md#w2-n3-ac13), [W2-N3-AC20](task-briefs/tuan-2.md#w2-n3-ac20), [W2-N3-AC21](task-briefs/tuan-2.md#w2-n3-ac21), [W2-N3-AC14](task-briefs/tuan-2.md#w2-n3-ac14), [W2-N3-AC15](task-briefs/tuan-2.md#w2-n3-ac15), [W2-N3-AC28](task-briefs/tuan-2.md#w2-n3-ac28), [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07), [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03), [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11)
-- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC15](task-briefs/tuan-2.md#w2-n5-ac15), [W2-N5-AC16](task-briefs/tuan-2.md#w2-n5-ac16), [W2-N5-AC17](task-briefs/tuan-2.md#w2-n5-ac17)
+- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC02](task-briefs/tuan-2.md#w2-n3-ac02), [W2-N3-AC12](task-briefs/tuan-2.md#w2-n3-ac12), [W2-N3-AC13](task-briefs/tuan-2.md#w2-n3-ac13), [W2-N3-AC14](task-briefs/tuan-2.md#w2-n3-ac14), [W2-N3-AC15](task-briefs/tuan-2.md#w2-n3-ac15), [W2-N3-AC20](task-briefs/tuan-2.md#w2-n3-ac20), [W2-N3-AC21](task-briefs/tuan-2.md#w2-n3-ac21), [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25), [W2-N3-AC27](task-briefs/tuan-2.md#w2-n3-ac27), [W2-N3-AC28](task-briefs/tuan-2.md#w2-n3-ac28)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03), [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07), [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09), [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12), [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13), [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC03](task-briefs/tuan-3.md#w3-n1-ac03)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC15](task-briefs/tuan-3.md#w3-n2-ac15)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC01](task-briefs/tuan-3.md#w3-n3-ac01), [W3-N3-AC04](task-briefs/tuan-3.md#w3-n3-ac04), [W3-N3-AC07](task-briefs/tuan-3.md#w3-n3-ac07), [W3-N3-AC08](task-briefs/tuan-3.md#w3-n3-ac08), [W3-N3-AC15](task-briefs/tuan-3.md#w3-n3-ac15), [W3-N3-AC16](task-briefs/tuan-3.md#w3-n3-ac16), [W3-N3-AC17](task-briefs/tuan-3.md#w3-n3-ac17), [W3-N3-AC18](task-briefs/tuan-3.md#w3-n3-ac18)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC07](task-briefs/tuan-3.md#w3-n4-ac07), [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08), [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11), [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13), [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC05](task-briefs/tuan-3.md#w3-n5-ac05)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC07](task-briefs/tuan-3.md#w3-n4-ac07), [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08), [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09), [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11), [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13), [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14), [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15)
 
 <a name="req-api-04"></a>
 
-### API-04 — 33 AC
+### API-04 — 34 AC
 
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC10](task-briefs/tuan-1.md#w1-n3-ac10)
 - [W1-N4 — bảng kết quả](#w1-n4-evidence): [W1-N4-AC03](task-briefs/tuan-1.md#w1-n4-ac03), [W1-N4-AC04](task-briefs/tuan-1.md#w1-n4-ac04), [W1-N4-AC05](task-briefs/tuan-1.md#w1-n4-ac05), [W1-N4-AC06](task-briefs/tuan-1.md#w1-n4-ac06), [W1-N4-AC07](task-briefs/tuan-1.md#w1-n4-ac07), [W1-N4-AC09](task-briefs/tuan-1.md#w1-n4-ac09), [W1-N4-AC11](task-briefs/tuan-1.md#w1-n4-ac11), [W1-N4-AC12](task-briefs/tuan-1.md#w1-n4-ac12), [W1-N4-AC15](task-briefs/tuan-1.md#w1-n4-ac15), [W1-N4-AC16](task-briefs/tuan-1.md#w1-n4-ac16)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC21](task-briefs/tuan-2.md#w2-n3-ac21), [W2-N3-AC22](task-briefs/tuan-2.md#w2-n3-ac22)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03), [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05), [W2-N4-AC06](task-briefs/tuan-2.md#w2-n4-ac06), [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07), [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10), [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12), [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13), [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03), [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05), [W2-N4-AC06](task-briefs/tuan-2.md#w2-n4-ac06), [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07), [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08), [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10), [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC05](task-briefs/tuan-3.md#w3-n2-ac05)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC02](task-briefs/tuan-3.md#w3-n3-ac02), [W3-N3-AC03](task-briefs/tuan-3.md#w3-n3-ac03), [W3-N3-AC06](task-briefs/tuan-3.md#w3-n3-ac06), [W3-N3-AC07](task-briefs/tuan-3.md#w3-n3-ac07)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC01](task-briefs/tuan-3.md#w3-n4-ac01), [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03), [W3-N4-AC04](task-briefs/tuan-3.md#w3-n4-ac04), [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05), [W3-N4-AC02](task-briefs/tuan-3.md#w3-n4-ac02), [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11), [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC01](task-briefs/tuan-3.md#w3-n4-ac01), [W3-N4-AC02](task-briefs/tuan-3.md#w3-n4-ac02), [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03), [W3-N4-AC04](task-briefs/tuan-3.md#w3-n4-ac04), [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05), [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09), [W3-N4-AC12](task-briefs/tuan-3.md#w3-n4-ac12), [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14)
 
 <a name="req-api-05"></a>
 
-### API-05 — 13 AC
+### API-05 — 14 AC
 
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC07](task-briefs/tuan-1.md#w1-n3-ac07), [W1-N3-AC13](task-briefs/tuan-1.md#w1-n3-ac13)
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC15](task-briefs/tuan-2.md#w2-n1-ac15)
-- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC23](task-briefs/tuan-2.md#w2-n3-ac23), [W2-N3-AC11](task-briefs/tuan-2.md#w2-n3-ac11), [W2-N3-AC26](task-briefs/tuan-2.md#w2-n3-ac26)
-- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC18](task-briefs/tuan-2.md#w2-n5-ac18)
+- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC11](task-briefs/tuan-2.md#w2-n3-ac11), [W2-N3-AC23](task-briefs/tuan-2.md#w2-n3-ac23), [W2-N3-AC26](task-briefs/tuan-2.md#w2-n3-ac26)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC04](task-briefs/tuan-3.md#w3-n1-ac04)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC10](task-briefs/tuan-3.md#w3-n3-ac10), [W3-N3-AC11](task-briefs/tuan-3.md#w3-n3-ac11)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13), [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11), [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13), [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15)
 - [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04)
 
 <a name="req-api-06"></a>
@@ -746,7 +756,7 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC02](task-briefs/tuan-3.md#w3-n1-ac02)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC12](task-briefs/tuan-3.md#w3-n2-ac12), [W3-N2-AC13](task-briefs/tuan-3.md#w3-n2-ac13), [W3-N2-AC14](task-briefs/tuan-3.md#w3-n2-ac14), [W3-N2-AC15](task-briefs/tuan-3.md#w3-n2-ac15)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC01](task-briefs/tuan-3.md#w3-n3-ac01)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC12](task-briefs/tuan-3.md#w3-n5-ac12)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC11](task-briefs/tuan-3.md#w3-n5-ac11)
 
 <a name="req-api-07"></a>
 
@@ -755,14 +765,14 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W1-N1 — bảng kết quả](#w1-n1-evidence): [W1-N1-AC15](task-briefs/tuan-1.md#w1-n1-ac15)
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC31](task-briefs/tuan-1.md#w1-n3-ac31)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC19](task-briefs/tuan-3.md#w3-n3-ac19)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC07](task-briefs/tuan-3.md#w3-n5-ac07)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC06](task-briefs/tuan-3.md#w3-n5-ac06)
 
 <a name="req-api-08"></a>
 
 ### API-08 — 16 AC
 
 - [W1-N2 — bảng kết quả](#w1-n2-evidence): [W1-N2-AC03](task-briefs/tuan-1.md#w1-n2-ac03), [W1-N2-AC08](task-briefs/tuan-1.md#w1-n2-ac08), [W1-N2-AC11](task-briefs/tuan-1.md#w1-n2-ac11)
-- [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC05](task-briefs/tuan-2.md#w2-n2-ac05), [W2-N2-AC06](task-briefs/tuan-2.md#w2-n2-ac06), [W2-N2-AC07](task-briefs/tuan-2.md#w2-n2-ac07), [W2-N2-AC08](task-briefs/tuan-2.md#w2-n2-ac08), [W2-N2-AC03](task-briefs/tuan-2.md#w2-n2-ac03), [W2-N2-AC09](task-briefs/tuan-2.md#w2-n2-ac09), [W2-N2-AC12](task-briefs/tuan-2.md#w2-n2-ac12), [W2-N2-AC17](task-briefs/tuan-2.md#w2-n2-ac17)
+- [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC03](task-briefs/tuan-2.md#w2-n2-ac03), [W2-N2-AC05](task-briefs/tuan-2.md#w2-n2-ac05), [W2-N2-AC06](task-briefs/tuan-2.md#w2-n2-ac06), [W2-N2-AC07](task-briefs/tuan-2.md#w2-n2-ac07), [W2-N2-AC08](task-briefs/tuan-2.md#w2-n2-ac08), [W2-N2-AC09](task-briefs/tuan-2.md#w2-n2-ac09), [W2-N2-AC12](task-briefs/tuan-2.md#w2-n2-ac12), [W2-N2-AC17](task-briefs/tuan-2.md#w2-n2-ac17)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC04](task-briefs/tuan-3.md#w3-n2-ac04), [W3-N2-AC06](task-briefs/tuan-3.md#w3-n2-ac06), [W3-N2-AC07](task-briefs/tuan-3.md#w3-n2-ac07), [W3-N2-AC11](task-briefs/tuan-3.md#w3-n2-ac11), [W3-N2-AC12](task-briefs/tuan-3.md#w3-n2-ac12)
 
 <a name="req-api-09"></a>
@@ -770,10 +780,10 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 ### API-09 — 17 AC
 
 - [W1-N2 — bảng kết quả](#w1-n2-evidence): [W1-N2-AC04](task-briefs/tuan-1.md#w1-n2-ac04), [W1-N2-AC12](task-briefs/tuan-1.md#w1-n2-ac12), [W1-N2-AC14](task-briefs/tuan-1.md#w1-n2-ac14)
-- [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC04](task-briefs/tuan-2.md#w2-n2-ac04), [W2-N2-AC13](task-briefs/tuan-2.md#w2-n2-ac13), [W2-N2-AC14](task-briefs/tuan-2.md#w2-n2-ac14), [W2-N2-AC06](task-briefs/tuan-2.md#w2-n2-ac06), [W2-N2-AC15](task-briefs/tuan-2.md#w2-n2-ac15), [W2-N2-AC16](task-briefs/tuan-2.md#w2-n2-ac16), [W2-N2-AC17](task-briefs/tuan-2.md#w2-n2-ac17)
+- [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC04](task-briefs/tuan-2.md#w2-n2-ac04), [W2-N2-AC06](task-briefs/tuan-2.md#w2-n2-ac06), [W2-N2-AC13](task-briefs/tuan-2.md#w2-n2-ac13), [W2-N2-AC14](task-briefs/tuan-2.md#w2-n2-ac14), [W2-N2-AC15](task-briefs/tuan-2.md#w2-n2-ac15), [W2-N2-AC16](task-briefs/tuan-2.md#w2-n2-ac16), [W2-N2-AC17](task-briefs/tuan-2.md#w2-n2-ac17)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC03](task-briefs/tuan-3.md#w3-n2-ac03), [W3-N2-AC05](task-briefs/tuan-3.md#w3-n2-ac05), [W3-N2-AC06](task-briefs/tuan-3.md#w3-n2-ac06), [W3-N2-AC08](task-briefs/tuan-3.md#w3-n2-ac08), [W3-N2-AC11](task-briefs/tuan-3.md#w3-n2-ac11)
 - [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC08](task-briefs/tuan-3.md#w3-n5-ac08)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC07](task-briefs/tuan-3.md#w3-n5-ac07)
 
 <a name="req-api-10"></a>
 
@@ -783,18 +793,17 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC03](task-briefs/tuan-2.md#w2-n1-ac03), [W2-N1-AC08](task-briefs/tuan-2.md#w2-n1-ac08), [W2-N1-AC09](task-briefs/tuan-2.md#w2-n1-ac09), [W2-N1-AC10](task-briefs/tuan-2.md#w2-n1-ac10), [W2-N1-AC11](task-briefs/tuan-2.md#w2-n1-ac11), [W2-N1-AC12](task-briefs/tuan-2.md#w2-n1-ac12)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC10](task-briefs/tuan-2.md#w2-n5-ac10), [W2-N5-AC11](task-briefs/tuan-2.md#w2-n5-ac11)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC01](task-briefs/tuan-3.md#w3-n1-ac01), [W3-N1-AC04](task-briefs/tuan-3.md#w3-n1-ac04), [W3-N1-AC06](task-briefs/tuan-3.md#w3-n1-ac06), [W3-N1-AC07](task-briefs/tuan-3.md#w3-n1-ac07), [W3-N1-AC08](task-briefs/tuan-3.md#w3-n1-ac08), [W3-N1-AC13](task-briefs/tuan-3.md#w3-n1-ac13), [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC06](task-briefs/tuan-3.md#w3-n5-ac06), [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10), [W3-N5-AC11](task-briefs/tuan-3.md#w3-n5-ac11), [W3-N5-AC13](task-briefs/tuan-3.md#w3-n5-ac13)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC05](task-briefs/tuan-3.md#w3-n5-ac05), [W3-N5-AC09](task-briefs/tuan-3.md#w3-n5-ac09), [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10), [W3-N5-AC12](task-briefs/tuan-3.md#w3-n5-ac12)
 
 <a name="req-api-11"></a>
 
-### API-11 — 20 AC
+### API-11 — 16 AC
 
 - [W1-N1 — bảng kết quả](#w1-n1-evidence): [W1-N1-AC12](task-briefs/tuan-1.md#w1-n1-ac12), [W1-N1-AC19](task-briefs/tuan-1.md#w1-n1-ac19)
 - [W1-N4 — bảng kết quả](#w1-n4-evidence): [W1-N4-AC03](task-briefs/tuan-1.md#w1-n4-ac03), [W1-N4-AC07](task-briefs/tuan-1.md#w1-n4-ac07), [W1-N4-AC11](task-briefs/tuan-1.md#w1-n4-ac11), [W1-N4-AC12](task-briefs/tuan-1.md#w1-n4-ac12), [W1-N4-AC13](task-briefs/tuan-1.md#w1-n4-ac13), [W1-N4-AC18](task-briefs/tuan-1.md#w1-n4-ac18), [W1-N4-AC19](task-briefs/tuan-1.md#w1-n4-ac19)
-- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13), [W2-N1-AC19](task-briefs/tuan-2.md#w2-n1-ac19), [W2-N1-AC20](task-briefs/tuan-2.md#w2-n1-ac20), [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02), [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08), [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09), [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11), [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12), [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09), [W3-N4-AC10](task-briefs/tuan-3.md#w3-n4-ac10), [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14)
+- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25), [W3-N1-AC26](task-briefs/tuan-3.md#w3-n1-ac26)
 
 <a name="req-api-12"></a>
 
@@ -807,9 +816,9 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC12](task-briefs/tuan-2.md#w2-n1-ac12)
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC17](task-briefs/tuan-2.md#w2-n2-ac17)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC02](task-briefs/tuan-2.md#w2-n3-ac02)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC02](task-briefs/tuan-2.md#w2-n5-ac02), [W2-N5-AC04](task-briefs/tuan-2.md#w2-n5-ac04), [W2-N5-AC05](task-briefs/tuan-2.md#w2-n5-ac05)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC02](task-briefs/tuan-3.md#w3-n5-ac02), [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC02](task-briefs/tuan-3.md#w3-n5-ac02), [W3-N5-AC23](task-briefs/tuan-3.md#w3-n5-ac23)
 
 <a name="req-sec-01"></a>
 
@@ -821,25 +830,27 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 
 <a name="req-sec-02"></a>
 
-### SEC-02 — 9 AC
+### SEC-02 — 14 AC
 
 - [W1-N1 — bảng kết quả](#w1-n1-evidence): [W1-N1-AC08](task-briefs/tuan-1.md#w1-n1-ac08), [W1-N1-AC17](task-briefs/tuan-1.md#w1-n1-ac17)
-- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC04](task-briefs/tuan-2.md#w2-n1-ac04), [W2-N1-AC05](task-briefs/tuan-2.md#w2-n1-ac05), [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07)
-- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC01](task-briefs/tuan-3.md#w3-n1-ac01), [W3-N1-AC04](task-briefs/tuan-3.md#w3-n1-ac04), [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC13](task-briefs/tuan-3.md#w3-n5-ac13)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC04](task-briefs/tuan-2.md#w2-n1-ac04), [W2-N1-AC05](task-briefs/tuan-2.md#w2-n1-ac05), [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07), [W2-N1-AC09](task-briefs/tuan-2.md#w2-n1-ac09)
+- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC11](task-briefs/tuan-2.md#w2-n5-ac11)
+- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC01](task-briefs/tuan-3.md#w3-n1-ac01), [W3-N1-AC04](task-briefs/tuan-3.md#w3-n1-ac04), [W3-N1-AC06](task-briefs/tuan-3.md#w3-n1-ac06), [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09), [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10), [W3-N5-AC12](task-briefs/tuan-3.md#w3-n5-ac12)
 
 <a name="req-sec-03"></a>
 
-### SEC-03 — 24 AC
+### SEC-03 — 27 AC
 
 - [W1-N1 — bảng kết quả](#w1-n1-evidence): [W1-N1-AC06](task-briefs/tuan-1.md#w1-n1-ac06), [W1-N1-AC07](task-briefs/tuan-1.md#w1-n1-ac07), [W1-N1-AC13](task-briefs/tuan-1.md#w1-n1-ac13), [W1-N1-AC14](task-briefs/tuan-1.md#w1-n1-ac14), [W1-N1-AC16](task-briefs/tuan-1.md#w1-n1-ac16)
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC07](task-briefs/tuan-1.md#w1-n3-ac07)
-- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC06](task-briefs/tuan-2.md#w2-n1-ac06), [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07), [W2-N1-AC08](task-briefs/tuan-2.md#w2-n1-ac08)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC06](task-briefs/tuan-2.md#w2-n1-ac06), [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07), [W2-N1-AC08](task-briefs/tuan-2.md#w2-n1-ac08), [W2-N1-AC09](task-briefs/tuan-2.md#w2-n1-ac09)
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC06](task-briefs/tuan-2.md#w2-n2-ac06), [W2-N2-AC09](task-briefs/tuan-2.md#w2-n2-ac09), [W2-N2-AC18](task-briefs/tuan-2.md#w2-n2-ac18)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC11](task-briefs/tuan-2.md#w2-n3-ac11), [W2-N3-AC19](task-briefs/tuan-2.md#w2-n3-ac19), [W2-N3-AC26](task-briefs/tuan-2.md#w2-n3-ac26)
-- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC02](task-briefs/tuan-3.md#w3-n1-ac02), [W3-N1-AC03](task-briefs/tuan-3.md#w3-n1-ac03), [W3-N1-AC04](task-briefs/tuan-3.md#w3-n1-ac04), [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09), [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14)
+- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC02](task-briefs/tuan-3.md#w3-n1-ac02), [W3-N1-AC03](task-briefs/tuan-3.md#w3-n1-ac03), [W3-N1-AC04](task-briefs/tuan-3.md#w3-n1-ac04), [W3-N1-AC06](task-briefs/tuan-3.md#w3-n1-ac06), [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09), [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC08](task-briefs/tuan-3.md#w3-n2-ac08), [W3-N2-AC13](task-briefs/tuan-3.md#w3-n2-ac13), [W3-N2-AC16](task-briefs/tuan-3.md#w3-n2-ac16)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC12](task-briefs/tuan-3.md#w3-n5-ac12)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC11](task-briefs/tuan-3.md#w3-n5-ac11)
 
 <a name="req-sec-04"></a>
 
@@ -854,7 +865,7 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 ### SEC-05 — 7 AC
 
 - [W1-N1 — bảng kết quả](#w1-n1-evidence): [W1-N1-AC08](task-briefs/tuan-1.md#w1-n1-ac08)
-- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07), [W2-N1-AC04](task-briefs/tuan-2.md#w2-n1-ac04)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC04](task-briefs/tuan-2.md#w2-n1-ac04), [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC02](task-briefs/tuan-2.md#w2-n5-ac02)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC01](task-briefs/tuan-3.md#w3-n1-ac01), [W3-N1-AC05](task-briefs/tuan-3.md#w3-n1-ac05), [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09)
 
@@ -864,7 +875,7 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07), [W2-N1-AC16](task-briefs/tuan-2.md#w2-n1-ac16)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC06](task-briefs/tuan-2.md#w2-n3-ac06)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10), [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08), [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC09](task-briefs/tuan-2.md#w2-n5-ac09)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC17](task-briefs/tuan-3.md#w3-n1-ac17), [W3-N1-AC18](task-briefs/tuan-3.md#w3-n1-ac18)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC13](task-briefs/tuan-3.md#w3-n3-ac13)
@@ -875,8 +886,8 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 ### SEC-07 — 7 AC
 
 - [W1-N4 — bảng kết quả](#w1-n4-evidence): [W1-N4-AC10](task-briefs/tuan-1.md#w1-n4-ac10)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC04](task-briefs/tuan-2.md#w2-n4-ac04), [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10), [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC01](task-briefs/tuan-3.md#w3-n4-ac01), [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05), [W3-N4-AC02](task-briefs/tuan-3.md#w3-n4-ac02)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC04](task-briefs/tuan-2.md#w2-n4-ac04), [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08), [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC01](task-briefs/tuan-3.md#w3-n4-ac01), [W3-N4-AC02](task-briefs/tuan-3.md#w3-n4-ac02), [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05)
 
 <a name="req-sec-08"></a>
 
@@ -885,7 +896,7 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W1-N1 — bảng kết quả](#w1-n1-evidence): [W1-N1-AC09](task-briefs/tuan-1.md#w1-n1-ac09), [W1-N1-AC16](task-briefs/tuan-1.md#w1-n1-ac16)
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC11](task-briefs/tuan-2.md#w2-n1-ac11)
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC10](task-briefs/tuan-2.md#w2-n2-ac10)
-- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC08](task-briefs/tuan-3.md#w3-n1-ac08), [W3-N1-AC11](task-briefs/tuan-3.md#w3-n1-ac11), [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09)
+- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC08](task-briefs/tuan-3.md#w3-n1-ac08), [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09), [W3-N1-AC11](task-briefs/tuan-3.md#w3-n1-ac11)
 
 <a name="req-sec-09"></a>
 
@@ -893,67 +904,69 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC04](task-briefs/tuan-1.md#w1-n3-ac04)
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC06](task-briefs/tuan-1.md#w1-n5-ac06), [W1-N5-AC07](task-briefs/tuan-1.md#w1-n5-ac07), [W1-N5-AC17](task-briefs/tuan-1.md#w1-n5-ac17)
-- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13), [W2-N1-AC14](task-briefs/tuan-2.md#w2-n1-ac14), [W2-N1-AC15](task-briefs/tuan-2.md#w2-n1-ac15)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13), [W2-N1-AC14](task-briefs/tuan-2.md#w2-n1-ac14), [W2-N1-AC15](task-briefs/tuan-2.md#w2-n1-ac15), [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21)
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC11](task-briefs/tuan-2.md#w2-n2-ac11)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC03](task-briefs/tuan-2.md#w2-n3-ac03), [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC03](task-briefs/tuan-2.md#w2-n5-ac03), [W2-N5-AC09](task-briefs/tuan-2.md#w2-n5-ac09)
-- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC11](task-briefs/tuan-3.md#w3-n1-ac11), [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09), [W3-N1-AC15](task-briefs/tuan-3.md#w3-n1-ac15), [W3-N1-AC16](task-briefs/tuan-3.md#w3-n1-ac16)
+- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09), [W3-N1-AC11](task-briefs/tuan-3.md#w3-n1-ac11), [W3-N1-AC15](task-briefs/tuan-3.md#w3-n1-ac15), [W3-N1-AC16](task-briefs/tuan-3.md#w3-n1-ac16)
 - [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC06](task-briefs/tuan-3.md#w3-n4-ac06)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC02](task-briefs/tuan-3.md#w3-n5-ac02), [W3-N5-AC19](task-briefs/tuan-3.md#w3-n5-ac19)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC02](task-briefs/tuan-3.md#w3-n5-ac02), [W3-N5-AC18](task-briefs/tuan-3.md#w3-n5-ac18)
 
 <a name="req-qa-01"></a>
 
-### QA-01 — 9 AC
+### QA-01 — 10 AC
 
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC14](task-briefs/tuan-2.md#w2-n1-ac14)
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC09](task-briefs/tuan-2.md#w2-n2-ac09)
-- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC12](task-briefs/tuan-2.md#w2-n3-ac12), [W2-N3-AC08](task-briefs/tuan-2.md#w2-n3-ac08)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11)
+- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC08](task-briefs/tuan-2.md#w2-n3-ac08), [W2-N3-AC12](task-briefs/tuan-2.md#w2-n3-ac12)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC04](task-briefs/tuan-2.md#w2-n5-ac04), [W2-N5-AC08](task-briefs/tuan-2.md#w2-n5-ac08)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC15](task-briefs/tuan-3.md#w3-n5-ac15), [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC14](task-briefs/tuan-3.md#w3-n5-ac14), [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
 
 <a name="req-qa-02"></a>
 
-### QA-02 — 22 AC
+### QA-02 — 24 AC
 
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC14](task-briefs/tuan-1.md#w1-n3-ac14)
-- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC03](task-briefs/tuan-2.md#w2-n1-ac03), [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07)
-- [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC09](task-briefs/tuan-2.md#w2-n2-ac09), [W2-N2-AC18](task-briefs/tuan-2.md#w2-n2-ac18), [W2-N2-AC10](task-briefs/tuan-2.md#w2-n2-ac10)
-- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC27](task-briefs/tuan-2.md#w2-n3-ac27), [W2-N3-AC09](task-briefs/tuan-2.md#w2-n3-ac09), [W2-N3-AC10](task-briefs/tuan-2.md#w2-n3-ac10), [W2-N3-AC11](task-briefs/tuan-2.md#w2-n3-ac11), [W2-N3-AC13](task-briefs/tuan-2.md#w2-n3-ac13), [W2-N3-AC24](task-briefs/tuan-2.md#w2-n3-ac24), [W2-N3-AC05](task-briefs/tuan-2.md#w2-n3-ac05), [W2-N3-AC19](task-briefs/tuan-2.md#w2-n3-ac19)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC03](task-briefs/tuan-2.md#w2-n1-ac03), [W2-N1-AC07](task-briefs/tuan-2.md#w2-n1-ac07), [W2-N1-AC09](task-briefs/tuan-2.md#w2-n1-ac09)
+- [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC09](task-briefs/tuan-2.md#w2-n2-ac09), [W2-N2-AC10](task-briefs/tuan-2.md#w2-n2-ac10), [W2-N2-AC18](task-briefs/tuan-2.md#w2-n2-ac18)
+- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC05](task-briefs/tuan-2.md#w2-n3-ac05), [W2-N3-AC09](task-briefs/tuan-2.md#w2-n3-ac09), [W2-N3-AC10](task-briefs/tuan-2.md#w2-n3-ac10), [W2-N3-AC11](task-briefs/tuan-2.md#w2-n3-ac11), [W2-N3-AC13](task-briefs/tuan-2.md#w2-n3-ac13), [W2-N3-AC19](task-briefs/tuan-2.md#w2-n3-ac19), [W2-N3-AC24](task-briefs/tuan-2.md#w2-n3-ac24), [W2-N3-AC27](task-briefs/tuan-2.md#w2-n3-ac27)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC04](task-briefs/tuan-2.md#w2-n5-ac04), [W2-N5-AC08](task-briefs/tuan-2.md#w2-n5-ac08), [W2-N5-AC09](task-briefs/tuan-2.md#w2-n5-ac09)
-- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC10](task-briefs/tuan-3.md#w3-n1-ac10), [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09)
+- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC06](task-briefs/tuan-3.md#w3-n1-ac06), [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09), [W3-N1-AC10](task-briefs/tuan-3.md#w3-n1-ac10)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC03](task-briefs/tuan-3.md#w3-n3-ac03)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
 
 <a name="req-qa-03"></a>
 
-### QA-03 — 7 AC
+### QA-03 — 16 AC
 
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12), [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13), [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14), [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC08](task-briefs/tuan-2.md#w2-n5-ac08), [W2-N5-AC10](task-briefs/tuan-2.md#w2-n5-ac10), [W2-N5-AC11](task-briefs/tuan-2.md#w2-n5-ac11), [W2-N5-AC12](task-briefs/tuan-2.md#w2-n5-ac12), [W2-N5-AC13](task-briefs/tuan-2.md#w2-n5-ac13)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC14](task-briefs/tuan-3.md#w3-n5-ac14), [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC07](task-briefs/tuan-3.md#w3-n4-ac07), [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14), [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15), [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10), [W3-N5-AC13](task-briefs/tuan-3.md#w3-n5-ac13), [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
 
 <a name="req-qa-04"></a>
 
-### QA-04 — 13 AC
+### QA-04 — 16 AC
 
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC08](task-briefs/tuan-2.md#w2-n5-ac08)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC13](task-briefs/tuan-3.md#w3-n1-ac13), [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC11](task-briefs/tuan-3.md#w3-n2-ac11), [W3-N2-AC12](task-briefs/tuan-3.md#w3-n2-ac12)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13), [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC01](task-briefs/tuan-3.md#w3-n5-ac01), [W3-N5-AC09](task-briefs/tuan-3.md#w3-n5-ac09), [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10), [W3-N5-AC12](task-briefs/tuan-3.md#w3-n5-ac12), [W3-N5-AC22](task-briefs/tuan-3.md#w3-n5-ac22), [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC07](task-briefs/tuan-3.md#w3-n4-ac07), [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11), [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13), [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14), [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC01](task-briefs/tuan-3.md#w3-n5-ac01), [W3-N5-AC08](task-briefs/tuan-3.md#w3-n5-ac08), [W3-N5-AC09](task-briefs/tuan-3.md#w3-n5-ac09), [W3-N5-AC11](task-briefs/tuan-3.md#w3-n5-ac11), [W3-N5-AC21](task-briefs/tuan-3.md#w3-n5-ac21), [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
 
 <a name="req-qa-05"></a>
 
 ### QA-05 — 3 AC
 
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC04](task-briefs/tuan-2.md#w2-n5-ac04)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC20](task-briefs/tuan-3.md#w3-n5-ac20), [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC19](task-briefs/tuan-3.md#w3-n5-ac19), [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
 
 <a name="req-qa-06"></a>
 
-### QA-06 — 16 AC
+### QA-06 — 17 AC
 
 - [W1-N2 — bảng kết quả](#w1-n2-evidence): [W1-N2-AC01](task-briefs/tuan-1.md#w1-n2-ac01)
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC01](task-briefs/tuan-1.md#w1-n3-ac01)
@@ -962,18 +975,21 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC01](task-briefs/tuan-2.md#w2-n2-ac01)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC06](task-briefs/tuan-2.md#w2-n5-ac06)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC19](task-briefs/tuan-3.md#w3-n1-ac19), [W3-N1-AC20](task-briefs/tuan-3.md#w3-n1-ac20), [W3-N1-AC21](task-briefs/tuan-3.md#w3-n1-ac21), [W3-N1-AC22](task-briefs/tuan-3.md#w3-n1-ac22)
-- [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC01](task-briefs/tuan-3.md#w3-n2-ac01), [W3-N2-AC10](task-briefs/tuan-3.md#w3-n2-ac10), [W3-N2-AC02](task-briefs/tuan-3.md#w3-n2-ac02)
+- [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC01](task-briefs/tuan-3.md#w3-n2-ac01), [W3-N2-AC02](task-briefs/tuan-3.md#w3-n2-ac02), [W3-N2-AC10](task-briefs/tuan-3.md#w3-n2-ac10)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC20](task-briefs/tuan-3.md#w3-n3-ac20)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC01](task-briefs/tuan-3.md#w3-n5-ac01), [W3-N5-AC26](task-briefs/tuan-3.md#w3-n5-ac26)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC01](task-briefs/tuan-3.md#w3-n5-ac01), [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
 
 <a name="req-qa-07"></a>
 
-### QA-07 — 8 AC
+### QA-07 — 13 AC
 
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC16](task-briefs/tuan-1.md#w1-n5-ac16)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12), [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13), [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14), [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC13](task-briefs/tuan-2.md#w2-n5-ac13), [W2-N5-AC14](task-briefs/tuan-2.md#w2-n5-ac14)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC04](task-briefs/tuan-3.md#w3-n1-ac04)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC03](task-briefs/tuan-3.md#w3-n5-ac03), [W3-N5-AC11](task-briefs/tuan-3.md#w3-n5-ac11), [W3-N5-AC16](task-briefs/tuan-3.md#w3-n5-ac16), [W3-N5-AC21](task-briefs/tuan-3.md#w3-n5-ac21)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC03](task-briefs/tuan-3.md#w3-n5-ac03), [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10), [W3-N5-AC15](task-briefs/tuan-3.md#w3-n5-ac15), [W3-N5-AC20](task-briefs/tuan-3.md#w3-n5-ac20)
 
 <a name="req-rep-01"></a>
 
@@ -983,17 +999,18 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC33](task-briefs/tuan-1.md#w1-n3-ac33)
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC01](task-briefs/tuan-1.md#w1-n5-ac01), [W1-N5-AC20](task-briefs/tuan-1.md#w1-n5-ac20), [W1-N5-AC22](task-briefs/tuan-1.md#w1-n5-ac22)
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC01](task-briefs/tuan-2.md#w2-n5-ac01)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC01](task-briefs/tuan-3.md#w3-n5-ac01), [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC01](task-briefs/tuan-3.md#w3-n5-ac01), [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
 
 <a name="req-rep-02"></a>
 
-### REP-02 — 10 AC
+### REP-02 — 11 AC
 
 - [W1-N4 — bảng kết quả](#w1-n4-evidence): [W1-N4-AC02](task-briefs/tuan-1.md#w1-n4-ac02)
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC01](task-briefs/tuan-1.md#w1-n5-ac01), [W1-N5-AC22](task-briefs/tuan-1.md#w1-n5-ac22)
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC17](task-briefs/tuan-2.md#w2-n1-ac17)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC20](task-briefs/tuan-3.md#w3-n1-ac20), [W3-N1-AC22](task-briefs/tuan-3.md#w3-n1-ac22), [W3-N1-AC23](task-briefs/tuan-3.md#w3-n1-ac23)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC03](task-briefs/tuan-3.md#w3-n5-ac03), [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25), [W3-N5-AC26](task-briefs/tuan-3.md#w3-n5-ac26)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC03](task-briefs/tuan-3.md#w3-n5-ac03), [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24), [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
 
 <a name="req-rep-03"></a>
 
@@ -1004,21 +1021,21 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC03](task-briefs/tuan-1.md#w1-n3-ac03), [W1-N3-AC05](task-briefs/tuan-1.md#w1-n3-ac05), [W1-N3-AC15](task-briefs/tuan-1.md#w1-n3-ac15)
 - [W1-N4 — bảng kết quả](#w1-n4-evidence): [W1-N4-AC03](task-briefs/tuan-1.md#w1-n4-ac03), [W1-N4-AC14](task-briefs/tuan-1.md#w1-n4-ac14), [W1-N4-AC19](task-briefs/tuan-1.md#w1-n4-ac19)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC09](task-briefs/tuan-3.md#w3-n2-ac09)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
 
 <a name="req-rep-04"></a>
 
 ### REP-04 — 3 AC
 
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC18](task-briefs/tuan-1.md#w1-n5-ac18)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC17](task-briefs/tuan-3.md#w3-n5-ac17), [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC16](task-briefs/tuan-3.md#w3-n5-ac16), [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
 
 <a name="req-rep-05"></a>
 
 ### REP-05 — 2 AC
 
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC15](task-briefs/tuan-1.md#w1-n5-ac15)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
 
 <a name="req-rep-06"></a>
 
@@ -1026,8 +1043,8 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC22](task-briefs/tuan-3.md#w3-n1-ac22), [W3-N1-AC23](task-briefs/tuan-3.md#w3-n1-ac23)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC01](task-briefs/tuan-3.md#w3-n2-ac01), [W3-N2-AC09](task-briefs/tuan-3.md#w3-n2-ac09)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC12](task-briefs/tuan-3.md#w3-n4-ac12)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC10](task-briefs/tuan-3.md#w3-n4-ac10)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24)
 
 <a name="req-rep-07"></a>
 
@@ -1041,32 +1058,32 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC01](task-briefs/tuan-2.md#w2-n1-ac01), [W2-N1-AC02](task-briefs/tuan-2.md#w2-n1-ac02), [W2-N1-AC18](task-briefs/tuan-2.md#w2-n1-ac18)
 - [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC19](task-briefs/tuan-2.md#w2-n2-ac19)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC01](task-briefs/tuan-2.md#w2-n3-ac01), [W2-N3-AC29](task-briefs/tuan-2.md#w2-n3-ac29)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01), [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15)
-- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC09](task-briefs/tuan-2.md#w2-n5-ac09), [W2-N5-AC24](task-briefs/tuan-2.md#w2-n5-ac24)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01), [W2-N4-AC16](task-briefs/tuan-2.md#w2-n4-ac16)
+- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC09](task-briefs/tuan-2.md#w2-n5-ac09), [W2-N5-AC20](task-briefs/tuan-2.md#w2-n5-ac20)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC12](task-briefs/tuan-3.md#w3-n1-ac12), [W3-N1-AC24](task-briefs/tuan-3.md#w3-n1-ac24)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC17](task-briefs/tuan-3.md#w3-n2-ac17)
 - [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC21](task-briefs/tuan-3.md#w3-n3-ac21)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC18](task-briefs/tuan-3.md#w3-n5-ac18), [W3-N5-AC23](task-briefs/tuan-3.md#w3-n5-ac23), [W3-N5-AC25](task-briefs/tuan-3.md#w3-n5-ac25), [W3-N5-AC27](task-briefs/tuan-3.md#w3-n5-ac27)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC17](task-briefs/tuan-3.md#w3-n4-ac17)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC17](task-briefs/tuan-3.md#w3-n5-ac17), [W3-N5-AC22](task-briefs/tuan-3.md#w3-n5-ac22), [W3-N5-AC24](task-briefs/tuan-3.md#w3-n5-ac24), [W3-N5-AC26](task-briefs/tuan-3.md#w3-n5-ac26)
 
 <a name="req-fr-guest"></a>
 
-### FR-GUEST — 5 AC
+### FR-GUEST — 7 AC
 
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC15](task-briefs/tuan-2.md#w2-n3-ac15)
-- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC15](task-briefs/tuan-2.md#w2-n5-ac15), [W2-N5-AC18](task-briefs/tuan-2.md#w2-n5-ac18)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12), [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11), [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14), [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15)
 - [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04)
 
 <a name="req-fr-customer"></a>
 
-### FR-CUSTOMER — 8 AC
+### FR-CUSTOMER — 10 AC
 
 - [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC03](task-briefs/tuan-2.md#w2-n1-ac03)
 - [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC15](task-briefs/tuan-2.md#w2-n3-ac15)
-- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC15](task-briefs/tuan-2.md#w2-n5-ac15), [W2-N5-AC18](task-briefs/tuan-2.md#w2-n5-ac18)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12), [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC04](task-briefs/tuan-3.md#w3-n1-ac04), [W3-N1-AC13](task-briefs/tuan-3.md#w3-n1-ac13)
-- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13), [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14), [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15)
 - [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04)
 
 <a name="req-fr-staff"></a>
@@ -1078,7 +1095,7 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC12](task-briefs/tuan-2.md#w2-n5-ac12)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC02](task-briefs/tuan-3.md#w3-n1-ac02), [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC12](task-briefs/tuan-3.md#w3-n2-ac12), [W3-N2-AC13](task-briefs/tuan-3.md#w3-n2-ac13)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04), [W3-N5-AC12](task-briefs/tuan-3.md#w3-n5-ac12)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04), [W3-N5-AC11](task-briefs/tuan-3.md#w3-n5-ac11)
 
 <a name="req-fr-manager"></a>
 
@@ -1098,5 +1115,5 @@ Các liên kết sau chỉ tới AC hiện hành của kế hoạch ba tuần. M
 - [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC10](task-briefs/tuan-2.md#w2-n5-ac10)
 - [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14)
 - [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC11](task-briefs/tuan-3.md#w3-n2-ac11)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04), [W3-N5-AC06](task-briefs/tuan-3.md#w3-n5-ac06), [W3-N5-AC07](task-briefs/tuan-3.md#w3-n5-ac07), [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04), [W3-N5-AC05](task-briefs/tuan-3.md#w3-n5-ac05), [W3-N5-AC06](task-briefs/tuan-3.md#w3-n5-ac06), [W3-N5-AC09](task-briefs/tuan-3.md#w3-n5-ac09)
 

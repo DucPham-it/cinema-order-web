@@ -1,5 +1,7 @@
 # Users Module — User Profile & Account Management
 
+**Auth policy:** Customer phải verify email trước login; Staff/Manager active do Admin tạo trực tiếp với password login/refresh ngay dù emailVerified=false/email_verified_at NULL; disabled/locked vẫn từ chối, giữ auth_version/rotation/revoke/role/cinema scope. Không activation token/link/TTL/endpoint/resend. Password bcrypt, từ 8 ký tự đến 72 byte UTF-8, Zod refinement; không lưu/log/trả password thô/hash, không gửi password qua email. Test create→login→refresh→scope→lock denied.
+
 ## 1. Tổng quan
 
 Users Module thuộc Core API Service, chịu trách nhiệm quản lý thông tin hồ sơ người dùng và quyền truy cập đối với dữ liệu tài khoản.
@@ -11,7 +13,7 @@ Module hỗ trợ:
 - Cho phép Admin xem danh sách tài khoản trong hệ thống.
 - Cho phép Admin tạo tài khoản Staff/Manager.
 - Cho phép Admin quản lý vai trò, rạp được phân công và trạng thái tài khoản.
-- Cho phép Admin gửi lại lời mời kích hoạt tài khoản Staff/Manager.
+- Admin trực tiếp tạo Staff/Manager active với password ban đầu; không gửi activation email.
 
 Users Module phối hợp với Auth Module để xác thực danh tính, kiểm tra quyền truy cập và quản lý trạng thái đăng nhập.
 
@@ -63,7 +65,7 @@ Các trường nội bộ như `password_hash`, `auth_version` và dữ liệu r
 | `phone` | Có | Có | Có thể cung cấp khi tạo Staff/Manager | Cho phép `null`. |
 | `role` | Có | Không | Có, theo quy tắc chuyển vai trò | Không cho Customer tự nâng quyền. |
 | `cinemaId` | Có | Không | Có, với tài khoản vận hành | Rạp phải đang hoạt động. |
-| `emailVerified` | Có | Không | Không sửa trực tiếp qua API quản lý quyền | Thay đổi qua quy trình xác thực/kích hoạt. |
+| `emailVerified` | Có | Không | Không sửa trực tiếp qua API quản lý quyền | Chỉ Customer xác thực qua quy trình verify email; không tự gán verified khi Admin tạo Staff/Manager. |
 | `disabled` | Có | Không | Có | Không được khóa Admin đang hoạt động cuối cùng. |
 
 Quyền quản lý của Admin phải tuân thủ endpoint tương ứng. Không phải mọi trường trong User DTO đều được Admin tự do chỉnh sửa.
@@ -100,10 +102,11 @@ Tất cả endpoint sử dụng prefix `/api/v1`.
 |---|---|---|---|
 | GET | `/me` | Đọc hồ sơ bản thân | User đã đăng nhập |
 | PUT | `/me` | Cập nhật hồ sơ bản thân | User đã đăng nhập |
+| PUT | `/me/password` | Tự đổi mật khẩu bằng currentPassword/newPassword | User active |
 | GET | `/admin/users` | Xem danh sách tài khoản | Admin |
 | POST | `/admin/users` | Tạo tài khoản Staff/Manager | Admin |
 | PUT | `/admin/users/{userId}/access` | Cập nhật vai trò, rạp và trạng thái tài khoản | Admin |
-| POST | `/admin/users/{userId}/activation-requests` | Gửi lại lời mời kích hoạt | Admin |
+| PUT | `/admin/users/{userId}/password` | Đặt lại mật khẩu Staff/Manager (newPassword) | Admin |
 
 Các endpoint và response chi tiết được định nghĩa trong Core OpenAPI Contract.
 
@@ -188,35 +191,23 @@ Kết quả trả về gồm:
 
 Danh sách được sắp xếp theo thời điểm tạo giảm dần, sau đó theo `id`.
 
-### 3.5. POST `/admin/users` — Tạo Staff/Manager
+### 3.5. POST `/admin/users` — Admin tạo Staff/Manager trực tiếp
 
-Chỉ Admin được tạo tài khoản Staff hoặc Manager.
-
-Ví dụ request:
+Chỉ Admin được tạo tài khoản Staff/Manager trong rạp active. Body bắt buộc gồm `email`, `fullName`, `role` là `staff` hoặc `manager`, `cinemaId` và **`password` ban đầu**; `phone` là tùy chọn, có thể null.
 
 ```json
 {
   "email": "staff@example.test",
   "fullName": "Nhân viên",
   "role": "staff",
-  "cinemaId": "00000000-0000-4000-8000-000000000003"
+  "cinemaId": "00000000-0000-4000-8000-000000000003",
+  "password": "demo-staff-pass-123"
 }
 ```
 
-Quy tắc:
+Core xác thực quyền Admin, email unique, role/rạp hợp lệ và password theo policy (ít nhất 8 ký tự, tối đa 72 byte UTF-8); **bcrypt hash** password và tạo tài khoản **active ngay**, trả HTTP 201 User DTO an toàn, có thể login trực tiếp đúng scope. Không tạo token, link, email activation hoặc endpoint resend. `email_verified_at` không được tự đánh dấu verified khi chưa thực sự xác minh; login Staff/Manager không phụ thuộc email verification Customer. Không lưu mật khẩu thô, log, gửi email hoặc trả password/password_hash.
 
-- Chỉ chấp nhận role `staff` hoặc `manager`.
-- Email phải hợp lệ và chưa tồn tại.
-- Rạp được chỉ định phải tồn tại và đang hoạt động.
-- Tài khoản mới chưa được kích hoạt.
-- Không nhận hoặc gửi mật khẩu nhân viên dưới dạng plaintext.
-- Core tạo token kích hoạt và yêu cầu Notification gửi email.
-- `phone` là trường không bắt buộc, được phép nhận `null`.
-- Hệ thống tạo password hash ngẫu nhiên và không tiết lộ.
-- Tạo tài khoản, token `activate_staff` có hạn 24 giờ và bản ghi outbox trong cùng transaction.
-- Thành công trả HTTP 201 với User DTO an toàn.
-
-Quy trình kích hoạt bằng token `activate_staff` được mô tả trong Auth Module.
+Kiểm thử: 201 và login ngay, đúng role/cinema scope, bcrypt/hash không lộ; email trùng 409, password/role/cinemaId không hợp lệ 422/409 tùy contract, non-admin 403, tài khoản disabled không login. Giữ nguyên cấm chuyển Customer thành vận hành.
 
 ### 3.6. PUT `/admin/users/{userId}/access` — Quản lý quyền
 
@@ -243,25 +234,15 @@ Quy tắc:
 
 Các thay đổi quyền phải được kiểm tra tại server, không tin tưởng dữ liệu quyền do frontend tự khai báo.
 
-### 3.7. POST `/admin/users/{userId}/activation-requests`
-
-Chỉ Admin được gửi lại lời mời kích hoạt.
-
-Điều kiện:
-
-- Tài khoản thuộc role Staff hoặc Manager.
-- Tài khoản chưa xác thực email.
-- Tài khoản không bị khóa.
-- Rạp được phân công vẫn đang hoạt động.
-
-Khi tiếp nhận yêu cầu hợp lệ:
-
-- Token kích hoạt cũ bị vô hiệu hóa.
-- Core tạo token `activate_staff` mới có thời hạn 24 giờ.
-- Notification nhận yêu cầu gửi email kích hoạt mới.
-- API trả HTTP 202 với `accepted: true`.
-
 ---
+
+### 3.7. PUT `/me/password` và PUT `/admin/users/{userId}/password`
+
+User active (Customer/Staff/Manager/Admin) tự đổi mật khẩu với currentPassword/newPassword. Kiểm bcrypt mật khẩu hiện tại dưới user lock; sai 401 INVALID_CREDENTIALS. Thành công 200 data.updated=true, clear refresh cookie như logout; client xóa access/session/cache, yêu cầu login lại. Không tự refresh/retry khi INVALID_CREDENTIALS. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+
+Chỉ Admin active đặt lại mật khẩu Staff/Manager theo userId với newPassword, không cần mật khẩu hiện tại của target. Target Customer/Admin trả 403 FORBIDDEN, không tồn tại 404 NOT_FOUND. Target disabled có thể reset nhưng không tự mở khóa. Thành công 200 data.updated=true, không clear phiên Admin. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+
+N1 backend/test/E2E; N5 UI.
 
 ## 4. Quy tắc dữ liệu và bảo mật
 

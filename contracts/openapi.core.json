@@ -3,7 +3,7 @@
   "info": {
     "title": "Cinema Core API",
     "version": "0.2.0",
-    "description": "Contract triển khai đã chốt phạm vi cơ bản. Credential hold/booking/QR dùng HMAC-SHA256 tại Core, lưu hash và key version; xem docs/design/database-contract.md. Đây là đặc tả, chưa phải code thực thi."
+    "description": "Hold/Booking giữ keyring/version HMAC và SHA-256 hash; Ticket dùng ticket_public_code 5 ký tự + HMAC 3 ký tự qua TICKET_SECRET, không QR hash/nonce/version. Staff được Admin tạo trực tiếp với password, không activation."
   },
   "servers": [
     {
@@ -861,7 +861,7 @@
             }
           }
         },
-        "description": "Luôn 202, chỉ user đã verify không khóa, token mới 30m vô hiệu token cũ, outbox atomic."
+        "description": "Luôn 202, chỉ Customer đã verify không khóa, token mới 30m vô hiệu token cũ, outbox atomic."
       }
     },
     "/auth/password-resets": {
@@ -1077,7 +1077,7 @@
             }
           }
         },
-        "description": "Token reset_password 30m dùng một lần; cập nhật bcrypt, auth_version++, revoke mọi refresh family và vô hiệu token reset cũ.",
+        "description": "Token reset_password 30m dùng một lần; cập nhật bcrypt, auth_version++, revoke mọi refresh family và vô hiệu token reset cũ. Chỉ Customer active; khóa user để serialize với refresh/đổi mật khẩu.",
         "x-error-codes": {
           "409": [
             "TOKEN_INVALID_OR_EXPIRED"
@@ -1366,7 +1366,7 @@
             }
           }
         },
-        "description": "Sai email/password 401; đúng password nhưng chưa verify/disabled 403. JWT HS256 15m, iss/aud/exp/auth_version, DB check role/scope/disabled/version mỗi request; refresh hash 7d, cookie Secure HttpOnly SameSite Strict."
+        "description": "Sai email/password 401; đúng password nhưng Customer chưa verify hoặc tài khoản disabled/locked 403; Staff/Manager active do Admin tạo được login dù emailVerified=false. JWT HS256 15m, iss/aud/exp/auth_version, DB check role/scope/disabled/version mỗi request; refresh hash 7d, cookie Secure HttpOnly SameSite Strict.\n\nAuth policy: Customer requires verified email to login. Active Staff/Manager directly created by Admin may login and refresh even when emailVerified=false (email_verified_at null). Disabled/locked accounts are rejected. Preserve auth_version, refresh rotation, revoke, and role/cinema scope."
       }
     },
     "/auth/refresh": {
@@ -1622,7 +1622,7 @@
             "refreshCookie": []
           }
         ],
-        "description": "Origin đúng WEB_ORIGIN, rotate token hash trong transaction, reuse revoke toàn family và 401; TTL tuyệt đối family 7d, không gia hạn; disabled/unverified 401."
+        "description": "Origin đúng WEB_ORIGIN, rotate token hash trong transaction, reuse revoke toàn family và 401; TTL tuyệt đối family 7d, không gia hạn; disabled/locked hoặc Customer unverified 401; Staff/Manager active emailVerified=false vẫn refresh bình thường.\n\nAuth policy: Customer requires verified email to login. Active Staff/Manager directly created by Admin may login and refresh even when emailVerified=false (email_verified_at null). Disabled/locked accounts are rejected. Preserve auth_version, refresh rotation, revoke, and role/cinema scope."
       }
     },
     "/auth/logout": {
@@ -2335,6 +2335,273 @@
         "description": "Chỉ sửa fullName/phone, phone hồ sơ nullable; checkout bắt buộc phone."
       }
     },
+    "/me/password": {
+      "put": {
+        "operationId": "put_me_password",
+        "summary": "Đổi mật khẩu bản thân",
+        "tags": [
+          "auth"
+        ],
+        "x-permissions": "User",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "statusCode": {
+                      "const": 200
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "updated": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "updated"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "statusCode": 200,
+                  "message": "OK",
+                  "data": {
+                    "updated": true
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "refresh_token=; Path=/api/v1/auth; Max-Age=0; HttpOnly; Secure; SameSite=Strict"
+              }
+            }
+          },
+          "400": {
+            "description": "JSON không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 400,
+                  "message": "JSON không hợp lệ",
+                  "error": {
+                    "code": "INVALID_JSON",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED hoặc INVALID_CREDENTIALS (sai mật khẩu hiện tại)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 401,
+                  "message": "Cần thông tin xác thực hợp lệ",
+                  "error": {
+                    "code": "UNAUTHENTICATED",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                },
+                "x-alternative-example": {
+                  "success": false,
+                  "statusCode": 401,
+                  "message": "Sai thông tin đăng nhập",
+                  "error": {
+                    "code": "INVALID_CREDENTIALS",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 403,
+                  "message": "Không có quyền thực hiện thao tác",
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Nội dung gửi quá lớn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 413,
+                  "message": "Nội dung gửi quá lớn",
+                  "error": {
+                    "code": "BODY_TOO_LARGE",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dữ liệu không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 422,
+                  "message": "Dữ liệu không hợp lệ",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quá nhiều yêu cầu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 429,
+                  "message": "Quá nhiều yêu cầu",
+                  "error": {
+                    "code": "RATE_LIMITED",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 500,
+                  "message": "Lỗi hệ thống",
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "User active (Customer/Staff/Manager/Admin) tự đổi mật khẩu với currentPassword/newPassword. Kiểm bcrypt mật khẩu hiện tại dưới user lock; sai 401 INVALID_CREDENTIALS. Thành công 200 data.updated=true, clear refresh cookie như logout; client xóa access/session/cache, yêu cầu login lại. Không tự refresh/retry khi INVALID_CREDENTIALS. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "currentPassword": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024,
+                    "writeOnly": true,
+                    "description": "Kiểm bcrypt theo policy login."
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "description": "Tối thiểu 8 ký tự, tối đa 72 byte UTF-8 (Zod refinement).",
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ]
+              },
+              "example": {
+                "currentPassword": "demo-old-pass-123",
+                "newPassword": "demo-new-pass-456"
+              }
+            }
+          }
+        },
+        "x-error-codes": {
+          "401": [
+            "UNAUTHENTICATED",
+            "INVALID_CREDENTIALS"
+          ]
+        }
+      }
+    },
     "/admin/users": {
       "get": {
         "operationId": "get_admin_users",
@@ -2839,7 +3106,7 @@
           }
         },
         "x-permissions": "Admin",
-        "description": "Admin tạo nhân viên đúng rạp active, email unique, password hash ngẫu nhiên không tiết lộ, email_verified_at null, token activate_staff 24h + outbox; không trả mật khẩu/token.",
+        "description": "Admin trực tiếp tạo Staff/Manager active ngay, bcrypt hash password ban đầu, đăng nhập ngay; không dùng staff activation email. emailVerified false nếu chưa xác thực, không chặn login staff/manager.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2875,20 +3142,28 @@
                       "null"
                     ],
                     "pattern": "^\\+?[0-9]{8,15}$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "description": "Bắt buộc; tối đa 72 byte UTF-8 theo Zod; bcrypt hash server; không log, lưu hoặc trả mật khẩu thô."
                   }
                 },
                 "required": [
                   "email",
                   "fullName",
                   "role",
-                  "cinemaId"
+                  "cinemaId",
+                  "password"
                 ]
               },
               "example": {
                 "email": "staff@example.test",
                 "fullName": "Nhân viên",
                 "role": "staff",
-                "cinemaId": "00000000-0000-4000-8000-000000000003"
+                "cinemaId": "00000000-0000-4000-8000-000000000003",
+                "password": "demo-staff-pass-123"
               }
             }
           }
@@ -3205,6 +3480,272 @@
             "LAST_ADMIN",
             "CINEMA_INACTIVE"
           ]
+        }
+      }
+    },
+    "/admin/users/{userId}/password": {
+      "put": {
+        "operationId": "put_admin_users_userId_password",
+        "summary": "Admin đặt lại mật khẩu Staff/Manager",
+        "tags": [
+          "auth"
+        ],
+        "x-permissions": "Admin",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "statusCode": {
+                      "const": 200
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "updated": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "updated"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "statusCode": 200,
+                  "message": "OK",
+                  "data": {
+                    "updated": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 400,
+                  "message": "JSON không hợp lệ",
+                  "error": {
+                    "code": "INVALID_JSON",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần thông tin xác thực hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 401,
+                  "message": "Cần thông tin xác thực hợp lệ",
+                  "error": {
+                    "code": "UNAUTHENTICATED",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: non-admin hoặc target không phải Staff/Manager",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 403,
+                  "message": "Không có quyền thực hiện thao tác",
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "Không tìm thấy tài nguyên",
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Nội dung gửi quá lớn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 413,
+                  "message": "Nội dung gửi quá lớn",
+                  "error": {
+                    "code": "BODY_TOO_LARGE",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dữ liệu không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 422,
+                  "message": "Dữ liệu không hợp lệ",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quá nhiều yêu cầu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 429,
+                  "message": "Quá nhiều yêu cầu",
+                  "error": {
+                    "code": "RATE_LIMITED",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 500,
+                  "message": "Lỗi hệ thống",
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Chỉ Admin active đặt lại mật khẩu Staff/Manager theo userId với newPassword, không cần mật khẩu hiện tại của target. Target Customer/Admin trả 403 FORBIDDEN, không tồn tại 404 NOT_FOUND. Target disabled có thể reset nhưng không tự mở khóa. Thành công 200 data.updated=true, không clear phiên Admin. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000002"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "description": "Tối thiểu 8 ký tự, tối đa 72 byte UTF-8 (Zod refinement).",
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "newPassword"
+                ]
+              },
+              "example": {
+                "newPassword": "demo-staff-reset-456"
+              }
+            }
+          }
         }
       }
     },
@@ -6345,7 +6886,7 @@
                         "id": "00000000-0000-4000-8000-000000000019",
                         "seatLabel": "A1",
                         "status": "valid",
-                        "qrToken": "K7M29QXA"
+                        "qrToken": "K7M9Q3XA"
                       }
                     ]
                   }
@@ -6731,7 +7272,7 @@
                         "id": "00000000-0000-4000-8000-000000000019",
                         "seatLabel": "A1",
                         "status": "valid",
-                        "qrToken": "K7M29QXA"
+                        "qrToken": "K7M9Q3XA"
                       }
                     ],
                     "confirmedAt": "2026-12-20T10:02:00Z",
@@ -6927,7 +7468,7 @@
             }
           }
         },
-        "description": "Guest user_id null, hash booking code; sai mã 404; mask contact, no-store/rate limit; valid QR khi booking confirmed, checked_in/void QR null. Tra HMAC-SHA256 lookup indexed bằng CORE_QR_LOOKUP_KEY; QR canonical 8 ký tự tái tạo HMAC theo ticket ID/key version/nonce, không trả hash/version; thiếu key 503."
+        "description": "Guest user_id null, hash booking code; sai mã 404; mask contact, no-store/rate limit; valid QR khi booking confirmed, checked_in/void QR null. Tra theo tickets.ticket_public_code UNIQUE và verify HMAC-SHA256(TICKET_SECRET, publicCode) 3 ký tự base27 bằng timingSafeEqual; QR canonical 8 ký tự tái tạo từ public code + TICKET_SECRET, không ticket nonce/keyVersion, không trả hash/version; thiếu key 503."
       }
     },
     "/me/bookings": {
@@ -7266,7 +7807,7 @@
                         "id": "00000000-0000-4000-8000-000000000019",
                         "seatLabel": "A1",
                         "status": "valid",
-                        "qrToken": "K7M29QXA"
+                        "qrToken": "K7M9Q3XA"
                       }
                     ],
                     "confirmedAt": "2026-12-20T10:02:00Z",
@@ -8682,7 +9223,7 @@
                     "type": "string",
                     "minLength": 8,
                     "maxLength": 64,
-                    "description": "Raw input 8–64 ký tự, có thể chứa lowercase, '-' và whitespace; server uppercase và xóa '-' cùng whitespace rồi validate canonical ^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$; sai 422. Không dùng Ticket response schema cho request thô."
+                    "description": "Raw 8–64 ký tự; uppercase và xóa '-' cùng whitespace, sau đó validate ^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$; chỉ qrToken, không cinemaId/showtimeId/ticketId."
                   }
                 },
                 "required": [
@@ -8690,12 +9231,12 @@
                 ]
               },
               "example": {
-                "qrToken": " k7m2 - 9qxa "
+                "qrToken": " k7m9 - q3xa "
               }
             }
           }
         },
-        "description": "Nhập/dán QR token raw 8–64 ký tự; Core normalize uppercase/xóa '-' và whitespace rồi validate canonical ^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$ (422); tra HMAC lookup key Core: 404 mã/sai rạp, 409 trạng thái/thời gian/đã dùng, 429 rate limit theo staff account + IP không mutation. Booking confirmed, vé valid, suất on_sale/started từ startsAt-30m đến startsAt+30m và trước endsAt; locking/transaction §3.1 giữ nguyên. Không camera hoặc endpoint khác.",
+        "description": "Staff/Manager/Admin nhập/dán qrToken, auth/role/rate limit: 5 lần lỗi 422/404 trong 5 phút theo staff account rồi 429, không reset sau success, không đếm 409; limiter race-safe + IP limit, không Redis. Raw 8–64 normalize rồi validate ^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$. Lookup ticket_public_code 5 ký tự, HMAC-SHA256(TICKET_SECRET,publicCode) toàn digest unsigned modulo 27^3 ra 3 chữ base27 và timingSafeEqual; mã public không có/chữ ký sai/sai rạp cùng 404. Booking confirmed/ticket valid/showtime on_sale|started/start±30 phút và trước endsAt; transaction/locking, không camera. N1 dùng in-memory Map trong Core một HTTP process/instance (không cluster), key JWT.sub đã xác thực của Staff/Manager/Admin; cửa sổ cố định 5 phút bắt đầu từ lỗi 422/404 đầu tiên. Sau auth/role và IP limiter, tuần tự hóa toàn bộ check-in cùng account bằng mutex/queue, từ kiểm ngưỡng trước validate qrToken đến lookup/scope/transaction và cập nhật counter trước response; release trong finally. Sau 5 lỗi, mọi request tiếp theo 429 đến hết cửa sổ; success/409 không reset hay tăng đếm, lỗi khác không tính. Dọn entry/lock hết hạn khi không còn request đang chạy/chờ, không evict entry còn bị giới hạn. Giữ IP limiter; không Redis/bảng DB; 429 không mutate booking/ticket/check-in. Counter mất khi restart/redeploy, không chia sẻ giữa process/instance; giới hạn chấp nhận trong đồ án. N5 giữ một Core process/instance; nếu scale phải đổi sang shared atomic store trước.",
         "x-error-codes": {
           "409": [
             "CHECK_IN_WINDOW_CLOSED",
@@ -21781,453 +22322,6 @@
         "x-service-auth": "X-API-Key timing-safe + Ed25519 JWT EdDSA, iss cinema-core/cinema-payment, aud receiver, iat/exp<=60s, scope operation."
       }
     },
-    "/auth/staff-activations": {
-      "post": {
-        "operationId": "post_auth_staff_activations",
-        "summary": "Kích hoạt Staff/Manager",
-        "tags": [
-          "auth"
-        ],
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Thành công",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "success": {
-                      "const": true
-                    },
-                    "statusCode": {
-                      "const": 200
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 500
-                    },
-                    "data": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "activated": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "activated"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "statusCode",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "success": true,
-                  "statusCode": 200,
-                  "message": "OK",
-                  "data": {
-                    "activated": true
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "JSON không hợp lệ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 400,
-                  "message": "JSON không hợp lệ",
-                  "error": {
-                    "code": "INVALID_JSON",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "TOKEN_INVALID_OR_EXPIRED, ACCOUNT_NOT_ACTIVATABLE",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 409,
-                  "message": "Xung đột trạng thái",
-                  "error": {
-                    "code": "TOKEN_INVALID_OR_EXPIRED",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Nội dung gửi quá lớn",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 413,
-                  "message": "Nội dung gửi quá lớn",
-                  "error": {
-                    "code": "BODY_TOO_LARGE",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dữ liệu không hợp lệ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 422,
-                  "message": "Dữ liệu không hợp lệ",
-                  "error": {
-                    "code": "VALIDATION_ERROR",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Quá nhiều yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 429,
-                  "message": "Quá nhiều yêu cầu",
-                  "error": {
-                    "code": "RATE_LIMITED",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Lỗi hệ thống",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 500,
-                  "message": "Lỗi hệ thống",
-                  "error": {
-                    "code": "INTERNAL_ERROR",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          }
-        },
-        "x-permissions": "Public",
-        "description": "Token activate_staff hash, 24h, một lần; staff/manager chưa verify, rạp active, không khóa; đặt mật khẩu và xác minh email atomic, không tự login.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "token": {
-                    "type": "string",
-                    "minLength": 32,
-                    "maxLength": 512
-                  },
-                  "newPassword": {
-                    "type": "string",
-                    "minLength": 8,
-                    "maxLength": 72,
-                    "description": "Tối thiểu 8 ký tự, tối đa 72 byte UTF-8 (Zod refinement)."
-                  }
-                },
-                "required": [
-                  "token",
-                  "newPassword"
-                ]
-              },
-              "example": {
-                "token": "demo_abcdefghijklmnopqrstuvwxyz0123456789",
-                "newPassword": "demo-staff-pass"
-              }
-            }
-          }
-        },
-        "x-error-codes": {
-          "409": [
-            "TOKEN_INVALID_OR_EXPIRED",
-            "ACCOUNT_NOT_ACTIVATABLE"
-          ]
-        }
-      }
-    },
-    "/admin/users/{userId}/activation-requests": {
-      "post": {
-        "operationId": "post_admin_users_userId_activation_requests",
-        "summary": "Gửi lại lời mời kích hoạt",
-        "tags": [
-          "admin"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "Thành công",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "success": {
-                      "const": true
-                    },
-                    "statusCode": {
-                      "const": 202
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 500
-                    },
-                    "data": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "accepted": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "accepted"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "statusCode",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "success": true,
-                  "statusCode": 202,
-                  "message": "OK",
-                  "data": {
-                    "accepted": true
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Cần xác thực hợp lệ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 401,
-                  "message": "Cần xác thực hợp lệ",
-                  "error": {
-                    "code": "UNAUTHENTICATED",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Không có quyền",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 403,
-                  "message": "Không có quyền",
-                  "error": {
-                    "code": "FORBIDDEN",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Không tìm thấy tài nguyên",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 404,
-                  "message": "Không tìm thấy tài nguyên",
-                  "error": {
-                    "code": "NOT_FOUND",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "ACCOUNT_NOT_ACTIVATABLE",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 409,
-                  "message": "Xung đột trạng thái",
-                  "error": {
-                    "code": "ACCOUNT_NOT_ACTIVATABLE",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dữ liệu không hợp lệ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 422,
-                  "message": "Dữ liệu không hợp lệ",
-                  "error": {
-                    "code": "VALIDATION_ERROR",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Quá nhiều yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 429,
-                  "message": "Quá nhiều yêu cầu",
-                  "error": {
-                    "code": "RATE_LIMITED",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Lỗi hệ thống",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 500,
-                  "message": "Lỗi hệ thống",
-                  "error": {
-                    "code": "INTERNAL_ERROR",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          }
-        },
-        "x-permissions": "Admin",
-        "description": "Chỉ staff/manager chưa verify không khóa, rạp active; token cũ bị vô hiệu, token mới 24h.",
-        "parameters": [
-          {
-            "name": "userId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "example": "00000000-0000-4000-8000-000000000002"
-          }
-        ],
-        "x-error-codes": {
-          "409": [
-            "ACCOUNT_NOT_ACTIVATABLE"
-          ]
-        }
-      }
-    },
     "/operations/bookings/{bookingId}/cancellations": {
       "post": {
         "operationId": "post_operations_bookings_bookingId_cancellations",
@@ -23004,8 +23098,8 @@
             ],
             "minLength": 8,
             "maxLength": 8,
-            "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$",
-            "description": "Canonical QR code 8 ký tự khi confirmed/valid; null cho checked_in/void. UI/email 4-4; QR mang mã canonical."
+            "pattern": "^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$",
+            "description": "Canonical 8 ký tự alphabet 27 (5 public + 3 HMAC), chỉ trả confirmed/valid; null checked_in/void; UI email 4-4, QR canonical."
           }
         },
         "required": [

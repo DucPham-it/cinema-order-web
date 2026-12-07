@@ -3,7 +3,7 @@
   "info": {
     "title": "Cinema Notification API",
     "version": "0.2.0",
-    "description": "Contract triển khai đã chốt phạm vi cơ bản. Credential hold/booking/QR dùng HMAC-SHA256 tại Core, lưu hash và key version; xem docs/design/database-contract.md. Đây là đặc tả, chưa phải code thực thi."
+    "description": "Hold/Booking giữ keyring/version HMAC và SHA-256 hash; Ticket dùng ticket_public_code 5 ký tự + HMAC 3 ký tự qua TICKET_SECRET, không QR hash/nonce/version. Staff được Admin tạo trực tiếp với password, không activation."
   },
   "servers": [
     {
@@ -376,8 +376,7 @@
                         "type": "string",
                         "enum": [
                           "verify_email",
-                          "reset_password",
-                          "staff_activation"
+                          "reset_password"
                         ]
                       },
                       "recipient": {
@@ -449,7 +448,7 @@
                                   "type": "string",
                                   "minLength": 8,
                                   "maxLength": 8,
-                                  "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$",
+                                  "pattern": "^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$",
                                   "description": "Canonical 8 ký tự; UI/email hiển thị nhóm 4-4, QR chứa canonical."
                                 }
                               },
@@ -486,7 +485,7 @@
                   "tickets": [
                     {
                       "seatLabel": "A1",
-                      "qrToken": "K7M29QXA"
+                      "qrToken": "K7M9Q3XA"
                     }
                   ]
                 }
@@ -494,7 +493,7 @@
             }
           }
         },
-        "description": "Notification nhận 4 template và riêng ticket_issued chỉ qrToken canonical 8 ký tự. Email QR chứa mã canonical và chữ 4-4. requestHash = HMAC-SHA256 với NOTIFICATION_REQUEST_HASH_KEY riêng trên toàn payload đã validate/serialize nhất quán (kể cả tickets[].qrToken), không dùng SHA-256 trơn. Cùng idempotency key/cùng payload replay 200 sent/202 processing; khác payload (kể cả qrToken) 409; provider fail 503. Key validate startup, ổn định qua restart/deploy **khi còn Notification job cần idempotency replay**, thay khóa cần xử lý dữ liệu hash còn hiệu lực nhất quán. Core retry đầu + 3 cùng key/payload, lease60s, provider replay window23h, không đảm bảo exactly-once SMTP. Notification không có Core keyring, nhận qua REST xác thực, không lưu raw credential/link/payload trong DB hoặc log; chỉ hash/metadata delivery.",
+        "description": "Notification nhận 3 template và riêng ticket_issued chỉ qrToken canonical 8 ký tự. Email QR chứa mã canonical và chữ 4-4. requestHash = HMAC-SHA256 với NOTIFICATION_REQUEST_HASH_KEY riêng trên toàn payload đã validate/serialize nhất quán (kể cả tickets[].qrToken), không dùng SHA-256 trơn. Cùng idempotency key/cùng payload replay 200 sent/202 processing; khác payload (kể cả qrToken) 409; provider fail 503. Key validate startup, ổn định qua restart/deploy **khi còn Notification job cần idempotency replay**, thay khóa cần xử lý dữ liệu hash còn hiệu lực nhất quán. Core retry đầu + 3 cùng key/payload, lease60s, provider replay window23h, không đảm bảo exactly-once SMTP. Notification không có Core keyring, nhận qua REST xác thực, không lưu raw credential/link/payload trong DB hoặc log; chỉ hash/metadata delivery. Chỉ verify_email/reset_password/ticket_issued; QR canonical và requestHash HMAC vẫn giữ nguyên, Notification không tự ký mã.",
         "x-error-codes": {
           "409": [
             "IDEMPOTENCY_MISMATCH",
