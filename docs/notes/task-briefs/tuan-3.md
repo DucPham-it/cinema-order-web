@@ -81,6 +81,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - POST /auth/register, /auth/email-verifications, /auth/login, /auth/refresh, /auth/logout;
 - GET /me;
+- PUT /me/password, PUT /admin/users/{userId}/password;
 - quyền booking/operations.
 - POST `/internal/notifications` — N1 tích hợp và nghiệm thu Notification thật, ba template verify/reset/ticket; không thêm endpoint mới.
 
@@ -125,7 +126,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac06"></a>
 
-- [ ] **W3-N1-AC06** — **Hồi quy tạo Staff/Manager trực tiếp và Auth policy.** Kiểm POST admin/users với password/hash/scope/role, active/login ngay và không trả secret; 401/403/409/422/disabled; loại bỏ activation endpoints/token TTL/email, Customer verify/reset vẫn chạy.
+- [ ] **W3-N1-AC06** — **Hồi quy tạo Staff/Manager trực tiếp và Auth policy.** Kiểm POST admin/users với password/hash/scope/role, active/login ngay và không trả secret; 401/403/409/422/disabled; loại bỏ activation endpoints/token TTL/email, Customer verify/reset vẫn chạy. Hồi quy hai API đổi/reset mật khẩu theo W2-N1-AC09 trên API thật; bcrypt, transaction/refresh race, revoke auth_version, không email.
   - Chỉ POST /admin/users tạo Staff/Manager; login trực tiếp, không còn endpoint activation/resend.
   - Test password bcrypt, account active và scope rạp đúng ngay, không trả password/hash.
   - Test password invalid, email trùng, role/rạp không hợp lệ, non-admin/disabled; Customer verify/reset vẫn còn.
@@ -165,7 +166,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac14"></a>
 
-- [ ] **W3-N1-AC14** — **E2E Admin tạo Staff/Manager trực tiếp.** Admin nhập email/fullName/role/cinemaId/password → 201 (không trả password/hash, `emailVerified=false`) → logout → Staff/Manager login trực tiếp → refresh thành công → kiểm role/cinema scope → khóa tài khoản thì login/refresh đều bị từ chối; middleware không chặn vì `email_verified_at` NULL. Negative duplicate email, password/role/cinema invalid, non-admin và disabled. Giữ auth_version/rotation/revoke; không email activation.
+- [ ] **W3-N1-AC14** — **E2E Admin tạo Staff/Manager trực tiếp.** Admin nhập email/fullName/role/cinemaId/password → 201 (không trả password/hash, `emailVerified=false`) → logout → Staff/Manager login trực tiếp → refresh thành công → kiểm role/cinema scope → khóa tài khoản thì login/refresh đều bị từ chối; middleware không chặn vì `email_verified_at` NULL. Negative duplicate email, password/role/cinema invalid, non-admin và disabled. Giữ auth_version/rotation/revoke; không email activation. Mở rộng cùng luồng E2E: Staff đổi mật khẩu bằng mật khẩu hiện tại → login lại bằng mật khẩu mới (cũ fail) → Admin reset khi nhân viên quên → Staff login bằng mật khẩu reset, phiên cũ access/refresh bị từ chối; reset không đổi role/scope/disabled. N1 sở hữu E2E, N5 sửa UI.
 
 <a name="w3-n1-ac15"></a>
 
@@ -185,7 +186,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac18"></a>
 
-- [ ] **W3-N1-AC18** — **Rate limit 429 hồi quy Core thật.** N1 chạy lại suite Tuần 2: staff account 5 lỗi 422/404 trong 5 phút → request tiếp 429, 409 không đếm, success không reset, window expiry phục hồi; bắn concurrent requests đảm bảo atomic counter không vượt ngưỡng, giữ IP limit và login/lookup/hold limit. Assert 429 không mutate ticket/booking/DB, không Redis, không log secret. Không viết lại unit tests Tuần 2; bổ sung API integration/negative evidence Core thật.
+- [ ] **W3-N1-AC18** — **Rate limit 429 hồi quy Core thật.** N1 chạy lại suite Tuần 2: staff account 5 lỗi 422/404 trong 5 phút → request tiếp 429, 409 không đếm, success không reset, window expiry phục hồi; bắn concurrent requests đảm bảo atomic counter không vượt ngưỡng, giữ IP limit và login/lookup/hold limit. Assert 429 không mutate ticket/booking/DB, không Redis, không log secret. Không viết lại unit tests Tuần 2; bổ sung API integration/negative evidence Core thật. N1 kiểm Map key JWT.sub, cửa sổ cố định từ lỗi đầu, mutex/queue cùng account, dọn entry/lock, tách account và restart reset; N5 xác minh một Core process/instance.
 
 <a name="w3-n1-ac19"></a>
 
@@ -357,7 +358,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n2-ac16"></a>
 
-- [ ] **W3-N2-AC16** — **Role/schema isolation cloud/DB test.** N2 kiểm DB role/schema isolation trên DB test và cloud: runtime Core/Payment/Notification không được đọc/ghi schema ngoài quyền; N2 tự test DB riêng, **chuẩn bị SQL/lệnh cloud cho N5 thực thi** nếu cần quyền Supabase/Render, nhận log/output đã ẩn secret rồi assert/lưu evidence, phối hợp N1 kiểm scope.
+- [ ] **W3-N2-AC16** — **Role/schema isolation cloud/DB test.** N2 kiểm DB role/schema isolation trên DB test và cloud: runtime Core/Payment/Notification không được đọc/ghi schema ngoài quyền; N2 tự test DB riêng, **chuẩn bị SQL/lệnh cloud cho N5 thực thi** nếu cần quyền Supabase/Render, nhận log/output đã ẩn secret rồi assert/lưu evidence, phối hợp N1 kiểm scope. Đối chiếu local/CI/cloud với baseline đích N2 bàn giao (không so với starter); kiểm seed tích hợp đúng phiên bản, owner module sửa seed của mình.
 
 <a name="w3-n2-ac17"></a>
 
@@ -738,7 +739,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac02"></a>
 
-- [ ] **W3-N5-AC02** — N5 **tích hợp và xác minh CI**: generator/registry/Redocly lint/drift do N5 duy trì sinh đúng 3 OpenAPI/Swagger và phát hiện spec drift; chạy validation/schema N1–N4, **HMAC/keyring/key rotation N1**, DB seed/role/perf script N2, Booking/outbox N3, Payment/webhook/transport/retry N4, UI/RTL/Playwright smoke; lưu CI artifact/command, **kiểm contract và secret không rò repo/build/log**, lỗi module do owner sửa. Mock không thay E2E API thật. CI tích hợp HMAC lookup, public-code collision 10 thử tổng, Notification requestHash/replay và check-in 422/404/409/429 của N1–N4.
+- [ ] **W3-N5-AC02** — N5 **tích hợp và xác minh CI**: generator/registry/Redocly lint/drift do N5 duy trì sinh đúng 3 OpenAPI/Swagger và phát hiện spec drift; chạy validation/schema N1–N4, **HMAC/keyring/key rotation N1**, DB seed/role/perf script N2, Booking/outbox N3, Payment/webhook/transport/retry N4, UI/RTL/Playwright smoke; lưu CI artifact/command, **kiểm contract và secret không rò repo/build/log**, lỗi module do owner sửa. Mock không thay E2E API thật. CI tích hợp public-code lookup/xác minh HMAC signature, public-code collision 10 thử tổng, Notification requestHash/replay và check-in 422/404/409/429 của N1–N4.
 
 <a name="w3-n5-ac03"></a>
 
@@ -771,7 +772,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac10"></a>
 
-- [ ] **W3-N5-AC10** — N5 bỏ UI/route/form/fixture Staff activation và resend; Admin tạo Staff/Manager bằng mật khẩu ban đầu, không log/hiển thị lại mật khẩu trong response; Customer verify/reset UI giữ nguyên.
+- [ ] **W3-N5-AC10** — N5 bỏ UI/route/form/fixture Staff activation và resend; Admin tạo Staff/Manager bằng mật khẩu ban đầu, không log/hiển thị lại mật khẩu trong response; Customer verify/reset UI giữ nguyên. N5 nối hai form đổi/reset mật khẩu với Core thật; self thành công clear access/cache/session và điều hướng login, Admin reset giữ phiên Admin; 401 INVALID_CREDENTIALS không auto-refresh, 403/404/422/429, không log/password persistence; N1 sở hữu E2E.
 
 <a name="w3-n5-ac11"></a>
 
@@ -873,7 +874,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 ### Ranh giới triển khai mã vé mới (không mở thêm scope)
 
 - **N1** sở hữu Auth/Users, Core credential/Ticket HMAC helper `services/api/src/modules/credentials/crypto.js`, config validation, Core middleware/rate limit **và toàn bộ Notification Service** Tuần 2–3 (REST/schema/templates/delivery/retry/tests/deploy handoff); đo web và review N2/N3/N4/N5 đúng phạm vi. Trong riêng nghiệp vụ mã vé, N1 cung cấp helper cho N3 phát hành và N2 check-in.
-- **N2** sở hữu `operations/` check-in, `database/seed.sql`, migration schema phối hợp N3 (Tickets owner), check-in API/SQL; review N3 locking.
+- **N2** sở hữu baseline DDL theo Database Contract, migration runner phối hợp N5, seed entrypoint và seed Catalog/Showtimes/Pricing; N1/N3/N4 viết seed module, N5 thực thi môi trường. N2 sở hữu `operations/` check-in API/SQL và review N3 locking.
 - **N3** sở hữu `booking/`, `tickets/` issuance/lookup/collision public-code và immutable Booking/Ticket Core outbox, không sửa Operations; review N2 transaction, N1 ticket payload/Notification dedup-retry interface và N4 Payment event/refund contract.
 - **N4** sở hữu Payment Service, webhook sender/Core receiver transport/retry, frontend `checkout/payment/lookup/bookings/tickets` và E2E Customer/Guest; không sửa shared/SeatMap hoặc nhận Core key.
 - **N5** sở hữu shared SPA/router/API client/Booking Context/reducer/theme, feature `catalog/auth/profile/seatmap/admin/operations`, tooling/CI/env/cloud và duy nhất deploy; N4/N5 cùng sửa FE đúng feature, N1–N3 không sửa.

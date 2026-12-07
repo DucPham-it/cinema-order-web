@@ -102,9 +102,11 @@ Tất cả endpoint sử dụng prefix `/api/v1`.
 |---|---|---|---|
 | GET | `/me` | Đọc hồ sơ bản thân | User đã đăng nhập |
 | PUT | `/me` | Cập nhật hồ sơ bản thân | User đã đăng nhập |
+| PUT | `/me/password` | Tự đổi mật khẩu bằng currentPassword/newPassword | User active |
 | GET | `/admin/users` | Xem danh sách tài khoản | Admin |
 | POST | `/admin/users` | Tạo tài khoản Staff/Manager | Admin |
 | PUT | `/admin/users/{userId}/access` | Cập nhật vai trò, rạp và trạng thái tài khoản | Admin |
+| PUT | `/admin/users/{userId}/password` | Đặt lại mật khẩu Staff/Manager (newPassword) | Admin |
 
 Các endpoint và response chi tiết được định nghĩa trong Core OpenAPI Contract.
 
@@ -233,6 +235,14 @@ Quy tắc:
 Các thay đổi quyền phải được kiểm tra tại server, không tin tưởng dữ liệu quyền do frontend tự khai báo.
 
 ---
+
+### 3.7. PUT `/me/password` và PUT `/admin/users/{userId}/password`
+
+User active (Customer/Staff/Manager/Admin) tự đổi mật khẩu với currentPassword/newPassword. Kiểm bcrypt mật khẩu hiện tại dưới user lock; sai 401 INVALID_CREDENTIALS. Thành công 200 data.updated=true, clear refresh cookie như logout; client xóa access/session/cache, yêu cầu login lại. Không tự refresh/retry khi INVALID_CREDENTIALS. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+
+Chỉ Admin active đặt lại mật khẩu Staff/Manager theo userId với newPassword, không cần mật khẩu hiện tại của target. Target Customer/Admin trả 403 FORBIDDEN, không tồn tại 404 NOT_FOUND. Target disabled có thể reset nhưng không tự mở khóa. Thành công 200 data.updated=true, không clear phiên Admin. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+
+N1 backend/test/E2E; N5 UI.
 
 ## 4. Quy tắc dữ liệu và bảo mật
 

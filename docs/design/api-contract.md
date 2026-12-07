@@ -621,7 +621,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 **Quy tắc xử lý nghiệp vụ:**
 
 - Token reset_password 30 phút, dùng một lần.
-- Cập nhật mật khẩu bcrypt, tăng auth_version, thu hồi mọi refresh family và vô hiệu token reset cũ.
+- Chỉ Customer active có token reset_password hợp lệ; khóa user để serialize với refresh/đổi mật khẩu. Cập nhật mật khẩu bcrypt, tăng auth_version, thu hồi mọi refresh family và vô hiệu token reset cũ.
 
 **Phản hồi (Responses):**
 
@@ -1036,6 +1036,37 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
 
 ---
 
+### PUT `/api/v1/me/password`
+
+* **Chức năng:** Đổi mật khẩu bản thân
+* **Dịch vụ tiếp nhận:** Core Service
+* **Quyền hạn truy cập:** `User`
+* **Xác thực thực tế:** Bearer access JWT bắt buộc.
+
+**Request Body:** chỉ nhận `currentPassword` (1–1024 ký tự), `newPassword`. Mật khẩu mới 8–72 ký tự, tối đa 72 byte UTF-8.
+
+```json
+{
+  "currentPassword": "demo-old-pass-123",
+  "newPassword": "demo-new-pass-456"
+}
+```
+
+**Quy tắc xử lý nghiệp vụ:** User active (Customer/Staff/Manager/Admin) tự đổi mật khẩu với currentPassword/newPassword. Kiểm bcrypt mật khẩu hiện tại dưới user lock; sai 401 INVALID_CREDENTIALS. Thành công 200 data.updated=true, clear refresh cookie như logout; client xóa access/session/cache, yêu cầu login lại. Không tự refresh/retry khi INVALID_CREDENTIALS. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+
+**Phản hồi:** HTTP 200, `data` chỉ `{ "updated": true }`.
+
+```json
+{"success":true,"statusCode":200,"message":"OK","data":{"updated":true}}
+```
+
+- Header `Set-Cookie: refresh_token=; Path=/api/v1/auth; Max-Age=0; HttpOnly; Secure; SameSite=Strict`.
+- HTTP 400 INVALID_JSON; 401 UNAUTHENTICATED hoặc INVALID_CREDENTIALS (sai mật khẩu hiện tại).
+- HTTP 403 FORBIDDEN.
+- HTTP 413 BODY_TOO_LARGE; 422 VALIDATION_ERROR; 429 RATE_LIMITED (IP/actor limiter hiện có); 500 INTERNAL_ERROR. Dùng ErrorResponse chung.
+
+---
+
 ### GET `/api/v1/admin/users`
 
 * **Chức năng:** Danh sách tài khoản
@@ -1291,6 +1322,109 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
   | `LAST_ADMIN` | Thao tác làm mất Admin active cuối cùng. |
   | `CINEMA_INACTIVE` | Rạp được gán không active. |
 
+
+---
+
+### PUT `/api/v1/admin/users/{userId}/password`
+
+* **Chức năng:** Admin đặt lại mật khẩu Staff/Manager
+* **Dịch vụ tiếp nhận:** Core Service
+* **Quyền hạn truy cập:** `Admin`
+* **Xác thực thực tế:** Bearer access JWT bắt buộc.
+
+**Path:** `userId` UUID bắt buộc.
+
+**Request Body:** chỉ nhận `newPassword`. Mật khẩu mới 8–72 ký tự, tối đa 72 byte UTF-8.
+
+```json
+{
+  "newPassword": "demo-staff-reset-456"
+}
+```
+
+**Quy tắc xử lý nghiệp vụ:** Chỉ Admin active đặt lại mật khẩu Staff/Manager theo userId với newPassword, không cần mật khẩu hiện tại của target. Target Customer/Admin trả 403 FORBIDDEN, không tồn tại 404 NOT_FOUND. Target disabled có thể reset nhưng không tự mở khóa. Thành công 200 data.updated=true, không clear phiên Admin. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+
+**Phản hồi:** HTTP 200, `data` chỉ `{ "updated": true }`.
+
+```json
+{"success":true,"statusCode":200,"message":"OK","data":{"updated":true}}
+```
+
+- HTTP 400 INVALID_JSON; 401 UNAUTHENTICATED.
+- HTTP 403 FORBIDDEN (non-admin hoặc target Customer/Admin).
+- HTTP 404 NOT_FOUND.
+- HTTP 413 BODY_TOO_LARGE; 422 VALIDATION_ERROR; 429 RATE_LIMITED (IP/actor limiter hiện có); 500 INTERNAL_ERROR. Dùng ErrorResponse chung.
+
+---
+
+## 3. Phân hệ Danh mục & Lịch chiếu Công khai (Public Catalog & Showtimes)
+
+### GET `/api/v1/movies`
+
+* **Chức năng:** Tìm kiếm, lọc và phân trang phim
+* **Dịch vụ tiếp nhận:** Core Service
+* **Quyền hạn truy cập:** `Public`
+* **Xác thực thực tế:** Public: không yêu cầu access JWT.
+
+**Tham số Headers / Query / Path:**
+
+| Tên tham số | Vị trí | Kiểu | Bắt buộc | Mô tả & Ràng buộc |
+|---|---|---|---|---|
+| `q` | `query` | `string` | Không | Sau trim tối đa 100 ký tự theo quy tắc nghiệp vụ |
+| `genreId` | `query` | `string` | Không | UUID |
+| `status` | `query` | `string` | Không | Enum: `coming_soon`, `now_showing` |
+| `page` | `query` | `integer` | Không | 1–1.000.000; mặc định 1 |
+| `pageSize` | `query` | `integer` | Không | 1–100; mặc định 20 |
+
+**Request Body:** Không có.
+
+**Quy tắc xử lý nghiệp vụ:**
+
+- q trim tối đa 100 ký tự theo quy tắc nghiệp vụ; tìm contains ILIKE, escape wildcard.
+- Loại phim archived; các filter kết hợp AND; sort title,id; danh sách rỗng trả 200.
+
+**Phản hồi (Responses):**
+
+**Schema dữ liệu trả về (`data` trong envelope):**
+
+**HTTP `200` — `data`**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
+|---|---|---|---|
+| `items` | `array` | Có | Phần tử: `object`; tối thiểu 0 phần tử; Không nhận trường ngoài schema |
+| `items[].id` | `string` | Có | UUID |
+| `items[].title` | `string` | Có | 1–200 ký tự |
+| `items[].posterUrl` | `string hoặc null` | Có | URI nếu không null |
+| `items[].status` | `string` | Có | Enum: `coming_soon`, `now_showing` |
+| `pagination` | [`Pagination`](#schema-pagination) | Có | Object theo schema dùng chung |
+
+- **HTTP `200`**: Thành công
+  ```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "OK",
+  "data": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "title": "Mặt Trời",
+        "posterUrl": "https://example.test/poster.jpg",
+        "status": "now_showing"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "pageSize": 20,
+      "total": 1
+    }
+  }
+}
+  ```
+- **HTTP `404`**: Không tìm thấy tài nguyên
+- **HTTP `422`**: Dữ liệu không hợp lệ
+- **HTTP `429`**: Quá nhiều yêu cầu
+- **HTTP `500`**: Lỗi hệ thống
 
 ---
 
@@ -2846,6 +2980,7 @@ Dùng schema [`BookingDetail`](#schema-bookingdetail) tại mục 1.1.
 
 - Kiểm input thô 8–64 ký tự, sau đó uppercase, bỏ dấu `-` và whitespace trước khi kiểm regex canonical `^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$` (422 nếu sai); **không dùng schema Ticket response/Notification request để validate input trước normalize**.
 - Tra `tickets.ticket_public_code` theo 5 ký tự đầu, kiểm 3 ký tự cuối bằng HMAC-SHA256(TICKET_SECRET,publicCode), toàn digest unsigned modulo 27³/base27 và `timingSafeEqual`. Public code không tồn tại, sai chữ ký, sai rạp đều 404 giống nhau; staff 5 lần lỗi 422/404 trong 5 phút → các request tiếp theo 429 đến khi hết giới hạn, success không reset, 409 không tính, atomic chống race, giữ IP limit, 429 không mutation.
+- **Cơ chế lưu rate limiter:** N1 dùng in-memory Map trong Core một HTTP process/instance (không cluster), key JWT.sub đã xác thực của Staff/Manager/Admin; cửa sổ cố định 5 phút bắt đầu từ lỗi 422/404 đầu tiên. Sau auth/role và IP limiter, tuần tự hóa toàn bộ check-in cùng account bằng mutex/queue, từ kiểm ngưỡng trước validate qrToken đến lookup/scope/transaction và cập nhật counter trước response; release trong finally. Sau 5 lỗi, mọi request tiếp theo 429 đến hết cửa sổ; success/409 không reset hay tăng đếm, lỗi khác không tính. Dọn entry/lock hết hạn khi không còn request đang chạy/chờ, không evict entry còn bị giới hạn. Giữ IP limiter; không Redis/bảng DB; 429 không mutate booking/ticket/check-in. Counter mất khi restart/redeploy, không chia sẻ giữa process/instance; giới hạn chấp nhận trong đồ án. N5 giữ một Core process/instance; nếu scale phải đổi sang shared atomic store trước.
 - Booking confirmed, vé valid, suất on_sale/started; startsAt−30 phút <= now <= startsAt+30 phút và now < endsAt.
 - Khóa showtime/booking/ticket; insert check-in unique và đổi checked_in atomic.
 - Staff/Manager/Admin nhập hoặc dán `qrToken` vào biểu mẫu, gửi nguyên giá trị tới `POST /api/v1/ticket-check-ins`; không cấp token/key/credential mới, giữ nguyên phân quyền rạp, transaction/locking và 404/409.

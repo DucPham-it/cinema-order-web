@@ -25,7 +25,7 @@ npm ci
 npm run dev:api
 ```
 
-Nếu cần chạy Payment và Notification, mở hai terminal và chạy `npm run dev:payment` và `npm run dev:notification`. Trước khi khởi động Notification, điền khóa theo runbook email. Core/Payment/Notification dùng cổng 3000/3001/3002, PostgreSQL bind `127.0.0.1:15432`. Backend local kết nối đến database `cinema_local` với ba schema thay vì ba máy chủ. Compose tự nạp schema và seed khi volume còn trống.
+Nếu cần chạy Payment và Notification, mở hai terminal và chạy `npm run dev:payment` và `npm run dev:notification`. Trước khi khởi động Notification, điền khóa theo runbook email. Core/Payment/Notification dùng cổng 3000/3001/3002, PostgreSQL bind `127.0.0.1:15432`. Backend local kết nối đến database `cinema_local` với ba schema thay vì ba máy chủ. Compose hiện tự nạp schema và seed starter khi volume còn trống (chỉ smoke). Từ Tuần 2 N2 viết baseline đích theo Database Contract, N5 tích hợp runner/seed entrypoint chung để local/CI/Supabase cùng schema trước khi backend tích hợp DB.
 
 Mở terminal frontend:
 
@@ -41,7 +41,7 @@ Vite chuyển tiếp `/api/v1` và `/share` tới Core local. Mở `http://local
 
 ### 1. Supabase
 
-- Trong một project Supabase, chạy đủ ba khối của `database/001_init_schema.sql`, sau đó chạy `002_notification_delivery.sql` và `003_supabase_roles.sql` trong cùng thư mục. Bật LOGIN với mật khẩu riêng cho ba role theo runbook. Seed chỉ dùng cho môi trường demo hoặc local.
+- N5 tạo project Supabase; N2 viết baseline DDL hoàn chỉnh cả ba schema theo Database Contract, không dùng SQL starter làm đích. N5 thực thi runner/baseline N2 bàn giao, N2 xác minh schema/role. Bật LOGIN với mật khẩu riêng cho ba role theo runbook. Seed N1/N3/N4 và N2 được N2 tích hợp, chạy sau migration, chỉ dùng demo/local/test. Xem runbook cloud; file SQL hiện tại chưa đạt schema đích.
 - Trong Supabase **Connect**, sao chép hostname **Session pooler (5432)** của project và tạo URI theo role của từng dịch vụ. Nếu dùng role giới hạn quyền, cấp `USAGE` trên schema và quyền cần thiết trên bảng. Dùng URI đã được URL-encode đúng mật khẩu.
 - `5432` phù hợp mặc định cho Node/Knex chạy thường trực. Với shared transaction pooler `6543`, tránh query pg có `name` và phụ thuộc vào cấu hình phiên. Code dùng tên schema trực tiếp và bỏ session timeout ở mode này. Nếu cần timeout cho `6543`, dùng mặc định cấp role hoặc timeout cục bộ của transaction.
 
