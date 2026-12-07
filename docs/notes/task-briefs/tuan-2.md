@@ -153,7 +153,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 <a name="w2-n1-ac08"></a>
 
 - [ ] **W2-N1-AC08** — **Admin tạo Staff/Manager: unique, role, cinema, authorization.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
-  - Admin tạo Staff/Manager active ngay và login đúng role/rạp.
+  - Admin tạo Staff/Manager active với `emailVerified=false` (`email_verified_at IS NULL`) → login thành công → refresh session thành công → truy cập đúng role/cinema scope → khi disabled/locked thì login và refresh bị từ chối; middleware không chặn chỉ vì chưa verify email. Giữ auth_version, refresh rotation/revoke và không tự gán verified=true.
   - Tạo nhân viên với email trùng bị từ chối theo API-10.
   - Sai role/rạp bị chặn.
   - Non-admin bị chặn khi tạo nhân viên.
