@@ -18,11 +18,11 @@
 - N4 xác minh HMAC/JWT/transport webhook rồi forward event hợp lệ cho N3 xử lý booking/ghế/vé/refund; N2 check-in và report đối chiếu.
 - N5 gen/sửa UI quản trị, ghép API thật, **trực tiếp deploy Core, Payment, Notification trên Render Free và SPA Vercel** và tổng hợp CI/E2E; N4 viết Customer/Guest E2E, N1 Auth E2E và đo web, N2 Admin/Operations E2E.
 
-**Quyền sửa file/module trong Tuần 3** tiếp tục theo [ranh giới N1–N5 ở phiếu Tuần 2](tuan-2.md). N2 độc quyền API/SQL attendees/check-in và benchmark, N3 Booking/Ticket issuance/lookup/cancel/refund, N4 Core webhook transport và Customer/Guest E2E, N1 Core middleware/credential/app.js và web measurements; N5 chỉ sửa frontend N5/shared, Compose/CI và tổng hợp; N4 sửa Checkout/Payment/Bookings/Tickets.
+**Quyền sửa file/module trong Tuần 3** tiếp tục theo [ranh giới N1–N5 ở phiếu Tuần 2](tuan-2.md). N2 độc quyền API/SQL attendees/check-in và benchmark, N3 Booking/Ticket issuance/lookup/cancel/refund, N4 Core webhook transport, UI Checkout/Payment/Bookings/Tickets và Customer/Guest E2E, N1 Core middleware/credential/app.js và web measurements; N5 chỉ sửa frontend N5/shared, Compose/CI và tổng hợp; N4 sửa Checkout/Payment/Bookings/Tickets.
 
 ### Milestone bàn giao và phối hợp
 
-- **Giao nhận mới:** N1 → N2/N3 credential canonical/lookup/nonce; N2 ↔ N3 migration tickets và locking; N3 → N4 snapshot email/retry; N1–N4 → N5 schema/fixture/test. Review chéo N1↔N3 credential; N2↔N3 transaction/race; N3↔N4 outbox/email; N2↔N5 form check-in; N4↔N5 QR/email UI và CI; N1↔N5 build/đo web.
+- **Giao nhận mới:** N1 → N2/N3 credential canonical/lookup/nonce; N2 ↔ N3 migration tickets và locking; N3 → N4 snapshot email/retry; N1–N4 → N5 schema/fixture/test. Review chéo N1↔N3 credential; N2↔N3 transaction/race; N3↔N4 outbox/email; N2↔N5 form check-in; N4↔N5 Checkout/SeatMap handoff, QR/RTL/CI; N1↔N5 build/đo web.
 
 - **Ngày 1–2:** ghép API thật; **N5 trực tiếp deploy thử Core API, Payment, Notification trên Render Free và SPA trên Vercel**; N1–N4 bàn giao env keys/health/smoke scripts, tự sửa lỗi module. N1 đo web baseline, N2 đo API list/seats baseline, N3 nhận issue Booking nếu chậm.
 - **Ngày 3–4:** N4 tích hợp UI Customer/Guest vào Core API thật; N5 hoàn thiện SeatMap/shared và route exports N4, nhận issue từ N1; N1 E2E Auth/credential/413/429, N2 E2E Admin/Operations/check-in, N4 E2E Customer+Guest và security webhook; N3 hồi quy Booking/refund.
@@ -62,7 +62,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Task tuần 3:** N1 tích hợp Auth/session/role với Core thật và kiểm thử HMAC helper/keyring/rotation, **middleware Core 413/429/compression/request ID**; viết E2E Auth, nộp README/fixture/unit/API test và AC evidence của module. N1 sở hữu đo Lighthouse/CSR-SSR/bundle baseline/final và minh chứng REP-02/06; N5 cung cấp build và tối ưu frontend khi trượt.
 - **Ranh giới FE/kiểm thử:** N1 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 
-- **Bàn giao kiểm thử:** N1–N4 viết, chạy và lưu evidence module/E2E/performance của mình; N5 chỉ tích hợp runner/CI và tổng hợp nghiệm thu. Nếu module fail, owner sửa; N3 sửa Booking/query chậm, N5 sửa frontend chậm.
+- **Bàn giao kiểm thử:** N1–N4 viết, chạy và lưu evidence module/E2E/performance của mình; N5 chỉ tích hợp runner/CI và tổng hợp nghiệm thu. Nếu module fail, owner sửa; N3 sửa Booking/query chậm, N4 sửa frontend feature N4 chậm, N5 sửa shared/build/feature N5 chậm.
 
 ### File giao việc
 
@@ -559,7 +559,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 > **Tuần 3:** tích hợp Core/Payment/Notification API thật và hồi quy; tái chạy suite Tuần 2 khi phù hợp, không viết lại test giống nhau. Phân biệt unit, API integration, E2E/measurement và chứng cứ owner.
 
-**Ranh giới bắt buộc:** N4 chỉ trực tiếp test Service Auth/HMAC/JWT, raw body, sender/receiver, retries/lease/recovery, Notification và E2E UI Customer/Guest. Không yêu cầu N4 test lại hậu điều kiện Core Booking/ghế/vé/refund thuộc N3; dùng evidence [W3-N3](../ac-evidence.md#w3-n3-evidence), và báo cáo/số liệu trước–sau thuộc [W3-N2](../ac-evidence.md#w3-n2-evidence). Test Customer/Guest chỉ chứng minh hành vi UI/API quan sát được; DB invariants của N3 được đối chiếu bằng evidence owner. N5 duy nhất sửa/frontend/deploy.
+**Ranh giới bắt buộc:** N4 trực tiếp triển khai/test Service Auth/HMAC/JWT, raw body, sender/receiver, retries/lease/recovery, Notification, UI Checkout/Payment/Bookings/Tickets và E2E Customer/Guest. Không yêu cầu N4 test lại hậu điều kiện Core Booking/ghế/vé/refund thuộc N3; dùng evidence [W3-N3](../ac-evidence.md#w3-n3-evidence), và báo cáo/số liệu trước–sau thuộc [W3-N2](../ac-evidence.md#w3-n2-evidence). Test Customer/Guest chỉ chứng minh hành vi UI/API quan sát được; DB invariants của N3 được đối chiếu bằng evidence owner. N5 duy nhất sửa/frontend/deploy.
 
 
 #### Webhook transport
@@ -818,7 +818,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac18"></a>
 
-- [ ] **W3-N5-AC18** — N5 nghiệm thu **CI release** xanh trên commit final, lưu link workflow/job/SHA/artifact cho lint/test/build/Redocly drift/security/Playwright; tích hợp **npm audit**, lưu kết quả và phân lỗi dependency backend cho N1–N4 sửa, frontend N5 sửa; không báo xanh nếu check bắt buộc chưa đạt.
+- [ ] **W3-N5-AC18** — N5 nghiệm thu **CI release** xanh trên commit final, lưu link workflow/job/SHA/artifact cho lint/test/build/Redocly drift/security/Playwright; tích hợp **npm audit**, lưu kết quả và phân lỗi dependency backend cho N1–N4 sửa, frontend N4 sửa feature N4, N5 sửa shared/feature N5; không báo xanh nếu check bắt buộc chưa đạt.
 
 <a name="w3-n5-ac19"></a>
 

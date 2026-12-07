@@ -34,10 +34,10 @@ Các owner chỉ chia ranh giới mã nguồn **bên trong Core Express hiện c
 
 ### Milestone bàn giao và phối hợp
 
-- **Giao nhận mới:** N1 → N2/N3 credential canonical/lookup/nonce; N2 ↔ N3 migration tickets và locking; N3 → N4 snapshot email/retry; N1–N4 → N5 schema/fixture/test. Review chéo N1↔N3 credential; N2↔N3 transaction/race; N3↔N4 outbox/email; N2↔N5 form check-in; N4↔N5 QR/email UI và CI; N1↔N5 build/đo web.
+- **Giao nhận mới:** N1 → N2/N3 credential canonical/lookup/nonce; N2 ↔ N3 migration tickets và locking; N3 → N4 snapshot email/retry; N1–N4 → N5 schema/fixture/test. Review chéo N1↔N3 credential; N2↔N3 transaction/race; N3↔N4 outbox/email; N2↔N5 form check-in; N4↔N5 Checkout/SeatMap shared handoff, QR UI, RTL/CI; N1↔N5 build/đo web.
 
 - **Ngày 1–2:** N5 setup Supabase Free/env/role/DB test và **khởi tạo OpenAPI generator/registry/Redocly/drift check** theo thiết kế Tuần 1; N2 migration/seed/schema isolation; N1 bàn giao Core authorize/HTTP middleware, HMAC helper/keyring; N1–N4 chốt interface shared Zod/route metadata module.
-- **Ngày 3–5:** N1 Auth/credential/Core middleware, chuẩn bị đo web và **mount route từng module/PR khi sẵn sàng**; N2 Catalog/Operations/check-in/seed, N3 Booking/QR, N4 Payment/Notification/webhook transport. N1–N4 tự viết Zod/route metadata/validation tests; N5 hoàn thiện generator/Redocly/drift, ghép CI/Compose và gen frontend/Playwright song song, không đợi cuối tuần mới tích hợp.
+- **Ngày 3–5:** N1 Auth/credential/Core middleware, chuẩn bị đo web và **mount route từng module/PR khi sẵn sàng**; N2 Catalog/Operations/check-in/seed, N3 Booking/QR, N4 Payment/Notification/webhook transport và frontend Checkout/Payment/Bookings/Tickets mock. N1–N4 tự viết Zod/route metadata/validation tests; N5 hoàn thiện generator/Redocly/drift, ghép CI/Compose và gen shared/frontend N5/Playwright song song, nhận N4 route exports, không đợi cuối tuần mới tích hợp.
 - **Ngày 6–7:** hoàn tất merge/smoke backend với route N1 đã mount dần theo PR; N4 chuyển event xác thực cho N3, N2 bàn giao attendees/check-in/benchmark, **N5 kiểm cả ba OpenAPI đã sinh/lint/drift xanh trong CI và ghép UI**. Skeleton quản trị nếu kịp, không bắt buộc.
 
 Theo dõi [ma trận truy vết](../requirement-traceability.md) và [bảng kết quả theo AC](../ac-evidence.md). Mỗi task đánh số AC liên tục từ AC01; PR ghi AC ID → mã yêu cầu → test/minh chứng → kết quả. Chỉ tick khi chính AC đạt. Mỗi AC phải có test hoặc minh chứng tương ứng; phân biệt mock, API thật và kiểm thử hồi quy.
@@ -74,7 +74,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Ranh giới FE/kiểm thử:** N1 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 - **Bàn giao sớm:** middleware `authorize`/`scopeToCinema`, DTO phiên và API mẫu cho N2/N3/N4/N5; nhận route exports và mount vào Core theo từng PR ngay khi sẵn sàng.
 
-- **Bàn giao module:** N1 sở hữu Core HTTP middleware/credential và `app.js` (đăng ký route); N2 sở hữu `operations/` (attendees/check-in)/Catalog/Showtimes/Reporting và migration/seed; N3 chỉ sửa Booking/Ticket issuance/lookup; N4 sở hữu adapter transport webhook Core và Payment/Notification; N5 độc quyền frontend/CI/Compose. Mọi PR chạm file shared phải thông qua owner, không cùng sửa trực tiếp.
+- **Bàn giao module:** N1 sở hữu Core HTTP middleware/credential và `app.js` (đăng ký route); N2 sở hữu `operations/` (attendees/check-in)/Catalog/Showtimes/Reporting và migration/seed; N3 chỉ sửa Booking/Ticket issuance/lookup; N4 sở hữu adapter transport webhook Core và Payment/Notification; N4 sở hữu frontend Checkout/Payment/Bookings/Tickets, N5 sở hữu frontend shared/SeatMap/Auth/Catalog/Admin/Operations, CI/Compose. Mọi PR chạm file shared phải thông qua owner, không cùng sửa trực tiếp.
 
 ### File giao việc
 
