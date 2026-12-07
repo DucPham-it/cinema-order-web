@@ -4,12 +4,12 @@ Dùng **Vercel Hobby**, **ba Render Free Web Service**, **một project Supabase
 
 ## Supabase · một project, ba role
 
-Trong SQL Editor của cùng một project, chạy toàn bộ từng file theo thứ tự:
+**Gate đầu Tuần 2:** N2 trực tiếp viết baseline DDL hoàn chỉnh cả ba schema Core/Payment/Notification theo Database Contract (bảng/cột/kiểu, FK/CHECK/UNIQUE/exclusion/index, idempotency, outbox/retry, role isolation); SQL starter chỉ tham khảo, không phải nguồn chuẩn. N1/N3/N4 cung cấp yêu cầu và review DDL module, N2 duy nhất sửa baseline chung. N5 tạo Supabase, quản lý env/quyền và thực thi runner/SQL N2 bàn giao. Gate ngày 1–2: N2 kiểm DB trống, runner chạy lại no-op và role isolation; N5 nạp baseline đích local/CI/Supabase; N2 xác minh rồi bàn giao schema/fixture tối thiểu trước khi backend tích hợp DB. Seed đầy đủ ngày 3–5, unit/mock có thể làm song song. Danh sách file dưới đây là đường dẫn baseline dự kiến sau khi N2 đồng bộ; phiên bản starter hiện tại chỉ dùng smoke. Với DB trống dùng quy trình baseline đã đồng bộ; DB đã có dữ liệu dùng migration nâng cấp, không chạy đè hoặc tự reset.
 
 1. [001_init_schema.sql](../../database/001_init_schema.sql)
 2. [002_notification_delivery.sql](../../database/002_notification_delivery.sql)
 3. [003_supabase_roles.sql](../../database/003_supabase_roles.sql)
-4. [seed.sql](../../database/seed.sql) nếu đây là project dành cho demo. Seed có mật khẩu mẫu công khai.
+4. Entry point seed N2 tích hợp ([seed.sql](../../database/seed.sql) hoặc runner đã bàn giao), chỉ sau schema đích, cho demo/local/test. N1 viết seed Auth/Users (Admin/Customer/Staff/Manager, email token/session nếu cần) và Notification jobs; N2 viết seed Catalog/Showtimes/Pricing (rạp/phòng/ghế/thể loại/phim/suất/giá/combo) và fixture benchmark; N3 viết seed Hold/Booking/Tickets, kho ghế, check-in state và Booking/Ticket outbox; N4 viết seed Payment/Refund/webhook events/delivery. N2 quản lý entrypoint seed chung, thứ tự phụ thuộc, ID/FK, tính nhất quán và idempotency; không viết thay seed nghiệp vụ. N5 chạy seed trên local/CI/demo Supabase. Seed module bàn giao qua file/đoạn script riêng; N2 duy nhất sửa entrypoint. Credential fixture dùng helper N1 và khóa test/demo từ env, không hardcode secret.
 
 Script cấp cho mỗi role quyền DML trong đúng schema của nó. Sau khi chạy, thiết lập mật khẩu ngẫu nhiên khác nhau cho từng role và bật LOGIN. Các giá trị sau chỉ minh họa, thay bằng bí mật riêng trong SQL Editor:
 
@@ -87,7 +87,7 @@ docker compose --profile mail up -d --wait
 npm run dev:notification
 ```
 
-Chạy hai lệnh `demo:email` ở terminal khác rồi mở `http://localhost:8025`. Nếu volume Postgres đã có từ starter trước, chạy migration bổ sung một lần:
+Chạy hai lệnh `demo:email` ở terminal khác rồi mở `http://localhost:8025`. Nếu volume Postgres đã có từ starter trước, lệnh dưới chỉ phục vụ smoke Notification starter, không nâng DB lên schema đích. Từ Tuần 2 dùng runner N2/N5, kiểm schema trước khi mark baseline, seed sau migration:
 
 ```bash
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U cinema_local -d cinema_local < database/002_notification_delivery.sql
@@ -107,7 +107,7 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U cinema_local -d cinema_loca
 - [Resend lỗi và phạm vi gửi thử](https://resend.com/docs/api-reference/errors)
 - [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys)
 
-**Phân công deploy kế hoạch 3 tuần:** **N5 là người duy nhất có quyền thao tác Render Free workspace**, trực tiếp deploy **Core API, Payment, Notification (Render)** và **SPA (Vercel)**; quản lý Supabase Free/env/secret/Compose/CI, `render.yaml`, `apps/web/vercel.json`, chạy health/smoke toàn stack và tổng hợp evidence. **N1–N4 không trực tiếp deploy hoặc cần quyền workspace Render**: N1 bàn giao Core Auth/middleware/HMAC và **Notification Service** (schema, templates, delivery, env key names, health/smoke, unit/API integration, email demo), đồng thời cung cấp evidence đo web; N2 bàn giao migration/seed/role DB và Operations/check-in; N3 bàn giao Booking/Ticket/cancel/refund và immutable Ticket outbox; N4 bàn giao Payment Service/webhook sender/Core receiver transport/retry Payment, cấu hình/health/smoke và E2E Customer/Guest. Mỗi owner tự sửa lỗi module của mình khi N5 báo smoke fail. Nếu cần kiểm schema/role **trên Supabase cloud**, N2 chuẩn bị SQL/lệnh và kết quả kỳ vọng; N5 chạy với quyền đã có, che secret rồi gửi output/log để N2 xác minh và lưu AC evidence. N1 mount route module theo từng PR ngay khi sẵn sàng từ Tuần 2, không đợi cuối tuần. Cloud thử nghiệm ngày 1–2 Tuần 3, release/kiểm lại cuối tuần.
+**Phân công deploy kế hoạch 3 tuần:** **N5 là người duy nhất có quyền thao tác Render Free workspace**, trực tiếp deploy **Core API, Payment, Notification (Render)** và **SPA (Vercel)**; quản lý Supabase Free/env/secret/Compose/CI, `render.yaml`, `apps/web/vercel.json`, chạy health/smoke toàn stack và tổng hợp evidence. **N1–N4 không trực tiếp deploy hoặc cần quyền workspace Render**: N1 bàn giao Core Auth/middleware/HMAC và **Notification Service** (schema, templates, delivery, env key names, health/smoke, unit/API integration, email demo), đồng thời cung cấp evidence đo web; N2 bàn giao baseline DDL theo Database Contract, runner/role DB, seed entrypoint và Operations/check-in; N1/N3/N4 giao seed module cho N2; N5 thực thi baseline/seed trên Supabase, N2 xác minh; N3 bàn giao Booking/Ticket/cancel/refund và immutable Ticket outbox; N4 bàn giao Payment Service/webhook sender/Core receiver transport/retry Payment, cấu hình/health/smoke và E2E Customer/Guest. Mỗi owner tự sửa lỗi module của mình khi N5 báo smoke fail. Nếu cần kiểm schema/role **trên Supabase cloud**, N2 chuẩn bị SQL/lệnh và kết quả kỳ vọng; N5 chạy với quyền đã có, che secret rồi gửi output/log để N2 xác minh và lưu AC evidence. N1 mount route module theo từng PR ngay khi sẵn sàng từ Tuần 2, không đợi cuối tuần. Cloud thử nghiệm ngày 1–2 Tuần 3, release/kiểm lại cuối tuần.
 
 
 ## Vé QR và secret khi deploy

@@ -357,7 +357,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n2-ac16"></a>
 
-- [ ] **W3-N2-AC16** — **Role/schema isolation cloud/DB test.** N2 kiểm DB role/schema isolation trên DB test và cloud: runtime Core/Payment/Notification không được đọc/ghi schema ngoài quyền; N2 tự test DB riêng, **chuẩn bị SQL/lệnh cloud cho N5 thực thi** nếu cần quyền Supabase/Render, nhận log/output đã ẩn secret rồi assert/lưu evidence, phối hợp N1 kiểm scope.
+- [ ] **W3-N2-AC16** — **Role/schema isolation cloud/DB test.** N2 kiểm DB role/schema isolation trên DB test và cloud: runtime Core/Payment/Notification không được đọc/ghi schema ngoài quyền; N2 tự test DB riêng, **chuẩn bị SQL/lệnh cloud cho N5 thực thi** nếu cần quyền Supabase/Render, nhận log/output đã ẩn secret rồi assert/lưu evidence, phối hợp N1 kiểm scope. Đối chiếu local/CI/cloud với baseline đích N2 bàn giao (không so với starter); kiểm seed tích hợp đúng phiên bản, owner module sửa seed của mình.
 
 <a name="w3-n2-ac17"></a>
 
@@ -738,7 +738,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac02"></a>
 
-- [ ] **W3-N5-AC02** — N5 **tích hợp và xác minh CI**: generator/registry/Redocly lint/drift do N5 duy trì sinh đúng 3 OpenAPI/Swagger và phát hiện spec drift; chạy validation/schema N1–N4, **HMAC/keyring/key rotation N1**, DB seed/role/perf script N2, Booking/outbox N3, Payment/webhook/transport/retry N4, UI/RTL/Playwright smoke; lưu CI artifact/command, **kiểm contract và secret không rò repo/build/log**, lỗi module do owner sửa. Mock không thay E2E API thật. CI tích hợp HMAC lookup, public-code collision 10 thử tổng, Notification requestHash/replay và check-in 422/404/409/429 của N1–N4.
+- [ ] **W3-N5-AC02** — N5 **tích hợp và xác minh CI**: generator/registry/Redocly lint/drift do N5 duy trì sinh đúng 3 OpenAPI/Swagger và phát hiện spec drift; chạy validation/schema N1–N4, **HMAC/keyring/key rotation N1**, DB seed/role/perf script N2, Booking/outbox N3, Payment/webhook/transport/retry N4, UI/RTL/Playwright smoke; lưu CI artifact/command, **kiểm contract và secret không rò repo/build/log**, lỗi module do owner sửa. Mock không thay E2E API thật. CI tích hợp public-code lookup/xác minh HMAC signature, public-code collision 10 thử tổng, Notification requestHash/replay và check-in 422/404/409/429 của N1–N4.
 
 <a name="w3-n5-ac03"></a>
 
@@ -873,7 +873,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 ### Ranh giới triển khai mã vé mới (không mở thêm scope)
 
 - **N1** sở hữu Auth/Users, Core credential/Ticket HMAC helper `services/api/src/modules/credentials/crypto.js`, config validation, Core middleware/rate limit **và toàn bộ Notification Service** Tuần 2–3 (REST/schema/templates/delivery/retry/tests/deploy handoff); đo web và review N2/N3/N4/N5 đúng phạm vi. Trong riêng nghiệp vụ mã vé, N1 cung cấp helper cho N3 phát hành và N2 check-in.
-- **N2** sở hữu `operations/` check-in, `database/seed.sql`, migration schema phối hợp N3 (Tickets owner), check-in API/SQL; review N3 locking.
+- **N2** sở hữu baseline DDL theo Database Contract, migration runner phối hợp N5, seed entrypoint và seed Catalog/Showtimes/Pricing; N1/N3/N4 viết seed module, N5 thực thi môi trường. N2 sở hữu `operations/` check-in API/SQL và review N3 locking.
 - **N3** sở hữu `booking/`, `tickets/` issuance/lookup/collision public-code và immutable Booking/Ticket Core outbox, không sửa Operations; review N2 transaction, N1 ticket payload/Notification dedup-retry interface và N4 Payment event/refund contract.
 - **N4** sở hữu Payment Service, webhook sender/Core receiver transport/retry, frontend `checkout/payment/lookup/bookings/tickets` và E2E Customer/Guest; không sửa shared/SeatMap hoặc nhận Core key.
 - **N5** sở hữu shared SPA/router/API client/Booking Context/reducer/theme, feature `catalog/auth/profile/seatmap/admin/operations`, tooling/CI/env/cloud và duy nhất deploy; N4/N5 cùng sửa FE đúng feature, N1–N3 không sửa.

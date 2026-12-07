@@ -13,8 +13,8 @@
 
 - **Mã vé:** N1 bàn giao helper Ticket 5 public + 3 HMAC qua TICKET_SECRET/normalize (keyring chỉ Hold/Booking) cho N3 phát vé và N2 check-in, N2 phối hợp N3 migration Tickets; N3 bàn giao ticket fixture/immutable outbox cho N2/N1/N4/N5; N1 bàn giao Notification HMAC requestHash/email, N5 sở hữu form/mock/OpenAPI/CI/cloud, không sửa mã nguồn thay owner.
 
-- N5 tạo Supabase và setup môi trường cùng N2 ngay đầu tuần; N2 chạy migration/seed, bàn giao phim/rạp/phòng/suất sớm; các lệnh DB cloud cần quyền được N2 soạn, N5 chạy rồi trả evidence;
-- N1 bàn giao middleware Core, credential helper/keyring và route mounting cho N2/N3/N4; N2 seed credential bằng helper N1.
+- N5 tạo Supabase ngay đầu tuần; N2 viết baseline schema đích theo Database Contract và tích hợp seed theo module; N5 thực thi SQL/runner, N2 xác minh và bàn giao DB trước khi tích hợp backend.
+- N1 bàn giao middleware Core, credential helper/keyring và route mounting cho N2/N3/N4; N1/N3 viết seed credential module bằng helper N1; N2 tích hợp.
 - N2 viết attendees/check-in, N3 Booking/Ticket issuance, N4 webhook receiver transport; dùng request/schema thống nhất và không cùng sửa file. N1 chuẩn bị công cụ đo web; N4 gen UI Checkout/Payment/Bookings/Tickets mock, N5 gen UI N5/shared bằng mock.
 
 ### Ranh giới file/module Core và quyền sửa
@@ -24,7 +24,7 @@ Các owner chỉ chia ranh giới mã nguồn **bên trong Core Express hiện c
 | Phạm vi file | Owner sửa | Phối hợp |
 |---|---|---|
 | `services/api/src/app.js`, Core HTTP middleware, `modules/credentials/crypto.js` | **N1** | N2/N3/N4 cung cấp route exports, test case và env requirements; N1 mount route, validate Core keyring |
-| `services/api/src/modules/{catalog,showtimes,reporting,operations}/`, `database/seed.sql`, `database/perf-fixture/` | **N2** | `operations` sở hữu attendees/check-in và SQL check-in; N3 chỉ cung cấp QR/ticket state API và fixture, không sửa `operations` |
+| `services/api/src/modules/{catalog,showtimes,reporting,operations}/`, `database/001_init_schema.sql`, `002_notification_delivery.sql`, `003_supabase_roles.sql`, baseline/runner DB, `database/seed.sql` (entrypoint tích hợp), `database/perf-fixture/` | **N2** | `operations` sở hữu attendees/check-in và SQL check-in; N3 chỉ cung cấp QR/ticket state API và fixture, không sửa `operations` |
 | `services/api/src/modules/booking/`, `services/api/src/modules/tickets/` (chỉ phát hành/lookup vé) | **N3** | N3 sở hữu giữ/đổi ghế, Booking/cancel/refund và Ticket issuance; **không sửa API check-in/attendees** của N2 |
 | `services/api/src/modules/payment-events/` (Core webhook transport), `services/payment/` | **N4** | N4 xác minh HMAC/JWT và forward event đã hợp lệ cho Booking handler của N3; N3 xử lý DB state, không viết lại lớp transport |
 | `packages/contracts/` generator/registry/Redocly và 3 OpenAPI JSON sinh tự động | **N5 tooling/CI; N1–N4 schema/route metadata riêng** | N5 triển khai generator/registry/lint/drift và giữ file sinh; N1 Auth/Users, N2 Catalog/Operations, N3 Booking/Tickets, N4 Payment/Webhooks và N1 Notification tự sửa schema, metadata và unit validation |
@@ -36,7 +36,7 @@ Các owner chỉ chia ranh giới mã nguồn **bên trong Core Express hiện c
 
 - **Giao nhận mới:** N1 → N2/N3 ticket public code/HMAC/normalize; N2 ↔ N3 migration tickets và locking; N3 → N1 immutable ticket email payload/outbox; N1–N4 → N5 schema/fixture/test. Review chéo N1↔N3 credential; N2↔N3 transaction/race; N3↔N1 Ticket payload/Notification dedup; N3↔N4 Payment event/refund; N2↔N5 form check-in; N4↔N5 Checkout/SeatMap shared handoff, QR UI, RTL/CI; N1↔N5 build/đo web.
 
-- **Ngày 1–2:** N5 setup Supabase Free/env/role/DB test và **khởi tạo OpenAPI generator/registry/Redocly/drift check** theo thiết kế Tuần 1; N2 migration/seed/schema isolation; N1 bàn giao Core authorize/HTTP middleware, HMAC helper/keyring; N1–N4 chốt interface shared Zod/route metadata module.
+- **Ngày 1–2:** N5 setup Supabase Free/env/role/DB test và **khởi tạo OpenAPI generator/registry/Redocly/drift check** theo thiết kế Tuần 1; N2 hoàn thành baseline DDL theo Database Contract, runner và schema isolation; N5 nạp baseline đích local/CI/Supabase, N2 xác minh; N1/N3/N4 giao seed module, N2 seed Catalog và tích hợp fixture tối thiểu; N1 bàn giao Core authorize/HTTP middleware, HMAC helper/keyring; N1–N4 chốt interface shared Zod/route metadata module.
 - **Ngày 3–5:** N1 Auth/credential/Core middleware, chuẩn bị đo web và **mount route từng module/PR khi sẵn sàng**; N2 Catalog/Operations/check-in/seed, N3 Booking/QR, N4 Payment/webhook transport và frontend Checkout/Payment/Lookup/Bookings/Tickets mock; N1 triển khai Notification. N1–N4 tự viết Zod/route metadata/validation tests; N5 hoàn thiện generator/Redocly/drift, ghép CI/Compose và gen shared/frontend N5/Playwright song song, nhận N4 route exports, không đợi cuối tuần mới tích hợp.
 - **Ngày 6–7:** hoàn tất merge/smoke backend với route N1 đã mount dần theo PR; N4 chuyển event xác thực cho N3, N2 bàn giao attendees/check-in/benchmark, **N5 kiểm cả ba OpenAPI đã sinh/lint/drift xanh trong CI và ghép UI**. Skeleton quản trị nếu kịp, không bắt buộc.
 
@@ -70,7 +70,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N1 triển khai Auth/Users, phân quyền, credential HMAC helper/keyring/rotation, Core HTTP middleware (request ID/compression/body limit/rate limit, 413/429) **và toàn bộ Notification Service**: `POST /internal/notifications`, ba template `verify_email`/`reset_password`/`ticket_issued`, SMTP/Resend/Mailpit, repository/service/job/delivery, Notification idempotency/HMAC requestHash, lease/retry/recovery/restart/timeout. N1 viết Zod/route metadata/validation tests Auth–Users **và Notification**, unit/API integration/negative/replay tests và README, bàn giao schema cho N5 generator/Redocly, ticket payload/immutable outbox lấy từ N3. N1 hỗ trợ N2 seed credential và chuẩn bị Lighthouse, CSR/SSR, bundle gzip trên build N5 bàn giao.
+- **Task tuần 2:** N1 triển khai Auth/Users, phân quyền, credential HMAC helper/keyring/rotation, Core HTTP middleware (request ID/compression/body limit/rate limit, 413/429) **và toàn bộ Notification Service**: `POST /internal/notifications`, ba template `verify_email`/`reset_password`/`ticket_issued`, SMTP/Resend/Mailpit, repository/service/job/delivery, Notification idempotency/HMAC requestHash, lease/retry/recovery/restart/timeout. N1 viết Zod/route metadata/validation tests Auth–Users **và Notification**, unit/API integration/negative/replay tests và README, bàn giao schema cho N5 generator/Redocly, ticket payload/immutable outbox lấy từ N3. N1 viết seed Auth/Users và Notification giao N2 tích hợp, bàn giao helper credential cho N3 và chuẩn bị Lighthouse, CSR/SSR, bundle gzip trên build N5 bàn giao.
 - **Ranh giới FE/kiểm thử:** N1 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 - **Bàn giao sớm:** middleware `authorize`/`scopeToCinema`, DTO phiên và API mẫu cho N2/N3/N4/N5; nhận route exports và mount vào Core theo từng PR ngay khi sẵn sàng.
 
@@ -119,6 +119,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 <a name="w2-n1-ac03"></a>
 
 - [ ] **W2-N1-AC03** — **Đăng ký, verify email và login.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - N1 viết seed Auth/Users đúng role/cinema scope, password demo hash bcrypt và token/session fixture khi cần; giao N2 tích hợp, không dùng secret thật.
   - Customer đăng ký, xác thực email thành công rồi đăng nhập được với DB test và Notification mock.
   - Sai mật khẩu 401.
   - Liên kết email demo xác thực một lần.
@@ -223,7 +224,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac21"></a>
 
-- [ ] **W2-N1-AC21** — **Notification job/repository/service/delivery, README, retry/recovery và evidence.** N1 validate outbox/delivery/notification jobs theo schema/idempotency/lease/retry, test lỗi cấu hình và không gửi trùng; N5 env/CI. Cùng idempotency key/cùng payload replay; khác qrToken 409 dù cùng key; Notification requestHash HMAC độc lập ổn định qua deploy. Chạy test job còn hiệu lực qua restart vẫn cùng requestHash và replay; không rotate key khi còn job cần idempotency replay. N1 chịu trách nhiệm toàn bộ `services/notification/`, email provider SMTP/Resend/Mailpit, README, unit/API integration tests/evidence; bàn giao env key names, health/smoke/config mẫu cho N5. Notification chỉ nhận REST xác thực, không đọc Core DB hoặc nhận TICKET_SECRET/Hold/Booking keyring/Core outbox encryption key.
+- [ ] **W2-N1-AC21** — **Notification job/repository/service/delivery, README, retry/recovery và evidence.** N1 validate outbox/delivery/notification jobs theo schema/idempotency/lease/retry, test lỗi cấu hình và không gửi trùng; N5 env/CI. Cùng idempotency key/cùng payload replay; khác qrToken 409 dù cùng key; Notification requestHash HMAC độc lập ổn định qua deploy. Chạy test job còn hiệu lực qua restart vẫn cùng requestHash và replay; không rotate key khi còn job cần idempotency replay. N1 chịu trách nhiệm toàn bộ `services/notification/`, email provider SMTP/Resend/Mailpit, README, unit/API integration tests/evidence; bàn giao env key names, health/smoke/config mẫu cho N5. Notification chỉ nhận REST xác thực, không đọc Core DB hoặc nhận TICKET_SECRET/Hold/Booking keyring/Core outbox encryption key. N1 viết seed Notification jobs đúng schema/delivery/idempotency, không lưu raw credential; giao N2 tích hợp.
 
 
 <a name="w2-n2"></a>
@@ -242,16 +243,18 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N2 làm migration/seed, Catalog/Showtimes/Reporting, **API danh sách khán giả và check-in bằng qrToken nhập/dán**, DB schema/role isolation, seed credential bằng helper N1; viết script API và chuẩn bị phép đo list/seats, E2E/fixture nghiệp vụ vận hành.
+- **Task tuần 2:** N2 trực tiếp viết baseline DDL hoàn chỉnh theo Database Contract, chủ trì migration/role/seed entrypoint, viết seed Catalog/Showtimes/Pricing và benchmark, Catalog/Showtimes/Reporting, **API danh sách khán giả và check-in bằng qrToken nhập/dán**, DB schema/role isolation, tích hợp seed N1/N3/N4; viết script API và chuẩn bị phép đo list/seats, E2E/fixture nghiệp vụ vận hành.
 - **Ranh giới FE/kiểm thử:** N2 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
-- **Thứ tự DB:** N5 tạo Supabase Free trước; N2 rà `database/001_init_schema.sql`, `002_notification_delivery.sql`, `003_supabase_roles.sql` (các file schema/role, không phải seed) rồi `database/seed.sql` và migration Knex tương ứng; kiểm DB trống/re-run, DB test riêng.
+- **Thứ tự DB / gate:** N2 trực tiếp viết baseline DDL hoàn chỉnh cả ba schema Core/Payment/Notification theo Database Contract (bảng/cột/kiểu, FK/CHECK/UNIQUE/exclusion/index, idempotency, outbox/retry, role isolation); SQL starter chỉ tham khảo, không phải nguồn chuẩn. N1/N3/N4 cung cấp yêu cầu và review DDL module, N2 duy nhất sửa baseline chung. N5 tạo Supabase, quản lý env/quyền và thực thi runner/SQL N2 bàn giao. Gate ngày 1–2: N2 kiểm DB trống, runner chạy lại no-op và role isolation; N5 nạp baseline đích local/CI/Supabase; N2 xác minh rồi bàn giao schema/fixture tối thiểu trước khi backend tích hợp DB. Seed đầy đủ ngày 3–5, unit/mock có thể làm song song. DB starter đã có dữ liệu cần migration nâng cấp có kiểm tra; không chạy đè hoặc tự reset dữ liệu cần giữ.
+- **Phân chia seed:** N1 viết seed Auth/Users (Admin/Customer/Staff/Manager, email token/session nếu cần) và Notification jobs; N2 viết seed Catalog/Showtimes/Pricing (rạp/phòng/ghế/thể loại/phim/suất/giá/combo) và fixture benchmark; N3 viết seed Hold/Booking/Tickets, kho ghế, check-in state và Booking/Ticket outbox; N4 viết seed Payment/Refund/webhook events/delivery. N2 quản lý entrypoint seed chung, thứ tự phụ thuộc, ID/FK, tính nhất quán và idempotency; không viết thay seed nghiệp vụ. N5 chạy seed trên local/CI/demo Supabase. Seed module bàn giao qua file/đoạn script riêng; N2 duy nhất sửa entrypoint. Credential fixture dùng helper N1 và khóa test/demo từ env, không hardcode secret.
 
 ### File giao việc
 
 - `services/api/src/modules/{catalog,showtimes,reporting}/README.md`, phần Core README do N1 tổng hợp; `database/perf-fixture/` — manifest/seed benchmark riêng theo runbook
 - `services/api/src/modules/catalog/{routes,repository}.js`
 - `services/api/src/modules/showtimes/{routes,service,repository}.js`
-- `database/seed.sql` — N2 sở hữu seed, credential fixture dùng helper N1
+- `database/001_init_schema.sql`, `002_notification_delivery.sql`, `003_supabase_roles.sql` và baseline Knex theo service — N2 viết mới/đồng bộ DDL đích theo Database Contract; N5 tích hợp runner.
+- `database/seed.sql` — N2 sở hữu entrypoint và thứ tự tích hợp; N1/N3/N4 viết seed module, N2 viết seed Catalog/Showtimes/Pricing và benchmark.
 - `services/api/src/modules/operations/{routes,service,repository}.js` — N2 sở hữu attendee/check-in; giữ nguyên OpenAPI paths
 - `packages/contracts/schemas/` — chỉ sửa shared Zod/route metadata thuộc module; **N5** sở hữu generator/registry và 3 OpenAPI JSON sinh
 
@@ -335,12 +338,12 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 <a name="w2-n2-ac10"></a>
 
 - [ ] **W2-N2-AC10** — **Migration/schema runner, role isolation.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
-  - N2 sở hữu migration/seed đích, chạy DB trống và chạy lại idempotent với PostgreSQL/Supabase do N5 setup; kiểm schema/role isolation trên DB test bằng quyền runtime (phối hợp N1 về seed credential). Schema đích tickets có ticket_public_code integer nonnegative default 0; ticket_public_code HMAC indexed UNIQUE, phối hợp N3 migration Tickets, không chạy SQL trong PR tài liệu.
-  - N2 kiểm schema/role isolation với 3 runtime role trên DB test, migration/seed idempotent và seed credential từ helper N1; nếu test trên cloud cần quyền workspace, N2 chuẩn bị SQL/lệnh, **N5 thực thi và gửi output đã ẩn secret** để N2 assert. Không cấp quyền workspace cho N2 hoặc quyền schema thừa.
+  - N2 trực tiếp viết baseline DDL hoàn chỉnh cả ba schema theo Database Contract, không sao chép SQL starter làm đích; kiểm đủ bảng/cột/kiểu, FK/CHECK/UNIQUE/exclusion/index, occupied_until, idempotency, outbox/retry, role isolation. `tickets.ticket_public_code CHAR(5) NOT NULL UNIQUE` với CHECK alphabet `^[ABCDEFGHJKMNPQRTUVWXY346789]{5}$`; bỏ ticket hash/nonce/keyVersion. Bàn giao baseline/runner đã test DB trống ngày 1–2; không mark baseline khi DB starter chưa đạt schema đích.
+  - N2 kiểm 3 runtime role trên DB test, runner chạy lại no-op, rollback migration mới trên DB test và seed idempotent; N5 tạo Supabase và thực thi SQL/runner N2 bàn giao, trả output đã che secret để N2 xác minh schema đích và role isolation trước khi tích hợp backend. Không cấp quyền workspace/schema thừa; DB test tách demo/cloud.
 
 <a name="w2-n2-ac11"></a>
 
-- [ ] **W2-N2-AC11** — **Seed credential và Ticket public-code.** N2 seed Hold/Booking bằng helper N1 giữ HMAC/sha256/version, Ticket sinh 5 public code qua helper N1 và chỉ lưu ticket_public_code UNIQUE, không lưu QR/hash/nonce/keyVersion, tái tạo canonical 8 ký tự từ TICKET_SECRET khi cần; seed idempotent DB test.
+- [ ] **W2-N2-AC11** — **Seed Catalog/Showtimes/Pricing và tích hợp seed theo module.** N1 viết seed Auth/Users (Admin/Customer/Staff/Manager, email token/session nếu cần) và Notification jobs; N2 viết seed Catalog/Showtimes/Pricing (rạp/phòng/ghế/thể loại/phim/suất/giá/combo) và fixture benchmark; N3 viết seed Hold/Booking/Tickets, kho ghế, check-in state và Booking/Ticket outbox; N4 viết seed Payment/Refund/webhook events/delivery. N2 quản lý entrypoint seed chung, thứ tự phụ thuộc, ID/FK, tính nhất quán và idempotency; không viết thay seed nghiệp vụ. N5 chạy seed trên local/CI/demo Supabase. Seed module bàn giao qua file/đoạn script riêng; N2 duy nhất sửa entrypoint. Credential fixture dùng helper N1 và khóa test/demo từ env, không hardcode secret. N3 tạo Hold/Booking HMAC/SHA-256/version và Ticket public code 5 ký tự qua helper N1, chỉ lưu ticket_public_code UNIQUE; tái tạo canonical 8 ký tự khi cần. N2 kiểm FK/ID, kho ghế/booking/payment nhất quán, seed chạy lại idempotent; N5 chạy entrypoint sau migration.
 
 <a name="w2-n2-ac12"></a>
 
@@ -404,7 +407,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N3 làm hold/đổi ghế, booking, payment/cancel/refund state, phát hành/lookup vé/QR và outbox nghiệp vụ trong Core; **dùng credential helper N1**, API check-in và danh sách khán giả do N2, webhook transport do N4; cung cấp fixture/test case cho owner liên quan.
+- **Task tuần 2:** N3 làm hold/đổi ghế, booking, payment/cancel/refund state, phát hành/lookup vé/QR và outbox nghiệp vụ trong Core; **dùng credential helper N1**, API check-in và danh sách khán giả do N2, webhook transport do N4; cung cấp fixture/test case cho owner liên quan. N3 viết seed Hold/Booking/Tickets, kho ghế, check-in state và Booking/Ticket outbox bằng helper N1, giao N2 tích hợp.
 - **Ranh giới FE/kiểm thử:** N3 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 - **Phụ thuộc:** phim/suất/seed từ N2, phân quyền từ N1, contract Payment từ N4; unit/transaction test triển khai song song, không chờ UI.
 
@@ -414,7 +417,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `services/api/src/modules/booking/{routes,service,repository}.js`
 - `services/api/src/modules/tickets/{routes,service,repository}.js` — chỉ ticket issuance/lookup, KHÔNG check-in/attendees (N2)
 - Route exports Booking/Ticket cho N1 mount trong `services/api/src/app.js` (N3 không sửa file này)
-- `database/ — migration Knex mới cho booking (không dùng lại tiền tố 002 của notification)`
+- Seed module Booking/Tickets — N3 viết, giao N2; N3 review baseline Booking/Tickets do N2 viết; migration bổ sung sau baseline phối hợp N2, không tạo runner/baseline trùng.
 - `packages/contracts/schemas/` — chỉ sửa shared Zod/route metadata thuộc module; **N5** sở hữu generator/registry và 3 OpenAPI JSON sinh
 
 - `packages/contracts/schemas/` Hold/Booking/Ticket issuance/lookup và outbox test nghiệp vụ do N3; N5 generator/registry, N1 credential, N2 check-in schema
@@ -461,8 +464,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 <a name="w2-n3-ac04"></a>
 
 - [ ] **W2-N3-AC04** — **Migration module Booking và idempotency.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
-  - Migration idempotency theo bảng nghiệp vụ (D02-B), đồng bộ hướng nạp local với N5.
-  - Migration DB-02/05 theo runner chung, không dùng trùng prefix 002.
+  - N3 cung cấp yêu cầu và review baseline Booking/Tickets/idempotency theo DB-02/05 (D02-B) do N2 viết; đủ cột idempotency từ ngày 1–2. Migration bổ sung theo runner chung phối hợp N2, không dùng trùng prefix 002.
+  - N3 viết seed Hold/Booking/Tickets, kho ghế, check-in state và immutable outbox đúng invariant, credential từ helper N1; giao N2 tích hợp, test fixture riêng.
 
 <a name="w2-n3-ac05"></a>
 
@@ -626,7 +629,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N4 làm Payment, webhook sender và **Core receiver transport** (HMAC raw body, service JWT/audience, retry), forward event hợp lệ cho Booking N3; đồng thời gen/sửa/tích hợp frontend Checkout/Payment/Bookings/Tickets theo feature N4.
+- **Task tuần 2:** N4 làm Payment, webhook sender và **Core receiver transport** (HMAC raw body, service JWT/audience, retry), forward event hợp lệ cho Booking N3; đồng thời gen/sửa/tích hợp frontend Checkout/Payment/Bookings/Tickets theo feature N4. N4 viết seed Payment/Refund/webhook events/delivery, giao N2 tích hợp và review baseline DDL Payment.
 - **Ranh giới FE/kiểm thử:** N4 trực tiếp gen/sửa, RTL/component test frontend feature mình sở hữu; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 - **Bàn giao sớm:** N3 giao Booking/Ticket DTO/fixture N4/N5; N5 giao SeatMap/hold state và Booking Context, N4 giao exports frontend cho N5 router.
 
@@ -710,7 +713,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n4-ac09"></a>
 
-- [ ] **W2-N4-AC09** — **Unit/schema/API integration signature/negative.** Signature/schema unit, API success/fail/refund Payment, key/payload trùng và sai.
+- [ ] **W2-N4-AC09** — **Unit/schema/API integration signature/negative.** Signature/schema unit, API success/fail/refund Payment, key/payload trùng và sai. N4 viết seed Payment/Refund/webhook events/delivery, phối hợp N3 về ID/amount/state, giao N2 tích hợp; test fixture riêng không truy cập chéo schema runtime.
 
 <a name="w2-n4-ac10"></a>
 
@@ -834,7 +837,7 @@ N4 viết RTL/component tests, gen UI của mình và xuất route/component exp
 
 <a name="w2-n5-ac09"></a>
 
-- [ ] **W2-N5-AC09** — N5 dựng **Dockerfile/Compose full stack** (SPA + Core, Payment, Notification Express + PostgreSQL) từ clone sạch; tự migrate/seed với N2, ba health 200 và smoke API, **test DB tách DB demo/cloud**, không ghi dữ liệu thật; lưu lệnh/log để chạy lại. N2 tự test schema/role; N1 chịu Core HTTP middleware; N5 chỉ điều phối Compose.
+- [ ] **W2-N5-AC09** — N5 dựng **Dockerfile/Compose full stack** (SPA + Core, Payment, Notification Express + PostgreSQL) từ clone sạch; tự migrate/seed với N2, ba health 200 và smoke API, **test DB tách DB demo/cloud**, không ghi dữ liệu thật; lưu lệnh/log để chạy lại. N2 tự test schema/role; N1 chịu Core HTTP middleware; N5 chỉ điều phối Compose. N5 dùng baseline đích N2 viết, chạy runner/seed entrypoint chung local/CI/Supabase demo; không nạp starter cũ hay seed trước migration. N2 xác minh schema; N5 không viết thay DDL/seed nghiệp vụ.
 
 #### Mốc UI T2 (mock/fixture)
 
@@ -905,7 +908,7 @@ N4 viết RTL/component tests, gen UI của mình và xuất route/component exp
 ### Ranh giới triển khai mã vé mới (không mở thêm scope)
 
 - **N1** sở hữu Auth/Users, Core credential/Ticket HMAC helper `services/api/src/modules/credentials/crypto.js`, config validation, Core middleware/rate limit **và toàn bộ Notification Service** Tuần 2–3 (REST/schema/templates/delivery/retry/tests/deploy handoff); đo web và review N2/N3/N4/N5 đúng phạm vi. Trong riêng nghiệp vụ mã vé, N1 cung cấp helper cho N3 phát hành và N2 check-in.
-- **N2** sở hữu `operations/` check-in, `database/seed.sql`, migration schema phối hợp N3 (Tickets owner), check-in API/SQL; review N3 locking.
+- **N2** sở hữu baseline DDL theo Database Contract, migration runner phối hợp N5, seed entrypoint và seed Catalog/Showtimes/Pricing; N1/N3/N4 viết seed module, N5 thực thi môi trường. N2 sở hữu `operations/` check-in API/SQL và review N3 locking.
 - **N3** sở hữu `booking/`, `tickets/` issuance/lookup/collision public-code và immutable Booking/Ticket Core outbox, không sửa Operations; review N2 transaction, N1 ticket payload/Notification dedup-retry interface và N4 Payment event/refund contract.
 - **N4** sở hữu Payment Service và webhook sender/Core receiver transport/retry, E2E Customer/Guest và frontend `checkout/payment/lookup/bookings/tickets`, không sửa shared/SeatMap hoặc nhận Core key.
 - **N5** sở hữu shared SPA/router/API client/Context/reducer/theme, feature `catalog/auth/profile/seatmap/admin/operations`, tooling/CI/env/cloud, duy nhất deploy. N4/N5 gen/sửa frontend đúng feature; N1–N3 không sửa.
