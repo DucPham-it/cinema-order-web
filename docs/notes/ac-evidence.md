@@ -278,9 +278,9 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [w2-n1-ac19](task-briefs/tuan-2.md#w2-n1-ac19) | Raw-body HMAC/shared transport, event dedup | SEC-07, SEC-06, DB-06, API-04 | — | — | Chưa xác minh |
-| [w2-n1-ac20](task-briefs/tuan-2.md#w2-n1-ac20) | Unit/schema/API integration signature/negative | SEC-07, QA-01, QA-02, API-03, API-11, DB-02 | — | — | Chưa xác minh |
-| [w2-n1-ac21](task-briefs/tuan-2.md#w2-n1-ac21) | Guest lookup/cancellation pending mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
+| [W2-N1-AC19](task-briefs/tuan-2.md#w2-n1-ac19) | Raw-body HMAC/shared transport, event dedup | SEC-07, SEC-06, DB-06, API-04 | — | — | Chưa xác minh |
+| [W2-N1-AC20](task-briefs/tuan-2.md#w2-n1-ac20) | Unit/schema/API integration signature/negative | SEC-07, QA-01, QA-02, API-03, API-11, DB-02 | — | — | Chưa xác minh |
+| [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21) | Guest lookup/cancellation pending mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
 
 | [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment và Notification | REP-07 | — | — | Chưa xác minh |
 | [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker retry tối đa 4 lượt, lease > timeout | DB-06 | — | — | Chưa xác minh |
@@ -428,8 +428,8 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [w3-n1-ac25](task-briefs/tuan-3.md#w3-n1-ac25) | Payment fail/late/refund: N4 transport, N3 Core state | API-04, DB-03, API-03, DB-05 | — | — | Chưa xác minh |
-| [w3-n1-ac26](task-briefs/tuan-3.md#w3-n1-ac26) | SOA authentication architecture evidence | REP-06 | — | — | Chưa xác minh |
+| [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25) | Payment fail/late/refund: N4 transport, N3 Core state | API-04, DB-03, API-03, DB-05 | — | — | Chưa xác minh |
+| [W3-N1-AC26](task-briefs/tuan-3.md#w3-n1-ac26) | SOA authentication architecture evidence | REP-06 | — | — | Chưa xác minh |
 
 | [W3-N4-AC01](task-briefs/tuan-3.md#w3-n4-ac01) | Payment thật gửi vào Core thật qua transport | API-04, SEC-07 | — | — | Chưa xác minh |
 | [W3-N4-AC02](task-briefs/tuan-3.md#w3-n4-ac02) | Webhook auth: JWT, key, raw HMAC, freshness/dedup | API-04, DB-03, SEC-07 | — | — | Chưa xác minh |
