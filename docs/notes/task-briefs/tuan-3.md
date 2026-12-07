@@ -653,17 +653,17 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 #### E2E Customer/Guest
 
-<a name="w3-n4-ac09"></a>
-
-- [ ] **W3-N4-AC09** — **Playwright Guest paid/lookup/QR/cancel journey.** N4 viết Playwright E2E **Guest** từ đặt vé/checkout Payment mock-service API thật đến tra cứu mã/QR/hủy; kiểm trang tra cứu **hiển thị QR kèm đúng `qrToken` dạng văn bản có thể sao chép** khi booking `confirmed`/vé `valid`, không tạo credential mới; dùng framework/fixture N5, N3 hỗ trợ API/test case; N4 chỉ sửa frontend feature N4. Assert QR canonical 8 ký tự, chữ 4-4/copy khớp API.
-
-<a name="w3-n4-ac10"></a>
-
-- [ ] **W3-N4-AC10** — **Render Free handoff: env/health/smoke/evidence cho N5.** N4 bàn giao cấu hình/env keys (không chứa secret), lệnh health/smoke và test evidence Payment đủ điều kiện triển khai Render Free cho N5; **N5 trực tiếp deploy**, N4 kiểm log/response webhook/auth/retry/email demo và tự sửa lỗi module, không thao tác Render workspace.
-
 <a name="w3-n4-ac11"></a>
 
-- [ ] **W3-N4-AC11** — **Playwright Customer: PATCH/free/pending/cancel/QR/paid.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+- [ ] **W3-N4-AC11** — **Playwright Guest paid/lookup/QR/cancel journey.** N4 viết Playwright E2E **Guest** từ đặt vé/checkout Payment mock-service API thật đến tra cứu mã/QR/hủy; kiểm trang tra cứu **hiển thị QR kèm đúng `qrToken` dạng văn bản có thể sao chép** khi booking `confirmed`/vé `valid`, không tạo credential mới; dùng framework/fixture N5, N3 hỗ trợ API/test case; N4 chỉ sửa frontend feature N4. Assert QR canonical 8 ký tự, chữ 4-4/copy khớp API.
+
+<a name="w3-n4-ac12"></a>
+
+- [ ] **W3-N4-AC12** — **Render Free handoff: env/health/smoke/evidence cho N5.** N4 bàn giao cấu hình/env keys (không chứa secret), lệnh health/smoke và test evidence Payment đủ điều kiện triển khai Render Free cho N5; **N5 trực tiếp deploy**, N4 kiểm log/response webhook/auth/retry/email demo và tự sửa lỗi module, không thao tác Render workspace.
+
+<a name="w3-n4-ac13"></a>
+
+- [ ] **W3-N4-AC13** — **Playwright Customer: PATCH/free/pending/cancel/QR/paid.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
   - N4 viết E2E Customer dùng API thật: PATCH hold đổi ghế lỗi rollback, ghế cũ còn hiệu lực và countdown UI không reset; N5 hỗ trợ fixture/runner/UI.
   - N4 viết E2E Customer booking miễn phí: confirmed, bỏ qua Payment và nhận QR đúng contract; N5 chỉ hỗ trợ UI/runner.
   - N4 viết E2E Customer hủy pending thành công, ghế nhả và UI cập nhật từ API thật; lưu assertion/evidence.
@@ -672,23 +672,23 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 #### Frontend N4 – API thật, component test và performance
 
-<a name="w3-n4-ac12"></a>
-
-- [ ] **W3-N4-AC12** — **Checkout/Payment API thật – N4.** N4 tích hợp `/checkout`, combo/contact/server total, Guest/Customer, payment simulation pending/processing/success/failed và free confirmed không gọi Payment. Dùng N5 SeatMap/shared `holdId/holdVersion/expiresAt`, không gia hạn TTL/viết lại pricing/hold. HTTP 202 không xác nhận thành công, lỗi payment_failed yêu cầu booking mới; RTL/component/UI integration 401/404/409/422/loading/responsive, N3 giữ DB business.
-
-<a name="w3-n4-ac13"></a>
-
-- [ ] **W3-N4-AC13** — **Lookup/Customer bookings/tickets API thật – N4.** N4 tích hợp `/lookup`, `/me/bookings`, `/me/bookings/:bookingId`, history/detail/cancel/QR/ticket text 4-4 copy từ Core; checked_in/void và sai quyền không lộ raw mã. N3 contract/fixture/backend, N5 API/Auth/router; N4 RTL/component & UI integration empty/loading/404/409/validation/responsive, không viết refund business.
-
 <a name="w3-n4-ac14"></a>
 
-- [ ] **W3-N4-AC14** — **RTL/regression và tối ưu feature N4.** N4 tự test component/integration UI Checkout/Payment/Bookings/Tickets, a11y 360/768/1280, state/cleanup/QR copy; giữ E2E Customer/Guest, N5 sở hữu Playwright runner/CI. N1 đo Lighthouse/CSR/SSR/bundle; nếu issue ở chunk N4, N4 tối ưu, nếu shared/router/build/feature N5 thì N5 sửa; N1 đo lại.
-
-#### Review chéo trên GitHub
+- [ ] **W3-N4-AC14** — **Checkout/Payment API thật – N4.** N4 tích hợp `/checkout`, combo/contact/server total, Guest/Customer, payment simulation pending/processing/success/failed và free confirmed không gọi Payment. Dùng N5 SeatMap/shared `holdId/holdVersion/expiresAt`, không gia hạn TTL/viết lại pricing/hold. HTTP 202 không xác nhận thành công, lỗi payment_failed yêu cầu booking mới; RTL/component/UI integration 401/404/409/422/loading/responsive, N3 giữ DB business.
 
 <a name="w3-n4-ac15"></a>
 
-- [ ] **W3-N4-AC15** — **Review chéo theo phạm vi được giao.** N4 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W3-N4-AC15** — **Lookup/Customer bookings/tickets API thật – N4.** N4 tích hợp `/lookup`, `/me/bookings`, `/me/bookings/:bookingId`, history/detail/cancel/QR/ticket text 4-4 copy từ Core; checked_in/void và sai quyền không lộ raw mã. N3 contract/fixture/backend, N5 API/Auth/router; N4 RTL/component & UI integration empty/loading/404/409/validation/responsive, không viết refund business.
+
+<a name="w3-n4-ac16"></a>
+
+- [ ] **W3-N4-AC16** — **RTL/regression và tối ưu feature N4.** N4 tự test component/integration UI Checkout/Payment/Bookings/Tickets, a11y 360/768/1280, state/cleanup/QR copy; giữ E2E Customer/Guest, N5 sở hữu Playwright runner/CI. N1 đo Lighthouse/CSR/SSR/bundle; nếu issue ở chunk N4, N4 tối ưu, nếu shared/router/build/feature N5 thì N5 sửa; N1 đo lại.
+
+#### Review chéo trên GitHub
+
+<a name="w3-n4-ac17"></a>
+
+- [ ] **W3-N4-AC17** — **Review chéo theo phạm vi được giao.** N4 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 <a name="w3-n5"></a>
 
