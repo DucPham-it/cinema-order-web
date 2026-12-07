@@ -200,9 +200,9 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N1-AC17](task-briefs/tuan-2.md#w2-n1-ac17) | Lighthouse/CSR/SSR/bundle measurement setup | QA-06, REP-02 | — | — | Chưa xác minh |
 | [W2-N1-AC18](task-briefs/tuan-2.md#w2-n1-ac18) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
 
-| [W2-N1-AC19](task-briefs/tuan-2.md#w2-n1-ac19) | Notification ba template, HMAC requestHash và Zod | API-11 | — | — | Chưa xác minh |
+| [W2-N1-AC19](task-briefs/tuan-2.md#w2-n1-ac19) | Notification REST/Zod/route metadata, ba template, HMAC requestHash và API tests | API-11 | — | — | Chưa xác minh |
 | [W2-N1-AC20](task-briefs/tuan-2.md#w2-n1-ac20) | Demo mailbox Customer verify/reset và ticket QR | API-11, TECH-11, DB-09, DB-06 | — | — | Chưa xác minh |
-| [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21) | Notification job idempotency/replay/lease recovery | DB-06, API-04, API-11, SEC-09 | — | — | Chưa xác minh |
+| [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21) | N1 Notification repository/job/delivery, README, idempotency/retry/recovery/evidence | DB-06, API-04, API-11, SEC-09 | — | — | Chưa xác minh |
 
 <a name="w2-n2-evidence"></a>
 
@@ -358,7 +358,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N1-AC23](task-briefs/tuan-3.md#w3-n1-ac23) | Tổng hợp REP-02/06 web SOA performance | REP-02, REP-06 | — | — | Chưa xác minh |
 | [W3-N1-AC24](task-briefs/tuan-3.md#w3-n1-ac24) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
 
-| [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25) | Notification ba template, HMAC/replay/mail demo | API-11, DB-09, TECH-11 | — | — | Chưa xác minh |
+| [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25) | N1 Notification Core integration, ba email template, HMAC/replay, mail demo và deploy handoff | API-11, DB-09, TECH-11 | — | — | Chưa xác minh |
 | [W3-N1-AC26](task-briefs/tuan-3.md#w3-n1-ac26) | Email delivery fail: N1 Notification job evidence, N3 Booking outbox evidence | DB-06, API-11 | — | — | Chưa xác minh |
 
 <a name="w3-n2-evidence"></a>
