@@ -11,7 +11,7 @@
 
 ### Phụ thuộc trong tuần
 
-- **Mã vé:** N1 bàn giao helper mã 8 ký tự/normalize/HMAC lookup/keyring cho N3 phát vé và N2 check-in, N2 phối hợp N3 migration Tickets; N3 bàn giao ticket fixture/immutable outbox cho N2/N4/N5; N4 bàn giao Notification HMAC requestHash/email, N5 sở hữu form/mock/OpenAPI/CI/cloud, không sửa mã nguồn thay owner.
+- **Mã vé:** N1 bàn giao helper Ticket 5 public + 3 HMAC qua TICKET_SECRET/normalize (keyring chỉ Hold/Booking) cho N3 phát vé và N2 check-in, N2 phối hợp N3 migration Tickets; N3 bàn giao ticket fixture/immutable outbox cho N2/N4/N5; N4 bàn giao Notification HMAC requestHash/email, N5 sở hữu form/mock/OpenAPI/CI/cloud, không sửa mã nguồn thay owner.
 
 - N5 tạo Supabase và setup môi trường cùng N2 ngay đầu tuần; N2 chạy migration/seed, bàn giao phim/rạp/phòng/suất sớm; các lệnh DB cloud cần quyền được N2 soạn, N5 chạy rồi trả evidence;
 - N1 bàn giao middleware Core, credential helper/keyring và route mounting cho N2/N3/N4; N2 seed credential bằng helper N1.
@@ -106,7 +106,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac01"></a>
 
-- [ ] **W2-N1-AC01** — **README Core HTTP/Auth/Users/Credentials.** N1 sở hữu README Core HTTP/Auth/Users/Credentials và hướng dẫn chạy unit/API test cho middleware, HMAC helper/keyring, quyền và kích hoạt; N2–N4 tự viết README module mình.
+- [ ] **W2-N1-AC01** — **README Core HTTP/Auth/Users/Credentials.** N1 sở hữu README Core HTTP/Auth/Users/Credentials và hướng dẫn chạy unit/API test cho middleware, HMAC helper/keyring, quyền và Staff/Manager direct provisioning; N2–N4 tự viết README module mình.
 
 <a name="w2-n1-ac02"></a>
 
@@ -157,8 +157,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac09"></a>
 
-- [ ] **W2-N1-AC09** — **Token/password TTL, verify và activation replay.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
-  - Verify trước login, password >=8, TTL 24h/30m/7d.
+- [ ] **W2-N1-AC09** — **Customer verify/reset TTL và Staff password policy.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Customer verify trước login; password 8–72 byte, verify24h/reset30m/refresh7d; Staff/Manager login không phụ thuộc Customer email verification.
   - Admin tạo Staff/Manager active trực tiếp, kiểm bcrypt/password 8–72 ký tự/72 byte, response không chứa mật khẩu và không phát token activation.
 
 <a name="w2-n1-ac10"></a>
@@ -358,7 +358,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - [ ] **W2-N2-AC18** — **Check-in API + attendees: HMAC, status và lỗi.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
   - N2 kiểm API check-in trên DB test: Staff/Manager nhập hoặc dán `qrToken` của vé khác rạp trả 404, không thay đổi ticket/check-in; sử dụng middleware phân quyền N1 và fixture QR N3. Kiểm cả mã sai format 422, mã không tồn tại 404 và rate limit 429 không mutation.
   - N2 kiểm API check-in trên DB test: gửi lại cùng `qrToken` của vé đã check-in trả 409, không tạo check-in thứ hai, giữ trạng thái ticket.
-  - N2 sở hữu API `GET /operations/showtimes/{showtimeId}/attendees` và `POST /ticket-check-ins` (đúng path Core OpenAPI hiện có): kiểm Auth/scope từ N1, QR/booking state từ N3, cửa sổ thời gian, 404/409, một lần check-in; unit/API integration trên DB test, không sửa Booking implementation. Normalize trước HMAC lookup, đúng 422/404/409/429, không thêm endpoint; giữ locking §3.1. Zod check-in nhận input thô string 8–64 ký tự, uppercase/bỏ dấu `-` và whitespace trước validate regex canonical; lowercase/4-4/whitespace hợp lệ không bị 422; raw sai hoặc canonical sai mới 422. Không dùng schema Ticket response/Notification cho input thô.
+  - N2 sở hữu API `GET /operations/showtimes/{showtimeId}/attendees` và `POST /ticket-check-ins` (đúng path Core OpenAPI hiện có): kiểm Auth/scope từ N1, QR/booking state từ N3, cửa sổ thời gian, 404/409, một lần check-in; unit/API integration trên DB test, không sửa Booking implementation. Normalize trước public-code lookup và timing-safe HMAC signature verification, đúng 422/404/409/429, không thêm endpoint; giữ locking §3.1. Zod check-in nhận input thô string 8–64 ký tự, uppercase/bỏ dấu `-` và whitespace trước validate regex canonical; lowercase/4-4/whitespace hợp lệ không bị 422; raw sai hoặc canonical sai mới 422. Không dùng schema Ticket response/Notification cho input thô.
 
 <a name="w2-n2-ac19"></a>
 
@@ -836,11 +836,11 @@ N4 viết RTL/component tests, gen UI của mình và xuất route/component exp
 
 #### Mốc UI T2 (mock/fixture)
 
-> Phạm vi / lưu ý: Không yêu cầu luồng tạo→email kích hoạt→login hoặc check-in thật ở T2. Cùng component chuyển sang Core thật tại W3-N5.
+> Phạm vi / lưu ý: Admin tạo Staff/Manager có password và login trực tiếp, không activation hoặc check-in thật ở T2. Cùng component chuyển sang Core thật tại W3-N5.
 
 <a name="w2-n5-ac10"></a>
 
-- [ ] **W2-N5-AC10** — Form Admin tạo Staff/Manager chạy với OpenAPI mock/fixture.
+- [ ] **W2-N5-AC10** — Form Admin tạo Staff/Manager với password ban đầu bắt buộc, email/fullName/role/cinemaId, validation/422/409/loading trên mock/fixture, không log/hiển thị password.
 
 <a name="w2-n5-ac11"></a>
 
