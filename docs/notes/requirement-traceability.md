@@ -1,5 +1,7 @@
 # Ma trận truy vết yêu cầu và công việc
 
+**Quy tắc owner triển khai Tuần 2–3:** N1 Auth/Users/Security/Core middleware/credential, Notification Service/REST/schema/job/retry/email templates và Auth outbox, web performance. N2 DB/Catalog/Showtimes/Reporting/Operations/check-in, Admin/Operations E2E và API performance. N3 Booking/Hold/Checkout business/Ticket/refund business, immutable Booking/Ticket Core outbox. N4 Payment webhook transport/retry và frontend Checkout/Payment/Lookup/Bookings/Tickets, Customer/Guest E2E. N5 shared SPA/router/API client/Context/reducer, Catalog/Auth/Profile/SeatMap/Admin/Operations UI, Supabase/Compose/CI/OpenAPI tooling/Playwright runner, duy nhất quản lý secrets/deploy 3 Render services và Vercel SPA. N4/N5 gen/sửa FE theo feature; N1–N3 không sửa FE. N1 đo Lighthouse/CSR-SSR/bundle; N4 tối ưu feature N4, N5 tối ưu shared/build/feature N5 và cung cấp production build; N1 đo lại. Notification chỉ nhận REST xác thực, không dùng Core DB/TICKET_SECRET/Hold-Booking keyring/Core outbox encryption key. Retry Core outbox thuộc từng producer. Reviewer N3 kiểm N1 ticket payload/dedup, N4 kiểm N1 REST auth/delivery, N5 kiểm N1 schema/env/health/smoke, N1 kiểm N4 webhook security, N3 kiểm N4 Booking contract, N5 kiểm N4 shared interface, N4 kiểm N5 SeatMap→Checkout. Giữ nguyên Tuần 1: N4 thiết kế contract Notification.
+
 Nguồn yêu cầu: [TECH/DB/API/SEC/QA/REP và FR](../design/yeu-cau-bat-buoc-va-nghiem-thu.md), [Database Contract](../design/database-contract.md), ba OpenAPI JSON. FR-GUEST/CUSTOMER/STAFF/MANAGER/ADMIN là mã truy vết cho 5 nhóm vai trò của đề bài. Kế hoạch gồm **3 tuần × 5 thành viên = 15 task**; AC được đánh số liên tục từ `AC01` trong từng task.
 
 ## Cách cập nhật
@@ -106,41 +108,26 @@ T1 giữ nguyên contract/mock/CI smoke và thiết kế generator/registry củ
 
 ### Điều chỉnh đã áp dụng và hỗ trợ chéo đề xuất
 
-N1 tiếp nhận toàn bộ đo hiệu năng web Tuần 2–3 từ N4; N4 giữ frontend Checkout/Payment/Bookings/Tickets, N5 giữ production build/frontend shared/SeatMap/CI/cloud, N2 cung cấp fixture. Không chuyển backend Payment/Notification/Booking hoặc E2E Customer/Guest.
+N1 tiếp nhận toàn bộ đo hiệu năng web Tuần 2–3 từ N4; N4 giữ frontend Checkout/Payment/Bookings/Tickets, N5 giữ production build/frontend shared/SeatMap/CI/cloud, N2 cung cấp fixture. Chỉ chuyển Notification backend N4 sang N1; Payment và Booking giữ owner hoặc E2E Customer/Guest.
 
-- **Giảm lặp bằng chứng, không bỏ assertion:** N4 chứng minh webhook auth/transport/delivery/lease/Notification, frontend feature RTL/API UI và UI E2E, trích dẫn Core DB/ticket/refund invariant từ evidence N3 và số liệu report từ N2. N1–N4 bàn giao shared schema/fixture ngay tại đầu ra của mình; N5 dùng lại OpenAPI mock, test runner, exports và evidence N4/N3/N2, không tạo suite copy. Đây là cách thực hiện hiện đã phản ánh trong AC; không chuyển owner.
-- **Hỗ trợ chéo độc lập nếu nhóm duyệt:** N1 có thể hỗ trợ N4 dựng negative fixture service JWT/HMAC (N4 vẫn owner webhook/Notification); N1 có thể hỗ trợ N5 kiểm CI security/contract smoke (N5 vẫn owner generator/CI/FE). N2 có thể chuẩn bị fixture DB race để N3 dùng (N3 vẫn owner Booking/Ticket). 
+- **Giảm lặp bằng chứng, không bỏ assertion:** N4 kiểm Payment webhook auth/transport/retry; N1 kiểm Notification delivery/retry, frontend feature RTL/API UI và UI E2E, trích dẫn Core DB/ticket/refund invariant từ evidence N3 và số liệu report từ N2. N1–N4 bàn giao shared schema/fixture ngay tại đầu ra của mình; N5 dùng lại OpenAPI mock, test runner, exports và evidence N4/N3/N2, không tạo suite copy. Đây là cách thực hiện hiện đã phản ánh trong AC; không chuyển owner.
+- **Hỗ trợ chéo độc lập nếu nhóm duyệt:** N1 có thể hỗ trợ N4 dựng negative fixture service JWT/HMAC (N4 giữ Payment/webhook, N1 nhận Notification); N1 có thể hỗ trợ N5 kiểm CI security/contract smoke (N5 vẫn owner generator/CI/FE). N2 có thể chuẩn bị fixture DB race để N3 dùng (N3 vẫn owner Booking/Ticket). 
 
-**Đường găng cần theo dõi:** N5 setup Supabase/tooling/CI + shared Booking Context/SeatMap → N2 migration + N1 helper → N3 Ticket/Booking fixture → N4 webhook/Notification + frontend mock→API thật + E2E → N5 gắn route exports/cloud. Phần đo web của N1 dùng production build N5 giao; N4 sửa component/chunk feature N4, N5 sửa shared/build/feature N5 và N1 đo lại; N2 API benchmark và N3 chỉ tối ưu Booking khi N2 chỉ ra trượt ngưỡng. Mỗi owner tiếp tục cập nhật evidence theo AC mới và reviewer hiện có.
+**Đường găng cần theo dõi:** N5 setup Supabase/tooling/CI + shared Booking Context/SeatMap → N2 migration + N1 helper → N3 Ticket/Booking fixture → N4 Payment webhook và N1 Notification + frontend mock→API thật + E2E → N5 gắn route exports/cloud. Phần đo web của N1 dùng production build N5 giao; N4 sửa component/chunk feature N4, N5 sửa shared/build/feature N5 và N1 đo lại; N2 API benchmark và N3 chỉ tối ưu Booking khi N2 chỉ ra trượt ngưỡng. Mỗi owner tiếp tục cập nhật evidence theo AC mới và reviewer hiện có.
 
 
-## 4. Ước lượng giờ công sau khi chia frontend
 
-Đây là **dự báo giờ công** của cả ba tuần (phiếu Tuần 1 giữ nguyên), không phải time tracking; gồm implementation, unit/API/component/E2E test, integration, review và sửa lỗi. Dựa trên starter, OpenAPI/mock/fixture đã có, AI hỗ trợ UI và tái sử dụng test suite; sai số khoảng ±25%. PDF/video/thuyết trình nằm ngoài plan. Giữ ngân sách **160 giờ cho nhóm**, mức 32 giờ/người chỉ để tham chiếu, không phải quota bắt buộc; không quy đổi giờ theo số AC.
+## 4. Ước lượng giờ công sau chuyển Notification
 
-| Owner | Implementation | Test | Integration | Review | Fix | Tổng |
-|---|---:|---:|---:|---:|---:|---:|
-| N1 | 19 | 14 | 7 | 5 | 5 | **50** |
-| N2 | 25 | 16 | 12 | 4 | 5 | **62** |
-| N3 | 33 | 21 | 13 | 5 | 6 | **78** |
-| N4 | 42 | 26 | 17 | 5 | 6 | **96** |
-| N5 | 28 | 16 | 15 | 5 | 5 | **69** |
-| **Tổng** | **147** | **93** | **64** | **24** | **27** | **355** |
+Dự báo giờ công trước thay đổi (bao gồm implementation, test, integration, review, sửa lỗi): N1 50, N2 62, N3 78, N4 96, N5 69, tổng 355 giờ. Nhóm Notification sau khi bỏ Staff activation ước **15 giờ**: API/schema/job/templates/delivery (7h), unit/API integration/replay/restart (4h), tích hợp Core/ticket payload/email demo (2h), review/handoff/fix (2h). Chuyển 15 giờ nguyên vẹn từ N4 sang N1; không giảm tổng chỉ vì đổi owner.
 
-**Sau ba điều chỉnh gần nhất:** Bản sau chia frontend N4/N5 là 377 giờ (N1 57, N2 64, N3 82, N4 99, N5 75). Đơn giản hóa mã Ticket (public-code/HMAC, bỏ ticket nonce/hash/keyVersion) và Staff/Manager direct provisioning (bỏ activation/email/resend) ước tính **giảm thêm 22 giờ**: N1 −7, N2 −2, N3 −4, N4 −3, N5 −6. Dự báo mới **355 giờ**, vẫn vượt ngân sách 160 giờ **195 giờ**. Frontend N4/N5 vẫn chia theo feature; không chuyển owner backend, không giảm bất biến transaction, security hay test bắt buộc.
+| Người | Trước (giờ) | Chuyển Notification | Sau (giờ) | Độ khó/phụ thuộc |
+|---|---:|---:|---:|---|
+| N1 | 50 | +15 | **65** | Auth/security, Notification idempotency/retry, Core mount và đo web; phụ thuộc N3 payload/N5 deploy |
+| N2 | 62 | 0 | **62** | Migration/seed/DB isolation, check-in, API performance; N1 helper/N3 Ticket |
+| N3 | 78 | 0 | **78** | Transaction/locking/Booking/Ticket/outbox/refund; N2 DB/N4 Payment |
+| N4 | 96 | -15 | **81** | Payment transport/retry, frontend feature và E2E Customer/Guest; N3 Booking/N5 shared |
+| N5 | 69 | 0 | **69** | Shared architecture/tooling/CI, Supabase/deploy và tích hợp ba backend; phụ thuộc schema N1–N4 |
+| **Tổng** | **355** | **0** | **355** | Ngân sách **160 giờ**, dự báo vượt **195 giờ** |
 
-| Nhóm FE chuyển từ N5 sang N4 | Khối lượng ước tính trước tái sử dụng | Kết quả |
-|---|---:|---|
-| Checkout/contact/combo/payment simulated states/free booking | 9 giờ | N4 gen mock T2 → API thật T3; N5 chỉ cấp shared hold state/router/client |
-| Guest `/lookup`, Customer booking history/detail và hủy | 7 giờ | N4 làm UI/RTL/E2E, N3 cung cấp business contract/fixtures |
-| Vé QR 4-4/copy, RTL, responsive và sửa chunk | 4 giờ | N4 làm feature/ticket UI; N1 đo hiệu năng, N5 tích hợp production build |
-
-**Tiết kiệm giờ theo nhóm nhiệm vụ:** Ticket public-code/HMAC đơn giản hóa helper N1 (~3h), migration/seed N2 (~2h), issuance/lookup/collision N3 (~4h), key/env/mock N5 (~1h). Bỏ Staff activation/resend/template/route/UI/E2E: N1 (~4h), N4 (~3h), N5 (~5h), tổng 22h. Giữ Customer verify/reset, HMAC Notification requestHash, 10-thử collision/rollback, staff rate limit 5 lỗi/5 phút và check-in locking. Đây là dự báo theo nhóm implementation/test/integration/review/fix, **không** dựa vào số AC.
-
-**Phụ thuộc và milestone:** N5 giao SeatMap, `holdId`/`holdVersion`/`expiresAt`, Booking Context/reducer, API client và route export contract đầu Tuần 2; N3 giao Booking/Ticket DTO, error state, pricing/cancel/QR fixtures; N4 hoàn thành mock/UI exports trong Tuần 2 và UI thật + RTL/E2E trong Tuần 3; N5 chỉ mount/register và deploy; N1 đo lại issue Lighthouse/bundle sau khi đúng owner N4/N5 sửa.
-
-**Phương án chưa áp dụng:** 355 giờ vẫn cao hơn ngân sách 160 giờ đáng kể; để giữ đầy đủ SOA/nghiệp vụ/acceptance/test, nhóm cần duyệt tăng thời gian/nguồn lực hoặc duyệt riêng quyết định thu hẹp scope. Không tự chuyển owner backend, không cắt test, không sửa giao thức hoặc Tuần 1.
-
-## 5. Giảm tải QR và Staff (ước lượng)
-
-Sau chuyển frontend N4/N5, dự báo **377 giờ**. Thay ticket UUID/keyVersion/nonce/HMAC lookup bằng public code + TICKET_SECRET ước giảm **12 giờ** ở N1/N2/N3/N5. Bỏ Staff activation token/email/template/endpoint/UI/E2E, thay bằng Admin tạo password trực tiếp ước giảm **10 giờ ròng** ở N1/N4/N5 (đã tính kiểm thử password). Tổng tiết kiệm **22 giờ**, còn **355 giờ**, vẫn vượt ngân sách 160 giờ **195 giờ**. Dự báo ±25%, không quy đổi theo số AC, không thay owner/tuần 1/test bắt buộc.
+Khoảng cách dự báo lớn nhất/nhỏ nhất giảm từ 46h còn 19h. Không dùng số AC làm thước đo duy nhất; starter/mock/fixture và AI frontend giảm thao tác UI nhưng không loại trừ rủi ro concurrency, HMAC, recovery, test và cloud. Cần quản lý scope/tiến độ; không cắt test hoặc tự ép về 160 giờ. Đây là ước lượng, không phải thời gian đã thực hiện.
