@@ -20,7 +20,7 @@ Bản hiện tại là starter chạy luồng **duyệt phim → lịch chiếu 
 | P1 | **Kiểm tra đúng rạp/chủ đơn và trạng thái phụ thuộc service.** Khóa ngoại ghép đã ràng buộc ghế đúng phòng và booking đúng suất. Nó chưa bảo đảm combo thuộc rạp, customer của hold trùng người đặt, vé chỉ được check-in lúc hợp lệ, hoặc chỉ một lần thanh toán thành công được dùng để phát hành vé. | Kiểm tra trong transaction của Core, khóa bản ghi theo thứ tự thống nhất; đổi ghế và tạo booking phải khóa cùng hold, rollback toàn bộ nếu ghế mới không khả dụng, không gia hạn expiry. Giữ UNIQUE trên ticket check-in và dedup event. Có thể khóa booking khi duyệt callback. Payment đến muộn hoặc giao dịch thành công lần hai phải đi nhánh xử lý hoàn tiền; không phát vé lần hai. |
 | P1 | **Trạng thái xử lý ngoài transaction cần phục hồi.** | D20: lease (đề xuất 60s, lớn hơn timeout), tối đa 3 retry sau lần đầu có backoff; lưu failed và quy trình retry vận hành. Không phụ thuộc cron để đảm bảo giữ ghế đúng. |
 
-**Lịch chiếu và kích hoạt nhân viên.** DB-08 bổ sung ràng buộc 15 phút dọn phòng vào khoảng chiếm phòng; DB-09 hỗ trợ Admin tạo Staff/Manager, kích hoạt email và đặt mật khẩu một lần. Staff đọc suất đúng rạp, check-in ±30 phút và camera/nhập mã; API-06/10. Các thay đổi nằm trong Database/OpenAPI Contract, chưa migrate SQL hay triển khai code.
+**Lịch chiếu và tạo tài khoản nhân viên trực tiếp.** DB-08 bổ sung ràng buộc 15 phút dọn phòng vào khoảng chiếm phòng; DB-09 cho phép Admin nhập password ban đầu để tạo Staff/Manager active ngay (bcrypt hash, đăng nhập trực tiếp), không còn email activation. Staff đọc suất đúng rạp, check-in ±30 phút bằng **nhập/dán `qrToken` vào biểu mẫu**; Manager/Admin theo phạm vi quyền; API-06/10. Các thay đổi nằm trong Database/OpenAPI Contract, chưa migrate SQL hay triển khai code.
 
 **Đã đủ trường nền.** Có phim/thể loại, poster/trailer, rạp/phòng/ghế, giá/combo, người dùng và xác thực, đặt/hủy, giao dịch, vé/check-in. Thống kê theo rạp/phim/thời gian được tính từ các bảng giao dịch; chưa cần bảng report, data warehouse hay Redis. Logging có cấu trúc và request ID thuộc phần vận hành. Đề không bắt buộc lưu nhật ký kiểm toán riêng trong PostgreSQL.
 
@@ -68,3 +68,6 @@ Danh mục Public, lookup guest và quyền quản lý đơn đã có đường 
 - [Supabase Billing FAQ](https://supabase.com/docs/guides/platform/billing-faq) · [Supabase Storage file limits](https://supabase.com/docs/guides/storage/uploads/file-limits) · [Supabase Cron](https://supabase.com/docs/guides/cron) · [Supabase PostgreSQL pooler](https://supabase.com/docs/guides/database/connecting-to-postgres)
 - [Vercel Git](https://vercel.com/docs/git) · [Vercel Functions limits](https://vercel.com/docs/functions/limitations) · [Vercel Cron Limits](https://vercel.com/docs/cron-jobs/usage-and-pricing) · [Resend verified domains](https://resend.com/docs/dashboard/domains/introduction)
 
+
+
+**Phạm vi soát vé đã chốt:** chỉ form nhập/dán qrToken, vẫn phát QR và gửi email, không camera/scanner/device permission. Vé canonical 8 ký tự; hash lookup và Notification requestHash dùng HMAC khóa riêng. Xem Database Contract §3.2–3.3 và phiếu Tuần 2–3.

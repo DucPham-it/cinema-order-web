@@ -38,7 +38,7 @@ Các API nghiệp vụ sử dụng prefix `/api/v1`.
 | Nhóm API | Phạm vi |
 |---|---|
 | Authentication | Đăng ký, xác thực email, đăng nhập, refresh, logout và reset mật khẩu. |
-| Users | Hồ sơ cá nhân, quản lý tài khoản và kích hoạt nhân viên. |
+| Users | Hồ sơ cá nhân và Admin tạo Staff/Manager trực tiếp với mật khẩu ban đầu bcrypt, tài khoản active ngay (không activation). |
 | Catalog | Phim, thể loại, rạp, phòng, ghế, bảng giá và combo. |
 | Showtimes | Lịch chiếu, trạng thái suất chiếu và kho ghế. |
 | Booking | Giữ ghế, đặt vé, thanh toán, tra cứu và hủy đơn. |
@@ -171,7 +171,7 @@ CI được cấu hình tại [verify.yml](../../.github/workflows/verify.yml).
 
 - **Tuần 2:** Unit Test và Integration Test bằng Vitest, Supertest và PostgreSQL test riêng.
 - **Tuần 3:** Kiểm thử tích hợp giữa Core, Payment, Notification và frontend.
-- **Tuần 4:** Kiểm thử hồi quy, bảo mật, hiệu năng và End-to-End Test.
+- **Cuối Tuần 3:** Kiểm thử hồi quy, bảo mật, performance final và E2E theo owner; N5 chạy/tổng hợp Playwright và CI.
 
 Các trường hợp kiểm thử chi tiết được mô tả trong README của từng module.
 

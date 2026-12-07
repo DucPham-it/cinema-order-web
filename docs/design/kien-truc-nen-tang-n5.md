@@ -34,18 +34,18 @@ flowchart LR
 - **Public & Guest:**
   - `/` (Danh sách phim, tìm kiếm autocomplete) · `/movies/:movieId` (Chi tiết, trailer, lọc suất)
   - `/showtimes/:showtimeId/seats` (Chọn ghế & giữ ghế) · `/checkout` (Combo, thông tin, thanh toán giả lập)
-  - `/lookup` (Tra cứu & hủy vé bằng mã đặt chỗ) · `/login`, `/register`, `/verify-email`, `/reset-password`, `/activate-staff`
+  - `/lookup` (Tra cứu & hủy vé bằng mã đặt chỗ) · `/login`, `/register`, `/verify-email`, `/reset-password`
 - **Customer (`customer`):** `/me` (Hồ sơ) · `/me/bookings` & `/me/bookings/:bookingId` (Lịch sử & chi tiết vé QR)
-- **Vận hành (`staff` / `manager`):** `/ops/check-in` (Soát vé QR bằng camera/nhập tay) · `/ops/showtimes` (Mở bán/bắt đầu/kết thúc suất & danh sách khán giả)
+- **Vận hành (`staff` / `manager`):** `/ops/check-in` (Soát vé bằng biểu mẫu nhập/dán `qrToken`) · `/ops/showtimes` (Mở bán/bắt đầu/kết thúc suất & danh sách khán giả)
 - **Quản trị (`manager` / `admin`):** `/admin/reports` (Doanh thu & lấp đầy Recharts) · `/admin/*` (Cụm rạp, phòng/sơ đồ ghế, phim, giá, combo, người dùng, hỗ trợ hủy đơn)
 
-> **Ghi chú:** Các route ngoài màn hình chính được tách bundle bằng `lazy` ở Tuần 2 để giữ bundle tải ban đầu `<= 250 KB` (gzip).
+> **Ghi chú:** N4 giao route/component exports cho N5 đăng ký lazy route Guest/Customer. N5 giữ router/build, N1 đo initial gzip <=250 KB và chuyển issue tối ưu đúng chunk owner.
 
 ### 2.2. Luồng Flux đặt vé & Nơi lưu từng loại State
 
 ```mermaid
 flowchart LR
-  UI["SeatMap / ComboPicker"] -->|"dispatch action"| Red["bookingReducer (useReducer)"]
+  UI["SeatMap N5 / ComboPicker N4"] -->|"dispatch action"| Red["bookingReducer (useReducer)"]
   Red -->|"state ghế, combo, hold"| Ctx["BookingContext"]
   UI -->|"POST/PATCH hold & polling 3s"| API["Core API"]
   API -->|"cập nhật ghế đã bán/giữ"| TQ["TanStack Query Cache"]
@@ -53,8 +53,8 @@ flowchart LR
 ```
 
 - **Quy tắc đồng bộ & giữ ghế:**
-  - **Polling 3 giây:** Chỉ chạy trên màn chọn ghế và checkout; tự dừng khi rời màn hoặc mất tiêu điểm; lùi nhịp khi lỗi.
-  - **Đổi ghế không reset TTL:** `PATCH /holds/{holdId}` gửi kèm `expectedVersion`; giữ nguyên `expiresAt` 5 phút ban đầu, lỗi `409` vẫn giữ danh sách ghế cũ.
+  - **Polling 3 giây:** Hook/shared lifecycle do N5 cung cấp cho SeatMap/Checkout N4 tiêu thụ, cleanup khi rời màn/mất focus, không nhân đôi polling.
+  - **Đổi ghế không reset TTL:** SeatMap N5 giữ `PATCH /holds/{holdId}`; Checkout N4 dùng holdId/holdVersion/expiresAt shared, muốn đổi ghế điều hướng SeatMap, không gia hạn TTL.
 
 | Loại State | Công cụ lưu | Ví dụ dữ liệu |
 |---|---|---|
@@ -65,28 +65,39 @@ flowchart LR
 
 ---
 
+### 2.3. Owner frontend, handoff và review Tuần 2–3
+
+**Quy ước frontend Tuần 2–3:** N4 và N5 cùng gen/chỉnh sửa/tích hợp/kiểm thử frontend bằng AI theo feature trong **một React SPA**. N4 sở hữu `/checkout`, payment simulation/pending/processing/success/failed, `/lookup`, `/me/bookings`, `/me/bookings/:bookingId`, vé QR & mã chữ 4-4/copy, hủy Guest/Customer, RTL và E2E Customer/Guest; mock Tuần 2, API thật Tuần 3. N5 sở hữu React Router/route registry, API client, Auth Context, Booking Context/reducer, TanStack Query, theme/design system/shared components/hooks, Catalog/Auth/Profile/SeatMap/Admin/Operations, CI/Compose/Supabase/OpenAPI tooling và duy nhất deploy. N1–N3 không sửa frontend. N3 bàn giao contract/fixture và review state/pricing/cancellation/QR của N4. N5 bàn giao holdId/holdVersion/expiresAt, SeatMap/shared interface; N4 chỉ tiêu thụ và xuất route/component exports cho N5 mount; không nhân đôi client/context, không sửa chung file, không tạo logic hold/pricing/cancel/refund/QR. N1 tiếp tục đo web performance, N4 sửa chunk/component N4, N5 sửa shared/build/feature N5 và N1 đo lại. Các thư mục feature mới chỉ là định hướng khi triển khai, không refactor trong commit tài liệu.
+
+**Review hai chiều:** N5 review frontend N4 về router/shared API, lazy loading, design system, RTL/responsive/a11y; N3 review Booking/Ticket pricing/state/cancellation/refund; N4 review SeatMap→Checkout handoff N5; không review lại toàn bộ suite owner.
+
 ## 3. Thiết kế Nền tảng cho Tuần 2 (`W1-N5-AC06`, `AC19`)
 
 ### 3.1. Shared Zod & Sinh OpenAPI (`packages/contracts`)
-- **Cấu trúc:** `packages/contracts/` chứa `schemas/` (Zod 4 dùng chung FE/BE), `registry/` (đăng ký path/status/example qua `zod-to-openapi`) và `scripts/generate-openapi.mjs`.
-- **Quy trình CI chống lệch (drift):**
+
+**Owner triển khai Tuần 2–3:** N1 phụ trách Auth/Users, Core credential HMAC/keyring/rotation, HTTP middleware/rate limit, Auth outbox, toàn bộ Notification Service (API `POST /internal/notifications`, ba email template, schema/Zod, repository/job/delivery, requestHash/idempotency, retry/recovery, unit/API tests và email demo), đồng thời đo Lighthouse/CSR-SSR/bundle trên production build N5. N2 phụ trách DB migration/seed/role, Operations/check-in và API performance; N3 phụ trách Booking/Ticket issuance/lookup/cancel/refund business và immutable Booking/Ticket outbox, giao payload/fixture vé N1; N4 phụ trách Payment Service, Core webhook transport/retry Payment, frontend Checkout/Payment/Lookup/Bookings/Tickets và E2E Customer/Guest. N5 phụ trách generator/registry/Redocly/drift/CI, Supabase/env/Compose/Playwright runner, shared SPA/router/API client/Context/reducer và frontend Catalog/Auth/Profile/SeatMap/Admin/Operations, **duy nhất** cấu hình secret và deploy ba backend Render cùng SPA Vercel. N4/N5 cùng gen/chỉnh sửa frontend theo feature; N1–N3 không sửa frontend. N1–N4 tự sửa schema/metadata/validation tests của module, N5 chỉ tích hợp tooling; N4 tối ưu feature N4, N5 tối ưu shared/build/feature N5 và giao build để N1 đo lại. Notification chỉ nhận REST xác thực, không truy cập Core DB hay giữ Core secrets; Core outbox retry vẫn thuộc producer. Không thay đổi kiến trúc hoặc API contract.
+
+- **Cấu trúc và quyền sửa:** `packages/contracts/` chứa `schemas/` (**N1–N4 sở hữu schema theo module**), `registry/` (**N5 sở hữu registry chung nhận route metadata của N1–N4**) và `scripts/generate-openapi.mjs` (**N5**). N5 quản lý Redocly config và ba JSON sinh; N1–N4 tự viết path/status/examples/validation tests của module, không sửa công cụ chung.
+- **Quy trình CI chống lệch (drift) — N5 sở hữu:**
   1. Chạy script sinh 3 file `contracts/openapi.{core,payment,notification}.json`.
   2. Chạy `redocly lint` kiểm tra chuẩn OpenAPI 3.1.
-  3. Trong `.github/workflows/verify.yml`, chạy sinh lại và kiểm tra `git diff --exit-code contracts/` — nếu code sửa mà quên cập nhật spec thì CI báo lỗi ngay.
+  3. N5 tích hợp `.github/workflows/verify.yml`: chạy sinh lại và `git diff --exit-code contracts/`; code/schema/route metadata lệch spec thì fail. N5 sửa lỗi công cụ/CI; **owner N1–N4 tự sửa schema nghiệp vụ**. Generator/registry/Redocly/drift có chung một AC nghiệm thu.
 
 ### 3.2. Giao diện Keyring HMAC & Outbox AES-256-GCM
 Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [Database Contract §3.2](database-contract.md)):
-- **Hai bộ khóa tách biệt** đọc từ env (dạng `KEY_VERSION` + `KEYS_JSON` base64 32-byte, kiểm tra hợp lệ ngay lúc startup):
-  - `CORE_CREDENTIAL_*`: dùng cho `hold` (`X-Hold-Token`), `booking` (`X-Booking-Code`), `ticket` (`qrToken`).
+- **Ba nhóm khóa Core tách biệt:** keyring Hold/Booking, keyring AES-256-GCM outbox, và TICKET_SECRET riêng Core cho ticket; không còn QR lookup key.
+  - `CORE_CREDENTIAL_*`: HMAC keyring versioned chỉ cho Hold/Booking (43 ký tự base64url; SHA-256 hash trong DB).
+  - `TICKET_SECRET`: khóa Core-only base64 decode >=32 byte, startup validate/fail closed, giữ ổn định restart/deploy, không auto rotate; đổi secret làm vé cũ không hợp lệ; không chia sẻ Payment/Notification/frontend.
   - `CORE_OUTBOX_*`: dùng mã hóa AES-256-GCM cho `actionUrl` trong `outbox_events`.
 - **Interface hàm chính:**
-  - `issueCredential(purpose, id, keyVersion?) → { token, tokenHash, keyVersion }` (`HMAC-SHA256` xác định → 43 ký tự `base64url` + `SHA-256` hex).
-  - `verifyCredential(purpose, id, token, expectedHash, keyVersion) → boolean` (`timingSafeEqual`).
+  - `issueCredential("hold"|"booking", id, keyVersion)` giữ nguyên purpose/UUID/keyVersion, SHA-256 hash. Ticket dùng helper N1: `issueTicketPublicCode()` với 5 lần `crypto.randomInt(27)` (không Math.random), `deriveTicketQrToken(publicCode)` với HMAC-SHA256 bằng TICKET_SECRET, toàn digest unsigned modulo 27³ rồi 3 ký tự base27 MSB-first theo alphabet `ABCDEFGHJKMNPQRTUVWXY346789`, và `verifyTicketSignature(publicCode,signature)` dùng timingSafeEqual. N3 issuance/N2 seed cùng helper. Collision UNIQUE public code tối đa 10 lần thử tổng cộng; hết rollback.
+  - `verifyCredential(...)` giữ cho Hold/Booking. Ticket lookup 5 ký tự public bằng `tickets.ticket_public_code` UNIQUE, verify 3 ký tự HMAC timing-safe; sai public/signature/scope cùng 404.
+  - `normalizeQrTokenInput(raw)`: raw 8–64 ký tự, uppercase rồi xóa `-`/whitespace, validate `^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$` (422). Rate limit N1: 5 lỗi 422/404 trong 5 phút/account, request sau 429; success không reset, 409 không đếm, atomic chống race, giữ thêm IP limit.
   - `encryptOutboxAction(outboxId, template, actionUrl)` / `decryptOutboxAction(outboxId, template, envelope)`.
 
 ### 3.3. Knex Migration, Seed đích & Nâng cấp Stack
 - **Knex 3 theo service:** Mỗi dịch vụ có thư mục `migrations/` và bảng theo dõi riêng; baseline kiểm tra nếu DB đã init từ `001_init_schema.sql` thì đánh dấu đã chạy thay vì chạy đè, đồng thời hỗ trợ `down` để test rollback trên DB kiểm thử.
-- **Seed đích (idempotent):** Sinh dữ liệu mẫu đa dạng (2 rạp, nhiều hàng/segment ghế, đủ trạng thái paid/free/fail/refund/check-in); các token Guest/QR demo được tính qua chính helper `issueCredential` để khớp `hash` + `credential_key_version`.
+- **Seed đích (idempotent):** N2 dùng helper N1 cho Hold/Booking như cũ, ticket sinh/lưu `ticket_public_code` 5 ký tự UNIQUE, không hash/nonce/version hoặc full QR; N5 chạy seed qua Compose/CI.
 - **React Router 8.x & CI/Test:** Đã nâng `react-router` lên `8.5.3` (yêu cầu Node `>= 22.22.0`, React `>= 19.2.7` — khớp `19.3.1` hiện có); ở Tuần 2 tiếp tục bổ sung lazy route, cài stack FE còn lại và mở rộng `.github/workflows/verify.yml` thêm `Vitest`, `Supertest`, `RTL`, `Playwright`, `Redocly`, `npm audit`.
 
 ---
@@ -97,12 +108,12 @@ Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [D
 |---|---|---|
 | **Guest** | Tìm phim (autocomplete), xem sơ đồ ghế, chọn combo, thanh toán giả lập, nhận vé QR, tra cứu & hủy bằng mã | Giữ tối đa 8 ghế trong 5 phút; không tạo ghế lẻ giữa hàng; đơn 0đ bỏ qua Payment; hủy confirmed trước giờ chiếu `>= 120` phút |
 | **Customer** | Đăng ký, xác thực email, đăng nhập, sửa hồ sơ, đặt vé tự điền thông tin, xem lịch sử & hủy đơn | Access token 15 phút (RAM), Refresh token 7 ngày (cookie `HttpOnly` xoay vòng); chỉ xem/hủy đơn của chính mình |
-| **Staff** | Chọn suất của rạp mình, xem danh sách khán giả, soát vé QR bằng camera hoặc nhập tay | Chỉ thao tác đúng `cinema_id`; cửa sổ check-in `starts_at ± 30 phút` và `< ends_at`; mỗi vé chỉ soát 1 lần |
+| **Staff** | Chọn suất của rạp mình, xem danh sách khán giả, soát vé bằng nhập/dán `qrToken` có sẵn trên vé điện tử QR | Chỉ thao tác đúng `cinema_id`; cửa sổ check-in `starts_at ± 30 phút` và `< ends_at`; mỗi vé chỉ soát 1 lần |
 | **Manager** | Quyền của Staff + tạo/sửa suất `draft`, mở bán `on_sale`, chuyển `started`/`completed`, xem báo cáo rạp | Không xếp trùng phòng (kể cả **15 phút dọn phòng**); không hủy suất đã `on_sale`; báo cáo giới hạn trong rạp mình |
-| **Admin** | Toàn quyền cấu hình rạp, phòng/sơ đồ ghế, thể loại, phim, giá, combo, nhân sự, hỗ trợ hủy đơn & thống kê | Không xóa dữ liệu đã phát sinh giao dịch; tạo Staff/Manager qua link kích hoạt 24h; bảo vệ Admin hoạt động cuối cùng |
+| **Admin** | Toàn quyền cấu hình rạp, phòng/sơ đồ ghế, thể loại, phim, giá, combo, nhân sự, hỗ trợ hủy đơn & thống kê | Không xóa dữ liệu đã phát sinh giao dịch; Admin tạo Staff/Manager trực tiếp bằng password ban đầu bcrypt, tài khoản active ngay; bảo vệ Admin hoạt động cuối cùng |
 
 **4 điểm cần N1–N4 cùng xác nhận để đóng Tuần 1:**
 1. Chốt phương pháp & URL đo hiệu năng trong [Runbook hiệu năng](../runbooks/performance.md) (N2/N3/N4).
 2. Chốt ranh giới SOA và hợp đồng event giữa Core – Payment – Notification (N4).
 3. Chốt dữ liệu suất `on_sale` & fixture mẫu từ DB seed dùng chung (N2/N3).
-4. Rà lại phân bổ 160 giờ-người và lịch mở PR đầu tiên của từng thành viên (N1–N4).
+4. Rà lại phân công 3 tuần và lịch mở PR đầu tiên theo dependency của từng thành viên (N1–N4).
