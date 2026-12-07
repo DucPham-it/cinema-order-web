@@ -7,7 +7,7 @@
 | Biến môi trường backend | `.env.example` tại gốc và Render Environment | `.env.example` là bản mẫu, `.env` chỉ dùng local. Mỗi Render service đặt `DATABASE_URL` phù hợp với role của schema mình dùng. |
 | Biến môi trường frontend | `apps/web/.env.example` và Vercel Environment | Chỉ dùng giá trị công khai như `VITE_API_BASE_URL`. Mặc định gọi `/api/v1` cùng origin. |
 | Cấu hình dùng chung backend | `packages/server/config.js`, `db.js`, `http.js`, `bootstrap.js` | Khởi động, kiểm tra env, kết nối DB và lỗi dùng chung. Mỗi service giữ entry point và module nghiệp vụ riêng. |
-| Triển khai | `render.yaml`, `apps/web/vercel.json` | Blueprint đặt ở gốc repo. Vercel config nằm tại root của app được deploy. |
+| Triển khai | `render.yaml`, `apps/web/vercel.json` | Blueprint ở gốc; config Vercel ở app root. **N5 sở hữu file config và trực tiếp deploy cả Core/Payment/Notification trên Render Free và SPA Vercel**; N1–N4 chỉ bàn giao env keys/health/smoke scripts, không truy cập workspace Render. |
 | Local | `docker-compose.yml`, `database/*.sql` | Compose chạy PostgreSQL local, thêm profile Mailpit khi demo email. SQL tạo schema/migration đánh số; seed chỉ dùng local/demo. |
 | API và CI | `contracts/openapi.*.json`, `.github/workflows/verify.yml` | T1 kiểm JSON/mock và CI smoke starter; T2 N1 làm generator/Redocly và quy ước shared Zod, N1–N4 làm schema theo module; N5 tích hợp lint/drift, test và security checks vào CI. Một tên workflow duy nhất; giữ lockfile cùng CI. |
 
@@ -22,4 +22,4 @@
 
 Đây là cấu hình đích cần triển khai trong task; **N1 sở hữu helper/keyring HMAC và validate Core startup**, N2 dùng cùng helper để seed credential và test role/schema DB, N5 chỉ quản lý/phân phối secret vào env/Compose/CI/cloud, N4 sử dụng webhook HMAC/service JWT tách biệt; không đưa giá trị thật vào `.env.example`, repository hoặc Vercel/VITE. Thiếu khóa đang được tham chiếu phải fail closed. Xem [Database Contract mục 3.2](../design/database-contract.md#32-credential-contract--hmac-xác-định-và-tái-tạo-mã). Seed demo tạo credential bằng cùng helper; không đổi mã đã phát chỉ vì rotate active key.
 
-Backend dùng một project Supabase với ba schema và ba role. Demo email cloud dùng Resend HTTPS. Thứ tự khởi tạo SQL và cấu hình người nhận được ghi trong [runbook cloud](deploy-free-and-email.md).
+Backend dùng một project Supabase với ba schema và ba role. **N2 chịu trách nhiệm test role/schema isolation**: chạy DB test riêng, nếu thao tác cloud cần quyền thì N2 chuẩn bị SQL/lệnh, N5 thực thi và bàn giao output đã ẩn secret cho N2 kết luận, không cần cấp thêm quyền workspace. Demo email cloud dùng Resend HTTPS. Thứ tự khởi tạo SQL và cấu hình người nhận được ghi trong [runbook cloud](deploy-free-and-email.md).

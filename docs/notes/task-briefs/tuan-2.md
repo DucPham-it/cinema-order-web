@@ -7,11 +7,11 @@
 - File đã có thì sửa, file mới thì tạo khi module cần.
 - Các file kiểm thử module ở `services/<dịch-vụ>/test/`.
 - Khởi tạo Supabase Free và schema/role trong tuần, DB test phải tách cloud/demo; không commit secret.
-- Frontend do AI sinh, N5 nghiệm thu và lắp ghép.
+- Frontend do AI sinh, N5 nghiệm thu và lắp ghép. Chỉ N5 có quyền triển khai lên workspace Render Free, chịu trách nhiệm deploy cả Core API, Payment, Notification trong Tuần 3 và SPA lên Vercel; N1–N4 chỉ bàn giao cấu hình/test/đầu ra module.
 
 ### Phụ thuộc trong tuần
 
-- N5 tạo Supabase và setup môi trường cùng N2 ngay đầu tuần; N2 chạy migration/seed, bàn giao phim/rạp/phòng/suất sớm;
+- N5 tạo Supabase và setup môi trường cùng N2 ngay đầu tuần; N2 chạy migration/seed, bàn giao phim/rạp/phòng/suất sớm; các lệnh DB cloud cần quyền được N2 soạn, N5 chạy rồi trả evidence;
 - N1 bàn giao middleware Core, credential helper/keyring và route mounting cho N2/N3/N4; N2 seed credential bằng helper N1.
 - N2 viết attendees/check-in, N3 Booking/Ticket issuance, N4 webhook receiver transport; dùng request/schema thống nhất và không cùng sửa file. N4 chuẩn bị công cụ đo web; N5 gen UI song song bằng mock/fixture.
 
@@ -31,8 +31,8 @@ Các owner chỉ chia ranh giới mã nguồn **bên trong Core Express hiện c
 ### Milestone bàn giao và phối hợp
 
 - **Ngày 1–2:** N5 setup Supabase Free/env/role/DB test; N2 migration/seed/schema isolation; N1 bàn giao authorize + Core HTTP middleware, HMAC helper/keyring và quy ước shared Zod/Redocly.
-- **Ngày 3–5:** N1 Auth/credential/Core middleware; N2 Catalog/Operations/check-in/seed; N3 Booking/QR; N4 Payment/Notification/webhook transport + chuẩn bị đo web. Mỗi owner tự làm fixture/README/unit/API integration/AC evidence; N5 gen frontend/Playwright framework song song.
-- **Ngày 6–7:** N1 mount route và merge backend theo owner file; N4 chuyển event đã xác thực cho Booking N3, thử liên dịch vụ sớm; N2 bàn giao attendees/check-in và benchmark, N5 ghép UI/CI. Skeleton quản trị nếu kịp, không bắt buộc.
+- **Ngày 3–5:** N1 Auth/credential/Core middleware và **mount route theo từng module/PR khi API/schema sẵn sàng**; N2 Catalog/Operations/check-in/seed, N3 Booking/QR, N4 Payment/Notification/webhook transport và công cụ đo web. Mỗi owner tự làm fixture/README/unit/API integration/AC evidence; N5 gen frontend/Playwright framework song song, không đợi cuối tuần mới thử tích hợp.
+- **Ngày 6–7:** hoàn tất merge và smoke backend với **các route N1 đã mount từng PR từ trước**; N4 chuyển event xác thực cho Booking N3 để thử liên dịch vụ, N2 bàn giao attendees/check-in/benchmark, N5 ghép UI/CI. Skeleton quản trị nếu kịp, không bắt buộc.
 
 Theo dõi [ma trận truy vết](../requirement-traceability.md) và [bảng kết quả theo AC](../ac-evidence.md). Mỗi task đánh số AC liên tục từ AC01; PR ghi AC ID → mã yêu cầu → test/minh chứng → kết quả. Chỉ tick khi chính AC đạt. Mỗi AC phải có test hoặc minh chứng tương ứng; phân biệt mock, API thật và kiểm thử hồi quy.
 
@@ -52,11 +52,20 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - **Task ID:** `W2-N1`
 - **Nhánh:** `feat/auth-users`
-- **Review:** N3 + N4.
+- **Được review bởi:**
+  - [N3 · W2-N3](tuan-2.md#w2-n3) — quyền owner/scope khi Booking dùng Auth và helper HMAC/keyring/replay.
+  - [N4 · W2-N4](tuan-2.md#w2-n4) — email verify/reset/activate Staff, Auth outbox và contract Notification.
+
+- **Chịu trách nhiệm review:**
+  - [W2-N2](tuan-2.md#w2-n2) — role/scope của Catalog/Operations và phối hợp seed credential với Auth.
+  - [W2-N4](tuan-2.md#w2-n4) — webhook HMAC/service JWT và email action Auth/Notification.
+  - [W2-N5](tuan-2.md#w2-n5) — UI Auth/activation/refresh mock, CI schema/credential/secret theo hợp đồng.
+
+- **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
 - **Task tuần 2:** N1 làm Auth/Users, phân quyền, **credential HMAC helper/keyring/key rotation** và **Core HTTP middleware** (request ID/compression/body limit/rate limit, 413/429); sở hữu OpenAPI generator/Redocly và schema Auth, hỗ trợ N2 seed credential.
 - **Ranh giới FE/kiểm thử:** N1 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
-- **Bàn giao sớm:** middleware `authorize`/`scopeToCinema`, DTO phiên và API mẫu cho N2/N3/N5.
+- **Bàn giao sớm:** middleware `authorize`/`scopeToCinema`, DTO phiên và API mẫu cho N2/N3/N4/N5; nhận route exports và mount vào Core theo từng PR ngay khi sẵn sàng.
 
 - **Bàn giao module:** N1 sở hữu Core HTTP middleware/credential và `app.js` (đăng ký route); N2 sở hữu `operations/` (attendees/check-in)/Catalog/Showtimes/Reporting và migration/seed; N3 chỉ sửa Booking/Ticket issuance/lookup; N4 sở hữu adapter transport webhook Core và Payment/Notification; N5 độc quyền frontend/CI/Compose. Mọi PR chạm file shared phải thông qua owner, không cùng sửa trực tiếp.
 
@@ -65,7 +74,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `services/api/README.md`, README Auth/Users — cập nhật lệnh test chạy thật
 - `services/api/src/modules/auth/{routes,service,repository}.js`
 - `services/api/src/modules/users/{routes,service,repository}.js`
-- `services/api/src/app.js` — N1 độc quyền Core HTTP middleware và mount route từ N2/N3/N4
+- `services/api/src/app.js` — N1 độc quyền Core HTTP middleware và **mount route N2/N3/N4 ngay khi từng PR/module sẵn sàng**, không đợi ngày 6–7
 - `services/api/src/modules/credentials/crypto.js` — N1 sở hữu helper/keyring/HMAC/rotation
 - `contracts/openapi.core.json` — file sinh bởi generator N1; N2/N3 chỉ sửa shared Zod/route metadata trong module mình
 
@@ -237,13 +246,27 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N1-AC33** — N1 triển khai middleware HTTP chung **Core** tại `services/api/src/app.js`/HTTP middleware: `X-Request-Id`, helmet/CORS, compression, body limit, rate limit, error handling/status theo contract; test Supertest/negative 413/429 với DB test. N5 chỉ tích hợp Compose/CI.
 
+#### Review chéo trên GitHub
+
+<a name="w2-n1-ac34"></a>
+
+- [ ] **W2-N1-AC34** — N1 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+
 <a name="w2-n2"></a>
 
 ## N2 · Catalog, lịch chiếu, DB và soát vé
 
 - **Task ID:** `W2-N2`
 - **Nhánh:** `feat/catalog-showtimes-admin`
-- **Review:** N1 + N3.
+- **Được review bởi:**
+  - [N1 · W2-N1](tuan-2.md#w2-n1) — role/scope của Catalog/Operations và phối hợp seed credential với Auth.
+  - [N3 · W2-N3](tuan-2.md#w2-n3) — snapshot ghế, điều kiện mở bán, locking và fixture Booking/benchmark.
+
+- **Chịu trách nhiệm review:**
+  - [W2-N3](tuan-2.md#w2-n3) — hold/seat snapshot, transaction/locking và hủy đơn tác động kho ghế.
+  - [W2-N5](tuan-2.md#w2-n5) — Supabase DB/seed/role trong Compose và mock Catalog/Operations.
+
+- **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
 - **Task tuần 2:** N2 làm migration/seed, Catalog/Showtimes/Reporting, **API danh sách khán giả và check-in QR**, DB schema/role isolation, seed credential bằng helper N1; viết script API và chuẩn bị phép đo list/seats, E2E/fixture nghiệp vụ vận hành.
 - **Ranh giới FE/kiểm thử:** N2 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
@@ -442,7 +465,13 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n2-ac39"></a>
 
-- [ ] **W2-N2-AC39** — N2 kiểm schema/role isolation với 3 runtime role trên DB test, migration/seed idempotent và seed credential từ helper N1; lỗi permission phải fail, không cấp quyền chéo schema; bàn giao cấu hình/fixture cho N5 Compose.
+- [ ] **W2-N2-AC39** — N2 kiểm schema/role isolation với 3 runtime role trên DB test, migration/seed idempotent và seed credential từ helper N1; nếu test trên cloud cần quyền workspace, N2 chuẩn bị SQL/lệnh, **N5 thực thi và gửi output đã ẩn secret** để N2 assert. Không cấp quyền workspace cho N2 hoặc quyền schema thừa.
+
+#### Review chéo trên GitHub
+
+<a name="w2-n2-ac40"></a>
+
+- [ ] **W2-N2-AC40** — N2 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 <a name="w2-n3"></a>
 
@@ -450,7 +479,16 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - **Task ID:** `W2-N3`
 - **Nhánh:** `feat/booking-and-tickets`
-- **Review:** N2 + N4.
+- **Được review bởi:**
+  - [N2 · W2-N2](tuan-2.md#w2-n2) — hold/seat snapshot, transaction/locking và hủy đơn tác động kho ghế.
+  - [N4 · W2-N4](tuan-2.md#w2-n4) — callback Payment, refund/outbox vé, identity và event replay.
+
+- **Chịu trách nhiệm review:**
+  - [W2-N1](tuan-2.md#w2-n1) — quyền owner/scope khi Booking dùng Auth và helper HMAC/keyring/replay.
+  - [W2-N2](tuan-2.md#w2-n2) — snapshot ghế, điều kiện mở bán, locking và fixture Booking/benchmark.
+  - [W2-N4](tuan-2.md#w2-n4) — payload Payment/refund, retry/event và hậu điều kiện Booking.
+
+- **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
 - **Task tuần 2:** N3 làm hold/đổi ghế, booking, payment/cancel/refund state, phát hành/lookup vé/QR và outbox nghiệp vụ trong Core; **dùng credential helper N1**, API check-in và danh sách khán giả do N2, webhook transport do N4; cung cấp fixture/test case cho owner liên quan.
 - **Ranh giới FE/kiểm thử:** N3 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
@@ -716,13 +754,28 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N3-AC54** — N3 validate outbox phát vé và Booking/Tickets state trong Core: payload, recipient, rollback/replay không phát vé/email trùng; N4 chịu trách nhiệm lớp vận chuyển event/webhook.
 
+#### Review chéo trên GitHub
+
+<a name="w2-n3-ac55"></a>
+
+- [ ] **W2-N3-AC55** — N3 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+
 <a name="w2-n4"></a>
 
 ## N4 · Payment, Notification và webhook receiver
 
 - **Task ID:** `W2-N4`
 - **Nhánh:** `feat/payment-notification`
-- **Review:** N1 + N3.
+- **Được review bởi:**
+  - [N1 · W2-N1](tuan-2.md#w2-n1) — webhook HMAC/service JWT và email action Auth/Notification.
+  - [N3 · W2-N3](tuan-2.md#w2-n3) — payload Payment/refund, retry/event và hậu điều kiện Booking.
+  - [N5 · W2-N5](tuan-2.md#w2-n5) — OpenAPI mock/fixture Payment–Notification được frontend tiêu thụ, không review logic service.
+
+- **Chịu trách nhiệm review:**
+  - [W2-N1](tuan-2.md#w2-n1) — email verify/reset/activate Staff, Auth outbox và contract Notification.
+  - [W2-N3](tuan-2.md#w2-n3) — callback Payment, refund/outbox vé, identity và event replay.
+
+- **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
 - **Task tuần 2:** N4 làm Payment/Notification, webhook sender và **Core receiver transport** (HMAC raw body, service JWT/audience, retry), forward event hợp lệ cho Booking N3; chuẩn bị **Lighthouse/CSR-SSR/bundle** trên build N5, không chỉnh frontend.
 - **Ranh giới FE/kiểm thử:** N4 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
@@ -884,13 +937,26 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N4-AC28** — N4 triển khai **transport adapter** webhook receiver trong Core tại path API hiện có: service JWT/audience + API key theo contract, HMAC raw body/timestamp, schema/identity và xử lý lỗi/duplicate/timeout; chỉ chuyển event hợp lệ đến Booking handler N3. Không đổi endpoint/contract/kiến trúc.
 
+#### Review chéo trên GitHub
+
+<a name="w2-n4-ac29"></a>
+
+- [ ] **W2-N4-AC29** — N4 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+
 <a name="w2-n5"></a>
 
 ## N5 · CI, môi trường test và khung E2E
 
 - **Task ID:** `W2-N5`
 - **Nhánh:** `chore/ci-and-e2e`
-- **Review:** N1 hoặc N2.
+- **Được review bởi:**
+  - [N1 · W2-N1](tuan-2.md#w2-n1) — UI Auth/activation/refresh mock, CI schema/credential/secret theo hợp đồng.
+  - [N2 · W2-N2](tuan-2.md#w2-n2) — Supabase DB/seed/role trong Compose và mock Catalog/Operations.
+
+- **Chịu trách nhiệm review:**
+  - [W2-N4](tuan-2.md#w2-n4) — OpenAPI mock/fixture Payment–Notification được frontend tiêu thụ, không review logic service.
+
+- **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
 - **Task tuần 2:** N5 setup Supabase Free, env/secret, Docker Compose, CI/CD, Playwright framework/shared helpers và là **người duy nhất gen/chỉnh sửa/tích hợp frontend**; N1–N4 sở hữu fixture/README/unit/API integration/AC evidence và tự sửa lỗi module; N5 chỉ ghép test vào CI và tổng hợp.
 - **Màn hình gen UI Tuần 2:** đăng ký, đăng nhập, xác thực email, quên/đặt lại mật khẩu, hồ sơ; danh sách/chi tiết phim và chọn suất (hoàn thiện màn mẫu); chọn/đổi ghế SeatMap, giữ ghế/countdown, chọn combo, checkout Guest/Customer; trạng thái thanh toán, tra cứu đơn bằng mã, vé QR/xem lại vé; Admin danh sách/tạo/kích hoạt Staff/Manager; Staff quét QR hoặc nhập mã check-in.
@@ -1082,6 +1148,12 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 <a name="w2-n5-ac37"></a>
 
 - [ ] **W2-N5-AC37** — N5 tích hợp vào CI/CD: generator/Redocly N1, credential helper/keyring N1, schema/test N1–N4, script API N2, outbox validation theo owner; không sửa logic module hoặc viết lại test.
+
+#### Review chéo trên GitHub
+
+<a name="w2-n5-ac38"></a>
+
+- [ ] **W2-N5-AC38** — N5 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 ## Điều kiện chốt tuần
 

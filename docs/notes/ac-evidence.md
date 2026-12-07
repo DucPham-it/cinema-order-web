@@ -7,6 +7,8 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 - AC trong mỗi task được đánh số liên tục từ `AC01`. Mỗi AC cần một hành vi/đầu ra rõ ràng, mã yêu cầu liên quan và minh chứng đúng môi trường.
 - Tuần 2 dùng DB test và mock/fixture đúng phạm vi; Tuần 3 kiểm **API thật** và **hồi quy sau tích hợp**. Mock không thay cho phép thử API thật hay E2E trên Compose.
 - N1–N4 tự chuẩn bị fixture, README, unit/API integration/E2E theo module và **cập nhật evidence/PR của module mình**; N4 lưu thêm performance web, N2 lưu performance API. N5 chỉ tích hợp CI/Playwright runner và **tổng hợp** các kết quả, tự chịu evidence UI/Compose/cloud do mình triển khai; không viết lại test của owner khác.
+- AC review chéo yêu cầu link GitHub PR, nhận xét/review có nội dung trong **phạm vi đã giao**, SHA đã đọc và kết luận hoặc issue/fix được theo dõi; không phải review tất cả AC của task owner.
+- N5 trực tiếp deploy **Core API, Payment, Notification trên Render Free** và SPA trên Vercel; N1–N4 cung cấp env mẫu/test/smoke, sửa lỗi module; N2 soạn lệnh kiểm DB role/schema cloud và N5 thực thi rồi chuyển lại output đã che secret.
 - Mỗi PR ghi test case/lệnh, assertion hoặc DB snapshot, CI artifact/link, commit SHA, reviewer và kết quả; `—` nghĩa là chưa có bằng chứng. Trạng thái: `Chưa xác minh`, `Pass`, `Fail`, `Blocked`. Fail/Blocked phải có issue/owner; chỉ đánh dấu Done khi nghiệm thu thật.
 
 ### Mẫu bảng trong PR
@@ -171,7 +173,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 <a name="w2-n1-evidence"></a>
 
-### W2-N1 — 33 AC
+### W2-N1 — 34 AC
 
 [W2-N1](task-briefs/tuan-2.md#w2-n1) · Owner N1
 
@@ -210,10 +212,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N1-AC31](task-briefs/tuan-2.md#w2-n1-ac31) | Rate limit Core | SEC-06 | — | — | Chưa xác minh |
 | [W2-N1-AC32](task-briefs/tuan-2.md#w2-n1-ac32) | HMAC keyring | SEC-09, DB-02, API-05 | — | — | Chưa xác minh |
 | [W2-N1-AC33](task-briefs/tuan-2.md#w2-n1-ac33) | Core middleware | TECH-10, TECH-11, SEC-05, QA-02 | — | — | Chưa xác minh |
+| [W2-N1-AC34](task-briefs/tuan-2.md#w2-n1-ac34) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 <a name="w2-n2-evidence"></a>
 
-### W2-N2 — 39 AC
+### W2-N2 — 40 AC
 
 [W2-N2](task-briefs/tuan-2.md#w2-n2) · Owner N2
 
@@ -258,10 +261,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N2-AC37](task-briefs/tuan-2.md#w2-n2-ac37) | Credential seed | DB-01, SEC-09 | — | — | Chưa xác minh |
 | [W2-N2-AC38](task-briefs/tuan-2.md#w2-n2-ac38) | Operations và check-in | API-06, DB-05, SEC-03, QA-02 | — | — | Chưa xác minh |
 | [W2-N2-AC39](task-briefs/tuan-2.md#w2-n2-ac39) | Database role/seed | DB-01, TECH-08, SEC-08, QA-02 | — | — | Chưa xác minh |
+| [W2-N2-AC40](task-briefs/tuan-2.md#w2-n2-ac40) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 <a name="w2-n3-evidence"></a>
 
-### W2-N3 — 54 AC
+### W2-N3 — 55 AC
 
 [W2-N3](task-briefs/tuan-2.md#w2-n3) · Owner N3
 
@@ -321,10 +325,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N3-AC52](task-briefs/tuan-2.md#w2-n3-ac52) | Thanh toán, hủy và QR | API-05, SEC-03 | — | — | Chưa xác minh |
 | [W2-N3-AC53](task-briefs/tuan-2.md#w2-n3-ac53) | Shared Zod | TECH-09, API-02, API-03, API-12 | — | — | Chưa xác minh |
 | [W2-N3-AC54](task-briefs/tuan-2.md#w2-n3-ac54) | Outbox Booking | DB-02, DB-05, SEC-09, API-11 | — | — | Chưa xác minh |
+| [W2-N3-AC55](task-briefs/tuan-2.md#w2-n3-ac55) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 <a name="w2-n4-evidence"></a>
 
-### W2-N4 — 28 AC
+### W2-N4 — 29 AC
 
 [W2-N4](task-briefs/tuan-2.md#w2-n4) · Owner N4
 
@@ -358,10 +363,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N4-AC26](task-briefs/tuan-2.md#w2-n4-ac26) | Outbox Payment/Notification | DB-06, API-04, API-11, SEC-09 | — | — | Chưa xác minh |
 | [W2-N4-AC27](task-briefs/tuan-2.md#w2-n4-ac27) | Web perf tooling | QA-06, REP-02 | — | — | Chưa xác minh |
 | [W2-N4-AC28](task-briefs/tuan-2.md#w2-n4-ac28) | Webhook receiver | API-04, SEC-06, DB-03, DB-06 | — | — | Chưa xác minh |
+| [W2-N4-AC29](task-briefs/tuan-2.md#w2-n4-ac29) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 <a name="w2-n5-evidence"></a>
 
-### W2-N5 — 37 AC
+### W2-N5 — 38 AC
 
 [W2-N5](task-briefs/tuan-2.md#w2-n5) · Owner N5
 
@@ -404,10 +410,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N5-AC35](task-briefs/tuan-2.md#w2-n5-ac35) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
 | [W2-N5-AC36](task-briefs/tuan-2.md#w2-n5-ac36) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
 | [W2-N5-AC37](task-briefs/tuan-2.md#w2-n5-ac37) | CI integration | TECH-09, API-12, TECH-11, QA-05 | — | — | Chưa xác minh |
+| [W2-N5-AC38](task-briefs/tuan-2.md#w2-n5-ac38) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 <a name="w3-n1-evidence"></a>
 
-### W3-N1 — 31 AC
+### W3-N1 — 32 AC
 
 [W3-N1](task-briefs/tuan-3.md#w3-n1) · Owner N1
 
@@ -444,10 +451,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N1-AC29](task-briefs/tuan-3.md#w3-n1-ac29) | Core HTTP limits | SEC-06 | — | — | Chưa xác minh |
 | [W3-N1-AC30](task-briefs/tuan-3.md#w3-n1-ac30) | Core rate-limit | SEC-06 | — | — | Chưa xác minh |
 | [W3-N1-AC31](task-briefs/tuan-3.md#w3-n1-ac31) | Core HTTP compression | QA-06, TECH-03 | — | — | Chưa xác minh |
+| [W3-N1-AC32](task-briefs/tuan-3.md#w3-n1-ac32) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 <a name="w3-n2-evidence"></a>
 
-### W3-N2 — 24 AC
+### W3-N2 — 25 AC
 
 [W3-N2](task-briefs/tuan-3.md#w3-n2) · Owner N2
 
@@ -477,10 +485,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N2-AC22](task-briefs/tuan-3.md#w3-n2-ac22) | Check-in time window | API-06 | — | — | Chưa xác minh |
 | [W3-N2-AC23](task-briefs/tuan-3.md#w3-n2-ac23) | Check-in concurrency | API-03, API-06, DB-05 | — | — | Chưa xác minh |
 | [W3-N2-AC24](task-briefs/tuan-3.md#w3-n2-ac24) | Database role isolation | DB-01, SEC-03 | — | — | Chưa xác minh |
+| [W3-N2-AC25](task-briefs/tuan-3.md#w3-n2-ac25) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 <a name="w3-n3-evidence"></a>
 
-### W3-N3 — 36 AC
+### W3-N3 — 37 AC
 
 [W3-N3](task-briefs/tuan-3.md#w3-n3) · Owner N3
 
@@ -522,10 +531,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N3-AC34](task-briefs/tuan-3.md#w3-n3-ac34) | Hủy, check-in và chống giữ ảo | API-07 | — | — | Chưa xác minh |
 | [W3-N3-AC35](task-briefs/tuan-3.md#w3-n3-ac35) | Hủy, check-in và chống giữ ảo | API-02, SEC-06 | — | — | Chưa xác minh |
 | [W3-N3-AC36](task-briefs/tuan-3.md#w3-n3-ac36) | Tối ưu Booking | DB-07, API-02, QA-06 | — | — | Chưa xác minh |
+| [W3-N3-AC37](task-briefs/tuan-3.md#w3-n3-ac37) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 <a name="w3-n4-evidence"></a>
 
-### W3-N4 — 45 AC
+### W3-N4 — 46 AC
 
 [W3-N4](task-briefs/tuan-3.md#w3-n4) · Owner N4
 
@@ -562,7 +572,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N4-AC29](task-briefs/tuan-3.md#w3-n4-ac29) | Bảo mật liên dịch vụ | TECH-11, SEC-09 | — | — | Chưa xác minh |
 | [W3-N4-AC30](task-briefs/tuan-3.md#w3-n4-ac30) | Bảo mật liên dịch vụ | REP-06 | — | — | Chưa xác minh |
 | [W3-N4-AC31](task-briefs/tuan-3.md#w3-n4-ac31) | Guest E2E | API-02, API-03, API-05, QA-04, FR-GUEST | — | — | Chưa xác minh |
-| [W3-N4-AC32](task-briefs/tuan-3.md#w3-n4-ac32) | Deploy Payment/Notification | TECH-11, API-04, API-11, DB-06 | — | — | Chưa xác minh |
+| [W3-N4-AC32](task-briefs/tuan-3.md#w3-n4-ac32) | Bàn giao cloud-ready cho N5 | TECH-11, API-04, API-11, DB-06 | — | — | Chưa xác minh |
 | [W3-N4-AC33](task-briefs/tuan-3.md#w3-n4-ac33) | Web baseline | QA-06, REP-02 | — | — | Chưa xác minh |
 | [W3-N4-AC34](task-briefs/tuan-3.md#w3-n4-ac34) | Web bundle | QA-06 | — | — | Chưa xác minh |
 | [W3-N4-AC35](task-briefs/tuan-3.md#w3-n4-ac35) | Web final | QA-06, REP-02, REP-06 | — | — | Chưa xác minh |
@@ -576,10 +586,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N4-AC43](task-briefs/tuan-3.md#w3-n4-ac43) | Customer E2E | API-03, QA-04 | — | — | Chưa xác minh |
 | [W3-N4-AC44](task-briefs/tuan-3.md#w3-n4-ac44) | Customer E2E | API-05, QA-04 | — | — | Chưa xác minh |
 | [W3-N4-AC45](task-briefs/tuan-3.md#w3-n4-ac45) | Customer E2E | API-02, API-03, API-05, QA-04, FR-CUSTOMER | — | — | Chưa xác minh |
+| [W3-N4-AC46](task-briefs/tuan-3.md#w3-n4-ac46) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 <a name="w3-n5-evidence"></a>
 
-### W3-N5 — 42 AC
+### W3-N5 — 43 AC
 
 [W3-N5](task-briefs/tuan-3.md#w3-n5) · Owner N5
 
@@ -627,10 +638,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N5-AC40](task-briefs/tuan-3.md#w3-n5-ac40) | E2E và phát hành | TECH-11, API-12 | — | — | Chưa xác minh |
 | [W3-N5-AC41](task-briefs/tuan-3.md#w3-n5-ac41) | E2E và phát hành | REP-01, REP-02, REP-03, REP-04, REP-05, REP-06, REP-07 | — | — | Chưa xác minh |
 | [W3-N5-AC42](task-briefs/tuan-3.md#w3-n5-ac42) | Tối ưu frontend | QA-06, TECH-04, REP-02 | — | — | Chưa xác minh |
+| [W3-N5-AC43](task-briefs/tuan-3.md#w3-n5-ac43) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
 
 ## Chỉ mục theo mã yêu cầu
 
-Liên kết đến AC của kế hoạch hiện tại. Mỗi yêu cầu có thể cần bằng chứng từ nhiều owner và phải có kiểm thử đúng môi trường mới được đánh dấu hoàn thành.
+Các liên kết trỏ đến AC của kế hoạch ba tuần hiện tại. Mỗi yêu cầu có thể cần minh chứng từ nhiều owner; review GitHub là trách nhiệm riêng trong phạm vi được phân công, không thay kiểm thử nghiệp vụ.
 
 <a name="req-tech-01"></a>
 
@@ -1185,19 +1197,23 @@ Liên kết đến AC của kế hoạch hiện tại. Mỗi yêu cầu có th�
 
 <a name="req-rep-07"></a>
 
-### REP-07 — 20 AC
+### REP-07 — 30 AC
 
 - [W1-N1 — bảng kết quả](#w1-n1-evidence): [W1-N1-AC01](task-briefs/tuan-1.md#w1-n1-ac01), [W1-N1-AC02](task-briefs/tuan-1.md#w1-n1-ac02)
 - [W1-N2 — bảng kết quả](#w1-n2-evidence): [W1-N2-AC09](task-briefs/tuan-1.md#w1-n2-ac09)
 - [W1-N3 — bảng kết quả](#w1-n3-evidence): [W1-N3-AC02](task-briefs/tuan-1.md#w1-n3-ac02), [W1-N3-AC04](task-briefs/tuan-1.md#w1-n3-ac04)
 - [W1-N4 — bảng kết quả](#w1-n4-evidence): [W1-N4-AC01](task-briefs/tuan-1.md#w1-n4-ac01)
 - [W1-N5 — bảng kết quả](#w1-n5-evidence): [W1-N5-AC02](task-briefs/tuan-1.md#w1-n5-ac02), [W1-N5-AC12](task-briefs/tuan-1.md#w1-n5-ac12), [W1-N5-AC21](task-briefs/tuan-1.md#w1-n5-ac21)
-- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC01](task-briefs/tuan-2.md#w2-n1-ac01), [W2-N1-AC02](task-briefs/tuan-2.md#w2-n1-ac02)
-- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC01](task-briefs/tuan-2.md#w2-n3-ac01)
-- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01)
-- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC14](task-briefs/tuan-2.md#w2-n5-ac14)
-- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC19](task-briefs/tuan-3.md#w3-n1-ac19)
-- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC29](task-briefs/tuan-3.md#w3-n5-ac29), [W3-N5-AC32](task-briefs/tuan-3.md#w3-n5-ac32), [W3-N5-AC33](task-briefs/tuan-3.md#w3-n5-ac33), [W3-N5-AC39](task-briefs/tuan-3.md#w3-n5-ac39), [W3-N5-AC41](task-briefs/tuan-3.md#w3-n5-ac41)
+- [W2-N1 — bảng kết quả](#w2-n1-evidence): [W2-N1-AC01](task-briefs/tuan-2.md#w2-n1-ac01), [W2-N1-AC02](task-briefs/tuan-2.md#w2-n1-ac02), [W2-N1-AC34](task-briefs/tuan-2.md#w2-n1-ac34)
+- [W2-N2 — bảng kết quả](#w2-n2-evidence): [W2-N2-AC40](task-briefs/tuan-2.md#w2-n2-ac40)
+- [W2-N3 — bảng kết quả](#w2-n3-evidence): [W2-N3-AC01](task-briefs/tuan-2.md#w2-n3-ac01), [W2-N3-AC55](task-briefs/tuan-2.md#w2-n3-ac55)
+- [W2-N4 — bảng kết quả](#w2-n4-evidence): [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01), [W2-N4-AC29](task-briefs/tuan-2.md#w2-n4-ac29)
+- [W2-N5 — bảng kết quả](#w2-n5-evidence): [W2-N5-AC14](task-briefs/tuan-2.md#w2-n5-ac14), [W2-N5-AC38](task-briefs/tuan-2.md#w2-n5-ac38)
+- [W3-N1 — bảng kết quả](#w3-n1-evidence): [W3-N1-AC19](task-briefs/tuan-3.md#w3-n1-ac19), [W3-N1-AC32](task-briefs/tuan-3.md#w3-n1-ac32)
+- [W3-N2 — bảng kết quả](#w3-n2-evidence): [W3-N2-AC25](task-briefs/tuan-3.md#w3-n2-ac25)
+- [W3-N3 — bảng kết quả](#w3-n3-evidence): [W3-N3-AC37](task-briefs/tuan-3.md#w3-n3-ac37)
+- [W3-N4 — bảng kết quả](#w3-n4-evidence): [W3-N4-AC46](task-briefs/tuan-3.md#w3-n4-ac46)
+- [W3-N5 — bảng kết quả](#w3-n5-evidence): [W3-N5-AC29](task-briefs/tuan-3.md#w3-n5-ac29), [W3-N5-AC32](task-briefs/tuan-3.md#w3-n5-ac32), [W3-N5-AC33](task-briefs/tuan-3.md#w3-n5-ac33), [W3-N5-AC39](task-briefs/tuan-3.md#w3-n5-ac39), [W3-N5-AC41](task-briefs/tuan-3.md#w3-n5-ac41), [W3-N5-AC43](task-briefs/tuan-3.md#w3-n5-ac43)
 
 <a name="req-fr-guest"></a>
 

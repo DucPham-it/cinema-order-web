@@ -69,7 +69,7 @@ flowchart LR
 
 ### 3.1. Shared Zod & Sinh OpenAPI (`packages/contracts`)
 
-**Owner triển khai Tuần 2–3:** N1 làm Core credential HMAC helper/keyring/rotation, request ID/compression/body limit/rate limit và generator/Redocly; N2 làm schema/role DB, credential seed bằng helper N1, API attendees/check-in và đo performance API list/seats; N3 giữ Booking/Ticket issuance/lookup/cancel/refund business và tối ưu query ghế khi chậm; N4 làm Payment/Notification, Core webhook transport, E2E Customer/Guest và đo Lighthouse/CSR-SSR/bundle trên build N5. N5 giữ Supabase/env/Compose/CI, Playwright framework, deploy Core/SPA và độc quyền gen/chỉnh sửa/tối ưu frontend. Không thay kiến trúc/contract.
+**Owner triển khai Tuần 2–3:** N1 làm Core credential HMAC helper/keyring/rotation, request ID/compression/body limit/rate limit và generator/Redocly; N2 làm schema/role DB, credential seed bằng helper N1, API attendees/check-in và đo performance API list/seats; N3 giữ Booking/Ticket issuance/lookup/cancel/refund business và tối ưu query ghế khi chậm; N4 làm Payment/Notification, Core webhook transport, E2E Customer/Guest và đo Lighthouse/CSR-SSR/bundle trên build N5. N5 giữ Supabase/env/Compose/CI, Playwright framework, **trực tiếp deploy cả Core API, Payment và Notification lên Render Free và SPA lên Vercel** (duy nhất có quyền workspace) và độc quyền gen/chỉnh sửa/tối ưu frontend. N1–N4 bàn giao cấu hình, health/smoke tests và tự sửa lỗi module; N2 cung cấp SQL test role/schema cloud để N5 chạy khi cần quyền. Không thay kiến trúc/contract.
 
 - **Cấu trúc:** `packages/contracts/` chứa `schemas/` (Zod 4 dùng chung FE/BE), `registry/` (đăng ký path/status/example qua `zod-to-openapi`) và `scripts/generate-openapi.mjs`.
 - **Quy trình CI chống lệch (drift):**
