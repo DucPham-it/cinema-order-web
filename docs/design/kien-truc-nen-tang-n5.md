@@ -68,6 +68,9 @@ flowchart LR
 ## 3. Thiết kế Nền tảng cho Tuần 2 (`W1-N5-AC06`, `AC19`)
 
 ### 3.1. Shared Zod & Sinh OpenAPI (`packages/contracts`)
+
+**Owner triển khai Tuần 2:** N1 viết generator, Redocly/drift và quy ước schema; N1–N4 tự sở hữu Zod/route metadata theo module, N3 validate keyring credential, outbox validation do owner module. N5 chỉ tích hợp các công cụ/test vào CI/CD chung và là người duy nhất gen/chỉnh sửa frontend. Đây là cập nhật phân công, không thay kiến trúc đã chốt.
+
 - **Cấu trúc:** `packages/contracts/` chứa `schemas/` (Zod 4 dùng chung FE/BE), `registry/` (đăng ký path/status/example qua `zod-to-openapi`) và `scripts/generate-openapi.mjs`.
 - **Quy trình CI chống lệch (drift):**
   1. Chạy script sinh 3 file `contracts/openapi.{core,payment,notification}.json`.
@@ -105,4 +108,4 @@ Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [D
 1. Chốt phương pháp & URL đo hiệu năng trong [Runbook hiệu năng](../runbooks/performance.md) (N2/N3/N4).
 2. Chốt ranh giới SOA và hợp đồng event giữa Core – Payment – Notification (N4).
 3. Chốt dữ liệu suất `on_sale` & fixture mẫu từ DB seed dùng chung (N2/N3).
-4. Rà lại phân bổ 160 giờ-người và lịch mở PR đầu tiên của từng thành viên (N1–N4).
+4. Rà lại phân công 3 tuần và lịch mở PR đầu tiên theo dependency của từng thành viên (N1–N4).

@@ -2,7 +2,7 @@
 
 ## 1. Bảng phân công công việc (Task Allocation)
 
-Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment` và `notification`. Core quản lý người dùng, danh mục, lịch chiếu, ghế, đặt vé và soát vé. Payment mô phỏng giao dịch. Notification phát email xác thực và vé điện tử. Mỗi dịch vụ sở hữu dữ liệu trong schema riêng và trao đổi dữ liệu qua API. Nhóm đã chốt một project Supabase Free với ba schema/role runtime riêng. Bản cloud dùng Vercel cho SPA, Render cho ba API Express và Supabase cho PostgreSQL. Frontend do AI tạo theo React 19, React Router 8 Data Router, TanStack Query 5, Tailwind CSS 4, shadcn/ui, React Hook Form + Zod 4, Context/useReducer và Recharts. N5 phụ trách kiến trúc, nghiệm thu và tích hợp; N1–N4 review UI và chịu trách nhiệm contract/module tương ứng. [Yêu cầu và tiêu chí nghiệm thu](yeu-cau-bat-buoc-va-nghiem-thu.md) quy định chi tiết công nghệ, kiểm thử và đầu ra của từng tuần.
+Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment` và `notification`. Core quản lý người dùng, danh mục, lịch chiếu, ghế, đặt vé và soát vé. Payment mô phỏng giao dịch. Notification phát email xác thực và vé điện tử. Mỗi dịch vụ sở hữu dữ liệu trong schema riêng và trao đổi dữ liệu qua API. Nhóm đã chốt một project Supabase Free với ba schema/role runtime riêng. Bản cloud dùng Vercel cho SPA, Render cho ba API Express và Supabase cho PostgreSQL. Frontend do AI tạo theo React 19, React Router 8 Data Router, TanStack Query 5, Tailwind CSS 4, shadcn/ui, React Hook Form + Zod 4, Context/useReducer và Recharts. N5 độc quyền gen/chỉnh sửa/tích hợp frontend, setup Supabase, quản lý CI và deploy Core/SPA; N1–N4 chỉ review UI, sở hữu API/schema/test module; N4 deploy Payment/Notification. [Yêu cầu và tiêu chí nghiệm thu](yeu-cau-bat-buoc-va-nghiem-thu.md) quy định chi tiết công nghệ, kiểm thử và đầu ra của từng tuần.
 
 | Giai đoạn | Module/Tính năng | Chi tiết công việc | Người phụ trách | Đầu ra kỳ vọng (Deliverable) |
 |---|---|---|---|---|
@@ -11,25 +11,22 @@ Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment`
 | Tuần 1 · 4 giờ/người | Đặt vé và soát vé | Chốt vòng đời giữ/đổi/nhả ghế, đặt vé, hủy, QR và invariant tranh chấp ghế | N3 | ERD giao dịch, hợp đồng Booking |
 | Tuần 1 · 4 giờ/người | Giao tiếp liên dịch vụ | Chốt payment attempt, event, lặp lại, refund và email | N4 | Hợp đồng API nội bộ, payload mẫu |
 | Tuần 1 · 4 giờ/người | Setup repo | Xác nhận starter, Compose DB, CI smoke, OpenAPI baseline và mock; thiết kế stack/generator/keyring | N5 | Repo khởi tạo, mock có thể gọi ngay |
-| Tuần 2 · 12 giờ/người | Auth & users | Đăng ký, email verify, đăng nhập, JWT, rotate refresh, hồ sơ, quản lý vai trò | N1 | Module chạy được, seed tài khoản, test quyền |
-| Tuần 2 · 12 giờ/người | Catalog & showtimes | CRUD, sơ đồ ghế, giá/combo, autocomplete, lọc lịch và vòng đời suất; nhập và kiểm tra link trailer | N2 | Seed rạp/phòng/phim/suất, test lịch trùng và bộ lọc |
-| Tuần 2 · 12 giờ/người | Booking & ticket | Trạng thái ghế, giữ và đổi ghế atomic, tạo đơn, guest lookup, lịch sử, hủy và check-in | N3 | Test giao dịch, tranh/đổi ghế, rollback, hết hạn và check-in lặp |
-| Tuần 2 · 12 giờ/người | Payment & notification | Payment giả lập, webhook ký HMAC, SMTP/Mailpit, QR email, xử lý lặp | N4 | Hai API Express độc lập, test hợp đồng và xác minh webhook |
-| Tuần 2 · 12 giờ/người | CI và kiểm thử tích hợp | Stack FE bắt buộc, shared Zod/OpenAPI generator, Docker Compose, migration/seed, CI, request ID, Vitest/Supertest/RTL/Playwright | N5 | Môi trường test tái lập và kiểm tra PR tự động |
-| Tuần 3 · 9 giờ/người | Tích hợp quyền và email | Ghép N1 với email N4, phạm vi rạp N2 và quyền sở hữu vé N3 | N1 | E2E đăng ký/xác thực, kiểm thử quyền theo rạp |
-| Tuần 3 · 9 giờ/người | Báo cáo và vận hành | Ghép số liệu đơn/vé N3, kiểm tra mở bán, bắt đầu, kết thúc suất | N2 | Dashboard có số liệu đối chiếu với dữ liệu đơn và vé |
-| Tuần 3 · 9 giờ/người | Booking → QR | Ghép giữ ghế, báo giá, payment, phát hành vé và quét QR | N3 | E2E hai kiểu khách, test giao dịch và hủy |
-| Tuần 3 · 9 giờ/người | Thanh toán và gửi vé | Ghép webhook, email xác thực/vé, refund, thử lỗi và retry | N4 | Mailpit có email đúng, event trùng xử lý một lần |
-| Tuần 3 · 9 giờ/người | Nghiệm thu SPA | Ghép bản AI với API, kiểm thử 5 luồng, responsive, router, form, trailer, SSR; đo baseline hiệu năng | N5 | Playwright trên stack tích hợp, danh sách lỗi có người xử lý |
-| Tuần 4 · 7 giờ/người | Bảo mật và tài liệu | Chạy test JWT, cookie, quyền sở hữu và phạm vi; viết phần Auth | N1 | Bảng minh chứng bảo mật và mô tả phân quyền |
-| Tuần 4 · 7 giờ/người | Truy vấn và tài liệu | Tối ưu index, đo danh sách và đối chiếu số liệu báo cáo | N2 | Kế hoạch truy vấn, ERD và số đo danh sách |
-| Tuần 4 · 7 giờ/người | Kiểm thử giao dịch | Đo API ghế, chạy ca xung đột/đổi ghế rollback/hết hạn/thanh toán đến muộn | N3 | Minh chứng giao dịch đúng và số đo trạng thái ghế |
-| Tuần 4 · 7 giờ/người | Kiểm thử liên dịch vụ | Kiểm chứng xác thực, replay, retry, mất kết nối và cấu hình mail demo | N4 | Minh chứng payment/email, log có request ID |
-| Tuần 4 · 7 giờ/người | Triển khai và nộp | Vercel, ba dịch vụ Render, PostgreSQL Supabase, Swagger UI, coverage, Lighthouse, PDF và video báo cáo | N5 + cả nhóm review | URL SPA/Swagger, PDF, video tối đa 15 phút, repo có quyền chấm |
+| Tuần 2 | Auth và công cụ hợp đồng | Auth/role, shared Zod Auth, OpenAPI generator, Redocly/drift; bàn giao middleware và quy ước schema ngày 1–2 | N1 | API Auth, generator/lint, module tests |
+| Tuần 2 | Catalog, database và API perf | Migration/seed, CRUD, report, shared Zod module, script đo API chung | N2 | Fixture, API catalog và script perf list/seats |
+| Tuần 2 | Booking/Tickets, keyring | Hold/đổi ghế/checkout/QR, shared Zod module, keyring HMAC và outbox validation Core | N3 | Booking API/fixture, unit/integration tests |
+| Tuần 2 | Payment/Notification, outbox | Payment/refund/webhook, Notification bốn template, shared Zod và outbox validation theo service | N4 | API Payment/Notification, tests |
+| Tuần 2 | Hạ tầng, CI và toàn bộ frontend | Setup Supabase/env/Compose, tích hợp CI các công cụ owner, Playwright framework; độc quyền gen/chỉnh sửa UI, skeleton quản trị nếu kịp | N5 | Cloud DB/test, CI, UI mock và E2E framework |
+| Tuần 3 | Tích hợp Auth và E2E | Session/email/logout/role; E2E đăng ký/verify/login, activation Staff/Manager | N1 | Auth API thật, Auth E2E |
+| Tuần 3 | Vận hành và E2E Admin/Staff | Reporting/query/performance baseline/final; N2 viết E2E setup/Admin CRUD và vận hành/soát vé, N3 hỗ trợ | N2 | Report, E2E Admin/Operations, API evidence |
+| Tuần 3 | Checkout và soát vé | Tích hợp QR/Payment/Booking/refund, kiểm concurrency/late/duplicate, hỗ trợ N2 soát vé, đo API ghế baseline/final | N3 | Test transaction, seats evidence |
+| Tuần 3 | Payment/Notification Cloud, E2E Guest | N4 deploy Payment/Notification lên Render; verify webhook/email, viết E2E Guest, N5 hỗ trợ | N4 | Service URLs, webhook/email evidence, Guest E2E |
+| Tuần 3 | UI, Core/SPA Cloud và Playwright | N5 độc quyền gen/sửa UI, viết Customer E2E, chạy/tổng hợp Playwright, deploy Core/SPA, đo web baseline/final | N5 | SPA/Core HTTPS, UI thật, CI/E2E/perf web |
 
-Mỗi người 32 giờ, tổng **160 giờ-người**. Chốt hợp đồng và seed trong tuần 1. Tuần 2 cả 5 người có thể làm song song với fixture. Khi N2 bàn giao suất chiếu mẫu và N4 bàn giao thanh toán thành công giả lập, N3 ghép ngay đường găng **suất mở bán → giữ ghế → đặt vé → thanh toán → vé QR → soát vé**.
+**Milestone bàn giao:** T2 ngày 1–2 Supabase/migration/seed/middleware/schema; ngày 3–5 API/test và UI song song; ngày 6–7 merge backend, bàn giao API và thử ghép dịch vụ. T3 ngày 1–2 API thật/cloud thử nghiệm/baseline; ngày 3–4 UI/E2E/bảo mật; ngày 5 **feature freeze**; ngày 6–7 sửa lỗi, hồi quy, final performance và nghiệm thu cloud.
 
-Điều kiện nộp gồm 5 luồng đề bài, ít nhất 2 ca unit mỗi module, Vitest + Supertest cho các API chính, tối thiểu hai component được kiểm thử bằng React Testing Library, Playwright trên Compose và coverage `services/api` ≥ 60%. Kiểm tra màn hình 360/768/1280 px, mục tiêu API danh sách < 200 ms, API ghế < 100 ms và Lighthouse desktop ≥ 80. Nhóm chốt phương pháp đo ở T1, chuẩn bị fixture T2, đo baseline ở T3 và đo lại T4 theo [runbook hiệu năng](../runbooks/performance.md), đính kèm CSR/SSR, EXPLAIN ANALYZE và minh chứng bảo mật. [Ma trận truy vết](../notes/requirement-traceability.md) theo dõi từng yêu cầu đến task/PR/test/trạng thái; README cấp service và module đều có chức năng, endpoint, bảng dữ liệu, lệnh test. WebSocket, Google Login và thanh toán thật đứng sau phạm vi bắt buộc.
+Chỉ N5 gen/chỉnh sửa frontend, setup Supabase, quản lý env/Compose/CI và deploy Core API/SPA. N1–N4 chỉ review UI, bàn giao API/fixture/test case; vẫn tự làm unit/API integration test theo module. N4 deploy Payment/Notification. **Báo cáo PDF, video demo và thuyết trình làm riêng ngoài kế hoạch ba tuần**, vẫn lưu đầy đủ evidence kỹ thuật.
+
+Điều kiện nộp gồm năm luồng đề bài, ít nhất hai unit case/module, Vitest + Supertest cho các API chính, ít nhất hai component RTL, Playwright trên Compose và coverage `services/api` ≥60%. Giữ API list <200 ms, seats <100 ms, Lighthouse desktop ≥80, responsive 360/768/1280. Baseline đầu T3 và final cuối T3 theo [runbook hiệu năng](../runbooks/performance.md), có raw CSR/SSR/EXPLAIN/security evidence. [Ma trận truy vết](../notes/requirement-traceability.md) theo dõi task/AC/PR.
 
 ## 2. Thiết kế Database & Danh sách API Endpoints (API Contract)
 

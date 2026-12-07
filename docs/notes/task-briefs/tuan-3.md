@@ -16,6 +16,13 @@
 - N3/N4 ghép payment, refund và vé;
 - N5 gen UI quản trị còn lại và tích hợp toàn bộ màn hình với API thật; hoàn tất E2E, CI và deploy Free.
 
+### Milestone bàn giao và phối hợp
+
+- **Ngày 1–2:** ghép API thật, N4 deploy thử Payment/Notification, N5 deploy thử Core/SPA; N2/N3 đo API baseline, N5 đo web baseline.
+- **Ngày 3–4:** hoàn thiện frontend N5, N1 E2E Auth, N2 Admin/Operations (N3 hỗ trợ), N4 Guest (N5 hỗ trợ), N5 Customer; kiểm bảo mật.
+- **Ngày 5:** **feature freeze**, không thêm scope.
+- **Ngày 6–7:** sửa lỗi, hồi quy, đo final với cùng manifest/phương pháp và nghiệm thu cloud/CI; PDF/video/thuyết trình ngoài plan, vẫn lưu evidence.
+
 Theo dõi [ma trận truy vết](../requirement-traceability.md) và [bảng kết quả theo AC](../ac-evidence.md). Mỗi AC được đánh số theo Task ID Tuần 3; các AC chuyển về tuần này nối tiếp, không dùng mã của tuần cũ; PR ghi AC ID → mã yêu cầu → test/minh chứng → kết quả. Chỉ tick khi chính AC đạt. Không đánh số lại khi sửa câu hoặc di chuyển; AC mới dùng số chưa cấp, không tái sử dụng mã đã bỏ.
 
 ### Nguồn contract
@@ -36,7 +43,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Nhánh:** `feat/auth-integration`
 - **Review:** N4 + N3.
 
-- **Task tuần 3:** tích hợp Auth với Notification và Core thật, kiểm email/session/logout/refresh/role/scope, hardening và hồi quy kích hoạt; review các màn tài khoản với API thật.
+- **Task tuần 3:** N1 tích hợp Auth/Notification, session/logout/role, kiểm bảo mật và viết E2E đăng ký–verify–login/staff activation bằng API thật.
+- **Ranh giới FE:** N1 chỉ review nghiệp vụ frontend, cung cấp API/fixture/test case; **không gen hoặc sửa mã nguồn frontend**. Unit và API integration test vẫn do N1 làm theo module.
 
 ### File giao việc
 
@@ -44,6 +52,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `services/api/src/modules/users/service.js`
 - `services/api/src/app.js`
 - `contracts/openapi.core.json`
+
+- `tests/e2e/auth.spec.*` — N1 viết E2E Auth/activation
 
 ### API hoặc màn hình
 
@@ -89,7 +99,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac08"></a>
 
-- [ ] **W3-N1-AC08** — E2E Admin tạo Staff/Manager → kích hoạt → login đúng rạp.
+> **W3-N1-AC08 — Retired.** Trùng hoặc bị bao trọn bởi AC cụ thể hơn. Xem [W3-N1-AC26](tuan-3.md#w3-n1-ac26).
 
 <a name="w3-n1-ac09"></a>
 
@@ -163,6 +173,16 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W3-N1-AC24** — Tài khoản vận hành không checkout, Staff đọc đúng rạp không ghi.
 
+#### AC bổ sung theo owner
+
+<a name="w3-n1-ac25"></a>
+
+- [ ] **W3-N1-AC25** — N1 viết Playwright E2E đăng ký Customer → verify email demo → login, lỗi/session/role trên Compose API thật; dùng shared fixtures N5, không sửa frontend.
+
+<a name="w3-n1-ac26"></a>
+
+- [ ] **W3-N1-AC26** — N1 viết E2E Admin tạo Staff/Manager → email kích hoạt → login đúng role/rạp và token hết hạn/replay; N5 hỗ trợ UI/runner. Nhận [W3-N5-AC65](tuan-3.md#w3-n5-ac65).
+
 <a name="w3-n2"></a>
 
 ## N2 · Vận hành suất và số liệu báo cáo
@@ -171,14 +191,17 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Nhánh:** `feat/sales-reporting`
 - **Review:** N3 + N5.
 
-- **Task tuần 3:** vận hành lịch chiếu, số liệu doanh thu/khán giả, đối soát thanh toán–vé–ghế, test quyền và tối ưu query; review CRUD, danh sách khán giả và dashboard.
+- **Task tuần 3:** N2 vận hành suất/report, đối soát/query/performance API baseline/final; viết E2E setup/Admin CRUD và vận hành/check-in (N3 hỗ trợ fixture/test case).
+- **Ranh giới FE:** N2 chỉ review nghiệp vụ frontend, cung cấp API/fixture/test case; **không gen hoặc sửa mã nguồn frontend**. Unit và API integration test vẫn do N2 làm theo module.
 
 ### File giao việc
 
-- `docs/evidence/perf/t3-api-list.md` và kết quả raw/EXPLAIN; README Reporting cập nhật lệnh test
+- `docs/evidence/perf/t3-baseline-api-list.md` và kết quả raw/EXPLAIN; README Reporting cập nhật lệnh test
 - `services/api/src/modules/reporting/{routes,service,repository}.js`
 - `services/api/src/modules/showtimes/{routes,service}.js`
 - `contracts/openapi.core.json`
+
+- `tests/e2e/admin.spec.*`, `tests/e2e/operations.spec.*` — N2 viết E2E
 
 ### API hoặc màn hình
 
@@ -198,7 +221,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n2-ac01"></a>
 
-- [ ] **W3-N2-AC01** — Chạy baseline danh sách theo runbook (30 request warm, 3 cold riêng), lưu raw, median/p95 và EXPLAIN.
+- [ ] **W3-N2-AC01** — Đầu Tuần 3 đo baseline API list bằng script N2 và manifest cố định, 5 warm-up + 30 warm/3 cold, lưu `docs/evidence/perf/t3-baseline-api-list.md`, raw/median/p95/EXPLAIN.
 
 <a name="w3-n2-ac02"></a>
 
@@ -226,11 +249,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n2-ac06"></a>
 
-- [ ] **W3-N2-AC06** — Đo lại cùng manifest/phương pháp T3, lưu docs/evidence/perf/t4-api-list.md, raw/EXPLAIN và bảng trước/sau.
+- [ ] **W3-N2-AC06** — Cuối Tuần 3 đo final API list cùng script/manifest/phương pháp, lưu `docs/evidence/perf/t3-final-api-list.md` và so sánh baseline/final raw/EXPLAIN.
 
 <a name="w3-n2-ac07"></a>
 
-- [ ] **W3-N2-AC07** — Database Contract xác định segment_no, occupied_until, snapshot.
+> **W3-N2-AC07 — Retired.** Trùng hoặc bị bao trọn bởi AC cụ thể hơn. Xem [W2-N2-AC03](tuan-2.md#w2-n2-ac03).
 
 <a name="w3-n2-ac08"></a>
 
@@ -238,7 +261,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n2-ac09"></a>
 
-- [ ] **W3-N2-AC09** — Report DTO groupKey/label/movieId/cinemaId/date, totals toàn bộ bộ lọc.
+> **W3-N2-AC09 — Retired.** Trùng hoặc bị bao trọn bởi AC cụ thể hơn. Xem [W2-N2-AC05](tuan-2.md#w2-n2-ac05).
 
 <a name="w3-n2-ac10"></a>
 
@@ -268,6 +291,16 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W3-N2-AC16** — Report từ processed_payment_events, tách ròng vé/combo, ba số vé, snapshot occupancy, refund không nhân dòng.
 
+#### AC bổ sung theo owner
+
+<a name="w3-n2-ac17"></a>
+
+- [ ] **W3-N2-AC17** — N2 viết Playwright E2E thiết lập hệ thống/Admin CRUD rạp/phòng/ghế/phim/giá/combo/suất và report/quyền trên API thật; N5 cung cấp UI/fixture, không sửa frontend.
+
+<a name="w3-n2-ac18"></a>
+
+- [ ] **W3-N2-AC18** — N2 viết Playwright E2E vận hành suất, danh sách khán giả và check-in QR đúng/sai rạp/quét lại, camera fixture/nhập mã, assertion DB thật; N3 hỗ trợ test case/fixture, N5 UI/runner.
+
 <a name="w3-n3"></a>
 
 ## N3 · Ghép checkout, QR và soát vé
@@ -276,11 +309,12 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Nhánh:** `feat/checkout-integration`
 - **Review:** N4 + N1.
 
-- **Task tuần 3:** hoàn thành checkout → Payment → vé QR → check-in, hủy/refund, late/duplicate/mismatch event, concurrency và hồi quy transaction; hỗ trợ E2E trên API thật.
+- **Task tuần 3:** N3 tích hợp checkout/QR/check-in, refund/mismatch/transaction regression và đo seats baseline/final bằng script N2; hỗ trợ test case/fixture soát vé N2.
+- **Ranh giới FE:** N3 chỉ review nghiệp vụ frontend, cung cấp API/fixture/test case; **không gen hoặc sửa mã nguồn frontend**. Unit và API integration test vẫn do N3 làm theo module.
 
 ### File giao việc
 
-- `docs/evidence/perf/t3-api-seats.md` và kết quả raw
+- `docs/evidence/perf/t3-baseline-api-seats.md` và kết quả raw
 - `services/api/src/modules/booking/{routes,service,repository}.js`
 - `services/api/src/modules/tickets/{routes,service}.js`
 - `services/api/src/app.js`
@@ -306,7 +340,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac01"></a>
 
-- [ ] **W3-N3-AC01** — Chạy baseline ghế trên cùng manifest (30 warm, 3 cold), lưu raw/median/p95, 100 ms.
+- [ ] **W3-N3-AC01** — Đầu Tuần 3 đo baseline ghế bằng script N2 với 5 warm-up + 30 warm/3 cold, lưu `docs/evidence/perf/t3-baseline-api-seats.md` và raw/median/p95/EXPLAIN; p95 warm <100ms.
 
 <a name="w3-n3-ac02"></a>
 
@@ -334,11 +368,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac08"></a>
 
-> **W3-N3-AC08 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W2-N3-AC64](tuan-3.md#w2-n3-ac64).
+> **W3-N3-AC08 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W2-N3-AC64](tuan-2.md#w2-n3-ac64).
 
 <a name="w3-n3-ac09"></a>
 
-> **W3-N3-AC09 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W2-N3-AC65](tuan-3.md#w2-n3-ac65).
+> **W3-N3-AC09 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W2-N3-AC65](tuan-2.md#w2-n3-ac65).
 
 <a name="w3-n3-ac10"></a>
 
@@ -422,19 +456,19 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac28"></a>
 
-- [ ] **W3-N3-AC28** — Đo lại cùng manifest/phương pháp T3, lưu docs/evidence/perf/t4-api-seats.md và raw.
+- [ ] **W3-N3-AC28** — Cuối Tuần 3 đo final ghế cùng manifest/script/phương pháp, lưu `docs/evidence/perf/t3-final-api-seats.md`, raw/EXPLAIN và baseline/final.
 
 <a name="w3-n3-ac29"></a>
 
-- [ ] **W3-N3-AC29** — Đối chiếu baseline.
+- [ ] **W3-N3-AC29** — Đối chiếu baseline/final API ghế, median/p95 và issue/owner nếu p95 warm không đạt <100ms.
 
 <a name="w3-n3-ac30"></a>
 
-- [ ] **W3-N3-AC30** — OpenAPI đã có X-Guest-Session, Idempotency-Key tạo hold, expectedVersion/holdVersion, paymentRequired và DTO QR.
+> **W3-N3-AC30 — Retired.** Trùng hoặc bị bao trọn bởi AC cụ thể hơn. Xem [W3-N3-AC02](tuan-3.md#w3-n3-ac02).
 
 <a name="w3-n3-ac31"></a>
 
-- [ ] **W3-N3-AC31** — Credential helper HMAC cố định theo purpose/UUID/key version, DB hash; test purpose separation và sai mã.
+- [ ] **W3-N3-AC31** — Hồi quy sau tích hợp: unit/API test HMAC credential chống replay/sai mã, đúng key version/hash trong Core thật; khác AC03 về implementation helper.
 
 <a name="w3-n3-ac32"></a>
 
@@ -574,7 +608,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Nhánh:** `feat/payment-email-integration`
 - **Review:** N3 + N1.
 
-- **Task tuần 3:** kết nối Payment/Notification với Core thật, xác minh HMAC/lease/retry/refund, email kích hoạt/vé trong inbox demo; test bảo mật và trạng thái lỗi xuyên service.
+- **Task tuần 3:** N4 tích hợp Payment/Notification với Core thật, viết E2E Guest (N5 hỗ trợ), deploy Payment/Notification cloud và kiểm webhook/email/inbox.
+- **Ranh giới FE:** N4 chỉ review nghiệp vụ frontend, cung cấp API/fixture/test case; **không gen hoặc sửa mã nguồn frontend**. Unit và API integration test vẫn do N4 làm theo module.
 
 ### File giao việc
 
@@ -583,6 +618,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `services/notification/src/modules/jobs/service.js`
 - `services/{payment,notification}/src/server.js`
 - `contracts/openapi.{payment,notification}.json`
+
+- `tests/e2e/guest.spec.*`, `render.yaml` — N4 E2E Guest và deploy Payment/Notification
 
 ### API hoặc màn hình
 
@@ -628,7 +665,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n4-ac08"></a>
 
-- [ ] **W3-N4-AC08** — Refund mock tự động có fixture lỗi, retry cùng refundRef.
+> **W3-N4-AC08 — Retired.** Trùng hoặc bị bao trọn bởi AC cụ thể hơn. Xem [W3-N4-AC16](tuan-3.md#w3-n4-ac16).
 
 <a name="w3-n4-ac09"></a>
 
@@ -746,6 +783,16 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W3-N4-AC35** — REP-02/06 so sánh API key/HMAC/Ed25519.
 
+#### AC bổ sung theo owner
+
+<a name="w3-n4-ac36"></a>
+
+- [ ] **W3-N4-AC36** — N4 viết Playwright E2E Guest chọn suất/ghế/checkout Payment mock-service API thật → tra cứu mã/QR và hủy; N5 hỗ trợ UI/runner, N3 API/test case; không sửa frontend.
+
+<a name="w3-n4-ac37"></a>
+
+- [ ] **W3-N4-AC37** — N4 deploy Payment + Notification trên Render Free, smoke HTTPS/health/webhook/auth/retry/email demo; ghi URL/env mẫu, N5 quản lý env/CI và deploy Core API/SPA.
+
 <a name="w3-n5"></a>
 
 ## N5 · Nghiệm thu giao diện AI và E2E
@@ -754,18 +801,20 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Nhánh:** `test/primary-user-journeys`
 - **Review:** N1–N4 theo luồng.
 
-- **Task tuần 3:** gen UI quản trị còn lại, nối mọi màn hình với API thật, Playwright/E2E/RTL, responsive/a11y/hiệu năng, deploy Vercel/Render/Supabase Free và CI.
+- **Task tuần 3:** N5 duy nhất gen/sửa toàn bộ frontend, tích hợp API thật, viết Customer E2E, dựng/chạy/tổng hợp framework Playwright và CI, deploy Core API+SPA, quản lý Supabase/env, đo Lighthouse/CSR/SSR/bundle baseline/final.
 - **Màn hình gen UI Tuần 3:** Admin CRUD rạp/phòng/ghế, thể loại/phim, giá/combo; quản lý/tạo/sửa suất chiếu và trạng thái; Staff/Manager danh sách suất vận hành và danh sách khán giả/vé theo rạp; dashboard doanh thu Recharts (ngày/rạp/phim/groupBy/totals).
 - **Màn hình tích hợp API thật:** đăng ký/xác thực/đăng nhập/refresh/logout/hồ sơ, SeatMap–checkout–payment, tra cứu đơn–vé QR, Admin tạo/kích hoạt Staff/Manager, Staff quét/nhập QR check-in. Không dùng mock thay E2E thật.
 
 ### File giao việc
 
-- `docs/evidence/perf/t3-web.md`, Lighthouse JSON và số đo CSR/SSR; bảng baseline của N2/N3
+- `docs/evidence/perf/t3-baseline-web.md`, Lighthouse JSON và số đo CSR/SSR; bảng baseline của N2/N3
 - `apps/web/src/app/router.jsx`
 - `apps/web/src/features/{auth,catalog,checkout,profile,operations}/`
 - `apps/web/src/api/client.js`
-- `tests/e2e/cinema.spec.js`
+- `tests/e2e/` — N5 config/shared fixtures/Customer; N1 Auth, N2 Admin/Operations, N4 Guest
 - `README.md`
+
+- `tests/e2e/` — N5 Playwright config/shared helpers/Customer E2E và tổng hợp suite
 
 ### API hoặc màn hình
 
@@ -781,7 +830,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac01"></a>
 
-- [ ] **W3-N5-AC01** — Baseline production build Lighthouse trang chủ và CSR/SSR cùng phim/fixture, 3 lượt cold-browser + 3 warm-browser theo runbook.
+- [ ] **W3-N5-AC01** — Đầu Tuần 3 đo baseline Lighthouse desktop và CSR/SSR trên production build (3 cold/3 warm), lưu `docs/evidence/perf/t3-baseline-web.md` và raw.
 
 <a name="w3-n5-ac02"></a>
 
@@ -789,7 +838,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac03"></a>
 
-- [ ] **W3-N5-AC03** — Tổng hợp API của N2/N3, ghi issue và owner sửa trước T3.
+- [ ] **W3-N5-AC03** — Đầu T3 tổng hợp baseline API N2/N3, lập issue/owner sửa trước feature freeze ngày 5; cuối T3 cập nhật final.
 
 <a name="w3-n5-ac04"></a>
 
@@ -799,7 +848,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac05"></a>
 
-- [ ] **W3-N5-AC05** — Tái sử dụng generator, Redocly, keyring và seed đã dựng T2.
+- [ ] **W3-N5-AC05** — N5 chỉ tích hợp trong CI generator/Redocly N1, script API N2, keyring N3, outbox owner module và seed; không tự sửa implementation.
 
 <a name="w3-n5-ac06"></a>
 
@@ -807,11 +856,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac07"></a>
 
-- [ ] **W3-N5-AC07** — Kiểm key rotation/restart, không lộ secret.
+- [ ] **W3-N5-AC07** — N5 chạy CI test key rotation/restart N3 và outbox từ owner; lỗi chuyển owner, không lộ secret.
 
 <a name="w3-n5-ac08"></a>
 
-> **W3-N5-AC08 — Retired.** Trùng tiêu chí trong cùng task; nghiệm thu một lần tại [W3-N5-AC31](tuan-3.md#w3-n5-ac31).
+> **W3-N5-AC08 — Retired.** Trùng gate 5 luồng E2E, nghiệm thu tại [W3-N5-AC61](tuan-3.md#w3-n5-ac61).
 
 <a name="w3-n5-ac09"></a>
 
@@ -843,7 +892,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac16"></a>
 
-- [ ] **W3-N5-AC16** — Admin tạo Staff/Manager → nhận link email demo → tự kích hoạt → đăng nhập đúng role/rạp.
+- [ ] **W3-N5-AC16** — N5 hoàn thiện UI Admin activation/login thật; N1 viết E2E nghiệp vụ, N5 làm UI/runner.
 
 <a name="w3-n5-ac17"></a>
 
@@ -851,19 +900,19 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac18"></a>
 
-- [ ] **W3-N5-AC18** — Staff quét QR valid đúng rạp: API check-in thành công, vé chuyển checked_in.
+- [ ] **W3-N5-AC18** — N5 tích hợp UI Staff quét QR thật; N2 viết E2E/DB, N3 hỗ trợ fixture.
 
 <a name="w3-n5-ac19"></a>
 
-- [ ] **W3-N5-AC19** — Staff nhập mã QR valid đúng rạp: API check-in thành công, vé chuyển checked_in.
+- [ ] **W3-N5-AC19** — N5 tích hợp UI Staff nhập QR thật; N2 viết E2E/DB.
 
 <a name="w3-n5-ac20"></a>
 
-- [ ] **W3-N5-AC20** — Quét vé sai rạp trả 404, UI hiển thị lỗi và không đổi trạng thái vé.
+- [ ] **W3-N5-AC20** — N5 hiển thị lỗi 404 QR sai rạp; N2 viết E2E/DB.
 
 <a name="w3-n5-ac21"></a>
 
-- [ ] **W3-N5-AC21** — Quét lại vé đã check-in trả 409; UI không hiển thị thành công lần hai.
+- [ ] **W3-N5-AC21** — N5 hiển thị lỗi 409 quét lại QR; N2 viết E2E/DB.
 
 <a name="w3-n5-ac22"></a>
 
@@ -871,11 +920,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac23"></a>
 
-- [ ] **W3-N5-AC23** — Playwright có thể dùng camera fixture để kiểm đọc QR, kèm kiểm tra camera trên thiết bị thật trong secure context.
+> **W3-N5-AC23 — Moved.** N2 viết E2E camera, N5 kiểm nghiệm UI camera. Xem [W3-N2-AC18](tuan-3.md#w3-n2-ac18), [W3-N5-AC67](tuan-3.md#w3-n5-ac67).
 
 <a name="w3-n5-ac24"></a>
 
-- [ ] **W3-N5-AC24** — Request check-in và hậu điều kiện DB phải thật.
+> **W3-N5-AC24 — Moved.** N2 viết assertion check-in DB thật. Xem [W3-N2-AC18](tuan-3.md#w3-n2-ac18).
 
 <a name="w3-n5-ac25"></a>
 
@@ -905,7 +954,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac31"></a>
 
-- [ ] **W3-N5-AC31** — 5 luồng Playwright dùng API thật trên Compose.
+> **W3-N5-AC31 — Retired.** Trùng hoặc bị bao trọn bởi AC cụ thể hơn. Xem [W3-N5-AC61](tuan-3.md#w3-n5-ac61).
 
 <a name="w3-n5-ac32"></a>
 
@@ -927,7 +976,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac34"></a>
 
-- [ ] **W3-N5-AC34** — Lưu docs/evidence/perf/t4-web.md, raw Lighthouse/CSR/SSR/bundle, so sánh T3→T3 và trade-off CSR/SSR.
+- [ ] **W3-N5-AC34** — Cuối T3 lưu `docs/evidence/perf/t3-final-web.md`, raw Lighthouse/CSR/SSR/bundle và so sánh baseline/final, trade-off CSR/SSR.
 
 <a name="w3-n5-ac35"></a>
 
@@ -943,7 +992,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac38"></a>
 
-- [ ] **W3-N5-AC38** — Kiểm hồi quy generator/Redocly/drift check, keyring và seed đã triển khai T2–3.
+- [ ] **W3-N5-AC38** — N5 kiểm CI generator/drift N1, keyring N3, outbox owner và seed; logic sai chuyển owner module.
 
 <a name="w3-n5-ac39"></a>
 
@@ -1029,45 +1078,45 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac59"></a>
 
-- [ ] **W3-N5-AC59** — Lưu số đo CSR/SSR cùng điều kiện, so sánh T3/T3 theo runbook.
+- [ ] **W3-N5-AC59** — Cuối T3 đo CSR/SSR cùng phim/network/phương pháp và so sánh baseline/final.
 
 <a name="w3-n5-ac60"></a>
 
-- [ ] **W3-N5-AC60** — Kiểm responsive 360/768/1280, keyboard/label/alt và WCAG AA theo QA-07.
+- [ ] **W3-N5-AC60** — Hồi quy responsive/WCAG AA trên production build final (360/768/1280, keyboard/label/alt), lưu kết quả sau fix; khác smoke UI AC32.
 
 > Phạm vi / lưu ý: Không ghi đạt khi chưa đo.
 
 <a name="w3-n5-ac61"></a>
 
-- [ ] **W3-N5-AC61** — Playwright chạy đủ 5 luồng đề bài trên Compose với API thật.
+- [ ] **W3-N5-AC61** — N5 dựng/chạy/tổng hợp 5 E2E API thật Compose: N2 Admin/Operations (N3 hỗ trợ), N1 Auth, N5 Customer, N4 Guest (N5 hỗ trợ), report CI/evidence; N1–N4 không sửa frontend.
 
 <a name="w3-n5-ac62"></a>
 
-- [ ] **W3-N5-AC62** — E2E đổi ghế thất bại rollback, giữ ghế cũ còn hiệu lực; countdown không reset.
+- [ ] **W3-N5-AC62** — N5 viết E2E Customer PATCH đổi ghế lỗi rollback, ghế cũ còn, countdown không reset.
 
 <a name="w3-n5-ac63"></a>
 
-- [ ] **W3-N5-AC63** — E2E booking free confirmed bỏ qua Payment.
+- [ ] **W3-N5-AC63** — N5 viết E2E Customer booking free confirmed bỏ qua Payment, có QR.
 
 <a name="w3-n5-ac64"></a>
 
-- [ ] **W3-N5-AC64** — E2E hủy pending thành công, ghế được nhả.
+- [ ] **W3-N5-AC64** — N5 viết E2E Customer hủy pending nhả ghế.
 
 <a name="w3-n5-ac65"></a>
 
-- [ ] **W3-N5-AC65** — E2E Admin tạo nhân viên, nhận link, kích hoạt và login đúng role/rạp.
+> **W3-N5-AC65 — Moved.** N1 viết E2E activation, N5 làm UI/runner. Xem [W3-N1-AC26](tuan-3.md#w3-n1-ac26).
 
 <a name="w3-n5-ac66"></a>
 
-- [ ] **W3-N5-AC66** — E2E xem lại QR valid đúng quyền; vé đã dùng/void không trả raw QR.
+- [ ] **W3-N5-AC66** — N5 viết E2E Customer xem QR valid đúng quyền, used/void không lộ raw QR.
 
 <a name="w3-n5-ac67"></a>
 
-- [ ] **W3-N5-AC67** — Kiểm thử camera QR thật trên HTTPS và nhập mã thủ công; check-in qua API thật.
+- [ ] **W3-N5-AC67** — N5 kiểm UI camera QR HTTPS/fallback nhập mã; N2 E2E soát vé, N3 review.
 
 <a name="w3-n5-ac68"></a>
 
-- [ ] **W3-N5-AC68** — E2E report và form Admin hoạt động với API thật theo contract.
+> **W3-N5-AC68 — Moved.** N2 viết E2E Admin/report, N5 UI/runner. Xem [W3-N2-AC17](tuan-3.md#w3-n2-ac17).
 
 <a name="w3-n5-ac69"></a>
 
@@ -1075,7 +1124,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac70"></a>
 
-- [ ] **W3-N5-AC70** — SPA và Swagger truy cập public qua HTTPS.
+- [ ] **W3-N5-AC70** — N5 deploy Core API Render và SPA Vercel, SPA/Swagger public HTTPS; N4 deploy Payment/Notification, N5 env/CI.
 
 <a name="w3-n5-ac71"></a>
 
@@ -1084,6 +1133,12 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 <a name="w3-n5-ac72"></a>
 
 - [ ] **W3-N5-AC72** — Liên kết commit/PR và minh chứng kiểm thử, triển khai có thể truy cập, khớp các AC đang áp dụng.
+
+#### AC bổ sung theo owner
+
+<a name="w3-n5-ac73"></a>
+
+- [ ] **W3-N5-AC73** — N5 viết Playwright E2E Customer API thật: login → chọn ghế/checkout paid/free → xem QR/hủy/rollback, lưu evidence; N5 tổng hợp test toàn nhóm nhưng không viết E2E Guest/Admin/Staff.
 
 ## Điều kiện chốt tuần
 
