@@ -34,7 +34,7 @@ flowchart LR
 - **Public & Guest:**
   - `/` (Danh sách phim, tìm kiếm autocomplete) · `/movies/:movieId` (Chi tiết, trailer, lọc suất)
   - `/showtimes/:showtimeId/seats` (Chọn ghế & giữ ghế) · `/checkout` (Combo, thông tin, thanh toán giả lập)
-  - `/lookup` (Tra cứu & hủy vé bằng mã đặt chỗ) · `/login`, `/register`, `/verify-email`, `/reset-password`, `/activate-staff`
+  - `/lookup` (Tra cứu & hủy vé bằng mã đặt chỗ) · `/login`, `/register`, `/verify-email`, `/reset-password`
 - **Customer (`customer`):** `/me` (Hồ sơ) · `/me/bookings` & `/me/bookings/:bookingId` (Lịch sử & chi tiết vé QR)
 - **Vận hành (`staff` / `manager`):** `/ops/check-in` (Soát vé bằng biểu mẫu nhập/dán `qrToken`) · `/ops/showtimes` (Mở bán/bắt đầu/kết thúc suất & danh sách khán giả)
 - **Quản trị (`manager` / `admin`):** `/admin/reports` (Doanh thu & lấp đầy Recharts) · `/admin/*` (Cụm rạp, phòng/sơ đồ ghế, phim, giá, combo, người dùng, hỗ trợ hủy đơn)
@@ -85,19 +85,19 @@ flowchart LR
 
 ### 3.2. Giao diện Keyring HMAC & Outbox AES-256-GCM
 Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [Database Contract §3.2](database-contract.md)):
-- **Ba nhóm khóa Core tách biệt:** credential và outbox dùng keyring versioned (`KEY_VERSION` + `KEYS_JSON` base64 32 byte); QR lookup dùng một khóa riêng ổn định, không tự rotate cùng keyring; kiểm tra hợp lệ lúc startup:
-  - `CORE_CREDENTIAL_*`: HMAC cấp `hold` (`X-Hold-Token`), `booking` (`X-Booking-Code`) và `ticket` (`qrToken`) theo purpose tách biệt.
-  - `CORE_QR_LOOKUP_KEY`: HMAC-SHA256 lookup mã ticket độc lập; giữ ổn định qua restart/deploy và backfill hash nhất quán nếu phải đổi khóa.
+- **Ba nhóm khóa Core tách biệt:** keyring Hold/Booking, keyring AES-256-GCM outbox, và TICKET_SECRET riêng Core cho ticket; không còn QR lookup key.
+  - `CORE_CREDENTIAL_*`: HMAC keyring versioned chỉ cho Hold/Booking (43 ký tự base64url; SHA-256 hash trong DB).
+  - `TICKET_SECRET`: khóa Core-only base64 decode >=32 byte, startup validate/fail closed, giữ ổn định restart/deploy, không auto rotate; đổi secret làm vé cũ không hợp lệ; không chia sẻ Payment/Notification/frontend.
   - `CORE_OUTBOX_*`: dùng mã hóa AES-256-GCM cho `actionUrl` trong `outbox_events`.
 - **Interface hàm chính:**
-  - `issueCredential(purpose, id, keyVersion?, options?) → { token, tokenHash, keyVersion, qrNonce? }`: hold/booking giữ cách gọi cũ, 43 ký tự base64url + SHA-256 hash; ticket gọi **`issueCredential("ticket", ticketUuid, keyVersion, { qrNonce })`**, với `qrNonce` integer không âm (phát mới mặc định 0; tái tạo từ `tickets.qr_nonce` đã lưu). Ticket trả canonical 8 ký tự từ 40 bit HMAC-SHA256 và `tokenHash` HMAC lookup key riêng. N2 seed và N3 phát/tái tạo cùng interface; collision tăng nonce, tối đa **10 lần thử tổng cộng** (1 đầu + 9 thử lại), không thay UUID/version.
-  - `verifyCredential(purpose, id, token, expectedHash, keyVersion) → boolean` (`timingSafeEqual`) cho hold/booking; ticket check-in tra HMAC lookup indexed sau khi chuẩn hóa (chưa biết ticket UUID từ mã thô).
-  - `normalizeQrTokenInput(raw) → canonical | validation error`: giới hạn input thô 8–64 ký tự, uppercase và xóa `-` cùng whitespace, sau đó validate `^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$` (422 nếu sai); `hashQrLookup(canonical) → HMAC-SHA256 hex` bằng `CORE_QR_LOOKUP_KEY`.
+  - `issueCredential("hold"|"booking", id, keyVersion)` giữ nguyên purpose/UUID/keyVersion, SHA-256 hash. Ticket dùng helper N1: `issueTicketPublicCode()` với 5 lần `crypto.randomInt(27)` (không Math.random), `deriveTicketQrToken(publicCode)` với HMAC-SHA256 bằng TICKET_SECRET, toàn digest unsigned modulo 27³ rồi 3 ký tự base27 MSB-first theo alphabet `ABCDEFGHJKMNPQRTUVWXY346789`, và `verifyTicketSignature(publicCode,signature)` dùng timingSafeEqual. N3 issuance/N2 seed cùng helper. Collision UNIQUE public code tối đa 10 lần thử tổng cộng; hết rollback.
+  - `verifyCredential(...)` giữ cho Hold/Booking. Ticket lookup 5 ký tự public bằng `tickets.ticket_public_code` UNIQUE, verify 3 ký tự HMAC timing-safe; sai public/signature/scope cùng 404.
+  - `normalizeQrTokenInput(raw)`: raw 8–64 ký tự, uppercase rồi xóa `-`/whitespace, validate `^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$` (422). Rate limit N1: 5 lỗi 422/404 trong 5 phút/account, request sau 429; success không reset, 409 không đếm, atomic chống race, giữ thêm IP limit.
   - `encryptOutboxAction(outboxId, template, actionUrl)` / `decryptOutboxAction(outboxId, template, envelope)`.
 
 ### 3.3. Knex Migration, Seed đích & Nâng cấp Stack
 - **Knex 3 theo service:** Mỗi dịch vụ có thư mục `migrations/` và bảng theo dõi riêng; baseline kiểm tra nếu DB đã init từ `001_init_schema.sql` thì đánh dấu đã chạy thay vì chạy đè, đồng thời hỗ trợ `down` để test rollback trên DB kiểm thử.
-- **Seed đích (idempotent):** N2 tạo/kiểm thử dữ liệu mẫu đa dạng (2 rạp, nhiều hàng/segment ghế, đủ trạng thái paid/free/fail/refund/check-in); token Guest/QR demo dùng helper N1: hold/booking như cũ; ticket gọi `issueCredential("ticket", ticketUuid, credential_key_version, { qrNonce })`, lưu hash/version/`qr_nonce` (không lưu raw token), N5 chỉ chạy seed trong Compose/CI.
+- **Seed đích (idempotent):** N2 dùng helper N1 cho Hold/Booking như cũ, ticket sinh/lưu `ticket_public_code` 5 ký tự UNIQUE, không hash/nonce/version hoặc full QR; N5 chạy seed qua Compose/CI.
 - **React Router 8.x & CI/Test:** Đã nâng `react-router` lên `8.5.3` (yêu cầu Node `>= 22.22.0`, React `>= 19.2.7` — khớp `19.3.1` hiện có); ở Tuần 2 tiếp tục bổ sung lazy route, cài stack FE còn lại và mở rộng `.github/workflows/verify.yml` thêm `Vitest`, `Supertest`, `RTL`, `Playwright`, `Redocly`, `npm audit`.
 
 ---
@@ -110,7 +110,7 @@ Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [D
 | **Customer** | Đăng ký, xác thực email, đăng nhập, sửa hồ sơ, đặt vé tự điền thông tin, xem lịch sử & hủy đơn | Access token 15 phút (RAM), Refresh token 7 ngày (cookie `HttpOnly` xoay vòng); chỉ xem/hủy đơn của chính mình |
 | **Staff** | Chọn suất của rạp mình, xem danh sách khán giả, soát vé bằng nhập/dán `qrToken` có sẵn trên vé điện tử QR | Chỉ thao tác đúng `cinema_id`; cửa sổ check-in `starts_at ± 30 phút` và `< ends_at`; mỗi vé chỉ soát 1 lần |
 | **Manager** | Quyền của Staff + tạo/sửa suất `draft`, mở bán `on_sale`, chuyển `started`/`completed`, xem báo cáo rạp | Không xếp trùng phòng (kể cả **15 phút dọn phòng**); không hủy suất đã `on_sale`; báo cáo giới hạn trong rạp mình |
-| **Admin** | Toàn quyền cấu hình rạp, phòng/sơ đồ ghế, thể loại, phim, giá, combo, nhân sự, hỗ trợ hủy đơn & thống kê | Không xóa dữ liệu đã phát sinh giao dịch; tạo Staff/Manager qua link kích hoạt 24h; bảo vệ Admin hoạt động cuối cùng |
+| **Admin** | Toàn quyền cấu hình rạp, phòng/sơ đồ ghế, thể loại, phim, giá, combo, nhân sự, hỗ trợ hủy đơn & thống kê | Không xóa dữ liệu đã phát sinh giao dịch; Admin tạo Staff/Manager trực tiếp bằng password ban đầu bcrypt, tài khoản active ngay; bảo vệ Admin hoạt động cuối cùng |
 
 **4 điểm cần N1–N4 cùng xác nhận để đóng Tuần 1:**
 1. Chốt phương pháp & URL đo hiệu năng trong [Runbook hiệu năng](../runbooks/performance.md) (N2/N3/N4).
