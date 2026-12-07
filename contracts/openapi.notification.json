@@ -447,8 +447,10 @@
                                 },
                                 "qrToken": {
                                   "type": "string",
-                                  "minLength": 32,
-                                  "maxLength": 512
+                                  "minLength": 8,
+                                  "maxLength": 8,
+                                  "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$",
+                                  "description": "Canonical 8 ký tự; UI/email hiển thị nhóm 4-4, QR chứa canonical."
                                 }
                               },
                               "required": [
@@ -484,7 +486,7 @@
                   "tickets": [
                     {
                       "seatLabel": "A1",
-                      "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+                      "qrToken": "K7M29QXA"
                     }
                   ]
                 }

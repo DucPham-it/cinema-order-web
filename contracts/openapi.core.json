@@ -421,7 +421,7 @@
           "content": {
             "application/json": {
               "example": {
-                "token": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+                "token": "K7M29QXA"
               },
               "schema": {
                 "type": "object",
@@ -1050,7 +1050,7 @@
           "content": {
             "application/json": {
               "example": {
-                "token": "demo_abcdefghijklmnopqrstuvwxyz0123456789",
+                "token": "K7M29QXA",
                 "newPassword": "demo-pass-456"
               },
               "schema": {
@@ -6345,7 +6345,7 @@
                         "id": "00000000-0000-4000-8000-000000000019",
                         "seatLabel": "A1",
                         "status": "valid",
-                        "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+                        "qrToken": "K7M29QXA"
                       }
                     ]
                   }
@@ -6731,7 +6731,7 @@
                         "id": "00000000-0000-4000-8000-000000000019",
                         "seatLabel": "A1",
                         "status": "valid",
-                        "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+                        "qrToken": "K7M29QXA"
                       }
                     ],
                     "confirmedAt": "2026-12-20T10:02:00Z",
@@ -6927,7 +6927,7 @@
             }
           }
         },
-        "description": "Guest user_id null, hash booking code; sai mã 404; mask contact, no-store/rate limit; valid QR khi booking confirmed, checked_in/void QR null. Tra hash SHA-256 indexed; QR valid tái tạo HMAC theo ticket ID/key version, không trả hash/version; thiếu key 503."
+        "description": "Guest user_id null, hash booking code; sai mã 404; mask contact, no-store/rate limit; valid QR khi booking confirmed, checked_in/void QR null. Tra HMAC-SHA256 lookup indexed bằng CORE_QR_LOOKUP_KEY; QR canonical 8 ký tự tái tạo HMAC theo ticket ID/key version/nonce, không trả hash/version; thiếu key 503."
       }
     },
     "/me/bookings": {
@@ -7266,7 +7266,7 @@
                         "id": "00000000-0000-4000-8000-000000000019",
                         "seatLabel": "A1",
                         "status": "valid",
-                        "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+                        "qrToken": "K7M29QXA"
                       }
                     ],
                     "confirmedAt": "2026-12-20T10:02:00Z",
@@ -8680,8 +8680,10 @@
                 "properties": {
                   "qrToken": {
                     "type": "string",
-                    "minLength": 32,
-                    "maxLength": 512
+                    "minLength": 8,
+                    "maxLength": 8,
+                    "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$",
+                    "description": "Canonical 8 ký tự; UI/email hiển thị nhóm 4-4, QR chứa canonical."
                   }
                 },
                 "required": [
@@ -8689,12 +8691,12 @@
                 ]
               },
               "example": {
-                "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+                "qrToken": "K7M29QXA"
               }
             }
           }
         },
-        "description": "Hash token, sai mã/rạp 404; booking confirmed, vé valid, on_sale/started; start−30m<=now<=start+30m và now<end. Khóa showtime/booking/ticket; insert check-in unique + checked_in atomic; camera/nhập mã dùng chung. Tra SHA-256 hash QR; không cấp key hoặc token mới.",
+        "description": "Hash token, sai mã/rạp 404; booking confirmed, vé valid, on_sale/started; start−30m<=now<=start+30m và now<end. Khóa showtime/booking/ticket; insert check-in unique + checked_in atomic; chỉ nhập/dán mã. Normalize uppercase, bỏ dash/space, tra HMAC-SHA256 lookup QR qua CORE_QR_LOOKUP_KEY; 422 invalid format, 429 rate limit theo tài khoản và IP, không mutation; không cấp key hoặc token mới.",
         "x-error-codes": {
           "409": [
             "CHECK_IN_WINDOW_CLOSED",
@@ -21988,7 +21990,7 @@
                 ]
               },
               "example": {
-                "token": "demo_abcdefghijklmnopqrstuvwxyz0123456789",
+                "token": "K7M29QXA",
                 "newPassword": "demo-staff-pass"
               }
             }

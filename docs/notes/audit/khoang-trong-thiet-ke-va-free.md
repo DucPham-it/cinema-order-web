@@ -68,3 +68,6 @@ Danh mục Public, lookup guest và quyền quản lý đơn đã có đường 
 - [Supabase Billing FAQ](https://supabase.com/docs/guides/platform/billing-faq) · [Supabase Storage file limits](https://supabase.com/docs/guides/storage/uploads/file-limits) · [Supabase Cron](https://supabase.com/docs/guides/cron) · [Supabase PostgreSQL pooler](https://supabase.com/docs/guides/database/connecting-to-postgres)
 - [Vercel Git](https://vercel.com/docs/git) · [Vercel Functions limits](https://vercel.com/docs/functions/limitations) · [Vercel Cron Limits](https://vercel.com/docs/cron-jobs/usage-and-pricing) · [Resend verified domains](https://resend.com/docs/dashboard/domains/introduction)
 
+
+
+**Phạm vi soát vé đã chốt:** chỉ form nhập/dán qrToken, vẫn phát QR và gửi email, không camera/scanner/device permission. Vé canonical 8 ký tự; hash lookup và Notification requestHash dùng HMAC khóa riêng. Xem Database Contract §3.2–3.3 và phiếu Tuần 2–3.

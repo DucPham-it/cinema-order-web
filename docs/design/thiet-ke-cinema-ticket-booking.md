@@ -66,7 +66,7 @@ Starter thống nhất URL YouTube dạng `https://www.youtube.com/watch?v=<vide
 | Core | `bookings` | showtime_id FK, hold_id FK UNIQUE, user_id nullable, booking_code_hash nullable UNIQUE và credential_key_version nullable (chỉ Guest), contact_name/email/phone (bắt buộc cho đơn mới), status (pending_payment, confirmed, expired, payment_failed, cancellation_pending, cancelled), total_vnd, expires_at, confirmed_at, cancelled_at. |
 | Core | `booking_seats`, `booking_combos` | Khóa ghép theo booking_id và seat_id/combo_id. Lưu nhãn, loại ghế/giá, tên combo/đơn giá và số lượng tại thời điểm đặt. |
 | Core | `payment_attempts`, `processed_payment_events`, `outbox_events` | Lần thanh toán gắn booking_id và external_payment_id UNIQUE, amount_vnd, status. Event id UNIQUE chống xử lý lặp; bổ sung amount_vnd/currency/occurred_at và identity payment/refund; idempotency tạo payment lưu tại payment_attempts, tạo/hủy đơn tại bookings (DB-02). Outbox có kind, payload, status, next_attempt_at. |
-| Core | `tickets`, `ticket_check_ins` | Vé gắn booking_id/seat_id, qr_token_hash UNIQUE, credential_key_version, status. Soát vé có ticket_id UNIQUE, staff_id, checked_in_at. |
+| Core | `tickets`, `ticket_check_ins` | Vé gắn booking_id/seat_id, qr_token_hash UNIQUE/index (HMAC lookup), credential_key_version, qr_nonce integer >=0 default 0, status. Soát vé có ticket_id UNIQUE, staff_id, checked_in_at. |
 | Payment | `payments`, `refunds`, `webhook_deliveries` | Payments có booking_ref, amount_vnd, currency, status, idempotency_key UNIQUE. Refund thuộc payment, key UNIQUE. Delivery có event_id UNIQUE, body và lịch retry. |
 | Notification | `notification_jobs` | idempotency_key UNIQUE, template, recipient, data, status, attempts, next_attempt_at, created_at, sent_at, provider_message_id; hạn chế lưu và ghi log dữ liệu cá nhân. |
 
@@ -369,3 +369,9 @@ git commit -m "feat(booking): reserve seats atomically"
 git push -u origin feat/booking-seat-hold
 ```
 
+
+
+### Quy ước cập nhật về mã vé và Soát vé (áp dụng Tuần 2–3)
+
+
+**Quy ước mã vé/soát vé (áp dụng Tuần 2–3):** `holdToken` và `bookingCode` giữ nguyên. Chỉ `qrToken` vé dùng mã canonical 8 ký tự alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (2^40 mã), regex `^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$`; response trả `K7M29QXA`, UI/email hiển thị `K7M2-9QXA` và ảnh QR mã canonical. Server giới hạn kích thước input, uppercase, bỏ dấu gạch/khoảng trắng rồi validate (422 nếu sai). Core phát mã bằng HMAC-SHA256 purpose ticket/ticket UUID/keyVersion/nonce, 40 bit -> 8 ký tự; lưu `credential_key_version`, `qr_nonce` (integer >=0, mặc định 0) và `qr_token_hash = HMAC-SHA256(CORE_QR_LOOKUP_KEY, canonical)` UNIQUE/index, không lưu raw mã. Retry collision `INSERT ... ON CONFLICT (qr_token_hash) DO NOTHING RETURNING id` hoặc SAVEPOINT, giữ UUID/version, tăng nonce, tối đa 10 lần; hết retry rollback. Lookup key độc lập, bền qua restart, rotate chỉ kèm backfill nhất quán. Core `ticket_issued` outbox chứa recipient/bookingId/ticketIds/seatLabels và tham chiếu bất biến, không chứa raw mã; tái tạo với version/nonce khi gửi, replay/retry không đổi mã. Notification tính `requestHash` bằng HMAC-SHA256 trên toàn payload (kể cả tickets[].qrToken) với `NOTIFICATION_REQUEST_HASH_KEY` độc lập; validate startup; không lưu raw payload/QR trong DB. Chỉ nhập/dán mã tại `POST /api/v1/ticket-check-ins`, rate-limit theo tài khoản + IP, 429 không mutation; 422 sai format, 404 sai mã/rạp, 409 đã dùng/không hợp lệ; locking/phân quyền/thời gian hiện tại không đổi. Không triển khai camera/permission/stream/scanner/fake camera/fixture camera.
