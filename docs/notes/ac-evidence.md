@@ -281,22 +281,26 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [w2-n4-ac01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment và Notification | REP-07 | — | — | Chưa xác minh |
-| [w2-n4-ac02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker retry tối đa 4 lượt, lease > timeout | DB-06, API-11 | — | — | Chưa xác minh |
-| [w2-n4-ac03](task-briefs/tuan-2.md#w2-n4-ac03) | Payment event schema/identity/idempotency | API-04, DB-02, API-03 | — | — | Chưa xác minh |
-| [w2-n4-ac04](task-briefs/tuan-2.md#w2-n4-ac04) | Caller service JWT/API key/HMAC auth | SEC-07 | — | — | Chưa xác minh |
-| [w2-n4-ac05](task-briefs/tuan-2.md#w2-n4-ac05) | Payment Core mock 200/409 và delivery evidence | API-04, DB-06 | — | — | Chưa xác minh |
-| [w2-n4-ac06](task-briefs/tuan-2.md#w2-n4-ac06) | Payment timeout/5xx retry giữ eventId/refund identity | API-04, DB-06 | — | — | Chưa xác minh |
-| [w2-n4-ac07](task-briefs/tuan-2.md#w2-n4-ac07) | Refund retry identity, duplicate/stale/restart | DB-06, API-04, API-03 | — | — | Chưa xác minh |
 | [w2-n1-ac19](task-briefs/tuan-2.md#w2-n1-ac19) | Raw-body HMAC/shared transport, event dedup | SEC-07, SEC-06, DB-06, API-04 | — | — | Chưa xác minh |
 | [w2-n1-ac20](task-briefs/tuan-2.md#w2-n1-ac20) | Unit/schema/API integration signature/negative | SEC-07, QA-01, QA-02, API-03, API-11, DB-02 | — | — | Chưa xác minh |
-| [w2-n4-ac08](task-briefs/tuan-2.md#w2-n4-ac08) | Shared Zod/metadata Payment/Webhooks/Notification | TECH-09, API-04, API-11, API-12 | — | — | Chưa xác minh |
-| [w2-n4-ac09](task-briefs/tuan-2.md#w2-n4-ac09) | Core receiver webhook transport adapter | API-04, SEC-06, DB-03, DB-06 | — | — | Chưa xác minh |
-| [w2-n4-ac10](task-briefs/tuan-2.md#w2-n4-ac10) | Checkout/Payment mock Guest/Customer | API-03, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
 | [w2-n1-ac21](task-briefs/tuan-2.md#w2-n1-ac21) | Guest lookup/cancellation pending mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
-| [w2-n4-ac11](task-briefs/tuan-2.md#w2-n4-ac11) | Customer booking history/detail/free cancellation mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
-| [w2-n4-ac12](task-briefs/tuan-2.md#w2-n4-ac12) | Ticket QR 4-4/copy mock | API-05, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
-| [w2-n4-ac13](task-briefs/tuan-2.md#w2-n4-ac13) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
+
+| [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment và Notification | REP-07 | — | — | Chưa xác minh |
+| [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker retry tối đa 4 lượt, lease > timeout | DB-06, API-11 | — | — | Chưa xác minh |
+| [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03) | Payment event schema/identity/idempotency | API-04, DB-02, API-03 | — | — | Chưa xác minh |
+| [W2-N4-AC04](task-briefs/tuan-2.md#w2-n4-ac04) | Caller service JWT/API key/HMAC auth | SEC-07 | — | — | Chưa xác minh |
+| [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05) | Payment Core mock 200/409 và delivery evidence | API-04, DB-06 | — | — | Chưa xác minh |
+| [W2-N4-AC06](task-briefs/tuan-2.md#w2-n4-ac06) | Payment timeout/5xx retry giữ eventId/refund identity | API-04, DB-06 | — | — | Chưa xác minh |
+| [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07) | Refund retry identity, duplicate/stale/restart | DB-06, API-04, API-03 | — | — | Chưa xác minh |
+| [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08) | Raw-body HMAC/shared transport, event dedup | SEC-07, SEC-06, DB-06, API-04 | — | — | Chưa xác minh |
+| [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09) | Unit/schema/API integration signature/negative | SEC-07, QA-01, QA-02, API-03, API-11, DB-02 | — | — | Chưa xác minh |
+| [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10) | Shared Zod/metadata Payment/Webhooks/Notification | TECH-09, API-04, API-11, API-12 | — | — | Chưa xác minh |
+| [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11) | Core receiver webhook transport adapter | API-04, SEC-06, DB-03, DB-06 | — | — | Chưa xác minh |
+| [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12) | Checkout/Payment mock Guest/Customer | API-03, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
+| [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13) | Guest lookup/cancellation pending mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
+| [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14) | Customer booking history/detail/free cancellation mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
+| [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15) | Ticket QR 4-4/copy mock | API-05, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
+| [W2-N4-AC16](task-briefs/tuan-2.md#w2-n4-ac16) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
 
 <a name="w2-n5-evidence"></a>
 
@@ -428,23 +432,26 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [w3-n4-ac01](task-briefs/tuan-3.md#w3-n4-ac01) | Payment thật gửi vào Core thật qua transport | API-04, SEC-07 | — | — | Chưa xác minh |
-| [w3-n4-ac02](task-briefs/tuan-3.md#w3-n4-ac02) | Webhook auth: JWT, key, raw HMAC, freshness/dedup | API-04, DB-03, SEC-07 | — | — | Chưa xác minh |
-| [w3-n4-ac03](task-briefs/tuan-3.md#w3-n4-ac03) | Signed mismatch 409: transport N4, DB N3, report N2 | API-04, DB-03, DB-05, API-09, DB-06 | — | — | Chưa xác minh |
-| [w3-n4-ac04](task-briefs/tuan-3.md#w3-n4-ac04) | Retry timeout/5xx, 409 terminal, tối đa 4 attempts | API-04, DB-06, DB-02, SEC-06 | — | — | Chưa xác minh |
-| [w3-n4-ac05](task-briefs/tuan-3.md#w3-n4-ac05) | Stale/invalid event và lease/restart recovery | API-04, SEC-07, DB-06 | — | — | Chưa xác minh |
-| [w3-n4-ac06](task-briefs/tuan-3.md#w3-n4-ac06) | X-Request-Id và không log credential | TECH-11, SEC-04, SEC-09 | — | — | Chưa xác minh |
-| [w3-n4-ac07](task-briefs/tuan-3.md#w3-n4-ac07) | Payment UI states/202, lỗi payment_failed | API-03, QA-03, QA-04 | — | — | Chưa xác minh |
-| [w3-n4-ac08](task-briefs/tuan-3.md#w3-n4-ac08) | Refund retry/refundRef không đổi | API-03, DB-06 | — | — | Chưa xác minh |
 | [w3-n1-ac25](task-briefs/tuan-3.md#w3-n1-ac25) | Payment fail/late/refund: N4 transport, N3 Core state | API-04, DB-03, API-03, DB-05 | — | — | Chưa xác minh |
 | [w3-n1-ac26](task-briefs/tuan-3.md#w3-n1-ac26) | SOA authentication architecture evidence | REP-06 | — | — | Chưa xác minh |
-| [w3-n4-ac09](task-briefs/tuan-3.md#w3-n4-ac09) | Playwright Guest paid/lookup/QR/cancel journey | API-02, API-03, API-05, QA-04, FR-GUEST | — | — | Chưa xác minh |
-| [w3-n4-ac10](task-briefs/tuan-3.md#w3-n4-ac10) | Render Free handoff: env/health/smoke/evidence cho N5 | TECH-11, API-04, API-11, DB-06 | — | — | Chưa xác minh |
-| [w3-n4-ac11](task-briefs/tuan-3.md#w3-n4-ac11) | Playwright Customer: PATCH/free/pending/cancel/QR/paid | API-02, QA-04, API-03, API-05, FR-CUSTOMER | — | — | Chưa xác minh |
-| [w3-n4-ac12](task-briefs/tuan-3.md#w3-n4-ac12) | Checkout/Payment UI Core thật | API-03, API-04, QA-03, QA-04, TECH-05, FR-GUEST, FR-CUSTOMER | — | — | Chưa xác minh |
-| [w3-n4-ac13](task-briefs/tuan-3.md#w3-n4-ac13) | Guest lookup/Customer history/Ticket UI Core thật | API-03, API-05, SEC-03, QA-03, QA-04, TECH-05, FR-GUEST, FR-CUSTOMER | — | — | Chưa xác minh |
-| [w3-n4-ac14](task-briefs/tuan-3.md#w3-n4-ac14) | RTL/responsive/feature performance N4 | TECH-04, TECH-05, QA-01, QA-03, QA-06, QA-07, REP-02 | — | — | Chưa xác minh |
-| [w3-n4-ac15](task-briefs/tuan-3.md#w3-n4-ac15) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
+
+| [W3-N4-AC01](task-briefs/tuan-3.md#w3-n4-ac01) | Payment thật gửi vào Core thật qua transport | API-04, SEC-07 | — | — | Chưa xác minh |
+| [W3-N4-AC02](task-briefs/tuan-3.md#w3-n4-ac02) | Webhook auth: JWT, key, raw HMAC, freshness/dedup | API-04, DB-03, SEC-07 | — | — | Chưa xác minh |
+| [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03) | Signed mismatch 409: transport N4, DB N3, report N2 | API-04, DB-03, DB-05, API-09, DB-06 | — | — | Chưa xác minh |
+| [W3-N4-AC04](task-briefs/tuan-3.md#w3-n4-ac04) | Retry timeout/5xx, 409 terminal, tối đa 4 attempts | API-04, DB-06, DB-02, SEC-06 | — | — | Chưa xác minh |
+| [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05) | Stale/invalid event và lease/restart recovery | API-04, SEC-07, DB-06 | — | — | Chưa xác minh |
+| [W3-N4-AC06](task-briefs/tuan-3.md#w3-n4-ac06) | X-Request-Id và không log credential | TECH-11, SEC-04, SEC-09 | — | — | Chưa xác minh |
+| [W3-N4-AC07](task-briefs/tuan-3.md#w3-n4-ac07) | Payment UI states/202, lỗi payment_failed | API-03, QA-03, QA-04 | — | — | Chưa xác minh |
+| [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08) | Refund retry/refundRef không đổi | API-03, DB-06 | — | — | Chưa xác minh |
+| [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09) | Payment fail/late/refund: N4 transport, N3 Core state | API-04, DB-03, API-03, DB-05 | — | — | Chưa xác minh |
+| [W3-N4-AC10](task-briefs/tuan-3.md#w3-n4-ac10) | SOA authentication architecture evidence | REP-06 | — | — | Chưa xác minh |
+| [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11) | Playwright Guest paid/lookup/QR/cancel journey | API-02, API-03, API-05, QA-04, FR-GUEST | — | — | Chưa xác minh |
+| [W3-N4-AC12](task-briefs/tuan-3.md#w3-n4-ac12) | Render Free handoff: env/health/smoke/evidence cho N5 | TECH-11, API-04, API-11, DB-06 | — | — | Chưa xác minh |
+| [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13) | Playwright Customer: PATCH/free/pending/cancel/QR/paid | API-02, QA-04, API-03, API-05, FR-CUSTOMER | — | — | Chưa xác minh |
+| [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14) | Checkout/Payment UI Core thật | API-03, API-04, QA-03, QA-04, TECH-05, FR-GUEST, FR-CUSTOMER | — | — | Chưa xác minh |
+| [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15) | Guest lookup/Customer history/Ticket UI Core thật | API-03, API-05, SEC-03, QA-03, QA-04, TECH-05, FR-GUEST, FR-CUSTOMER | — | — | Chưa xác minh |
+| [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16) | RTL/responsive/feature performance N4 | TECH-04, TECH-05, QA-01, QA-03, QA-06, QA-07, REP-02 | — | — | Chưa xác minh |
+| [W3-N4-AC17](task-briefs/tuan-3.md#w3-n4-ac17) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
 
 <a name="w3-n5-evidence"></a>
 
