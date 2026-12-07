@@ -66,7 +66,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Chịu trách nhiệm review:**
   - [W2-N2](tuan-2.md#w2-n2) — role/scope của Catalog/Operations và phối hợp seed credential với Auth.
   - [W2-N4](tuan-2.md#w2-n4) — webhook HMAC/service JWT và email action Auth/Notification.
-  - [W2-N5](tuan-2.md#w2-n5) — UI Auth/activation/refresh mock, OpenAPI generator/registry/Redocly/drift đối chiếu schema Auth và CI/secret. N1 đối chiếu build/origin và issue hiệu năng web, N5 sửa frontend nếu trượt.
+  - [W2-N5](tuan-2.md#w2-n5) — UI Auth/Staff direct creation + login/refresh mock, OpenAPI generator/registry/Redocly/drift đối chiếu schema Auth và CI/secret. N1 đối chiếu build/origin và issue hiệu năng web, N5 sửa frontend nếu trượt.
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
@@ -689,7 +689,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n4-ac09"></a>
 
-- [ ] **W2-N4-AC09** — **Demo mailbox/Mailpit, activation và QR email.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+- [ ] **W2-N4-AC09** — **Demo mailbox/Mailpit, Customer verify/reset và QR email.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
   - Phương án email qua Free được chạy thử trên inbox demo.
   - Kiểm tra SMTP/Mailpit local nếu cần.
   - Admin tạo Staff/Manager trực tiếp với mật khẩu ban đầu, không email kích hoạt.
@@ -754,7 +754,7 @@ N4 viết RTL/component tests, gen UI của mình và xuất route/component exp
 - **Nhánh:** `chore/ci-and-e2e`
 - **Được review bởi:**
   - [N4 · W2-N4](tuan-2.md#w2-n4) — SeatMap→Checkout interface, holdId/holdVersion/expiry/Booking Context.
-  - [N1 · W2-N1](tuan-2.md#w2-n1) — UI Auth/activation/refresh mock, OpenAPI generator/registry/Redocly/drift đối chiếu schema Auth và CI/secret. N1 đối chiếu build/origin và issue hiệu năng web, N5 sửa frontend nếu trượt.
+  - [N1 · W2-N1](tuan-2.md#w2-n1) — UI Auth/Staff direct creation + login/refresh mock, OpenAPI generator/registry/Redocly/drift đối chiếu schema Auth và CI/secret. N1 đối chiếu build/origin và issue hiệu năng web, N5 sửa frontend nếu trượt.
   - [N2 · W2-N2](tuan-2.md#w2-n2) — Supabase DB/seed/role trong Compose và mock Catalog/Operations.
 
 - **Chịu trách nhiệm review:**
@@ -844,7 +844,7 @@ N4 viết RTL/component tests, gen UI của mình và xuất route/component exp
 
 <a name="w2-n5-ac11"></a>
 
-- [ ] **W2-N5-AC11** — N5 form Admin tạo Staff/Manager mock: email/fullName/role/cinemaId/password bắt buộc, báo validate/409/422, active ngay và login trực tiếp (mô phỏng), không UI activation/resend.
+- [ ] **W2-N5-AC11** — **Mock luồng đăng nhập Staff/Manager vừa được Admin tạo.** N5 mô phỏng Admin tạo Staff/Manager bằng password → logout → login trực tiếp → điều hướng Staff/Manager theo role/cinema scope, lỗi locked/invalid credentials; không route/email kích hoạt. Dùng lại form W2-N5-AC10, không viết lại RTL validation của form tạo.
 
 <a name="w2-n5-ac12"></a>
 
