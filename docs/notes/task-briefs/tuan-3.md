@@ -429,9 +429,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 [Bảng minh chứng và kết quả W3-N3](../ac-evidence.md#w3-n3-evidence)
 
-#### Baseline và tích hợp API thật
+> Phạm vi T3: **tái chạy suite Unit/API integration Tuần 2 trên Core API thật/DB test; không viết lại những test đã có**. Chỉ bổ sung test tích hợp event đã xác thực N4, DB snapshots/race/restart/key rotation và regression sau fix, tách rõ mock T2 với API thật T3.
 
-> Phạm vi / lưu ý: Issue nếu trượt, không sửa ngưỡng.
+> Nếu trượt ngưỡng, lưu issue/evidence và điều kiện; N2 đo API list/seats, N4 chịu transport, N3 chỉ sửa Booking/Tickets theo owner.
+
+#### Tích hợp Core API thật
 
 <a name="w3-n3-ac01"></a>
 
@@ -439,161 +441,114 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n3-ac02"></a>
 
-- [ ] **W3-N3-AC02** — N3 kiểm nghiệp vụ Booking với **event đã qua xác thực transport N4** nhưng amountVnd không khớp: 409 reconciliation; snapshot booking/attempt/ghế không đổi, không thêm vé/outbox/processed_payment_events; test DB thật, không viết middleware webhook.
+- [ ] **W3-N3-AC02** — **Reconciliation: amount/reference mismatch.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - N3 kiểm nghiệp vụ Booking với **event đã qua xác thực transport N4** nhưng amountVnd không khớp: 409 reconciliation; snapshot booking/attempt/ghế không đổi, không thêm vé/outbox/processed_payment_events; test DB thật, không viết middleware webhook.
+  - N3 kiểm nghiệp vụ Booking với **event đã qua xác thực transport N4** nhưng reference sai: 409 reconciliation, không mutate booking/attempt/seat/tickets/outbox/processed events; lưu DB assertion.
 
 <a name="w3-n3-ac03"></a>
 
-- [ ] **W3-N3-AC03** — N3 kiểm nghiệp vụ Booking với **event đã qua xác thực transport N4** nhưng reference sai: 409 reconciliation, không mutate booking/attempt/seat/tickets/outbox/processed events; lưu DB assertion.
+- [ ] **W3-N3-AC03** — **Payment event hợp lệ và DB transaction.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - N3 xử lý event hợp lệ do N4 xác minh/chuyển giao: commit trạng thái booking/attempt/ghế/vé và outbox theo transaction, trả response đúng contract.
+  - N3 nộp unit/API integration và assertion DB thật về booking/attempt/ghế/tickets/outbox của receiver; N4 cung cấp test HMAC/JWT/transport/retry, N2 đối chiếu report; không dùng Core mock làm bằng chứng Core thật.
 
 <a name="w3-n3-ac04"></a>
 
-- [ ] **W3-N3-AC04** — N3 xử lý event hợp lệ do N4 xác minh/chuyển giao: commit trạng thái booking/attempt/ghế/vé và outbox theo transaction, trả response đúng contract.
+- [ ] **W3-N3-AC04** — **Payment fail terminal, booking mới và 409.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - N3 xử lý từ chối thanh toán lại trên cùng booking failed (409) tại Core, không thêm payment attempt; N4 chịu transport sender/receiver.
+  - Sau payment_failed, khách tạo hold/booking mới và thanh toán thành công nếu ghế còn khả dụng.
+  - Tích hợp Core API thật và hồi quy: Payment fail terminal nhả ghế; không tạo Payment lại trên **cùng booking đã failed** (409), cần booking mới nếu khách thử lại.
 
 <a name="w3-n3-ac05"></a>
 
-- [ ] **W3-N3-AC05** — N3 nộp unit/API integration và assertion DB thật về booking/attempt/ghế/tickets/outbox của receiver; N4 cung cấp test HMAC/JWT/transport/retry, N2 đối chiếu report; không dùng Core mock làm bằng chứng Core thật.
+- [ ] **W3-N3-AC05** — **Idempotency replay, concurrency và retention.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - Replay cùng actor/key/hash trả kết quả cũ, không tạo hold/booking/payment mới.
+  - Test idempotency concurrent/replay 7 ngày và invariant sau retention.
 
 <a name="w3-n3-ac06"></a>
 
-- [ ] **W3-N3-AC06** — N3 xử lý từ chối thanh toán lại trên cùng booking failed (409) tại Core, không thêm payment attempt; N4 chịu transport sender/receiver.
+- [ ] **W3-N3-AC06** — Success trùng không phát thêm vé.
 
 <a name="w3-n3-ac07"></a>
 
-- [ ] **W3-N3-AC07** — Sau payment_failed, khách tạo hold/booking mới và thanh toán thành công nếu ghế còn khả dụng.
+- [ ] **W3-N3-AC07** — **Payment success muộn/thừa và refund.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - Success muộn/thừa không phát thêm vé, hoàn khoản thừa/muộn.
+  - Lưu test payment success đến muộn khi không còn giữ ghế: không phát vé, queue refund.
+  - N3 xử lý event success muộn/trùng do N4 xác minh: không phát thêm vé, hoàn khoản thừa theo Booking/refund policy; N4 kiểm transport/delivery/retry.
 
 <a name="w3-n3-ac08"></a>
 
-- [ ] **W3-N3-AC08** — Replay cùng actor/key/hash trả kết quả cũ, không tạo hold/booking/payment mới.
+- [ ] **W3-N3-AC08** — **Cancellation confirmed/refund fail/success.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - Hủy confirmed toàn đơn đủ 120 phút gồm combo.
+  - Refund fail giữ ghế đến success.
+
+#### Hồi quy suite Tuần 2
 
 <a name="w3-n3-ac09"></a>
 
-- [ ] **W3-N3-AC09** — Success trùng không phát thêm vé.
+- [ ] **W3-N3-AC09** — **PATCH API thật: atomic/rollback/replay/converted.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - N3 kiểm luồng PATCH/replay trên API thật: dùng helper N1 nhưng luôn giữ token/version/hold ID/TTL cũ; không viết lại thuật toán HMAC, hồi quy DB.
+  - Đổi hold atomic thành công, giữ TTL.
+  - Đổi hold lỗi rollback, giữ ghế cũ còn hiệu lực.
+  - Hold converted thành booking không đổi được (409).
 
 <a name="w3-n3-ac10"></a>
 
-- [ ] **W3-N3-AC10** — Success muộn/thừa không phát thêm vé, hoàn khoản thừa/muộn.
+- [ ] **W3-N3-AC10** — N3 kiểm QR vé valid trên API thật: gọi helper N1 theo ticket ID/key version, không lưu raw QR trong DB; xác minh phát hành/lookup đúng quyền, không phải test keyring. Kiểm collision cưỡng bức nonce++ tối đa 10 lần thử tổng cộng (lần đầu + tối đa 9 lần thử lại), rollback toàn transaction, restart/key rotation và replay giữ mã, outbox tái tạo đúng từ UUID/version/nonce. Collision bị giới hạn **10 lần thử tổng cộng** (nonce 0..9), không phải 10 retry sau lần đầu.
 
 <a name="w3-n3-ac11"></a>
 
-- [ ] **W3-N3-AC11** — Hủy confirmed toàn đơn đủ 120 phút gồm combo.
+- [ ] **W3-N3-AC11** — N3 kiểm ticket lookup API thật/hồi quy: QR chỉ trả khi booking confirmed và vé valid đúng quyền; vé checked_in/void (do N2 soát) không trả raw QR, kiểm snapshot DB. Kiểm checked_in/void null; snapshot immutable outbox không raw mã; email retry cùng dedup payload.
 
 <a name="w3-n3-ac12"></a>
 
-- [ ] **W3-N3-AC12** — Refund fail giữ ghế đến success.
-
-#### Hồi quy, kiểm thử và phát hành
-
-**File kiểm thử và bàn giao:**
-
-- `services/api/test/booking.test.js`
-- `services/api/test/tickets.test.js`
-- `docs/evidence/booking.md`
+- [ ] **W3-N3-AC12** — **Concurrency giữ ghế, atomic và rollback.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - Lưu test tranh ghế: hai request cùng ghế chỉ một thành công.
+  - Lưu test giữ nhiều ghế thất bại rollback toàn bộ, không giữ một phần.
 
 <a name="w3-n3-ac13"></a>
 
-- [ ] **W3-N3-AC13** — N3 kiểm luồng PATCH/replay trên API thật: dùng helper N1 nhưng luôn giữ token/version/hold ID/TTL cũ; không viết lại thuật toán HMAC, hồi quy DB.
+- [ ] **W3-N3-AC13** — **Hold expiry, release/converted và chống giữ ảo.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - Lưu test hold hết hạn được giải phóng, hold cũ không hồi sinh.
+  - Hồi quy now >= expires_at: nhả ghế, không hồi sinh hold.
+  - N3 kiểm logic Seat API chống giữ ảo: TTL, release/converted và transaction không để ghế stuck; N1 chịu rate-limit 429, N2 đo API ghế và lưu raw performance.
 
 <a name="w3-n3-ac14"></a>
 
-- [ ] **W3-N3-AC14** — N3 kiểm QR vé valid trên API thật: gọi helper N1 theo ticket ID/key version, không lưu raw QR trong DB; xác minh phát hành/lookup đúng quyền, không phải test keyring. Kiểm collision cưỡng bức nonce++ tối đa 10 lần thử tổng cộng (lần đầu + tối đa 9 lần thử lại), rollback toàn transaction, restart/key rotation và replay giữ mã, outbox tái tạo đúng từ UUID/version/nonce. Collision bị giới hạn **10 lần thử tổng cộng** (nonce 0..9), không phải 10 retry sau lần đầu.
+- [ ] **W3-N3-AC14** — **Quy tắc ghế lẻ, giới hạn 8 vị trí.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - Kiểm thử Core API thật khi tích hợp **và hồi quy sau sửa lỗi**: không tạo ghế lẻ mới ở giữa segment, ghế sát mép vẫn hợp lệ; lưu assertions trên DB test.
+  - Hồi quy giới hạn tối đa 8 vị trí ghế trên hold.
 
 <a name="w3-n3-ac15"></a>
 
-- [ ] **W3-N3-AC15** — N3 kiểm ticket lookup API thật/hồi quy: QR chỉ trả khi booking confirmed và vé valid đúng quyền; vé checked_in/void (do N2 soát) không trả raw QR, kiểm snapshot DB. Kiểm checked_in/void null; snapshot immutable outbox không raw mã; email retry cùng dedup payload.
-
-> Phạm vi / lưu ý: Nếu trượt ghi kết quả và điều kiện.
+- [ ] **W3-N3-AC15** — Hồi quy booking tổng 0 confirmed, phát vé theo contract, không gọi Payment.
 
 <a name="w3-n3-ac16"></a>
 
-- [ ] **W3-N3-AC16** — Lưu test tranh ghế: hai request cùng ghế chỉ một thành công.
+- [ ] **W3-N3-AC16** — **Cancellation pending/free: 200 và nhả ghế.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - Hồi quy hủy booking free đủ điều kiện trả 200 và giải phóng ghế.
+  - Hồi quy hủy booking pending trả 200 và giải phóng ghế.
 
 <a name="w3-n3-ac17"></a>
 
-- [ ] **W3-N3-AC17** — Lưu test giữ nhiều ghế thất bại rollback toàn bộ, không giữ một phần.
+- [ ] **W3-N3-AC17** — Hồi quy giá chốt tại booking tính từ Core, kể cả giá 0.
 
 <a name="w3-n3-ac18"></a>
 
-- [ ] **W3-N3-AC18** — Lưu test hold hết hạn được giải phóng, hold cũ không hồi sinh.
+- [ ] **W3-N3-AC18** — Race đổi/giữ/tạo đơn/nhả/expiry giữ invariant.
 
 <a name="w3-n3-ac19"></a>
 
-- [ ] **W3-N3-AC19** — Lưu test payment success đến muộn khi không còn giữ ghế: không phát vé, queue refund.
+- [ ] **W3-N3-AC19** — Tích hợp và hồi quy Admin hủy đơn theo **cùng policy** của Customer, không được override điều kiện thời gian/trạng thái; assert DB.
+
+#### Hiệu năng và review
 
 <a name="w3-n3-ac20"></a>
 
-- [ ] **W3-N3-AC20** — Kiểm thử Core API thật khi tích hợp **và hồi quy sau sửa lỗi**: không tạo ghế lẻ mới ở giữa segment, ghế sát mép vẫn hợp lệ; lưu assertions trên DB test.
+- [ ] **W3-N3-AC20** — Khi N2 đo API ghế không đạt ngưỡng p95 warm <100 ms, N3 tối ưu logic/SQL/transaction Booking và EXPLAIN đúng phạm vi module, bàn giao commit/issue cho N2 đo lại bằng cùng fixture; N3 không chạy benchmark thay N2.
 
 <a name="w3-n3-ac21"></a>
 
-- [ ] **W3-N3-AC21** — Hồi quy giới hạn tối đa 8 vị trí ghế trên hold.
-
-<a name="w3-n3-ac22"></a>
-
-- [ ] **W3-N3-AC22** — Hồi quy booking tổng 0 confirmed, phát vé theo contract, không gọi Payment.
-
-<a name="w3-n3-ac23"></a>
-
-- [ ] **W3-N3-AC23** — Hồi quy hủy booking free đủ điều kiện trả 200 và giải phóng ghế.
-
-<a name="w3-n3-ac24"></a>
-
-- [ ] **W3-N3-AC24** — Hồi quy hủy booking pending trả 200 và giải phóng ghế.
-
-<a name="w3-n3-ac25"></a>
-
-- [ ] **W3-N3-AC25** — Hồi quy giá chốt tại booking tính từ Core, kể cả giá 0.
-
-<a name="w3-n3-ac26"></a>
-
-- [ ] **W3-N3-AC26** — Test idempotency concurrent/replay 7 ngày và invariant sau retention.
-
-<a name="w3-n3-ac27"></a>
-
-- [ ] **W3-N3-AC27** — Hồi quy now >= expires_at: nhả ghế, không hồi sinh hold.
-
-<a name="w3-n3-ac28"></a>
-
-- [ ] **W3-N3-AC28** — Đổi hold atomic thành công, giữ TTL.
-
-<a name="w3-n3-ac29"></a>
-
-- [ ] **W3-N3-AC29** — Đổi hold lỗi rollback, giữ ghế cũ còn hiệu lực.
-
-<a name="w3-n3-ac30"></a>
-
-- [ ] **W3-N3-AC30** — Race đổi/giữ/tạo đơn/nhả/expiry giữ invariant.
-
-<a name="w3-n3-ac31"></a>
-
-- [ ] **W3-N3-AC31** — Hold converted thành booking không đổi được (409).
-
-<a name="w3-n3-ac32"></a>
-
-- [ ] **W3-N3-AC32** — Tích hợp Core API thật và hồi quy: Payment fail terminal nhả ghế; không tạo Payment lại trên **cùng booking đã failed** (409), cần booking mới nếu khách thử lại.
-
-<a name="w3-n3-ac33"></a>
-
-- [ ] **W3-N3-AC33** — N3 xử lý event success muộn/trùng do N4 xác minh: không phát thêm vé, hoàn khoản thừa theo Booking/refund policy; N4 kiểm transport/delivery/retry.
-
-<a name="w3-n3-ac34"></a>
-
-- [ ] **W3-N3-AC34** — Tích hợp và hồi quy Admin hủy đơn theo **cùng policy** của Customer, không được override điều kiện thời gian/trạng thái; assert DB.
-
-<a name="w3-n3-ac35"></a>
-
-- [ ] **W3-N3-AC35** — N3 kiểm logic Seat API chống giữ ảo: TTL, release/converted và transaction không để ghế stuck; N1 chịu rate-limit 429, N2 đo API ghế và lưu raw performance.
-
-#### Tối ưu nghiệp vụ Booking
-
-<a name="w3-n3-ac36"></a>
-
-- [ ] **W3-N3-AC36** — Khi N2 đo API ghế không đạt ngưỡng p95 warm <100 ms, N3 tối ưu logic/SQL/transaction Booking và EXPLAIN đúng phạm vi module, bàn giao commit/issue cho N2 đo lại bằng cùng fixture; N3 không chạy benchmark thay N2.
-
-#### Review chéo trên GitHub
-
-<a name="w3-n3-ac37"></a>
-
-- [ ] **W3-N3-AC37** — N3 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W3-N3-AC21** — N3 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 <a name="w3-n4"></a>
 
