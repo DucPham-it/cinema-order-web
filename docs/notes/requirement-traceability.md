@@ -115,19 +115,3 @@ N1 tiếp nhận toàn bộ đo hiệu năng web Tuần 2–3 từ N4; N4 giữ 
 
 **Đường găng cần theo dõi:** N5 setup Supabase/tooling/CI + shared Booking Context/SeatMap → N2 migration + N1 helper → N3 Ticket/Booking fixture → N4 Payment webhook + N1 Notification + frontend mock→API thật + E2E → N5 gắn route exports/cloud. Phần đo web của N1 dùng production build N5 giao; N4 sửa component/chunk feature N4, N5 sửa shared/build/feature N5 và N1 đo lại; N2 API benchmark và N3 chỉ tối ưu Booking khi N2 chỉ ra trượt ngưỡng. Mỗi owner tiếp tục cập nhật evidence theo AC mới và reviewer hiện có.
 
-
-
-## 4. Ước lượng giờ công sau chuyển Notification
-
-Dự báo giờ công trước thay đổi: N1 50, N2 62, N3 78, N4 96, N5 69, **tổng 355 giờ**. Notification sau bỏ Staff activation: **15 giờ**, gồm implementation API/schema/job/templates/delivery (7h), unit/API integration/replay/restart (4h), tích hợp Core/ticket payload/email demo (2h), review/handoff/fix (2h). Chuyển nguyên 15h từ N4 sang N1; không giảm tổng effort chỉ vì đổi owner.
-
-| Người | Trước (giờ) | Chuyển | Sau (giờ) | Độ khó/phụ thuộc |
-|---|---:|---:|---:|---|
-| N1 | 50 | +15 | **65** | Auth/security/Notification HMAC, retry/lease, Core mount và đo web; cần N3 payload/N5 deploy |
-| N2 | 62 | 0 | **62** | DB migration/isolation, check-in, API performance; cần helper N1/Ticket N3 |
-| N3 | 78 | 0 | **78** | Transaction/concurrency/Booking/Ticket/outbox/refund; cần DB N2/Payment N4 |
-| N4 | 96 | -15 | **81** | Payment/webhook/retry, frontend features và Customer/Guest E2E; cần Booking N3/shared N5 |
-| N5 | 69 | 0 | **69** | Shared frontend/tooling/CI/cloud integration và deploy; cần schema N1–N4 |
-| **Tổng** | **355** | **0** | **355** | Ngân sách **160 giờ**, vượt **195 giờ** |
-
-Khoảng cách dự báo lớn nhất/nhỏ nhất giảm từ 46h còn 19h. Ước lượng bao gồm implementation, test, integration, review và sửa lỗi; không chỉ dựa số AC. Starter/mock/fixture và AI frontend giúp giảm thao tác, nhưng không loại bỏ khó khăn HMAC/concurrency/retry/SOA/deployment. Không tự xóa test hoặc ép dự báo xuống 160 giờ. Không đánh dấu test/implementation hoàn thành chỉ vì sửa tài liệu.
