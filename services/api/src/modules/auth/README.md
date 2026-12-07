@@ -11,7 +11,7 @@ Module hỗ trợ:
 - Đăng nhập và đăng xuất.
 - Cấp và làm mới Access Token.
 - Đặt lại mật khẩu.
-- Kích hoạt tài khoản Staff/Manager.
+- Admin tạo trực tiếp tài khoản Staff/Manager active với mật khẩu ban đầu được hash bằng bcrypt.
 - Xác thực JWT và kiểm tra quyền theo vai trò, rạp và chủ sở hữu tài nguyên.
 
 ### 1.1. Các nhóm người dùng
@@ -56,7 +56,7 @@ Staff và Manager bắt buộc có `cinema_id` hợp lệ.
 **Admin**
 
 - Tôi muốn tạo tài khoản Staff/Manager và chỉ định rạp làm việc.
-- Tôi muốn thay đổi quyền hợp lệ, khóa tài khoản và gửi lại lời mời kích hoạt.
+- Tôi muốn tạo Staff/Manager có mật khẩu ban đầu, thay đổi quyền hợp lệ hoặc khóa tài khoản mà không cần email kích hoạt.
 - Tôi muốn hỗ trợ hủy đơn theo cùng chính sách hủy vé của hệ thống.
 
 ---
@@ -83,7 +83,6 @@ Nguồn đặc tả chính thức:
 | POST | `/auth/logout` | Đăng xuất | Refresh cookie |
 | POST | `/auth/password-reset-requests` | Yêu cầu đặt lại mật khẩu | Public |
 | POST | `/auth/password-resets` | Đặt mật khẩu mới | Public + token |
-| POST | `/auth/staff-activations` | Kích hoạt tài khoản Staff/Manager | Public + token |
 
 ### 2.2. User & Admin APIs
 
@@ -92,9 +91,8 @@ Nguồn đặc tả chính thức:
 | GET | `/me` | Đọc hồ sơ bản thân | Authenticated User |
 | PUT | `/me` | Cập nhật hồ sơ bản thân | Authenticated User |
 | GET | `/admin/users` | Danh sách tài khoản | Admin |
-| POST | `/admin/users` | Tạo tài khoản Staff/Manager | Admin |
+| POST | `/admin/users` | Admin tạo Staff/Manager active, request có `password` bắt buộc | Admin |
 | PUT | `/admin/users/{userId}/access` | Quản lý quyền, trạng thái và rạp được phân công | Admin |
-| POST | `/admin/users/{userId}/activation-requests` | Gửi lại lời mời kích hoạt tài khoản | Admin |
 
 Request body, response schema, validation, status code và error code chi tiết phải tuân theo OpenAPI.
 
@@ -165,7 +163,7 @@ Core phải kiểm tra trạng thái tài khoản, `auth_version` và quyền hi
 |---|---|---|
 | 400 | JSON không hợp lệ | Request body sai cú pháp |
 | 401 | Xác thực thiếu hoặc không hợp lệ | Sai thông tin login, JWT không hợp lệ |
-| 403 | Không đủ quyền hoặc trạng thái tài khoản không cho phép | Customer truy cập Admin API, tài khoản chưa kích hoạt |
+| 403 | Không đủ quyền hoặc trạng thái tài khoản không cho phép | Customer truy cập Admin API; Customer chưa verify email hoặc tài khoản bị khóa |
 | 404 | Tài nguyên không tồn tại hoặc được che giấu vì sai chủ/phạm vi | Customer đọc đơn của người khác |
 | 409 | Xung đột nghiệp vụ | Token xác thực đã dùng, chuyển role không hợp lệ |
 | 422 | Dữ liệu không hợp lệ | Email sai định dạng, password không đạt yêu cầu |
@@ -186,7 +184,7 @@ Auth Module sử dụng 3 bảng: users, refresh_sessions, email_tokens thuộc 
 |---|---|
 | `users` | Thông tin tài khoản, mật khẩu hash, role, rạp, trạng thái và phiên bản xác thực |
 | `refresh_sessions` | Quản lý refresh token, token family, hạn và trạng thái đã sử dụng/thu hồi |
-| `email_tokens` | Quản lý token xác thực email, đặt lại mật khẩu và kích hoạt nhân viên |
+| `email_tokens` | Quản lý token xác thực email và đặt lại mật khẩu Customer; không có token Staff activation |
 | `outbox_events` | Lưu sự kiện yêu cầu gửi email, bảo vệ action URL và hỗ trợ retry liên dịch vụ. Đây là bảng dùng chung của Core.
 
 Các bảng và ràng buộc tham chiếu `docs/design/database-contract.md`.
@@ -234,7 +232,6 @@ Gồm các mục đích:
 
 - `verify_email`
 - `reset_password`
-- `activate_staff`
 
 Token được tạo ngẫu nhiên, lưu hash, có thời hạn và chỉ dùng thành công một lần.
 
@@ -394,7 +391,6 @@ Access JWT đã cấp trước logout có thể còn hiệu lực đến `exp` (
 |---|---|---|
 | `verify_email` | 24 giờ | Một lần |
 | `reset_password` | 30 phút | Một lần |
-| `activate_staff` | 24 giờ | Một lần |
 
 **Xác thực email**
 
@@ -423,105 +419,39 @@ Token sai, hết hạn hoặc đã sử dụng bị từ chối theo OpenAPI.
 - Vô hiệu hóa token xác thực cũ.
 - Tạo token và outbox trong cùng transaction.
 
-### 3.8. Tạo và kích hoạt Staff/Manager
+### 3.8. Admin tạo Staff/Manager trực tiếp
 
-Chỉ Admin được tạo tài khoản vận hành.
+Chỉ **Admin** được tạo tài khoản vận hành; không có luồng kích hoạt email, token `activate_staff`, endpoint activation/resend, TTL kích hoạt hoặc trạng thái chờ kích hoạt riêng cho nhân viên.
 
-**Bước 1 — Admin tạo tài khoản**
+**Endpoint:** `POST /admin/users`.
 
-Endpoint:
-
-`POST /admin/users`
-
-Request gồm:
+**Body bắt buộc** (có thể kèm `phone`):
 
 ```json
 {
   "email": "staff@example.test",
   "fullName": "Nhân viên",
   "role": "staff",
-  "cinemaId": "00000000-0000-4000-8000-000000000003"
+  "cinemaId": "00000000-0000-4000-8000-000000000003",
+  "password": "demo-staff-pass-123"
 }
 ```
 
-Core kiểm tra:
+Core xác thực Admin, kiểm tra email hợp lệ và **UNIQUE**, họ tên, role chỉ `staff`/`manager`, `cinemaId` thuộc rạp active, password ít nhất 8 ký tự và tối đa 72 byte UTF-8 theo policy hiện tại; hash mật khẩu ban đầu bằng **bcrypt**, tạo user **active** trong DB và trả HTTP 201 User DTO an toàn. Không lưu mật khẩu thô, không ghi vào log, gửi email hoặc trả `password`/`password_hash` trong response. `email_verified_at` giữ NULL khi chưa xác thực thực tế; Staff/Manager được **đăng nhập ngay** và không bị chặn bởi bước xác minh email dành riêng cho Customer. Không bắt buộc đổi password ngay, không thêm endpoint mới.
 
-- Người gọi có role Admin.
-- Role mới chỉ là Staff hoặc Manager.
-- Rạp được chỉ định tồn tại và đang hoạt động.
-- Email chưa được sử dụng.
-- Không cho tạo mật khẩu bằng cách truyền plaintext từ Admin.
+Ca nghiệm thu: tạo hợp lệ rồi logout và login bằng Staff/Manager mới; kiểm tra đúng role/cinema scope, hash bcrypt không lộ; duplicate email 409, password/role/cinema không hợp lệ 422/409 theo API contract, non-admin 403, tài khoản disabled không login; không chuyển Customer thành Staff/Manager.
 
-Core tạo tài khoản chưa kích hoạt, token `activate_staff` 24 giờ và outbox gửi email.
-
-**Bước 2 — Nhân viên kích hoạt**
-
-Endpoint:
-
-`POST /auth/staff-activations`
-
-Ví dụ:
-
-```json
-{
-  "token": "demo_abcdefghijklmnopqrstuvwxyz0123456789",
-  "newPassword": "demo-staff-pass"
-}
-```
-
-Core kiểm tra token hợp lệ, chưa dùng, chưa hết hạn và tài khoản đúng trạng thái có thể kích hoạt.
-
-
-sau khi kích hoạt thành công:
-- Cập nhật password_hash và email_verified_at trong cùng transaction.
-- Đánh dấu token đã sử dụng.
-- Không tự động đăng nhập sau khi kích hoạt.
-- Trả HTTP 200 với data.activated = true.
-
-**Bước 3 — Gửi lại lời mời**
-
-Endpoint:
-
-`POST /admin/users/{userId}/activation-requests`
-
-Chỉ Admin được sử dụng.
-
-Nếu tài khoản còn có thể kích hoạt, Core tạo token mới, vô hiệu token kích hoạt cũ và gửi email mới.
-
-**Quản lý quyền sau khi kích hoạt**
-
-Endpoint:
+**Quản lý quyền sau khi tạo:**
 
 `PUT /admin/users/{userId}/access`
 
-
-
-Chỉ cho phép chuyển Staff ↔ Manager theo chính sách đã chốt, thay đổi rạp phù hợp hoặc khóa/mở khóa tài khoản.
-
-Không cho chuyển Customer/Admin thành Staff/Manager hoặc ngược lại.
-
-Không được vô hiệu hóa Admin hoạt động cuối cùng.
-
-Thay đổi role, cinemaId hoặc disabled phải tăng auth_version và thu hồi refresh session.
-
-
+Chỉ Admin được chuyển **Staff ↔ Manager** theo chính sách đã chốt, thay rạp phù hợp hoặc khóa/mở khóa tài khoản; không chuyển Customer/Admin thành tài khoản vận hành hoặc ngược lại. Bảo vệ Admin active cuối cùng trong transaction. Thay đổi role, cinemaId hoặc disabled tăng `auth_version` và thu hồi refresh sessions liên quan.
 
 ### 3.9. Tích hợp Notification Service
 
-Auth Module sử dụng Notification Service để gửi email
-xác thực tài khoản, đặt lại mật khẩu và kích hoạt
-tài khoản Staff/Manager.
+Auth chỉ sử dụng Notification Service cho **Customer** verification `verify_email` và password reset `reset_password`. Auth/Core tạo token ngẫu nhiên, lưu hash, bảo vệ actionUrl trong outbox và quản lý expiry/replay; Notification nhận qua REST xác thực để gửi thư. Không gửi email kích hoạt Staff/Manager. Notification còn template `ticket_issued` do Booking/Tickets Core phát hành, không phải Auth.
 
-Auth chịu trách nhiệm tạo, quản lý và xác minh token.
-Notification chịu trách nhiệm gửi email đến người dùng.
-
-Các loại email được sử dụng:
-- `verify_email`: Xác thực email.
-- `reset_password`: Đặt lại mật khẩu.
-- `staff_activation`: Kích hoạt tài khoản nhân viên.
-
-Chi tiết về request/response và payload được định nghĩa
-trong [Notification OpenAPI](../../../../../contracts/openapi.notification.json).
+Đối chiếu request/response và payload ở [Notification OpenAPI](../../../../../contracts/openapi.notification.json).
 
 ## 4. Kiểm thử
 
