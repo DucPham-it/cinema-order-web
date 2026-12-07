@@ -83,151 +83,112 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 [Bảng minh chứng và kết quả W3-N1](../ac-evidence.md#w3-n1-evidence)
 
-#### Tích hợp và nghiệm thu API thật
+> **Tuần 3:** tích hợp Core/Payment/Notification API thật và hồi quy; tái chạy suite Tuần 2 khi phù hợp, không viết lại test giống nhau. Phân biệt unit, API integration, E2E/measurement và chứng cứ owner.
+
+#### Auth/session API thật
 
 <a name="w3-n1-ac01"></a>
 
-- [ ] **W3-N1-AC01** — Test logout qua Core thật với Origin hợp lệ: HTTP 200 và Set-Cookie xóa refresh cookie đúng Path.
+- [ ] **W3-N1-AC01** — **Logout/revocation sau Core API thật.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Test logout qua Core thật với Origin hợp lệ: HTTP 200 và Set-Cookie xóa refresh cookie đúng Path.
+  - Sau logout, toàn bộ refresh family tương ứng bị đánh dấu thu hồi trong DB.
+  - Gửi lại refresh token cũ của family trả 401.
+  - Phối hợp N5 kiểm client xóa access token trong memory, UI chuyển sang chưa đăng nhập, không tự refresh bằng phiên đã thu hồi.
+  - Access JWT đã phát trước logout có thể còn hiệu lực đến exp (tối đa 15 phút), vẫn kiểm auth_version, quyền và trạng thái hiện hành.
 
 <a name="w3-n1-ac02"></a>
 
-- [ ] **W3-N1-AC02** — Sau logout, toàn bộ refresh family tương ứng bị đánh dấu thu hồi trong DB.
+- [ ] **W3-N1-AC02** — **Role, scope, 401/403/404, Staff GET.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Kịch bản 401/403/404 khớp quyền và phạm vi rạp.
+  - Staff/Manager không đọc dữ liệu rạp khác.
+  - Staff chỉ đọc được danh sách suất vận hành thuộc rạp mình.
+  - Tài khoản vận hành không checkout, Staff đọc đúng rạp không ghi.
 
 <a name="w3-n1-ac03"></a>
 
-- [ ] **W3-N1-AC03** — Gửi lại refresh token cũ của family trả 401.
+- [ ] **W3-N1-AC03** — **Vận hành không checkout Customer.** Role vận hành bị từ chối khi checkout như Customer.
 
 <a name="w3-n1-ac04"></a>
 
-- [ ] **W3-N1-AC04** — Phối hợp N5 kiểm client xóa access token trong memory, UI chuyển sang chưa đăng nhập, không tự refresh bằng phiên đã thu hồi.
+- [ ] **W3-N1-AC04** — **Phối hợp N5 verify/reset/profile UI.** UI verify/reset/profile hiển thị lỗi, Customer autofill /me không tự gộp Guest, sai chủ 404, token cũ sau reset/lock không refresh.
 
 <a name="w3-n1-ac05"></a>
 
-- [ ] **W3-N1-AC05** — Access JWT đã phát trước logout có thể còn hiệu lực đến exp (tối đa 15 phút), vẫn kiểm auth_version, quyền và trạng thái hiện hành.
+- [ ] **W3-N1-AC05** — **Refresh HTTPS và same-origin.** Refresh cookie hoạt động qua HTTPS/same-origin đúng thuộc tính đã chốt.
+
+#### Kích hoạt và bảo mật
 
 <a name="w3-n1-ac06"></a>
 
-- [ ] **W3-N1-AC06** — Kịch bản 401/403/404 khớp quyền và phạm vi rạp.
+- [ ] **W3-N1-AC06** — **Hồi quy provisioning/activation TTL một lần.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Hồi quy ba endpoint tạo/kích hoạt/gửi lại lời mời Staff/Manager theo API-10.
+  - Hồi quy token kích hoạt TTL 24h, chỉ dùng thành công một lần.
+  - Test kích hoạt Staff/Manager hết hạn/replay/role/rạp và TTL.
 
 <a name="w3-n1-ac07"></a>
 
-- [ ] **W3-N1-AC07** — Staff/Manager không đọc dữ liệu rạp khác.
-
-> Phạm vi / lưu ý: API-05/10.
+- [ ] **W3-N1-AC07** — **Từ chối promotion Customer.** Hồi quy từ chối chuyển Customer thành tài khoản vận hành.
 
 <a name="w3-n1-ac08"></a>
 
-- [ ] **W3-N1-AC08** — Role vận hành bị từ chối khi checkout như Customer.
+- [ ] **W3-N1-AC08** — **User DTO privacy.** Hồi quy response User đúng DTO, không lộ password/hash/refresh token.
 
 <a name="w3-n1-ac09"></a>
 
-- [ ] **W3-N1-AC09** — Staff chỉ đọc được danh sách suất vận hành thuộc rạp mình.
+- [ ] **W3-N1-AC09** — **Bộ ca JWT, Origin, IDOR, refresh reuse.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Có bảng ca JWT hết hạn/sai, refresh dùng lại, Origin sai và rạp sai.
+  - Minh chứng SEC-01..03/05/08 và QA-01/02: tamper, expired, alg none, claims sai.
+  - Refresh reuse/reset/lock, Origin, IDOR, DTO, secret không lộ.
 
 <a name="w3-n1-ac10"></a>
 
-- [ ] **W3-N1-AC10** — UI verify/reset/profile hiển thị lỗi, Customer autofill /me không tự gộp Guest, sai chủ 404, token cũ sau reset/lock không refresh.
+- [ ] **W3-N1-AC10** — **CI Auth/security trên DB test.** Test chạy qua CI trên DB test.
 
 <a name="w3-n1-ac11"></a>
 
-- [ ] **W3-N1-AC11** — Refresh cookie hoạt động qua HTTPS/same-origin đúng thuộc tính đã chốt.
-
-#### Hồi quy, kiểm thử và phát hành
-
-**File kiểm thử và bàn giao:**
-
-- `services/api/test/auth.test.js`
-- `services/api/test/authorization.test.js`
-- `docs/evidence/auth.md`
+- [ ] **W3-N1-AC11** — **Evidence không lộ cookie/token.** Minh chứng public không lộ cookie/token.
 
 <a name="w3-n1-ac12"></a>
 
-- [ ] **W3-N1-AC12** — Hồi quy ba endpoint tạo/kích hoạt/gửi lại lời mời Staff/Manager theo API-10.
+- [ ] **W3-N1-AC12** — **Tài khoản demo đúng role.** Đủ tài khoản demo theo vai trò.
+
+#### E2E và credential
 
 <a name="w3-n1-ac13"></a>
 
-- [ ] **W3-N1-AC13** — Hồi quy token kích hoạt TTL 24h, chỉ dùng thành công một lần.
+- [ ] **W3-N1-AC13** — **E2E Customer đăng ký/verify/login.** N1 viết Playwright E2E đăng ký Customer → verify email demo → login, lỗi/session/role trên Compose API thật; dùng shared fixtures N5, không sửa frontend.
 
 <a name="w3-n1-ac14"></a>
 
-- [ ] **W3-N1-AC14** — Hồi quy từ chối chuyển Customer thành tài khoản vận hành.
+- [ ] **W3-N1-AC14** — **E2E Admin tạo/kích hoạt Staff/Manager.** N1 viết E2E Admin tạo Staff/Manager → email kích hoạt → login đúng role/rạp và token hết hạn/replay; N5 hỗ trợ UI/runner.
 
 <a name="w3-n1-ac15"></a>
 
-- [ ] **W3-N1-AC15** — Hồi quy response User đúng DTO, không lộ password/hash/refresh token.
+- [ ] **W3-N1-AC15** — **HMAC helper purpose/UUID/nonce và integration.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - N1 kiểm helper HMAC deterministic theo purpose/UUID/key version, DB hash và purpose separation với integration Core thật; N3 chỉ tiêu thụ helper trong Booking/Ticket issuance. Ticket 8 ký tự canonical/nonce/HMAC lookup độc lập; kiểm tích hợp purpose separation và normalization.
+  - N1 kiểm hồi quy credential HMAC purpose/UUID/version/hash qua Core API thật, token sai bị từ chối/replay không đổi token; test helper unit và integration, không viết logic Booking.
 
 <a name="w3-n1-ac16"></a>
 
-- [ ] **W3-N1-AC16** — Có bảng ca JWT hết hạn/sai, refresh dùng lại, Origin sai và rạp sai.
+- [ ] **W3-N1-AC16** — **Key rotation, restart và fail-closed.** N1 kiểm rotate key active/restart trên Core thật: credential cũ vẫn tái tạo/xác thực bằng key version đã lưu, không lộ raw key/token, config thiếu version fail closed. Restart/rotate không đổi qrToken phát rồi, giữ key version cũ, lookup key không auto rotate.
+
+#### Middleware regression và review
 
 <a name="w3-n1-ac17"></a>
 
-- [ ] **W3-N1-AC17** — Test chạy qua CI trên DB test.
+- [ ] **W3-N1-AC17** — **HTTP body limit và 413.** N1 test Core body limit trên API thật: request vượt hạn mức cấu hình trả 413, không xử lý nghiệp vụ, response không lộ secret và có X-Request-Id.
 
 <a name="w3-n1-ac18"></a>
 
-- [ ] **W3-N1-AC18** — Minh chứng public không lộ cookie/token.
+- [ ] **W3-N1-AC18** — **Rate limit 429 trên Core thật.** N1 test rate limit Core trên API thật: vượt ngưỡng trả 429 (lookup/hold/check-in/login theo cấu hình), không phát sinh mutation trái contract. Rate limit theo account/IP trên check-in trả 429 không mutate DB.
 
 <a name="w3-n1-ac19"></a>
 
-- [ ] **W3-N1-AC19** — Đủ tài khoản demo theo vai trò.
+- [ ] **W3-N1-AC19** — **Compression, security/cache headers.** N1 kiểm compression và cache/security headers của Core đúng QA-06/TECH-11, lưu response headers và kết quả đo, không tự chạy Lighthouse/bundle.
 
 <a name="w3-n1-ac20"></a>
 
-- [ ] **W3-N1-AC20** — Minh chứng SEC-01..03/05/08 và QA-01/02: tamper, expired, alg none, claims sai.
-
-<a name="w3-n1-ac21"></a>
-
-- [ ] **W3-N1-AC21** — Refresh reuse/reset/lock, Origin, IDOR, DTO, secret không lộ.
-
-<a name="w3-n1-ac22"></a>
-
-- [ ] **W3-N1-AC22** — Test kích hoạt Staff/Manager hết hạn/replay/role/rạp và TTL.
-
-<a name="w3-n1-ac23"></a>
-
-- [ ] **W3-N1-AC23** — Tài khoản vận hành không checkout, Staff đọc đúng rạp không ghi.
-
-#### E2E đăng ký và kích hoạt
-
-<a name="w3-n1-ac24"></a>
-
-- [ ] **W3-N1-AC24** — N1 viết Playwright E2E đăng ký Customer → verify email demo → login, lỗi/session/role trên Compose API thật; dùng shared fixtures N5, không sửa frontend.
-
-<a name="w3-n1-ac25"></a>
-
-- [ ] **W3-N1-AC25** — N1 viết E2E Admin tạo Staff/Manager → email kích hoạt → login đúng role/rạp và token hết hạn/replay; N5 hỗ trợ UI/runner.
-
-#### Credential, middleware và bảo mật
-
-<a name="w3-n1-ac26"></a>
-
-- [ ] **W3-N1-AC26** — N1 kiểm helper HMAC deterministic theo purpose/UUID/key version, DB hash và purpose separation với integration Core thật; N3 chỉ tiêu thụ helper trong Booking/Ticket issuance. Ticket 8 ký tự canonical/nonce/HMAC lookup độc lập; kiểm tích hợp purpose separation và normalization.
-
-<a name="w3-n1-ac27"></a>
-
-- [ ] **W3-N1-AC27** — N1 kiểm hồi quy credential HMAC purpose/UUID/version/hash qua Core API thật, token sai bị từ chối/replay không đổi token; test helper unit và integration, không viết logic Booking.
-
-<a name="w3-n1-ac28"></a>
-
-- [ ] **W3-N1-AC28** — N1 kiểm rotate key active/restart trên Core thật: credential cũ vẫn tái tạo/xác thực bằng key version đã lưu, không lộ raw key/token, config thiếu version fail closed. Restart/rotate không đổi qrToken phát rồi, giữ key version cũ, lookup key không auto rotate.
-
-<a name="w3-n1-ac29"></a>
-
-- [ ] **W3-N1-AC29** — N1 test Core body limit trên API thật: request vượt hạn mức cấu hình trả 413, không xử lý nghiệp vụ, response không lộ secret và có X-Request-Id.
-
-<a name="w3-n1-ac30"></a>
-
-- [ ] **W3-N1-AC30** — N1 test rate limit Core trên API thật: vượt ngưỡng trả 429 (lookup/hold/check-in/login theo cấu hình), không phát sinh mutation trái contract. Rate limit theo account/IP trên check-in trả 429 không mutate DB.
-
-<a name="w3-n1-ac31"></a>
-
-- [ ] **W3-N1-AC31** — N1 kiểm compression và cache/security headers của Core đúng QA-06/TECH-11, lưu response headers và kết quả đo, không tự chạy Lighthouse/bundle.
-
-#### Review chéo trên GitHub
-
-<a name="w3-n1-ac32"></a>
-
-- [ ] **W3-N1-AC32** — N1 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W3-N1-AC20** — **Review chéo theo phạm vi được giao.** N1 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 <a name="w3-n2"></a>
 
@@ -269,123 +230,95 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 [Bảng minh chứng và kết quả W3-N2](../ac-evidence.md#w3-n2-evidence)
 
-#### Baseline và tích hợp API thật
+> **Tuần 3:** tích hợp Core/Payment/Notification API thật và hồi quy; tái chạy suite Tuần 2 khi phù hợp, không viết lại test giống nhau. Phân biệt unit, API integration, E2E/measurement và chứng cứ owner.
 
-> Phạm vi / lưu ý: Ghi issue nếu trượt 200 ms. Owner N2 xử lý.
+#### Đo API và DB
 
 <a name="w3-n2-ac01"></a>
 
-- [ ] **W3-N2-AC01** — Đầu Tuần 3 đo baseline API list bằng script N2 và manifest cố định, 5 warm-up + 30 warm/3 cold, lưu `docs/evidence/perf/t3-baseline-api-list.md`, raw/median/p95/EXPLAIN.
+- [ ] **W3-N2-AC01** — **API list benchmark baseline/final, median/p95/EXPLAIN.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Đầu Tuần 3 đo baseline API list bằng script N2 và manifest cố định, 5 warm-up + 30 warm/3 cold, lưu `docs/evidence/perf/t3-baseline-api-list.md`, raw/median/p95/EXPLAIN.
+  - Cuối Tuần 3 đo final API list cùng script/manifest/phương pháp, lưu `docs/evidence/perf/t3-final-api-list.md` và so sánh baseline/final raw/EXPLAIN.
+  - Ghi kích thước dữ liệu, thời điểm đo, EXPLAIN ANALYZE và thời gian danh sách khi service đã ấm, mục tiêu dưới 200 ms.
 
 <a name="w3-n2-ac02"></a>
 
-- [ ] **W3-N2-AC02** — Đối chiếu đơn có combo hoàn toàn bộ, callback lặp và thu muộn/thừa hoàn tiền.
+- [ ] **W3-N2-AC02** — **API seats benchmark baseline/final, p95/EXPLAIN.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Đầu Tuần 3, N2 đo baseline API ghế cùng script/manifest list, 5 warm-up + 30 warm/3 cold, lưu `docs/evidence/perf/t3-baseline-api-seats.md`, raw/median/p95/EXPLAIN; p95 warm <100 ms.
+  - Cuối Tuần 3, N2 đo final API ghế bằng cùng manifest/script/conditions baseline, lưu `docs/evidence/perf/t3-final-api-seats.md`, raw/EXPLAIN/median/p95 và bảng so sánh, ngưỡng p95 warm <100 ms.
+  - N2 so sánh API ghế baseline/final median/p95 và EXPLAIN; nếu trượt p95 warm <100 ms, lập issue giao N3 tối ưu Booking/query, N2 đo lại với cùng điều kiện.
+
+#### Reporting và vận hành
 
 <a name="w3-n2-ac03"></a>
 
-- [ ] **W3-N2-AC03** — Khoảng dọn 15 phút và chuyển trạng thái thủ công đúng thời gian.
+- [ ] **W3-N2-AC03** — **Refund/duplicate/late fixtures và đối soát.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Đối chiếu đơn có combo hoàn toàn bộ, callback lặp và thu muộn/thừa hoàn tiền.
+  - Đối chiếu seed và dữ liệu hủy/hoàn.
 
 <a name="w3-n2-ac04"></a>
 
-- [ ] **W3-N2-AC04** — Với ca mismatch receiver của W3-N3/W3-N4, N2 đọc report API thật cùng filter trước/sau, assert tiền thu/hoàn ròng, số vé và occupancy không đổi.
+- [ ] **W3-N2-AC04** — **15 phút cleanup, lịch conflict và concurrency.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Khoảng dọn 15 phút và chuyển trạng thái thủ công đúng thời gian.
+  - Lịch 15 phút đúng biên/concurrency, layout/inactive/archive.
 
 <a name="w3-n2-ac05"></a>
 
-- [ ] **W3-N2-AC05** — Review autocomplete, filter rạp/ngày/format/giờ, Admin CRUD và dashboard Recharts đúng phạm vi.
-
-#### Hồi quy, kiểm thử và phát hành
-
-**File kiểm thử và bàn giao:**
-
-- `services/api/test/catalog.test.js`
-- `services/api/test/reporting.test.js`
-- `docs/evidence/data-and-perf.md`
+- [ ] **W3-N2-AC05** — **Nghiệp vụ mismatch: report before/after theo N3/N4.** Với ca mismatch receiver của W3-N3/W3-N4, N2 đọc report API thật cùng filter trước/sau, assert tiền thu/hoàn ròng, số vé và occupancy không đổi.
 
 <a name="w3-n2-ac06"></a>
 
-- [ ] **W3-N2-AC06** — Cuối Tuần 3 đo final API list cùng script/manifest/phương pháp, lưu `docs/evidence/perf/t3-final-api-list.md` và so sánh baseline/final raw/EXPLAIN.
+- [ ] **W3-N2-AC06** — **Review Admin UI/filter/dashboard cùng N5.** Review autocomplete, filter rạp/ngày/format/giờ, Admin CRUD và dashboard Recharts đúng phạm vi.
 
 <a name="w3-n2-ac07"></a>
 
-- [ ] **W3-N2-AC07** — Hồi quy giá 0 VND được lưu và trả đúng, không bị loại khi mở bán.
+- [ ] **W3-N2-AC07** — **Regression giá 0 VND.** Hồi quy giá 0 VND được lưu và trả đúng, không bị loại khi mở bán.
 
 <a name="w3-n2-ac08"></a>
 
-- [ ] **W3-N2-AC08** — Đối chiếu seed và dữ liệu hủy/hoàn.
+- [ ] **W3-N2-AC08** — **Report scope, VND, event projection và occupancy.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Report đúng quyền và VND.
+  - Report từ processed_payment_events, tách ròng vé/combo, ba số vé, snapshot occupancy, refund không nhân dòng.
 
 <a name="w3-n2-ac09"></a>
 
-- [ ] **W3-N2-AC09** — Report đúng quyền và VND.
+- [ ] **W3-N2-AC09** — **ERD/constraint/index và database evidence.** REP-03/06: ERD/table/constraint/index, EXPLAIN dữ liệu mẫu và thời gian list.
 
 <a name="w3-n2-ac10"></a>
 
-- [ ] **W3-N2-AC10** — Ghi kích thước dữ liệu, thời điểm đo, EXPLAIN ANALYZE và thời gian danh sách khi service đã ấm, mục tiêu dưới 200 ms.
+- [ ] **W3-N2-AC10** — **Injection, sort whitelist, pagination và N+1.** Injection/sort whitelist, pagination, N+1.
+
+#### E2E Operations
 
 <a name="w3-n2-ac11"></a>
 
-- [ ] **W3-N2-AC11** — REP-03/06: ERD/table/constraint/index, EXPLAIN dữ liệu mẫu và thời gian list.
+- [ ] **W3-N2-AC11** — **Playwright Admin CRUD/report E2E.** N2 viết Playwright E2E thiết lập hệ thống/Admin CRUD rạp/phòng/ghế/phim/giá/combo/suất và report/quyền trên API thật; N5 cung cấp UI/fixture, không sửa frontend.
 
 <a name="w3-n2-ac12"></a>
 
-- [ ] **W3-N2-AC12** — Injection/sort whitelist, pagination, N+1.
+- [ ] **W3-N2-AC12** — **Playwright Staff/Manager/Admin soát vé E2E.** N2 viết Playwright E2E vận hành suất, danh sách khán giả và **soát vé bằng nhập/dán `qrToken` vào form Staff/Manager/Admin** trên Core API thật: mã hợp lệ check-in đúng rạp một lần, mã sai rạp/không hợp lệ trả **404**, gửi lại mã đã dùng trả **409**, kiểm role/scope và DB state. N3 cung cấp QR token fixture/test case từ helper HMAC hiện có, N5 cung cấp UI/Playwright runner. Form chỉ nhập/dán; sai format 422, sai mã/sai rạp 404, đã dùng 409, rate limit 429; không camera. E2E nhập raw lowercase/dash/whitespace phải được server normalize và check-in như canonical; chỉ raw/normalized sai mới trả 422.
 
 <a name="w3-n2-ac13"></a>
 
-- [ ] **W3-N2-AC13** — Lịch 15 phút đúng biên/concurrency, layout/inactive/archive.
+- [ ] **W3-N2-AC13** — **Attendees/scope API thật.** N2 kiểm API danh sách suất vận hành/danh sách khán giả với Core thật, xác nhận Staff chỉ đọc đúng rạp, sai rạp 403/404 theo contract; N1 bàn giao middleware role/scope.
 
 <a name="w3-n2-ac14"></a>
 
-- [ ] **W3-N2-AC14** — Report từ processed_payment_events, tách ròng vé/combo, ba số vé, snapshot occupancy, refund không nhân dòng.
-
-#### E2E quản trị và vận hành
+- [ ] **W3-N2-AC14** — **Check-in một lần, time window và DB regression.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - N2 viết và chạy API integration/hồi quy check-in trên Core thật: một QR chỉ check-in một lần, replay không tạo bản ghi thứ hai, assert DB và trạng thái ticket. Test concurrency check-in duy nhất một lần, HMAC lookup mã canonical và 429 không mutation.
+  - N2 kiểm API check-in với API thật và hồi quy: cửa sổ bắt đầu ±30 phút và trước endsAt, ngoài cửa sổ bị từ chối; DB không thay đổi ở ca lỗi.
 
 <a name="w3-n2-ac15"></a>
 
-- [ ] **W3-N2-AC15** — N2 viết Playwright E2E thiết lập hệ thống/Admin CRUD rạp/phòng/ghế/phim/giá/combo/suất và report/quyền trên API thật; N5 cung cấp UI/fixture, không sửa frontend.
+- [ ] **W3-N2-AC15** — **Race cancellation/check-in theo locking đã chốt.** N2 viết test race check-in/hủy trên DB thật: chỉ chuyển trạng thái hợp lệ, không soát vé void/hủy vé đã sử dụng trái policy; N3 cung cấp handler hủy/fixture và hỗ trợ sửa rule Booking. Review chéo N3 locking §3.1, race cancellation/check-in.
 
 <a name="w3-n2-ac16"></a>
 
-- [ ] **W3-N2-AC16** — N2 viết Playwright E2E vận hành suất, danh sách khán giả và **soát vé bằng nhập/dán `qrToken` vào form Staff/Manager/Admin** trên Core API thật: mã hợp lệ check-in đúng rạp một lần, mã sai rạp/không hợp lệ trả **404**, gửi lại mã đã dùng trả **409**, kiểm role/scope và DB state. N3 cung cấp QR token fixture/test case từ helper HMAC hiện có, N5 cung cấp UI/Playwright runner. Form chỉ nhập/dán; sai format 422, sai mã/sai rạp 404, đã dùng 409, rate limit 429; không camera. E2E nhập raw lowercase/dash/whitespace phải được server normalize và check-in như canonical; chỉ raw/normalized sai mới trả 422.
-
-#### API vận hành, hiệu năng và dữ liệu
+- [ ] **W3-N2-AC16** — **Role/schema isolation cloud/DB test.** N2 kiểm DB role/schema isolation trên DB test và cloud: runtime Core/Payment/Notification không được đọc/ghi schema ngoài quyền; N2 tự test DB riêng, **chuẩn bị SQL/lệnh cloud cho N5 thực thi** nếu cần quyền Supabase/Render, nhận log/output đã ẩn secret rồi assert/lưu evidence, phối hợp N1 kiểm scope.
 
 <a name="w3-n2-ac17"></a>
 
-- [ ] **W3-N2-AC17** — Đầu Tuần 3, N2 đo baseline API ghế cùng script/manifest list, 5 warm-up + 30 warm/3 cold, lưu `docs/evidence/perf/t3-baseline-api-seats.md`, raw/median/p95/EXPLAIN; p95 warm <100 ms.
-
-<a name="w3-n2-ac18"></a>
-
-- [ ] **W3-N2-AC18** — N2 kiểm API danh sách suất vận hành/danh sách khán giả với Core thật, xác nhận Staff chỉ đọc đúng rạp, sai rạp 403/404 theo contract; N1 bàn giao middleware role/scope.
-
-<a name="w3-n2-ac19"></a>
-
-- [ ] **W3-N2-AC19** — Cuối Tuần 3, N2 đo final API ghế bằng cùng manifest/script/conditions baseline, lưu `docs/evidence/perf/t3-final-api-seats.md`, raw/EXPLAIN/median/p95 và bảng so sánh, ngưỡng p95 warm <100 ms.
-
-<a name="w3-n2-ac20"></a>
-
-- [ ] **W3-N2-AC20** — N2 so sánh API ghế baseline/final median/p95 và EXPLAIN; nếu trượt p95 warm <100 ms, lập issue giao N3 tối ưu Booking/query, N2 đo lại với cùng điều kiện.
-
-<a name="w3-n2-ac21"></a>
-
-- [ ] **W3-N2-AC21** — N2 viết và chạy API integration/hồi quy check-in trên Core thật: một QR chỉ check-in một lần, replay không tạo bản ghi thứ hai, assert DB và trạng thái ticket. Test concurrency check-in duy nhất một lần, HMAC lookup mã canonical và 429 không mutation.
-
-<a name="w3-n2-ac22"></a>
-
-- [ ] **W3-N2-AC22** — N2 kiểm API check-in với API thật và hồi quy: cửa sổ bắt đầu ±30 phút và trước endsAt, ngoài cửa sổ bị từ chối; DB không thay đổi ở ca lỗi.
-
-<a name="w3-n2-ac23"></a>
-
-- [ ] **W3-N2-AC23** — N2 viết test race check-in/hủy trên DB thật: chỉ chuyển trạng thái hợp lệ, không soát vé void/hủy vé đã sử dụng trái policy; N3 cung cấp handler hủy/fixture và hỗ trợ sửa rule Booking. Review chéo N3 locking §3.1, race cancellation/check-in.
-
-<a name="w3-n2-ac24"></a>
-
-- [ ] **W3-N2-AC24** — N2 kiểm DB role/schema isolation trên DB test và cloud: runtime Core/Payment/Notification không được đọc/ghi schema ngoài quyền; N2 tự test DB riêng, **chuẩn bị SQL/lệnh cloud cho N5 thực thi** nếu cần quyền Supabase/Render, nhận log/output đã ẩn secret rồi assert/lưu evidence, phối hợp N1 kiểm scope.
-
-#### Review chéo trên GitHub
-
-<a name="w3-n2-ac25"></a>
-
-- [ ] **W3-N2-AC25** — N2 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W3-N2-AC17** — **Review chéo theo phạm vi được giao.** N2 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 <a name="w3-n3"></a>
 
@@ -593,207 +526,138 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 [Bảng minh chứng và kết quả W3-N4](../ac-evidence.md#w3-n4-evidence)
 
-#### Tích hợp và nghiệm thu API thật
+> **Tuần 3:** tích hợp Core/Payment/Notification API thật và hồi quy; tái chạy suite Tuần 2 khi phù hợp, không viết lại test giống nhau. Phân biệt unit, API integration, E2E/measurement và chứng cứ owner.
+
+**Ranh giới bắt buộc:** N4 chỉ trực tiếp test Service Auth/HMAC/JWT, raw body, sender/receiver, retries/lease/recovery, Notification và E2E UI Customer/Guest. Không yêu cầu N4 test lại hậu điều kiện Core Booking/ghế/vé/refund thuộc N3; dùng evidence [W3-N3](../ac-evidence.md#w3-n3-evidence), và báo cáo/số liệu trước–sau thuộc [W3-N2](../ac-evidence.md#w3-n2-evidence). Test Customer/Guest chỉ chứng minh hành vi UI/API quan sát được; DB invariants của N3 được đối chiếu bằng evidence owner. N5 duy nhất sửa/frontend/deploy.
+
+
+#### Web measurement
 
 <a name="w3-n4-ac01"></a>
 
-- [ ] **W3-N4-AC01** — N4 trực tiếp đo/phân tích SOA, Lighthouse, CSR/SSR/bundle theo runbook trên production build N5; tách phép đo web cold/warm khỏi backend/service cold; N5 nhận issue và tối ưu frontend.
-
-> Phạm vi / lưu ý: Bằng chứng W2-N4 chỉ chứng minh sender, không thay bài tích hợp này.
+- [ ] **W3-N4-AC01** — **Web performance baseline và tách cold/warm/cloud.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - N4 trực tiếp đo/phân tích SOA, Lighthouse, CSR/SSR/bundle theo runbook trên production build N5; tách phép đo web cold/warm khỏi backend/service cold; N5 nhận issue và tối ưu frontend.
+  - Đầu Tuần 3, N4 đo baseline Lighthouse desktop và CSR/SSR trên production build N5 bàn giao (3 lượt cold/3 warm), lưu `docs/evidence/perf/t3-baseline-web.md`, raw, SHA/fixture; không sửa frontend.
+  - N4 tách phép đo warm local Compose với smoke/cold cloud Free, chú thích khác biệt nguồn tài nguyên và không gộp cold-service với cold-browser.
 
 <a name="w3-n4-ac02"></a>
 
-- [ ] **W3-N4-AC02** — Dùng Payment thật gửi webhook đến Core thật.
+- [ ] **W3-N4-AC02** — **Initial gzip JS/CSS bundle, threshold 250 KB.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - N4 đo tổng gzip initial JS/CSS của production build trang chủ, lưu manifest/chunk/byte và ngưỡng 250.000 byte; gửi issue cho N5 tối ưu nếu trượt.
+  - N4 nghiệm thu initial JS/CSS bundle gzip trang chủ **không quá 250.000 byte** theo runbook, lưu raw/manifest; nếu trượt, N5 sửa frontend và N4 đo lại.
 
 <a name="w3-n4-ac03"></a>
 
-- [ ] **W3-N4-AC03** — N4 kiểm trực tiếp lớp transport webhook Core thật: service JWT/audience, raw-body HMAC/timestamp, payload/identity/schema, forward event đã xác thực sang handler Booking N3 và ghi delivery.
+- [ ] **W3-N4-AC03** — **Final Lighthouse/CSR/SSR và ngưỡng perf.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Cuối Tuần 3, N4 đo final Lighthouse/CSR/SSR/bundle trên build do N5 bàn giao, lưu `docs/evidence/perf/t3-final-web.md`, raw/bảng baseline-final/trade-off; kiểm issue đã tối ưu, không sửa frontend.
+  - N4 nghiệm thu Lighthouse Performance desktop trang chủ median ≥80 theo runbook, lưu 3 lượt cold; nếu trượt, N5 sửa frontend và N4 đo lại.
+  - N4 đo CSR/SSR cùng phim/route/origin/network và điều kiện đã chốt, so sánh baseline/final theo runbook; không thay nội dung frontend.
 
 <a name="w3-n4-ac04"></a>
 
-- [ ] **W3-N4-AC04** — N4 gửi hai fixture amount/reference sai nhưng chữ ký/JWT hợp lệ vào receiver Core thật; N3 assert rejection 409 và DB Core không đổi, N2 đối chiếu report.
+- [ ] **W3-N4-AC04** — **Tổng hợp REP-02/06 web SOA performance.** N4 tổng hợp REP-02/06 CSR/SSR/SOA bằng số đo thực tế và minh chứng test performance; N5 chỉ liên kết vào nghiệm thu chung.
+
+#### Webhook transport
 
 <a name="w3-n4-ac05"></a>
 
-- [ ] **W3-N4-AC05** — Dẫn link test receiver của W3-N3 về booking/ghế/vé/outbox/processed events không đổi và kết quả report của W3-N2.
+- [ ] **W3-N4-AC05** — **Payment thật gửi vào Core thật qua transport.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Dùng Payment thật gửi webhook đến Core thật.
+  - N4 kiểm trực tiếp lớp transport webhook Core thật: service JWT/audience, raw-body HMAC/timestamp, payload/identity/schema, forward event đã xác thực sang handler Booking N3 và ghi delivery.
 
 <a name="w3-n4-ac06"></a>
 
-- [ ] **W3-N4-AC06** — N4 kiểm transport webhook timeout/5xx: retry theo DB-06 giữ eventId/raw body/economic identity, ký timestamp mới; lease/recovery, không tạo payment/refund mới.
+- [ ] **W3-N4-AC06** — **Webhook auth: JWT, key, raw HMAC, freshness/dedup.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - N4 kiểm lớp receiver transport chống duplicate/replay eventId, chỉ forward một lần theo contract; N3 bảo đảm idempotency trạng thái booking/vé/outbox; test API thật.
+  - N4 kiểm HMAC JWT và webhook transport thiếu/sai chữ ký hoặc caller bị từ chối trước handler Booking, không mutate DB.
+  - API key nội bộ sai bị từ chối 401.
+  - N4 kiểm Core webhook receiver sai HMAC hoặc timestamp lệch quá 5 phút trả 401, không forward vào Booking.
+  - N4 kiểm Core receiver JWT sai audience trả 401, không forward vào Booking, lưu assertion transport.
 
 <a name="w3-n4-ac07"></a>
 
-- [ ] **W3-N4-AC07** — 409 không retry vô hạn.
+- [ ] **W3-N4-AC07** — **Signed mismatch 409: transport N4, DB N3, report N2.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - N4 gửi hai fixture amount/reference sai nhưng chữ ký/JWT hợp lệ vào receiver Core thật; N3 assert rejection 409 và DB Core không đổi, N2 đối chiếu report.
+  - Dẫn link test receiver của W3-N3 về booking/ghế/vé/outbox/processed events không đổi và kết quả report của W3-N2.
+  - N4 chạy E2E **transport** với signed amount/reference mismatch hợp lệ, kiểm response 409 và delivery; hậu điều kiện booking/attempt/ghế/vé/outbox lấy evidence DB từ N3, báo cáo từ N2, **không chạy lại suite Core nghiệp vụ**.
+  - Đối chiếu report trước/sau từ N2.
+  - N4 chứng minh delivery/cảnh báo/retry đúng identity, N3 chứng minh hậu điều kiện DB Core, N2 chứng minh doanh thu.
+
+#### Retry và recovery
 
 <a name="w3-n4-ac08"></a>
 
-- [ ] **W3-N4-AC08** — HMAC fail event và success muộn/thừa, refund duplicate, signature sai/stale, aud sai, tối đa 3 retry + lease/recovery sau restart/claim.
+- [ ] **W3-N4-AC08** — **Retry timeout/5xx, 409 terminal, tối đa 4 attempts.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - N4 kiểm transport webhook timeout/5xx: retry theo DB-06 giữ eventId/raw body/economic identity, ký timestamp mới; lease/recovery, không tạo payment/refund mới.
+  - 409 không retry vô hạn.
+  - N4 kiểm webhook transport REST timeout/retry đúng contract, không treo worker hoặc phát duplicate business event; handler Booking do N3 test trạng thái.
+  - Hồi quy job retry: tối đa **3 lần retry sau lần đầu**, tổng 4 lượt tự động; không retry vô hạn khi 409 reconciliation, lưu trạng thái delivery và raw evidence.
 
 <a name="w3-n4-ac09"></a>
 
-- [ ] **W3-N4-AC09** — Request ID xuyên REST, QR/email escape.
+- [ ] **W3-N4-AC09** — **Stale/invalid event và lease/restart recovery.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - HMAC fail event và success muộn/thừa, refund duplicate, signature sai/stale, aud sai, tối đa 3 retry + lease/recovery sau restart/claim.
+  - Lease hết hạn sau restart cho phép recovery đúng identity, không xử lý đồng thời trái contract.
 
 <a name="w3-n4-ac10"></a>
 
-- [ ] **W3-N4-AC10** — Review UI payment pending/processing/success/failed với API thật tại W3-N5: không xác nhận chỉ từ 202, không thử lại cùng booking failed.
-
-#### Hồi quy, kiểm thử và phát hành
-
-**File kiểm thử và bàn giao:**
-
-- `services/payment/test/payment.test.js`
-- `services/notification/test/jobs.test.js`
-- `docs/evidence/service-integration.md`
+- [ ] **W3-N4-AC10** — **X-Request-Id và không log credential.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Request ID xuyên REST, QR/email escape.
+  - Request ID và log không credential.
 
 <a name="w3-n4-ac11"></a>
 
-- [ ] **W3-N4-AC11** — N4 E2E transport và Core business: chữ ký hợp lệ nhưng amount/reference sai được chuyển tới Booking N3 và trả 409, không xử lý giao dịch; N3 cung cấp DB assertion, N2 báo cáo không đổi.
+- [ ] **W3-N4-AC11** — **Payment UI state/202 review N5.** Review UI payment pending/processing/success/failed với API thật tại W3-N5: không xác nhận chỉ từ 202, không thử lại cùng booking failed.
 
 <a name="w3-n4-ac12"></a>
 
-- [ ] **W3-N4-AC12** — Đối chiếu report trước/sau từ N2.
+- [ ] **W3-N4-AC12** — **Refund retry/refundRef không đổi.** Refund tự động có fixture lỗi, retry cùng refundRef.
+
+#### Notification, email và cloud
 
 <a name="w3-n4-ac13"></a>
 
-- [ ] **W3-N4-AC13** — N4 chứng minh delivery/cảnh báo/retry đúng identity, N3 chứng minh hậu điều kiện DB Core, N2 chứng minh doanh thu.
+- [ ] **W3-N4-AC13** — **Notification bốn template, HMAC/replay/mail demo.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - Notification xử lý đủ bốn template theo API-11: `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`. Notification HMAC requestHash toàn payload, key độc lập/validate startup, Zod canonical, email QR + chữ 4-4. NOTIFICATION_REQUEST_HASH_KEY phải giữ khi còn Notification job cần idempotency replay.
+  - E2E liên dịch vụ với inbox demo: email xác thực/kích hoạt và vé thực gửi đúng người, QR hợp lệ; lưu minh chứng nhận thư/đường link hoạt động, không lộ secret. Email retry sau restart/key rotation giữ mã và payload; cùng idempotency key/khác qrToken trả 409, cùng payload replay.
+  - Ghi rõ phương án Free đã chạy được.
 
 <a name="w3-n4-ac14"></a>
 
-- [ ] **W3-N4-AC14** — Refund tự động có fixture lỗi, retry cùng refundRef.
+- [ ] **W3-N4-AC14** — **Email delivery fail: N4 job evidence, N3 Booking evidence.** N4 assert Notification job/email retry lỗi nhưng không phát lại email hoặc báo sai trạng thái delivery; hậu điều kiện booking/ticket vẫn confirmed lấy bằng chứng Core do N3 cung cấp, không thực hiện lại DB test nghiệp vụ.
 
 <a name="w3-n4-ac15"></a>
 
-- [ ] **W3-N4-AC15** — Notification xử lý đủ bốn template theo API-11: `verify_email`, `reset_password`, `staff_activation`, `ticket_issued`. Notification HMAC requestHash toàn payload, key độc lập/validate startup, Zod canonical, email QR + chữ 4-4. NOTIFICATION_REQUEST_HASH_KEY phải giữ khi còn Notification job cần idempotency replay.
+- [ ] **W3-N4-AC15** — **Payment fail/late/refund: N4 transport, N3 Core state.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - N4 kiểm chứng sender/receiver transport cho payment.fail, callback replay, success muộn/thừa, refund theo cùng event/refund identity, lưu log delivery/HTTP; không tự kiểm tra lại vé/ghế/Booking/refund state, trích dẫn các test/evidence Core N3 và report N2.
+  - N4 kiểm transport và delivery khi refund.failed, giữ identity/refundRef; việc giữ ghế sold/cancellation_pending và chỉ release sau refund success dùng DB evidence owner N3, không chạy lại assertion nghiệp vụ.
 
 <a name="w3-n4-ac16"></a>
 
-- [ ] **W3-N4-AC16** — N4 kiểm lớp receiver transport chống duplicate/replay eventId, chỉ forward một lần theo contract; N3 bảo đảm idempotency trạng thái booking/vé/outbox; test API thật.
-
-<a name="w3-n4-ac17"></a>
-
-- [ ] **W3-N4-AC17** — N4 kiểm HMAC JWT và webhook transport thiếu/sai chữ ký hoặc caller bị từ chối trước handler Booking, không mutate DB.
-
-<a name="w3-n4-ac18"></a>
-
-- [ ] **W3-N4-AC18** — Lỗi gửi email không làm mất trạng thái booking/ticket đã xác nhận.
-
-<a name="w3-n4-ac19"></a>
-
-- [ ] **W3-N4-AC19** — E2E liên dịch vụ với inbox demo: email xác thực/kích hoạt và vé thực gửi đúng người, QR hợp lệ; lưu minh chứng nhận thư/đường link hoạt động, không lộ secret. Email retry sau restart/key rotation giữ mã và payload; cùng idempotency key/khác qrToken trả 409, cùng payload replay.
-
-<a name="w3-n4-ac20"></a>
-
-- [ ] **W3-N4-AC20** — Ghi rõ phương án Free đã chạy được.
-
-<a name="w3-n4-ac21"></a>
-
-- [ ] **W3-N4-AC21** — API key nội bộ sai bị từ chối 401.
-
-<a name="w3-n4-ac22"></a>
-
-- [ ] **W3-N4-AC22** — N4 kiểm Core webhook receiver sai HMAC hoặc timestamp lệch quá 5 phút trả 401, không forward vào Booking.
-
-<a name="w3-n4-ac23"></a>
-
-- [ ] **W3-N4-AC23** — N4 kiểm Core receiver JWT sai audience trả 401, không forward vào Booking, lưu assertion transport.
-
-<a name="w3-n4-ac24"></a>
-
-- [ ] **W3-N4-AC24** — N4 kiểm webhook transport REST timeout/retry đúng contract, không treo worker hoặc phát duplicate business event; handler Booking do N3 test trạng thái.
-
-<a name="w3-n4-ac25"></a>
-
-- [ ] **W3-N4-AC25** — Tích hợp API thật và hồi quy ca Payment fail/callback replay/thu muộn hoặc thừa, đối soát refund cùng identity, không phát vé/notification sai; có log sender/receiver.
-
-<a name="w3-n4-ac26"></a>
-
-- [ ] **W3-N4-AC26** — Hồi quy job retry: tối đa **3 lần retry sau lần đầu**, tổng 4 lượt tự động; không retry vô hạn khi 409 reconciliation, lưu trạng thái delivery và raw evidence.
-
-<a name="w3-n4-ac27"></a>
-
-- [ ] **W3-N4-AC27** — Lease hết hạn sau restart cho phép recovery đúng identity, không xử lý đồng thời trái contract.
-
-<a name="w3-n4-ac28"></a>
-
-- [ ] **W3-N4-AC28** — Refund lỗi không nhả ghế bán.
-
-<a name="w3-n4-ac29"></a>
-
-- [ ] **W3-N4-AC29** — Request ID và log không credential.
-
-<a name="w3-n4-ac30"></a>
-
-- [ ] **W3-N4-AC30** — REP-02/06 so sánh API key/HMAC/Ed25519.
+- [ ] **W3-N4-AC16** — **SOA authentication architecture evidence.** REP-02/06 so sánh API key/HMAC/Ed25519.
 
 #### E2E Customer/Guest
 
-<a name="w3-n4-ac31"></a>
+<a name="w3-n4-ac17"></a>
 
-- [ ] **W3-N4-AC31** — N4 viết Playwright E2E **Guest** từ đặt vé/checkout Payment mock-service API thật đến tra cứu mã/QR/hủy; kiểm trang tra cứu **hiển thị QR kèm đúng `qrToken` dạng văn bản có thể sao chép** khi booking `confirmed`/vé `valid`, không tạo credential mới; dùng framework/fixture N5, N3 hỗ trợ API/test case; N4 không sửa frontend. Assert QR canonical 8 ký tự, chữ 4-4/copy khớp API.
+- [ ] **W3-N4-AC17** — **Playwright Guest paid/lookup/QR/cancel journey.** N4 viết Playwright E2E **Guest** từ đặt vé/checkout Payment mock-service API thật đến tra cứu mã/QR/hủy; kiểm trang tra cứu **hiển thị QR kèm đúng `qrToken` dạng văn bản có thể sao chép** khi booking `confirmed`/vé `valid`, không tạo credential mới; dùng framework/fixture N5, N3 hỗ trợ API/test case; N4 không sửa frontend. Assert QR canonical 8 ký tự, chữ 4-4/copy khớp API.
 
-<a name="w3-n4-ac32"></a>
+<a name="w3-n4-ac18"></a>
 
-- [ ] **W3-N4-AC32** — N4 bàn giao cấu hình/env keys (không chứa secret), lệnh health/smoke và test evidence Payment + Notification đủ điều kiện triển khai Render Free cho N5; **N5 trực tiếp deploy**, N4 kiểm log/response webhook/auth/retry/email demo và tự sửa lỗi module, không thao tác Render workspace.
+- [ ] **W3-N4-AC18** — **Render Free handoff: env/health/smoke/evidence cho N5.** N4 bàn giao cấu hình/env keys (không chứa secret), lệnh health/smoke và test evidence Payment + Notification đủ điều kiện triển khai Render Free cho N5; **N5 trực tiếp deploy**, N4 kiểm log/response webhook/auth/retry/email demo và tự sửa lỗi module, không thao tác Render workspace.
 
-#### Webhook, chất lượng web và E2E
+<a name="w3-n4-ac19"></a>
 
-<a name="w3-n4-ac33"></a>
+- [ ] **W3-N4-AC19** — **Playwright Customer: PATCH/free/pending/cancel/QR/paid.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - N4 viết E2E Customer dùng API thật: PATCH hold đổi ghế lỗi rollback, ghế cũ còn hiệu lực và countdown UI không reset; N5 hỗ trợ fixture/runner/UI.
+  - N4 viết E2E Customer booking miễn phí: confirmed, bỏ qua Payment và nhận QR đúng contract; N5 chỉ hỗ trợ UI/runner.
+  - N4 viết E2E Customer hủy pending thành công, ghế nhả và UI cập nhật từ API thật; lưu assertion/evidence.
+  - N4 viết E2E Customer xem lại QR khi booking `confirmed`/ticket `valid` đúng quyền, **QR và văn bản `qrToken` sao chép được phải là cùng mã API trả về**; `checked_in`/`void` hoặc khác chủ không hiển thị raw QR/token; N5 cung cấp UI, N3 API/fixture, không sinh credential mới. Assert QR chứa canonical và chữ 4-4/copy khớp API.
+  - N4 viết Playwright E2E **Customer** từ login → suất/ghế/checkout paid/free → vé/QR/tra cứu/hủy; chạy cùng suite Guest N4 trên Compose API thật, lưu report/CI/evidence; N5 chỉ cung cấp UI/Playwright framework.
 
-- [ ] **W3-N4-AC33** — Đầu Tuần 3, N4 đo baseline Lighthouse desktop và CSR/SSR trên production build N5 bàn giao (3 lượt cold/3 warm), lưu `docs/evidence/perf/t3-baseline-web.md`, raw, SHA/fixture; không sửa frontend.
+<a name="w3-n4-ac20"></a>
 
-<a name="w3-n4-ac34"></a>
-
-- [ ] **W3-N4-AC34** — N4 đo tổng gzip initial JS/CSS của production build trang chủ, lưu manifest/chunk/byte và ngưỡng 250.000 byte; gửi issue cho N5 tối ưu nếu trượt.
-
-<a name="w3-n4-ac35"></a>
-
-- [ ] **W3-N4-AC35** — Cuối Tuần 3, N4 đo final Lighthouse/CSR/SSR/bundle trên build do N5 bàn giao, lưu `docs/evidence/perf/t3-final-web.md`, raw/bảng baseline-final/trade-off; kiểm issue đã tối ưu, không sửa frontend.
-
-<a name="w3-n4-ac36"></a>
-
-- [ ] **W3-N4-AC36** — N4 tách phép đo warm local Compose với smoke/cold cloud Free, chú thích khác biệt nguồn tài nguyên và không gộp cold-service với cold-browser.
-
-<a name="w3-n4-ac37"></a>
-
-- [ ] **W3-N4-AC37** — N4 tổng hợp REP-02/06 CSR/SSR/SOA bằng số đo thực tế và minh chứng test performance; N5 chỉ liên kết vào nghiệm thu chung.
-
-<a name="w3-n4-ac38"></a>
-
-- [ ] **W3-N4-AC38** — N4 nghiệm thu initial JS/CSS bundle gzip trang chủ **không quá 250.000 byte** theo runbook, lưu raw/manifest; nếu trượt, N5 sửa frontend và N4 đo lại.
-
-<a name="w3-n4-ac39"></a>
-
-- [ ] **W3-N4-AC39** — N4 nghiệm thu Lighthouse Performance desktop trang chủ median ≥80 theo runbook, lưu 3 lượt cold; nếu trượt, N5 sửa frontend và N4 đo lại.
-
-<a name="w3-n4-ac40"></a>
-
-- [ ] **W3-N4-AC40** — N4 đo CSR/SSR cùng phim/route/origin/network và điều kiện đã chốt, so sánh baseline/final theo runbook; không thay nội dung frontend.
-
-<a name="w3-n4-ac41"></a>
-
-- [ ] **W3-N4-AC41** — N4 viết E2E Customer dùng API thật: PATCH hold đổi ghế lỗi rollback, ghế cũ còn hiệu lực và countdown UI không reset; N5 hỗ trợ fixture/runner/UI.
-
-<a name="w3-n4-ac42"></a>
-
-- [ ] **W3-N4-AC42** — N4 viết E2E Customer booking miễn phí: confirmed, bỏ qua Payment và nhận QR đúng contract; N5 chỉ hỗ trợ UI/runner.
-
-<a name="w3-n4-ac43"></a>
-
-- [ ] **W3-N4-AC43** — N4 viết E2E Customer hủy pending thành công, ghế nhả và UI cập nhật từ API thật; lưu assertion/evidence.
-
-<a name="w3-n4-ac44"></a>
-
-- [ ] **W3-N4-AC44** — N4 viết E2E Customer xem lại QR khi booking `confirmed`/ticket `valid` đúng quyền, **QR và văn bản `qrToken` sao chép được phải là cùng mã API trả về**; `checked_in`/`void` hoặc khác chủ không hiển thị raw QR/token; N5 cung cấp UI, N3 API/fixture, không sinh credential mới. Assert QR chứa canonical và chữ 4-4/copy khớp API.
-
-<a name="w3-n4-ac45"></a>
-
-- [ ] **W3-N4-AC45** — N4 viết Playwright E2E **Customer** từ login → suất/ghế/checkout paid/free → vé/QR/tra cứu/hủy; chạy cùng suite Guest N4 trên Compose API thật, lưu report/CI/evidence; N5 chỉ cung cấp UI/Playwright framework.
-
-#### Review chéo trên GitHub
-
-<a name="w3-n4-ac46"></a>
-
-- [ ] **W3-N4-AC46** — N4 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W3-N4-AC20** — **Review chéo theo phạm vi được giao.** N4 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 <a name="w3-n5"></a>
 
