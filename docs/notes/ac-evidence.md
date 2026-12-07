@@ -4,7 +4,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 ## Quy tắc nghiệm thu
 
-- **Cập nhật scope Tuần 2–3:** AC credential, migration, issuance/collision, lookup/check-in, Notification requestHash, email retry và frontend mock/API thật được mở rộng ngay trong AC sẵn có ở task brief, không tạo AC riêng cho từng assertion. Không có nhiệm vụ camera. Ticket canonical 8 ký tự, QR/chữ 4-4, HMAC lookup riêng và Notification requestHash HMAC; giữ nguyên W1. Mỗi owner tự nộp test/evidence cho assertion mới theo mã AC hiện hữu.
+- **Cập nhật scope Tuần 2–3:** AC credential, migration, issuance/collision, lookup/check-in, Notification requestHash, email retry và frontend mock/API thật được mở rộng ngay trong AC sẵn có ở task brief, không tạo AC riêng cho từng assertion. Không có nhiệm vụ camera. Ticket canonical 8 ký tự gồm 5 ký tự `ticket_public_code` UNIQUE toàn hệ thống + 3 ký tự chữ ký HMAC; check-in/lookup tra `ticket_public_code` rồi xác minh HMAC signature 3 ký tự bằng `TICKET_SECRET` (không lưu/tra ticket lookup hash); QR canonical, UI/email chữ 4-4; Notification requestHash HMAC độc lập; giữ nguyên W1. Mỗi owner tự nộp test/evidence cho assertion mới theo mã AC hiện hữu.
 
 - AC liên tục từ `AC01` trong từng task. Một AC có thể bao gồm nhiều assertion/test case của **cùng một đầu ra**, phải kiểm đầy đủ trước khi đánh Pass.
 - Tuần 2: DB test/mock/fixture. Tuần 3: API thật/Playwright và hồi quy sau tích hợp; **mock không thay bằng chứng API thật**. Soát vé bằng nhập/dán `qrToken` vào biểu mẫu, không yêu cầu đọc mã bằng thiết bị. Vé QR/email/HMAC giữ nguyên; UI có quyền xem vé `valid`/booking `confirmed` hiển thị `qrToken` dạng văn bản sao chép được, không sinh credential mới.
@@ -279,7 +279,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
 
-| [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment và Notification | REP-07 | — | — | Chưa xác minh |
+| [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment | REP-07 | — | — | Chưa xác minh |
 | [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker retry tối đa 4 lượt, lease > timeout | DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03) | Payment event schema/identity/idempotency | API-04, DB-02, API-03 | — | — | Chưa xác minh |
 | [W2-N4-AC04](task-briefs/tuan-2.md#w2-n4-ac04) | Caller service JWT/API key/HMAC auth | SEC-07 | — | — | Chưa xác minh |
@@ -359,7 +359,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N1-AC24](task-briefs/tuan-3.md#w3-n1-ac24) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
 
 | [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25) | Notification ba template, HMAC/replay/mail demo | API-11, DB-09, TECH-11 | — | — | Chưa xác minh |
-| [W3-N1-AC26](task-briefs/tuan-3.md#w3-n1-ac26) | Email delivery fail: N4 job evidence, N3 Booking evidence | DB-06, API-11 | — | — | Chưa xác minh |
+| [W3-N1-AC26](task-briefs/tuan-3.md#w3-n1-ac26) | Email delivery fail: N1 Notification job evidence, N3 Booking outbox evidence | DB-06, API-11 | — | — | Chưa xác minh |
 
 <a name="w3-n2-evidence"></a>
 
