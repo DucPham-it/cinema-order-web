@@ -70,7 +70,7 @@ Starter thống nhất URL YouTube dạng `https://www.youtube.com/watch?v=<vide
 | Payment | `payments`, `refunds`, `webhook_deliveries` | Payments có booking_ref, amount_vnd, currency, status, idempotency_key UNIQUE. Refund thuộc payment, key UNIQUE. Delivery có event_id UNIQUE, body và lịch retry. |
 | Notification | `notification_jobs` | idempotency_key UNIQUE, template, recipient, data, status, attempts, next_attempt_at, created_at, sent_at, provider_message_id; hạn chế lưu và ghi log dữ liệu cá nhân. |
 
-Khóa ngoại chỉ dùng trong từng schema dịch vụ. Các dịch vụ dùng ID ngoài làm tham chiếu qua hợp đồng API. Index ưu tiên `showtimes(movie_id, starts_at)`, `showtimes(auditorium_id, starts_at)`, `bookings(user_id, created_at)`, `bookings(showtime_id, status)` và trạng thái/expiry ở kho ghế. Index tìm kiếm phim theo truy vấn đo được. Dùng ràng buộc khoảng chiếm phòng gồm 15 phút dọn phòng hoặc serialize theo phòng trong giao dịch để chống lịch trùng; migration kiểm tra dữ liệu cũ. DB-09 bổ sung kích hoạt tài khoản vận hành; DB-06 lease và giới hạn retry.
+Khóa ngoại chỉ dùng trong từng schema dịch vụ. Các dịch vụ dùng ID ngoài làm tham chiếu qua hợp đồng API. Index ưu tiên `showtimes(movie_id, starts_at)`, `showtimes(auditorium_id, starts_at)`, `bookings(user_id, created_at)`, `bookings(showtime_id, status)` và trạng thái/expiry ở kho ghế. Index tìm kiếm phim theo truy vấn đo được. Dùng ràng buộc khoảng chiếm phòng gồm 15 phút dọn phòng hoặc serialize theo phòng trong giao dịch để chống lịch trùng; migration kiểm tra dữ liệu cũ. DB-09 quy định Admin tạo trực tiếp Staff/Manager bằng password ban đầu và active ngay; DB-06 lease và giới hạn retry.
 
 **Quy tắc nghiệp vụ**
 
