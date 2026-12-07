@@ -1,7 +1,5 @@
 # Ma trận truy vết yêu cầu và công việc
 
-**Owner triển khai Tuần 2–3:** N1 Auth/Users/Security/Core middleware/credential/Notification Service và Auth outbox, web performance. N2 DB/Catalog/Operations/check-in/API performance. N3 Hold/Booking/Ticket/refund business và immutable Booking/Ticket outbox. N4 Payment/webhook transport/retry và frontend Checkout/Payment/Lookup/Bookings/Tickets, Customer/Guest E2E. N5 shared SPA/router/API client/Context/reducer, frontend Catalog/Auth/Profile/SeatMap/Admin/Operations, Supabase/CI/OpenAPI tooling/Compose/Playwright runner và duy nhất deploy Render/Vercel/quản lý secrets. N4/N5 gen/chỉnh sửa frontend theo feature; N1–N3 không sửa frontend. N1 đo Lighthouse/CSR/SSR/bundle, N4 sửa feature N4, N5 sửa shared/build/feature N5 và bàn giao build, N1 đo lại. Notification do N1 chỉ nhận REST auth, không đọc Core DB hoặc sở hữu TICKET_SECRET/Hold/Booking keyring/Core encryption key. Auth outbox thuộc N1, Booking/Ticket outbox thuộc N3, Payment webhook thuộc N4, Core outbox retry theo producer. N3 bàn giao ticket payload/fixture cho N1; N1 bàn giao Notification env/health/smoke cho N5. Phiếu Tuần 1 giữ nguyên (N4 thiết kế Notification contract).
-
 Nguồn yêu cầu: [TECH/DB/API/SEC/QA/REP và FR](../design/yeu-cau-bat-buoc-va-nghiem-thu.md), [Database Contract](../design/database-contract.md), ba OpenAPI JSON. FR-GUEST/CUSTOMER/STAFF/MANAGER/ADMIN là mã truy vết cho 5 nhóm vai trò của đề bài. Kế hoạch gồm **3 tuần × 5 thành viên = 15 task**; AC được đánh số liên tục từ `AC01` trong từng task.
 
 ## Cách cập nhật
