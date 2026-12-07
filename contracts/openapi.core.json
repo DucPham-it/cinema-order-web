@@ -1366,7 +1366,7 @@
             }
           }
         },
-        "description": "Sai email/password 401; đúng password nhưng chưa verify/disabled 403. JWT HS256 15m, iss/aud/exp/auth_version, DB check role/scope/disabled/version mỗi request; refresh hash 7d, cookie Secure HttpOnly SameSite Strict.\n\nAuth policy: Customer requires verified email to login. Active Staff/Manager directly created by Admin may login and refresh even when emailVerified=false (email_verified_at null). Disabled/locked accounts are rejected. Preserve auth_version, refresh rotation, revoke, and role/cinema scope."
+        "description": "Sai email/password 401; đúng password nhưng Customer chưa verify hoặc tài khoản disabled/locked 403; Staff/Manager active do Admin tạo được login dù emailVerified=false. JWT HS256 15m, iss/aud/exp/auth_version, DB check role/scope/disabled/version mỗi request; refresh hash 7d, cookie Secure HttpOnly SameSite Strict.\n\nAuth policy: Customer requires verified email to login. Active Staff/Manager directly created by Admin may login and refresh even when emailVerified=false (email_verified_at null). Disabled/locked accounts are rejected. Preserve auth_version, refresh rotation, revoke, and role/cinema scope."
       }
     },
     "/auth/refresh": {
@@ -1622,7 +1622,7 @@
             "refreshCookie": []
           }
         ],
-        "description": "Origin đúng WEB_ORIGIN, rotate token hash trong transaction, reuse revoke toàn family và 401; TTL tuyệt đối family 7d, không gia hạn; disabled/unverified 401.\n\nAuth policy: Customer requires verified email to login. Active Staff/Manager directly created by Admin may login and refresh even when emailVerified=false (email_verified_at null). Disabled/locked accounts are rejected. Preserve auth_version, refresh rotation, revoke, and role/cinema scope."
+        "description": "Origin đúng WEB_ORIGIN, rotate token hash trong transaction, reuse revoke toàn family và 401; TTL tuyệt đối family 7d, không gia hạn; disabled/locked hoặc Customer unverified 401; Staff/Manager active emailVerified=false vẫn refresh bình thường.\n\nAuth policy: Customer requires verified email to login. Active Staff/Manager directly created by Admin may login and refresh even when emailVerified=false (email_verified_at null). Disabled/locked accounts are rejected. Preserve auth_version, refresh rotation, revoke, and role/cinema scope."
       }
     },
     "/auth/logout": {
