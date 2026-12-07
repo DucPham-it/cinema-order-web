@@ -57,7 +57,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1"></a>
 
-## N1 · Auth, credential HMAC và middleware Core và đo web
+## N1 · Auth/Users, Notification Service, Core Security và đo web
 
 - **Task ID:** `W2-N1`
 - **Nhánh:** `feat/auth-users`
@@ -73,7 +73,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N1 làm Auth/Users, phân quyền, credential HMAC helper/keyring/key rotation và Core HTTP middleware (request ID/compression/body limit/rate limit, 413/429); **tự viết Zod/route metadata/validation tests Auth–Users** và giao N5 generator/Redocly, hỗ trợ N2 seed credential. N1 chuẩn bị công cụ/script/config đo Lighthouse, CSR/SSR và bundle gzip trên build N5 bàn giao.
+- **Task tuần 2:** N1 triển khai Auth/Users, phân quyền, credential HMAC helper/keyring/rotation, Core HTTP middleware (request ID/compression/body limit/rate limit, 413/429) **và toàn bộ Notification Service**: `POST /internal/notifications`, ba template `verify_email`/`reset_password`/`ticket_issued`, SMTP/Resend/Mailpit, repository/service/job/delivery, Notification idempotency/HMAC requestHash, lease/retry/recovery/restart/timeout. N1 viết Zod/route metadata/validation tests Auth–Users **và Notification**, unit/API integration/negative/replay tests và README, bàn giao schema cho N5 generator/Redocly, ticket payload/immutable outbox lấy từ N3. N1 hỗ trợ N2 seed credential và chuẩn bị Lighthouse, CSR/SSR, bundle gzip trên build N5 bàn giao.
 - **Ranh giới FE/kiểm thử:** N1 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 - **Bàn giao sớm:** middleware `authorize`/`scopeToCinema`, DTO phiên và API mẫu cho N2/N3/N4/N5; nhận route exports và mount vào Core theo từng PR ngay khi sẵn sàng.
 
@@ -87,9 +87,10 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `services/api/src/modules/users/{routes,service,repository}.js`
 - `services/api/src/app.js` — N1 độc quyền Core HTTP middleware và **mount route N2/N3/N4 ngay khi từng PR/module sẵn sàng**, không đợi ngày 6–7
 - `services/api/src/modules/credentials/crypto.js` — N1 sở hữu helper/keyring/HMAC/rotation
-- `packages/contracts/schemas/` — chỉ sửa shared Zod/route metadata thuộc module; **N5** sở hữu generator/registry và 3 OpenAPI JSON sinh
+- `services/notification/` — toàn bộ Notification Service, README, `src/modules/jobs/{routes,service,repository}.js`, template `verify_email`, `reset_password`, `ticket_issued`, mail delivery/provider, idempotency/requestHash/retry/lease/recovery và unit/API integration tests do N1 triển khai.
+- `packages/contracts/schemas/` Notification Zod/route metadata/validation tests — N1 sở hữu; N5 chỉ giữ generator/registry/Redocly/CI.
+- `packages/contracts/schemas/` Auth/Users và Notification — N1 viết shared Zod/route metadata/validation test; N5 sở hữu generator/registry và 3 OpenAPI JSON.
 
-- `packages/contracts/schemas/` Auth/Users — N1 sở hữu Zod/route metadata và validation tests, N5 giữ generator/registry/Redocly
 
 ### API hoặc màn hình
 
@@ -98,6 +99,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - POST /admin/users;
 - GET /admin/users;
 - PUT /admin/users/{userId}/access;
+- POST `/internal/notifications` — Notification REST đã xác thực, chỉ N1 triển khai/test; N3 cung cấp immutable ticket payload, N5 deploy.
 
 ### Nghiệm thu trước khi duyệt PR
 
@@ -206,16 +208,12 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N1-AC18** — **Review chéo theo phạm vi được giao.** N1 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
-<a name="w2-n2"></a>
-
-
 <a name="w2-n1-ac19"></a>
 
 - [ ] **W2-N1-AC19** — **Notification schema, ba template, HMAC requestHash, Zod và API integration.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
   - Notification lưu kết quả và xử lý đúng payload/schema của ba template `verify_email`, `reset_password`, `ticket_issued`; kiểm success/error theo API-11. Notification requestHash HMAC-SHA256 toàn payload (cả tickets[].qrToken) bằng NOTIFICATION_REQUEST_HASH_KEY; không persist raw payload có credential; Zod chỉ canonical 8 ký tự. NOTIFICATION_REQUEST_HASH_KEY ổn định qua restart/deploy khi còn job cần idempotency replay; Zod Notification chỉ canonical 8 ký tự.
   - N1 sở hữu POST `/internal/notifications`, Notification shared schema/Zod/route metadata/validation tests, test negative/REST auth, README và tích hợp OpenAPI generator do N5 sở hữu.
   - Notification xử lý đủ ba template verify_email/reset_password/ticket_issued trong stack tích hợp. N1 cập nhật services/notification/src/modules/jobs/routes.js, validate hash key startup, email QR canonical + mã chữ 4-4, không nhận Core credential key.
-
 
 <a name="w2-n1-ac20"></a>
 
@@ -226,11 +224,12 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
   - Inbox demo nhận đúng người, đúng QR, không gửi hai email trong ca event lặp.
   - verify/reset/ticket, không gửi mật khẩu ban đầu qua email.
 
-
 <a name="w2-n1-ac21"></a>
 
 - [ ] **W2-N1-AC21** — **Notification job/repository/service/delivery, README, retry/recovery và evidence.** N1 validate outbox/delivery/notification jobs theo schema/idempotency/lease/retry, test lỗi cấu hình và không gửi trùng; N5 env/CI. Cùng idempotency key/cùng payload replay; khác qrToken 409 dù cùng key; Notification requestHash HMAC độc lập ổn định qua deploy. Chạy test job còn hiệu lực qua restart vẫn cùng requestHash và replay; không rotate key khi còn job cần idempotency replay. N1 chịu trách nhiệm toàn bộ `services/notification/`, email provider SMTP/Resend/Mailpit, README, unit/API integration tests/evidence; bàn giao env key names, health/smoke/config mẫu cho N5. Notification chỉ nhận REST xác thực, không đọc Core DB hoặc nhận TICKET_SECRET/Hold/Booking keyring/Core outbox encryption key.
 
+
+<a name="w2-n2"></a>
 
 ## N2 · Catalog, lịch chiếu, DB và soát vé
 
@@ -651,7 +650,6 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - POST /internal/payments;
 - POST /internal/payments/{paymentId}/simulations, /refunds;
-- POST /internal/notifications (owner N1).
 - Mock Core webhook /internal/payment-events.
 
 ### Nghiệm thu trước khi duyệt PR
@@ -912,7 +910,7 @@ N4 viết RTL/component tests, gen UI của mình và xuất route/component exp
 - **N1** chỉ helper `services/api/src/modules/credentials/crypto.js`, config validation, Core middleware/rate limit và fixture/helper interfaces; review N2/N3.
 - **N2** sở hữu `operations/` check-in, `database/seed.sql`, migration schema phối hợp N3 (Tickets owner), check-in API/SQL; review N3 locking.
 - **N3** sở hữu `booking/`, `tickets/` issuance/lookup/collision public-code/outbox, không sửa Operations; review N2 transaction và N4 retry payload.
-- **N4** sở hữu Payment/Notification, E2E Customer/Guest và frontend `checkout/payment/bookings/tickets`, không sửa shared/SeatMap hoặc nhận Core key.
+- **N4** sở hữu Payment Service và webhook sender/Core receiver transport/retry, E2E Customer/Guest và frontend `checkout/payment/lookup/bookings/tickets`, không sửa shared/SeatMap hoặc nhận Core key.
 - **N5** sở hữu shared SPA/router/API client/Context/reducer/theme, feature `catalog/auth/profile/seatmap/admin/operations`, tooling/CI/env/cloud, duy nhất deploy. N4/N5 gen/sửa frontend đúng feature; N1–N3 không sửa.
 
 **Soát vé:** chỉ dùng `POST /api/v1/ticket-check-ins` nhập/dán mã; không camera permission/stream/scanner/fallback/fake-camera/fixture hay test thiết bị. Giữ nguyên toàn bộ nghiệp vụ và transaction/locking khác.
