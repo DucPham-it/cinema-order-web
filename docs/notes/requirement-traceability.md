@@ -30,7 +30,7 @@ Mỗi task có **Được review bởi** và **Chịu trách nhiệm review**, c
 | [W3-N2](task-briefs/tuan-3.md#w3-n2) | N2 | `feat/sales-reporting` | [25 AC](ac-evidence.md#w3-n2-evidence) | — | — | Chưa xác minh |
 | [W3-N3](task-briefs/tuan-3.md#w3-n3) | N3 | `feat/checkout-integration` | [37 AC](ac-evidence.md#w3-n3-evidence) | — | — | Chưa xác minh |
 | [W3-N4](task-briefs/tuan-3.md#w3-n4) | N4 | `feat/payment-email-integration` | [46 AC](ac-evidence.md#w3-n4-evidence) | — | — | Chưa xác minh |
-| [W3-N5](task-briefs/tuan-3.md#w3-n5) | N5 | `test/primary-user-journeys` | [28 AC](ac-evidence.md#w3-n5-evidence) | — | — | Chưa xác minh |
+| [W3-N5](task-briefs/tuan-3.md#w3-n5) | N5 | `test/primary-user-journeys` | [27 AC](ac-evidence.md#w3-n5-evidence) | — | — | Chưa xác minh |
 
 ## 2. Truy vết từng yêu cầu
 
