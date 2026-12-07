@@ -524,7 +524,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
   - [N3 · W3-N3](tuan-3.md#w3-n3) — webhook/Booking và frontend N4 về pricing/booking state/cancel/refund/ticket contract.
 
 - **Chịu trách nhiệm review:**
-  - [W3-N1](tuan-3.md#w3-n1) — email verify/reset/activation, service auth và tích hợp Notification.
+  - [W3-N1](tuan-3.md#w3-n1) — email Customer verify/reset và service auth và tích hợp Notification.
   - [W3-N3](tuan-3.md#w3-n3) — Payment event/reconciliation/refund và ranh giới webhook transport–Booking.
   - [W3-N5](tuan-3.md#w3-n5) — review SeatMap→Checkout handoff, shared Context/reducer/router/API client.
 
@@ -731,7 +731,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac01"></a>
 
-- [ ] **W3-N5-AC01** — N5 chỉ có **một AC theo dõi tích hợp/blocker Tuần 3** ngay trên `ac-evidence.md`/`requirement-traceability.md`: link PR/SHA/CI và API/E2E/DB/performance baseline/final do N1–N4 bàn giao, owner/issue và tiến độ xử lý; nhận review theo luồng N1 Auth/activation/logout, N2 Operations/check-in và DB role, N3 Booking/cancel/QR, N4 Payment/webhook/email, frontend Checkout/Payment/Bookings/Tickets và Customer–Guest E2E; N5 chỉ sửa shared/feature N5 khi cần. Không lập tracker khác hoặc chạy lại test module.
+- [ ] **W3-N5-AC01** — N5 chỉ có **một AC theo dõi tích hợp/blocker Tuần 3** ngay trên `ac-evidence.md`/`requirement-traceability.md`: link PR/SHA/CI và API/E2E/DB/performance baseline/final do N1–N4 bàn giao, owner/issue và tiến độ xử lý; nhận review theo luồng N1 Auth/direct Staff login/logout, N2 Operations/check-in và DB role, N3 Booking/cancel/QR, N4 Payment/webhook/email, frontend Checkout/Payment/Bookings/Tickets và Customer–Guest E2E; N5 chỉ sửa shared/feature N5 khi cần. Không lập tracker khác hoặc chạy lại test module.
 
 > Phạm vi / lưu ý: Không tạo lại nền tảng từ đầu.
 
