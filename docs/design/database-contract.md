@@ -57,7 +57,7 @@ Tạo suất: starts_at > now, ends_at = starts_at + duration tại lúc tạo, 
 
 ### 3.2. Credential contract — HMAC xác định và tái tạo mã
 
-Core sở hữu duy nhất helper `services/api/src/modules/credentials/crypto.js`, dùng Node `node:crypto`. N3 sở hữu hold/booking/ticket helper; N1 dùng cơ chế bảo vệ email action token; N4 tích hợp email delivery, không nhận khóa HMAC của Core. Không dùng cùng khóa với access JWT, service JWT, webhook HMAC hoặc refresh token.
+Core sở hữu duy nhất helper `services/api/src/modules/credentials/crypto.js`, dùng Node `node:crypto`. **N1 sở hữu credential helper HMAC, keyring/key rotation, validation và README của helper**; N3 dùng helper cho hold/booking/ticket issuance/lookup và chịu toàn bộ trạng thái giao dịch; N2 dùng helper N1 cho seed credential và kiểm schema/role DB; N4 chỉ xác minh HMAC webhook/service JWT và forward event hợp lệ đến Booking N3, không nhận khóa HMAC credential Core. N1 vẫn bảo vệ email action token, N4 tích hợp email delivery. Không dùng cùng khóa với access JWT, service JWT, webhook HMAC hoặc refresh token.
 
 | Purpose cố định | ID dùng khi phát mã | Cột hash | Cột phiên bản |
 |---|---|---|---|

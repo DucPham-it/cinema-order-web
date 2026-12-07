@@ -20,6 +20,6 @@
 | `CORE_OUTBOX_ACTIVE_KEY_VERSION` | Số nguyên dương dùng mã hóa email action token ngẫu nhiên. |
 | `CORE_OUTBOX_KEYS_JSON` | JSON object version → base64 key 32 byte ngẫu nhiên, độc lập với credential/JWT/webhook keys. |
 
-Đây là cấu hình đích cần triển khai trong task; không đưa giá trị thật vào `.env.example`, repository hoặc Vercel/VITE. Validate tại Core startup; thiếu khóa đang được tham chiếu phải fail closed. Xem [Database Contract mục 3.2](../design/database-contract.md#32-credential-contract--hmac-xác-định-và-tái-tạo-mã). Seed demo tạo credential bằng cùng helper; không đổi mã đã phát chỉ vì rotate active key.
+Đây là cấu hình đích cần triển khai trong task; **N1 sở hữu helper/keyring HMAC và validate Core startup**, N2 dùng cùng helper để seed credential và test role/schema DB, N5 chỉ quản lý/phân phối secret vào env/Compose/CI/cloud, N4 sử dụng webhook HMAC/service JWT tách biệt; không đưa giá trị thật vào `.env.example`, repository hoặc Vercel/VITE. Thiếu khóa đang được tham chiếu phải fail closed. Xem [Database Contract mục 3.2](../design/database-contract.md#32-credential-contract--hmac-xác-định-và-tái-tạo-mã). Seed demo tạo credential bằng cùng helper; không đổi mã đã phát chỉ vì rotate active key.
 
 Backend dùng một project Supabase với ba schema và ba role. Demo email cloud dùng Resend HTTPS. Thứ tự khởi tạo SQL và cấu hình người nhận được ghi trong [runbook cloud](deploy-free-and-email.md).

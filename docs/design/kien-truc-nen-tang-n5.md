@@ -69,7 +69,7 @@ flowchart LR
 
 ### 3.1. Shared Zod & Sinh OpenAPI (`packages/contracts`)
 
-**Owner triển khai Tuần 2:** N1 viết generator, Redocly/drift và quy ước schema; N1–N4 tự sở hữu Zod/route metadata theo module, N3 validate keyring credential, outbox validation do owner module. N5 chỉ tích hợp các công cụ/test vào CI/CD chung và là người duy nhất gen/chỉnh sửa frontend. Đây là cập nhật phân công, không thay kiến trúc đã chốt.
+**Owner triển khai Tuần 2–3:** N1 làm Core credential HMAC helper/keyring/rotation, request ID/compression/body limit/rate limit và generator/Redocly; N2 làm schema/role DB, credential seed bằng helper N1, API attendees/check-in và đo performance API list/seats; N3 giữ Booking/Ticket issuance/lookup/cancel/refund business và tối ưu query ghế khi chậm; N4 làm Payment/Notification, Core webhook transport, E2E Customer/Guest và đo Lighthouse/CSR-SSR/bundle trên build N5. N5 giữ Supabase/env/Compose/CI, Playwright framework, deploy Core/SPA và độc quyền gen/chỉnh sửa/tối ưu frontend. Không thay kiến trúc/contract.
 
 - **Cấu trúc:** `packages/contracts/` chứa `schemas/` (Zod 4 dùng chung FE/BE), `registry/` (đăng ký path/status/example qua `zod-to-openapi`) và `scripts/generate-openapi.mjs`.
 - **Quy trình CI chống lệch (drift):**
@@ -89,7 +89,7 @@ Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [D
 
 ### 3.3. Knex Migration, Seed đích & Nâng cấp Stack
 - **Knex 3 theo service:** Mỗi dịch vụ có thư mục `migrations/` và bảng theo dõi riêng; baseline kiểm tra nếu DB đã init từ `001_init_schema.sql` thì đánh dấu đã chạy thay vì chạy đè, đồng thời hỗ trợ `down` để test rollback trên DB kiểm thử.
-- **Seed đích (idempotent):** Sinh dữ liệu mẫu đa dạng (2 rạp, nhiều hàng/segment ghế, đủ trạng thái paid/free/fail/refund/check-in); các token Guest/QR demo được tính qua chính helper `issueCredential` để khớp `hash` + `credential_key_version`.
+- **Seed đích (idempotent):** N2 tạo/kiểm thử dữ liệu mẫu đa dạng (2 rạp, nhiều hàng/segment ghế, đủ trạng thái paid/free/fail/refund/check-in); token Guest/QR demo được tính qua helper `issueCredential` do N1 sở hữu để khớp `hash` + `credential_key_version`, N5 chỉ chạy seed trong Compose/CI.
 - **React Router 8.x & CI/Test:** Đã nâng `react-router` lên `8.5.3` (yêu cầu Node `>= 22.22.0`, React `>= 19.2.7` — khớp `19.3.1` hiện có); ở Tuần 2 tiếp tục bổ sung lazy route, cài stack FE còn lại và mở rộng `.github/workflows/verify.yml` thêm `Vitest`, `Supertest`, `RTL`, `Playwright`, `Redocly`, `npm audit`.
 
 ---
