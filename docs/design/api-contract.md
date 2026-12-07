@@ -319,7 +319,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 * **Chức năng:** Đăng ký
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Request Body (`application/json`):**
 
@@ -391,7 +391,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 * **Chức năng:** Xác thực email
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Request Body (`application/json`):**
 
@@ -466,7 +466,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 * **Chức năng:** Yêu cầu gửi lại email xác thực
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Request Body (`application/json`):**
 
@@ -532,7 +532,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 * **Chức năng:** Yêu cầu đặt lại mật khẩu
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Request Body (`application/json`):**
 
@@ -599,7 +599,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 * **Chức năng:** Đổi mật khẩu bằng token một lần
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Request Body (`application/json`):**
 
@@ -676,7 +676,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 * **Chức năng:** Đăng nhập và set cookie refresh
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Request Body (`application/json`):**
 
@@ -741,7 +741,7 @@ Set-Cookie: refresh_token=mock_refresh_token; Path=/api/v1/auth; Max-Age=604800;
   ```
 - **HTTP `400`**: JSON không hợp lệ
 - **HTTP `401`**: Sai thông tin đăng nhập
-- **HTTP `403`**: Tài khoản chưa kích hoạt hoặc bị khóa
+- **HTTP `403`**: Customer chưa xác minh email hoặc tài khoản bị khóa; Staff/Manager active được đăng nhập ngay, không phụ thuộc Customer email verification
 - **HTTP `409`**: Xung đột trạng thái
   ```json
 {
@@ -1297,7 +1297,7 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
 * **Chức năng:** Autocomplete tên phim
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Tham số Headers / Query / Path:**
 
@@ -1352,7 +1352,7 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
 * **Chức năng:** Chi tiết phim
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Tham số Headers / Query / Path:**
 
@@ -1419,7 +1419,7 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
 * **Chức năng:** Thể loại để lọc
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Tham số Headers / Query / Path:**
 
@@ -1483,7 +1483,7 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
 * **Chức năng:** Danh sách cụm rạp
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Tham số Headers / Query / Path:**
 
@@ -1546,7 +1546,7 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
 * **Chức năng:** Lọc suất mở bán theo phim, rạp, ngày, định dạng và giờ
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Tham số Headers / Query / Path:**
 
@@ -1619,7 +1619,7 @@ Dùng schema [`User`](#schema-user) tại mục 1.1.
 * **Chức năng:** Thông tin suất
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Tham số Headers / Query / Path:**
 
@@ -1671,7 +1671,7 @@ Dùng schema [`Showtime`](#schema-showtime) tại mục 1.1.
 * **Chức năng:** Sơ đồ và trạng thái ghế để polling
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Tham số Headers / Query / Path:**
 
@@ -1745,7 +1745,7 @@ Dùng schema [`Showtime`](#schema-showtime) tại mục 1.1.
 * **Chức năng:** Combo được bán tại rạp
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Tham số Headers / Query / Path:**
 
@@ -2250,7 +2250,7 @@ Dùng schema [`Hold`](#schema-hold) tại mục 1.1.
 * **Chức năng:** Tra cứu guest bằng mã trong body
 * **Dịch vụ tiếp nhận:** Core Service
 * **Quyền hạn truy cập:** `Public + mã guest`
-* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/kích hoạt/reset, credential trong body vẫn bắt buộc theo schema.
+* **Xác thực thực tế:** Public: không yêu cầu access JWT; nếu là lookup/Customer verify/reset, credential trong body vẫn bắt buộc theo schema.
 
 **Request Body (`application/json`):**
 
@@ -2448,7 +2448,7 @@ Dùng schema [`GuestBookingDetail`](#schema-guestbookingdetail) tại mục 1.1.
 - Chỉ Customer chính chủ; sai chủ trả 404.
 - QR chỉ valid + confirmed; checked_in/void trả null.
 - Pending quá hạn chuyển terminal.
-- Tái tạo QR canonical từ ticket_public_code và TICKET_SECRET; không trả hash/version/nonce, thiếu key trả 503.
+- Tái tạo QR canonical từ ticket_public_code và TICKET_SECRET; không trả hash/version/nonce, thiếu TICKET_SECRET trả 503.
 
 **Phản hồi (Responses):**
 
