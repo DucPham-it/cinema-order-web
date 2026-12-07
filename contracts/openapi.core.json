@@ -23003,8 +23003,10 @@
               "string",
               "null"
             ],
-            "minLength": 32,
-            "maxLength": 512
+            "minLength": 8,
+            "maxLength": 8,
+            "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$",
+            "description": "Canonical QR code 8 ký tự khi confirmed/valid; null cho checked_in/void. UI/email 4-4; QR mang mã canonical."
           }
         },
         "required": [
