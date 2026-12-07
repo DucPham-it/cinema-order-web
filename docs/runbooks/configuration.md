@@ -29,4 +29,4 @@
 Backend dùng một project Supabase với ba schema và ba role. **N2 chịu trách nhiệm test role/schema isolation**: chạy DB test riêng, nếu thao tác cloud cần quyền thì N2 chuẩn bị SQL/lệnh, N5 thực thi và bàn giao output đã ẩn secret cho N2 kết luận, không cần cấp thêm quyền workspace. Demo email cloud dùng Resend HTTPS. Thứ tự khởi tạo SQL và cấu hình người nhận được ghi trong [runbook cloud](deploy-free-and-email.md).
 
 
-Không log mã vé, request hash, payload chứa credential hoặc secret. Core và Notification không chia sẻ credential keyring. N5 cấu hình secret trên CI/cloud; N1 validate Core, N4 validate Notification. Không thêm giá trị thật vào repository.
+Không log mã vé, request hash, payload chứa credential hoặc secret. Core và Notification không chia sẻ credential keyring. N5 cấu hình secret trên CI/cloud; N1 validate Core, N1 validate Notification. Không thêm giá trị thật vào repository.
