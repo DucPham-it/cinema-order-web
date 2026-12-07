@@ -37,4 +37,4 @@ DTO báo cáo (W1-N2-AC04): `groupKey`, `label`, `movieId`, `cinemaId`, `date`, 
 
 Gọi `GET /api/v1/operations/reports/sales` qua mock, kiểm tra `groupBy` và `totals`. N5 nhận hợp đồng autocomplete, filter và biểu đồ (W1-N2-AC14).
 
-**shortcut:** Tuần 1 chỉ thiết kế README + DTO + ca đối soát; triển khai báo cáo thật chuyển sang Tuần 3–4.
+**shortcut:** Tuần 1 chỉ thiết kế README + DTO + ca đối soát; triển khai báo cáo thật chuyển sang Tuần 3 (kế hoạch 3 tuần, báo cáo ở tuần cuối).

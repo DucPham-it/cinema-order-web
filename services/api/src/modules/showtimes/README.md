@@ -42,4 +42,21 @@ Giá của một ghế trong suất được quyết định bởi `price_rules`
 
 Gọi `GET /api/v1/showtimes/{showtimeId}/seats` lấy một suất `on_sale` (`cinema-demo:show:2`), kiểm tra danh sách ghế có giá và trạng thái. Kèm 1 response suất mở bán và 1 response ghế làm bằng chứng trong PR (W1-N2-AC10). Mã lỗi lịch chồng lấn là `409 SHOWTIME_OVERLAP` (W1-N2-AC09/AC11).
 
-**shortcut:** Tuần 1 chỉ chốt đặc tả/mock vận hành (`GET|POST /operations/showtimes`, `PUT|DELETE /{id}`, `PUT /{id}/status`), không cài thực thi nghiệp vụ thật.
+## 5. Vận hành suất (Operations — Tuần 2)
+
+| API | Ý nghĩa |
+|-----|---------|
+| `GET /operations/showtimes` | Liệt kê tất cả suất (admin) |
+| `POST /operations/showtimes` | Tạo suất draft, kiểm tra lịch trùng |
+| `PUT /operations/showtimes/{showtimeId}` | Sửa suất draft |
+| `DELETE /operations/showtimes/{showtimeId}` | Xóa suất draft chưa có giao dịch |
+| `PUT /operations/showtimes/{showtimeId}/status` | Chuyển trạng thái `draft → on_sale → started → completed` |
+
+Quy tắc vận hành:
+- Tạo/sửa chỉ dành cho suất draft; rạp/phòng active, phim không archived, `startsAt > now()`.
+- `endsAt = startsAt + duration` (snapshot khi tạo). Khoản dọn phòng 15 phút: `[start, end+15m)` không được trùng, kể cả song song.
+- `draft → on_sale` chỉ trước khi bắt đầu; tạo kho ghế `showtime_seats` atomic khi mở bán.
+- `on_sale → started` khi `now >= startsAt`; `started → completed` khi `now >= endsAt`.
+- Chỉ suất draft được sửa/xóa; không xóa suất đã có giao dịch.
+
+**shortcut:** Tuần 2 triển khai theo contract + gateway mock, auth được N1 bổ sung ở nhánh song song; tích hợp thật thuộc Tuần 3.
