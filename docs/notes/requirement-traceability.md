@@ -103,61 +103,12 @@ Cột Task là phân công thực hiện/hỗ trợ theo kế hoạch (có thể
 
 T1 giữ nguyên contract/mock/CI smoke và thiết kế generator/registry của N5. **T2 ngày 1–2:** N5 Supabase + khởi tạo OpenAPI generator/registry/Redocly, N2 migration/seed, N1 Core middleware/HMAC; **ngày 3–5:** N1–N4 làm API và **schema/metadata/validation tests** theo module, N5 hoàn thiện generator/lint/drift/CI/Compose + frontend, N1 mount route từng PR sẵn sàng; **ngày 6–7:** smoke backend + sinh/lint/drift ba spec, merge API/fixture. **T3 ngày 1–2:** N5 deploy thử Core/Payment/Notification/SPA và kiểm drift Swagger, N2 đo API baseline, N1 web baseline; **ngày 3–4:** N1 Auth E2E, N2 Admin/Staff, N4 Customer/Guest, N3 hồi quy Booking, N5 tích hợp; **ngày 5:** feature freeze; **ngày 6–7:** owner sửa module/schema khi CI báo lỗi, N2/N1 đo final, N5 release CI/cloud, tổng hợp nghiệm thu. PDF/video/thuyết trình ngoài plan, lưu technical evidence.
 
-## 4. Đánh giá khối lượng thực tế
-
-**Phạm vi ước lượng:** cả ba tuần của năm người, gồm cả Tuần 1 nhưng **không chỉnh sửa phiếu Tuần 1**. Đơn vị giờ công của từng người (không phải giờ elapsed), dựa trên starter/mock/contract có sẵn, dùng lại suite Tuần 2, có AI hỗ trợ coding và không tính PDF, video, báo cáo/thuyết trình. Đây là dự báo lập kế hoạch, không phải giờ đã ghi nhận; sai số khoảng ±25%, không lấy số AC làm đơn vị quy đổi giờ. Các cột phân biệt *implementation*, *test*, *integration*, *review* và *sửa lỗi*; giờ review bao gồm review chéo theo mục đã phân công.
-
-| Người | Nhóm nhiệm vụ (Tuần 1–3) | Implementation | Test | Integration | Review | Sửa lỗi | Tổng giờ |
-|---|---|---:|---:|---:|---:|---:|---:|
-| N1 | Tuần 1 – hợp đồng, mock, bàn giao | 4 | 1 | 1 | 1 | 1 | **8** |
-| N1 | Auth/session/activation | 6 | 4 | 2 | 1 | 1 | **14** |
-| N1 | Role/scope và Core HTTP security | 6 | 4 | 2 | 1 | 1 | **14** |
-| N1 | Credential/keyring/QR/rate limit | 5 | 3 | 2 | 1 | 1 | **12** |
-| N1 | Auth E2E, hồi quy, CI phối hợp | 2 | 4 | 1 | 1 | 1 | **9** |
-| N1 | Lighthouse/CSR/SSR/bundle | 2 | 3 | 3 | 0 | 1 | **9** |
-| N2 | Tuần 1 – contract/fixture/mock | 3 | 1 | 1 | 1 | 1 | **7** |
-| N2 | Migration/schema/seed/role DB | 6 | 3 | 3 | 1 | 1 | **14** |
-| N2 | Catalog/Showtimes/Operations | 9 | 5 | 3 | 1 | 1 | **19** |
-| N2 | Reporting/projection/reconciliation | 5 | 3 | 2 | 0 | 1 | **11** |
-| N2 | API benchmark/Playwright/E2E | 3 | 5 | 3 | 1 | 1 | **13** |
-| N3 | Tuần 1 – Booking/Ticket contract/fixture | 4 | 2 | 1 | 1 | 1 | **9** |
-| N3 | Hold/PATCH/checkout/pricing | 12 | 7 | 3 | 1 | 2 | **25** |
-| N3 | Payment state/cancellation/refund | 8 | 4 | 3 | 1 | 1 | **17** |
-| N3 | Ticket issuance/lookup/outbox | 8 | 4 | 3 | 1 | 1 | **17** |
-| N3 | Core thật, race/replay/key rotation | 3 | 6 | 3 | 1 | 1 | **14** |
-| N4 | Tuần 1 – Payment/Notification contracts | 4 | 1 | 1 | 1 | 1 | **8** |
-| N4 | Service Auth/HMAC/webhook/retry | 10 | 6 | 4 | 1 | 2 | **23** |
-| N4 | Payment/refund transport | 5 | 3 | 2 | 1 | 1 | **12** |
-| N4 | Notification HMAC/email/recovery | 7 | 4 | 3 | 1 | 1 | **16** |
-| N4 | Customer/Guest Playwright E2E | 5 | 7 | 3 | 1 | 1 | **17** |
-| N5 | Tuần 1 – nền tảng/mock/CI smoke | 6 | 2 | 2 | 1 | 1 | **12** |
-| N5 | Frontend AI UI và sửa màn hình | 15 | 7 | 5 | 1 | 2 | **30** |
-| N5 | Supabase/Compose/cloud | 8 | 4 | 3 | 1 | 1 | **17** |
-| N5 | OpenAPI generator/CI/E2E runner | 9 | 5 | 4 | 1 | 1 | **20** |
-| N5 | Tích hợp thật/regression/release | 4 | 5 | 4 | 1 | 2 | **16** |
-| **N1 tổng** | **—** | **25** | **19** | **11** | **5** | **6** | **66** |
-| **N2 tổng** | **—** | **26** | **17** | **12** | **4** | **5** | **64** |
-| **N3 tổng** | **—** | **35** | **23** | **13** | **5** | **6** | **82** |
-| **N4 tổng** | **—** | **31** | **21** | **13** | **5** | **6** | **76** |
-| **N5 tổng** | **—** | **42** | **23** | **18** | **5** | **7** | **95** |
-
-| Thành viên | Ước tính cả ba tuần | Ngân sách phân bổ đều tham chiếu | Chênh lệch |
-|---|---:|---:|---:|
-| N1 | 66 giờ | 32 giờ | +34 giờ |
-| N2 | 64 giờ | 32 giờ | +32 giờ |
-| N3 | 82 giờ | 32 giờ | +50 giờ |
-| N4 | 76 giờ | 32 giờ | +44 giờ |
-| N5 | 95 giờ | 32 giờ | +63 giờ |
-| **Cả nhóm** | **383 giờ** | **160 giờ** | **+223 giờ** |
-
-**Kết luận khả thi:** tổng dự báo 383 giờ ≈ 2.39 lần ngân sách 160 giờ. 32 giờ/người chỉ là chuẩn so sánh vì chưa có ngân sách giờ cá nhân được phân bổ; không coi 5 người phải làm bằng nhau. Gộp AC giảm công quản lý/truy vết, không xóa test, nghiệp vụ hoặc thời gian triển khai. Với 160 giờ hiện tại, **chưa có cơ sở nghiệm thu đủ scope đã chốt** nếu không tăng nguồn lực/thời gian hoặc được duyệt lại phạm vi; không tự cắt chức năng.
 
 ### Điều chỉnh đã áp dụng và hỗ trợ chéo đề xuất
 
-N1 tiếp nhận toàn bộ đo hiệu năng web Tuần 2–3 từ N4 (ước lượng 9 giờ); N5 giữ production build/frontend/CI/cloud, N2 cung cấp fixture. Không chuyển nghiệp vụ Payment/Notification hoặc E2E Customer/Guest.
+N1 tiếp nhận toàn bộ đo hiệu năng web Tuần 2–3 từ N4; N5 giữ production build/frontend/CI/cloud, N2 cung cấp fixture. Không chuyển nghiệp vụ Payment/Notification hoặc E2E Customer/Guest.
 
 - **Giảm lặp bằng chứng, không bỏ assertion:** N4 chỉ chứng minh webhook auth/transport/delivery/lease/Notification và UI E2E, trích dẫn Core DB/ticket/refund invariant từ evidence N3 và số liệu report từ N2. N1–N4 bàn giao shared schema/fixture ngay tại đầu ra của mình; N5 dùng lại OpenAPI mock, test runner và evidence, không tạo suite copy. Đây là cách thực hiện hiện đã phản ánh trong AC; không chuyển owner.
-- **Hỗ trợ chéo độc lập nếu nhóm duyệt:** N1 có thể hỗ trợ N4 khoảng 4 giờ dựng negative fixture service JWT/HMAC (N4 vẫn owner webhook/Notification); N1 có thể hỗ trợ N5 khoảng 4 giờ kiểm CI security/contract smoke (N5 vẫn owner generator/CI/FE). N2 có thể chuẩn bị khoảng 4 giờ fixture DB race để N3 dùng (N3 vẫn owner Booking/Ticket). Các con số là **giờ dịch chuyển hỗ trợ**, không giảm tổng giờ nhóm; chỉ giúp san tải và rút thời gian chờ.
-- **Nếu vẫn giữ nguyên toàn bộ scope và test:** nhóm cần phê duyệt thêm tối thiểu khối lượng giờ ước tính hoặc kéo dài lịch/nguồn lực tương ứng. Không chỉnh owner nghiệp vụ, reviewer, kiến trúc, locking, quy ước credential, milestone ba tuần hay việc chỉ N5 sửa frontend/cloud trong tài liệu hiện tại.
+- **Hỗ trợ chéo độc lập nếu nhóm duyệt:** N1 có thể hỗ trợ N4 dựng negative fixture service JWT/HMAC (N4 vẫn owner webhook/Notification); N1 có thể hỗ trợ N5 kiểm CI security/contract smoke (N5 vẫn owner generator/CI/FE). N2 có thể chuẩn bị fixture DB race để N3 dùng (N3 vẫn owner Booking/Ticket). 
 
 **Đường găng cần theo dõi:** N5 setup Supabase/tooling/CI → N2 migration + N1 helper → N3 Ticket/Booking fixture → N4 webhook/Notification/E2E → N5 tích hợp API thật/cloud. Phần đo web của N1 dùng production build N5 giao; N2 API benchmark và N3 chỉ tối ưu Booking khi N2 chỉ ra trượt ngưỡng. Mỗi owner tiếp tục cập nhật evidence theo AC mới và reviewer hiện có.
