@@ -25,14 +25,14 @@ Các owner chỉ chia ranh giới mã nguồn **bên trong Core Express hiện c
 | `services/api/src/modules/{catalog,showtimes,reporting,operations}/`, `database/seed.sql`, `database/perf-fixture/` | **N2** | `operations` sở hữu attendees/check-in và SQL check-in; N3 chỉ cung cấp QR/ticket state API và fixture, không sửa `operations` |
 | `services/api/src/modules/booking/`, `services/api/src/modules/tickets/` (chỉ phát hành/lookup vé) | **N3** | N3 sở hữu giữ/đổi ghế, Booking/cancel/refund và Ticket issuance; **không sửa API check-in/attendees** của N2 |
 | `services/api/src/modules/payment-events/` (Core webhook transport), `services/payment/`, `services/notification/` | **N4** | N4 xác minh HMAC/JWT và forward event đã hợp lệ cho Booking handler của N3; N3 xử lý DB state, không viết lại lớp transport |
-| `packages/contracts/` và 3 OpenAPI JSON sinh tự động | **N1 generator/spec; N1–N4 schema riêng** | N2 sở hữu schema Operations/check-in, N3 Booking/Ticket issuance/lookup, N4 webhook/payment/notification; N5 chỉ gọi lint/drift qua CI |
+| `packages/contracts/` generator/registry/Redocly và 3 OpenAPI JSON sinh tự động | **N5 tooling/CI; N1–N4 schema/route metadata riêng** | N5 triển khai generator/registry/lint/drift và giữ file sinh; N1 Auth/Users, N2 Catalog/Operations, N3 Booking/Tickets, N4 Payment/Notification/Webhooks tự sửa schema, metadata và unit validation |
 | `apps/web/`, Compose/CI/env, Playwright shared runner | **N5** | N1–N4 chỉ review UI; tự làm fixture, README, unit/API integration/E2E và cập nhật AC evidence module, không sửa frontend |
 
 ### Milestone bàn giao và phối hợp
 
-- **Ngày 1–2:** N5 setup Supabase Free/env/role/DB test; N2 migration/seed/schema isolation; N1 bàn giao authorize + Core HTTP middleware, HMAC helper/keyring và quy ước shared Zod/Redocly.
-- **Ngày 3–5:** N1 Auth/credential/Core middleware và **mount route theo từng module/PR khi API/schema sẵn sàng**; N2 Catalog/Operations/check-in/seed, N3 Booking/QR, N4 Payment/Notification/webhook transport và công cụ đo web. Mỗi owner tự làm fixture/README/unit/API integration/AC evidence; N5 gen frontend/Playwright framework song song, không đợi cuối tuần mới thử tích hợp.
-- **Ngày 6–7:** hoàn tất merge và smoke backend với **các route N1 đã mount từng PR từ trước**; N4 chuyển event xác thực cho Booking N3 để thử liên dịch vụ, N2 bàn giao attendees/check-in/benchmark, N5 ghép UI/CI. Skeleton quản trị nếu kịp, không bắt buộc.
+- **Ngày 1–2:** N5 setup Supabase Free/env/role/DB test và **khởi tạo OpenAPI generator/registry/Redocly/drift check** theo thiết kế Tuần 1; N2 migration/seed/schema isolation; N1 bàn giao Core authorize/HTTP middleware, HMAC helper/keyring; N1–N4 chốt interface shared Zod/route metadata module.
+- **Ngày 3–5:** N1 Auth/credential/Core middleware và **mount route từng module/PR khi sẵn sàng**; N2 Catalog/Operations/check-in/seed, N3 Booking/QR, N4 Payment/Notification/webhook transport. N1–N4 tự viết Zod/route metadata/validation tests; N5 hoàn thiện generator/Redocly/drift, ghép CI/Compose và gen frontend/Playwright song song, không đợi cuối tuần mới tích hợp.
+- **Ngày 6–7:** hoàn tất merge/smoke backend với route N1 đã mount dần theo PR; N4 chuyển event xác thực cho N3, N2 bàn giao attendees/check-in/benchmark, **N5 kiểm cả ba OpenAPI đã sinh/lint/drift xanh trong CI và ghép UI**. Skeleton quản trị nếu kịp, không bắt buộc.
 
 Theo dõi [ma trận truy vết](../requirement-traceability.md) và [bảng kết quả theo AC](../ac-evidence.md). Mỗi task đánh số AC liên tục từ AC01; PR ghi AC ID → mã yêu cầu → test/minh chứng → kết quả. Chỉ tick khi chính AC đạt. Mỗi AC phải có test hoặc minh chứng tương ứng; phân biệt mock, API thật và kiểm thử hồi quy.
 
@@ -59,11 +59,11 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Chịu trách nhiệm review:**
   - [W2-N2](tuan-2.md#w2-n2) — role/scope của Catalog/Operations và phối hợp seed credential với Auth.
   - [W2-N4](tuan-2.md#w2-n4) — webhook HMAC/service JWT và email action Auth/Notification.
-  - [W2-N5](tuan-2.md#w2-n5) — UI Auth/activation/refresh mock, CI schema/credential/secret theo hợp đồng.
+  - [W2-N5](tuan-2.md#w2-n5) — UI Auth/activation/refresh mock, OpenAPI generator/registry/Redocly/drift đối chiếu schema Auth và CI/secret.
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N1 làm Auth/Users, phân quyền, **credential HMAC helper/keyring/key rotation** và **Core HTTP middleware** (request ID/compression/body limit/rate limit, 413/429); sở hữu OpenAPI generator/Redocly và schema Auth, hỗ trợ N2 seed credential.
+- **Task tuần 2:** N1 làm Auth/Users, phân quyền, credential HMAC helper/keyring/key rotation và Core HTTP middleware (request ID/compression/body limit/rate limit, 413/429); **tự viết Zod/route metadata/validation tests Auth–Users** và giao N5 generator/Redocly, hỗ trợ N2 seed credential.
 - **Ranh giới FE/kiểm thử:** N1 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 - **Bàn giao sớm:** middleware `authorize`/`scopeToCinema`, DTO phiên và API mẫu cho N2/N3/N4/N5; nhận route exports và mount vào Core theo từng PR ngay khi sẵn sàng.
 
@@ -76,9 +76,9 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `services/api/src/modules/users/{routes,service,repository}.js`
 - `services/api/src/app.js` — N1 độc quyền Core HTTP middleware và **mount route N2/N3/N4 ngay khi từng PR/module sẵn sàng**, không đợi ngày 6–7
 - `services/api/src/modules/credentials/crypto.js` — N1 sở hữu helper/keyring/HMAC/rotation
-- `contracts/openapi.core.json` — file sinh bởi generator N1; N2/N3 chỉ sửa shared Zod/route metadata trong module mình
+- `packages/contracts/schemas/` — chỉ sửa shared Zod/route metadata thuộc module; **N5** sở hữu generator/registry và 3 OpenAPI JSON sinh
 
-- `packages/contracts/` — generator/registry/Redocly config do N1 làm
+- `packages/contracts/schemas/` Auth/Users — N1 sở hữu Zod/route metadata và validation tests, N5 giữ generator/registry/Redocly
 
 ### API hoặc màn hình
 
@@ -144,113 +144,101 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - [ ] **W2-N1-AC10** — N1 triển khai JWT access/refresh, Origin/role/scope middleware và bảo mật Core; dùng chung request ID, helmet/CORS, compression, body limit và rate limit theo contract; test lỗi auth và header.
 
+#### Ca kích hoạt và chính sách token
+
 <a name="w2-n1-ac11"></a>
 
-- [ ] **W2-N1-AC11** — Shared Zod Auth và spec sinh tự động.
-
-#### Ca kích hoạt và chính sách token
+- [ ] **W2-N1-AC11** — Admin tạo Staff/Manager và kích hoạt đúng rạp/email.
 
 <a name="w2-n1-ac12"></a>
 
-- [ ] **W2-N1-AC12** — Admin tạo Staff/Manager và kích hoạt đúng rạp/email.
+- [ ] **W2-N1-AC12** — Tạo nhân viên với email trùng bị từ chối theo API-10.
 
 <a name="w2-n1-ac13"></a>
 
-- [ ] **W2-N1-AC13** — Tạo nhân viên với email trùng bị từ chối theo API-10.
+- [ ] **W2-N1-AC13** — Sai role/rạp bị chặn.
 
 <a name="w2-n1-ac14"></a>
 
-- [ ] **W2-N1-AC14** — Sai role/rạp bị chặn.
+- [ ] **W2-N1-AC14** — Non-admin bị chặn khi tạo nhân viên.
 
 <a name="w2-n1-ac15"></a>
 
-- [ ] **W2-N1-AC15** — Non-admin bị chặn khi tạo nhân viên.
+- [ ] **W2-N1-AC15** — Verify trước login, password >=8, TTL 24h/30m/7d.
 
 <a name="w2-n1-ac16"></a>
 
-- [ ] **W2-N1-AC16** — Verify trước login, password >=8, TTL 24h/30m/7d.
+- [ ] **W2-N1-AC16** — Staff chỉ GET suất thuộc rạp được phân công; không đọc suất rạp khác.
 
 <a name="w2-n1-ac17"></a>
 
-- [ ] **W2-N1-AC17** — Staff chỉ GET suất thuộc rạp được phân công; không đọc suất rạp khác.
-
-<a name="w2-n1-ac18"></a>
-
-- [ ] **W2-N1-AC18** — Tài khoản vận hành không được tạo hold/booking với tư cách Customer.
+- [ ] **W2-N1-AC17** — Tài khoản vận hành không được tạo hold/booking với tư cách Customer.
 
 #### Auth và quyền trên API thật
 
+<a name="w2-n1-ac18"></a>
+
+- [ ] **W2-N1-AC18** — Ba endpoint Auth/Admin tạo, kích hoạt và gửi lại lời mời Staff/Manager chạy với API thật.
+
 <a name="w2-n1-ac19"></a>
 
-- [ ] **W2-N1-AC19** — Ba endpoint Auth/Admin tạo, kích hoạt và gửi lại lời mời Staff/Manager chạy với API thật.
+- [ ] **W2-N1-AC19** — API thật kiểm token quá 24h và token đã dùng: từ chối cả hai ca, không cho kích hoạt thành công lần hai.
 
 <a name="w2-n1-ac20"></a>
 
-- [ ] **W2-N1-AC20** — API thật kiểm token quá 24h và token đã dùng: từ chối cả hai ca, không cho kích hoạt thành công lần hai.
+- [ ] **W2-N1-AC20** — API thật từ chối chuyển Customer sang tài khoản vận hành.
 
 <a name="w2-n1-ac21"></a>
 
-- [ ] **W2-N1-AC21** — API thật từ chối chuyển Customer sang tài khoản vận hành.
-
-<a name="w2-n1-ac22"></a>
-
-- [ ] **W2-N1-AC22** — User DTO đầy đủ trên API thật và không lộ password/hash/refresh token.
+- [ ] **W2-N1-AC21** — User DTO đầy đủ trên API thật và không lộ password/hash/refresh token.
 
 > Phạm vi / lưu ý: Không yêu cầu 401 ngay chỉ vì logout.
 
+<a name="w2-n1-ac22"></a>
+
+- [ ] **W2-N1-AC22** — Liên kết email demo xác thực một lần.
+
 <a name="w2-n1-ac23"></a>
 
-- [ ] **W2-N1-AC23** — Liên kết email demo xác thực một lần.
+- [ ] **W2-N1-AC23** — Refresh cookie hoạt động qua same-origin.
+
+#### Shared Zod và validation Auth/Users
 
 <a name="w2-n1-ac24"></a>
 
-- [ ] **W2-N1-AC24** — Refresh cookie hoạt động qua same-origin.
-
-#### Công cụ OpenAPI và schema Auth
+- [ ] **W2-N1-AC24** — N1 sở hữu **shared Zod schema, route metadata và unit validation** Auth/Users: đúng request/response/error DTO, rule verify/role/scope; kiểm đầu ra spec Auth do N5 sinh từ metadata, bàn giao khi module sẵn sàng. N2–N4 tự viết và sửa schema module mình; N1 không làm generator/registry/Redocly.
 
 <a name="w2-n1-ac25"></a>
 
-- [ ] **W2-N1-AC25** — N1 sở hữu OpenAPI generator/registry/path metadata trong `packages/contracts/`, sinh lại đủ 3 OpenAPI từ shared Zod theo module với lệnh tái lập. N5 chỉ gọi trong CI/CD.
-
-<a name="w2-n1-ac26"></a>
-
-- [ ] **W2-N1-AC26** — N1 cấu hình Redocly lint và drift check cho 3 OpenAPI; có command và exit code khi sai, bàn giao N5 tích hợp CI.
-
-<a name="w2-n1-ac27"></a>
-
-- [ ] **W2-N1-AC27** — N1 chốt quy ước shared Zod/schema/registry; N1 tự viết Auth/Users schema, N2–N4 tự sở hữu schema module; N5 chỉ dùng từ frontend/CI.
-
-<a name="w2-n1-ac28"></a>
-
-- [ ] **W2-N1-AC28** — N1 validate outbox Auth/Users (verify/reset/staff_activation): payload/template/purpose/TTL/mã hóa action URL, unit/API test lỗi; N5 quản lý env/CI.
+- [ ] **W2-N1-AC25** — N1 validate outbox Auth/Users (verify/reset/staff_activation): payload/template/purpose/TTL/mã hóa action URL, unit/API test lỗi; N5 quản lý env/CI.
 
 #### Credential, middleware và bảo mật
 
+<a name="w2-n1-ac26"></a>
+
+- [ ] **W2-N1-AC26** — Credential helper thực thi Database Contract 3.2: HMAC theo purpose/UUID/key version, DB lưu hash; unit purpose separation/sai mã.
+
+<a name="w2-n1-ac27"></a>
+
+- [ ] **W2-N1-AC27** — Key rotation giữ mã cũ; replay tái tạo đúng mã.
+
+<a name="w2-n1-ac28"></a>
+
+- [ ] **W2-N1-AC28** — N1 cấu hình và kiểm thử rate limit Core trên lookup/hold/check-in theo contract; vượt ngưỡng trả 429, không ghi log secret hoặc thay đổi trạng thái nghiệp vụ.
+
 <a name="w2-n1-ac29"></a>
 
-- [ ] **W2-N1-AC29** — Credential helper thực thi Database Contract 3.2: HMAC theo purpose/UUID/key version, DB lưu hash; unit purpose separation/sai mã.
+- [ ] **W2-N1-AC29** — N1 validate keyring HMAC credential Core (purpose/key version/rotation/giữ key cũ), test thiếu key version fail closed, không lộ mã/key; dùng helper do N1 sở hữu và unit test HMAC cùng task, N5 chỉ cấp env/secret và tích hợp CI.
 
 <a name="w2-n1-ac30"></a>
 
-- [ ] **W2-N1-AC30** — Key rotation giữ mã cũ; replay tái tạo đúng mã.
-
-<a name="w2-n1-ac31"></a>
-
-- [ ] **W2-N1-AC31** — N1 cấu hình và kiểm thử rate limit Core trên lookup/hold/check-in theo contract; vượt ngưỡng trả 429, không ghi log secret hoặc thay đổi trạng thái nghiệp vụ.
-
-<a name="w2-n1-ac32"></a>
-
-- [ ] **W2-N1-AC32** — N1 validate keyring HMAC credential Core (purpose/key version/rotation/giữ key cũ), test thiếu key version fail closed, không lộ mã/key; dùng helper do N1 sở hữu và unit test HMAC cùng task, N5 chỉ cấp env/secret và tích hợp CI.
-
-<a name="w2-n1-ac33"></a>
-
-- [ ] **W2-N1-AC33** — N1 triển khai middleware HTTP chung **Core** tại `services/api/src/app.js`/HTTP middleware: `X-Request-Id`, helmet/CORS, compression, body limit, rate limit, error handling/status theo contract; test Supertest/negative 413/429 với DB test. N5 chỉ tích hợp Compose/CI.
+- [ ] **W2-N1-AC30** — N1 triển khai middleware HTTP chung **Core** tại `services/api/src/app.js`/HTTP middleware: `X-Request-Id`, helmet/CORS, compression, body limit, rate limit, error handling/status theo contract; test Supertest/negative 413/429 với DB test. N5 chỉ tích hợp Compose/CI.
 
 #### Review chéo trên GitHub
 
-<a name="w2-n1-ac34"></a>
+<a name="w2-n1-ac31"></a>
 
-- [ ] **W2-N1-AC34** — N1 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W2-N1-AC31** — N1 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 <a name="w2-n2"></a>
 
@@ -279,7 +267,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `services/api/src/modules/showtimes/{routes,service,repository}.js`
 - `database/seed.sql` — N2 sở hữu seed, credential fixture dùng helper N1
 - `services/api/src/modules/operations/{routes,service,repository}.js` — N2 sở hữu attendee/check-in; giữ nguyên OpenAPI paths
-- `contracts/openapi.core.json` — file sinh bởi generator N1; N2/N3 chỉ sửa shared Zod/route metadata trong module mình
+- `packages/contracts/schemas/` — chỉ sửa shared Zod/route metadata thuộc module; **N5** sở hữu generator/registry và 3 OpenAPI JSON sinh
 
 - `scripts/perf/api.mjs` và `packages/contracts/` schema Catalog/Showtimes/Reporting do N2 làm
 
@@ -439,7 +427,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n2-ac33"></a>
 
-- [ ] **W2-N2-AC33** — N2 tự viết shared Zod/route metadata Catalog/Showtimes/Reporting và unit validation, giao N1 generator; không sửa frontend.
+- [ ] **W2-N2-AC33** — N2 tự viết shared Zod/route metadata Catalog/Showtimes/Reporting và unit validation, giao N5 generator; không sửa frontend.
 
 <a name="w2-n2-ac34"></a>
 
@@ -501,9 +489,9 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `services/api/src/modules/tickets/{routes,service,repository}.js` — chỉ ticket issuance/lookup, KHÔNG check-in/attendees (N2)
 - Route exports Booking/Ticket cho N1 mount trong `services/api/src/app.js` (N3 không sửa file này)
 - `database/ — migration Knex mới cho booking (không dùng lại tiền tố 002 của notification)`
-- `contracts/openapi.core.json` — file sinh bởi generator N1; N2/N3 chỉ sửa shared Zod/route metadata trong module mình
+- `packages/contracts/schemas/` — chỉ sửa shared Zod/route metadata thuộc module; **N5** sở hữu generator/registry và 3 OpenAPI JSON sinh
 
-- `packages/contracts/` schema Hold/Booking/Ticket issuance/lookup và outbox test nghiệp vụ; credential helper N1, check-in schema N2
+- `packages/contracts/schemas/` Hold/Booking/Ticket issuance/lookup và outbox test nghiệp vụ do N3; N5 generator/registry, N1 credential, N2 check-in schema
 
 ### API hoặc màn hình
 
@@ -748,7 +736,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n3-ac53"></a>
 
-- [ ] **W2-N3-AC53** — N3 tự viết shared Zod/route metadata của Hold/Booking/Ticket issuance/lookup và unit validation; phần credential helper do N1, operations/check-in do N2; bàn giao generator N1.
+- [ ] **W2-N3-AC53** — N3 tự viết shared Zod/route metadata của Hold/Booking/Ticket issuance/lookup và unit validation; credential helper do N1, operations/check-in do N2; bàn giao generator N5.
 
 <a name="w2-n3-ac54"></a>
 
@@ -790,7 +778,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - `services/api/src/modules/payment-events/{routes,transport}.js` — N4 Core receiver transport tại API path hiện có, forward sang Booking handler N3
 - `services/notification/src/modules/jobs/{routes,service,repository}.js`
 - `services/{payment,notification}/src/server.js`
-- `contracts/openapi.{payment,notification}.json`
+- `packages/contracts/schemas/` Payment/Notification/Webhooks — N4 tự sửa schema/route metadata; N5 sinh JSON bằng generator chung
 
 - `packages/contracts/` schema Payment/Notification và outbox tests do N4 làm
 
@@ -921,7 +909,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n4-ac25"></a>
 
-- [ ] **W2-N4-AC25** — N4 tự viết shared Zod/schema/route metadata Payment/Refunds/Webhooks/Notification và unit validation; N1 generator tổng hợp, N5 CI.
+- [ ] **W2-N4-AC25** — N4 tự viết shared Zod/schema/route metadata Payment/Refunds/Webhooks/Notification và unit validation; N5 sở hữu generator/registry/Redocly/CI; N4 tự sửa lỗi schema nghiệp vụ.
 
 <a name="w2-n4-ac26"></a>
 
@@ -950,7 +938,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - **Task ID:** `W2-N5`
 - **Nhánh:** `chore/ci-and-e2e`
 - **Được review bởi:**
-  - [N1 · W2-N1](tuan-2.md#w2-n1) — UI Auth/activation/refresh mock, CI schema/credential/secret theo hợp đồng.
+  - [N1 · W2-N1](tuan-2.md#w2-n1) — UI Auth/activation/refresh mock, OpenAPI generator/registry/Redocly/drift đối chiếu schema Auth và CI/secret.
   - [N2 · W2-N2](tuan-2.md#w2-n2) — Supabase DB/seed/role trong Compose và mock Catalog/Operations.
 
 - **Chịu trách nhiệm review:**
@@ -958,14 +946,14 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N5 setup Supabase Free, env/secret, Docker Compose, CI/CD, Playwright framework/shared helpers và là **người duy nhất gen/chỉnh sửa/tích hợp frontend**; N1–N4 sở hữu fixture/README/unit/API integration/AC evidence và tự sửa lỗi module; N5 chỉ ghép test vào CI và tổng hợp.
+- **Task tuần 2:** N5 setup Supabase Free/env/secret, Compose, CI/CD, Playwright framework/shared helpers; **trực tiếp triển khai/duy trì OpenAPI generator, registry, Redocly lint và drift check** theo thiết kế Tuần 1, đồng thời là người duy nhất gen/chỉnh sửa frontend. N1–N4 tự viết shared Zod/route metadata/validation tests/fixture/README/API integration/evidence và tự sửa lỗi schema nghiệp vụ; N5 chỉ tích hợp công cụ/CI.
 - **Màn hình gen UI Tuần 2:** đăng ký, đăng nhập, xác thực email, quên/đặt lại mật khẩu, hồ sơ; danh sách/chi tiết phim và chọn suất (hoàn thiện màn mẫu); chọn/đổi ghế SeatMap, giữ ghế/countdown, chọn combo, checkout Guest/Customer; trạng thái thanh toán, tra cứu đơn bằng mã, vé QR/xem lại vé; Admin danh sách/tạo/kích hoạt Staff/Manager; Staff quét QR hoặc nhập mã check-in.
 - **Tiêu chí UI:** mỗi màn ghi route/component, thể hiện loading/error/empty/409/responsive; chạy mock/fixture theo contract, chưa nghiệm thu là API thật. Màn CRUD quản trị suất/rạp/phòng/giá, danh sách khán giả và dashboard doanh thu hoàn thiện trong Tuần 3; Tuần 2 có thể chuẩn bị skeleton UI quản trị nếu kịp, không bắt buộc.
 
 ### File giao việc
 
-- `.github/workflows/verify.yml` — tích hợp công cụ/test N1–N4; đo Lighthouse/CSR-SSR/bundle do N4
-- `.github/workflows/verify.yml`
+- `.github/workflows/verify.yml` — N5 triển khai generator/Redocly/drift check và tích hợp schema/test N1–N4; Lighthouse/CSR-SSR/bundle do N4 đo
+- `packages/contracts/` generator/registry/scripts, Redocly config và `contracts/openapi.{core,payment,notification}.json` sinh tự động — N5 sở hữu công cụ/ba spec, N1–N4 sở hữu schemas theo module
 - `docker-compose.yml`
 - `README.md`
 - `tests/e2e/` — Playwright framework/config/shared fixtures/helpers, smoke skeleton
@@ -981,179 +969,137 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 [Bảng minh chứng và kết quả W2-N5](../ac-evidence.md#w2-n5-evidence)
 
-#### Bàn giao công cụ và đo web
+#### Theo dõi tiến độ và evidence
 
 <a name="w2-n5-ac01"></a>
 
-- [ ] **W2-N5-AC01** — N5 lập bảng tổng hợp tiến độ/AC, link PR/CI từ kết quả do N1–N4 tự cập nhật; không viết lại fixture, README hoặc kiểm thử của owner module.
+- [ ] **W2-N5-AC01** — N5 **theo dõi tiến độ và evidence Tuần 2** ngay trong `ac-evidence.md`/`requirement-traceability.md`: link Task/AC, PR/SHA/CI, fixture/mock/API/DB/perf test từ owner N1–N4, trạng thái và issue/blocker; không lập bảng tiến độ khác hoặc làm lại test module.
 
-#### Tích hợp CI, mock và môi trường
+#### Mock, cấu hình và secret
 
 > Phạm vi / lưu ý: Không coi mock là bằng chứng nghiệp vụ.
 
 <a name="w2-n5-ac02"></a>
 
-- [ ] **W2-N5-AC02** — Mock PATCH/CORS khớp spec.
+- [ ] **W2-N5-AC02** — OpenAPI mock/fixture Tuần 2 kiểm PATCH/CORS/preflight, request/response/examples; UUID đúng schema và **nhất quán giữa các response liên quan**, có smoke assertion. Mock không chứng minh API thật.
 
 <a name="w2-n5-ac03"></a>
 
-- [ ] **W2-N5-AC03** — UUID trong mock fixture đúng schema và nhất quán giữa các response liên quan.
+- [ ] **W2-N5-AC03** — N5 quản lý env/secret Supabase, Compose, CI/cloud và kiểm tra `.env.example`, config, log, **frontend build không lộ key/token/password thật**; mail sandbox/inbox demo không mở công khai. N1–N4 tự kiểm secret/validation nghiệp vụ của module mình.
+
+#### OpenAPI tooling và CI
 
 <a name="w2-n5-ac04"></a>
 
-- [ ] **W2-N5-AC04** — N5 quản lý env/secret trên Supabase/Compose/CI và kiểm tra không lộ secret trong cấu hình hay frontend build; test/đối chiếu log/DB nghiệp vụ do owner module thực hiện.
+- [ ] **W2-N5-AC04** — N5 thiết lập **CI đầy đủ** từ clone sạch: `npm ci`, backend unit/API integration trên DB test, frontend build/RTL, Playwright smoke, script API perf N2, HMAC/outbox/webhook tests owner, OpenAPI generator/Redocly lint/drift N5 và Zod schema/validation tests N1–N4, npm audit/secret check; fail nonzero cho lỗi lint/test/build/spec drift, có log ca fail, artifacts, cách chạy lại. N5 sửa pipeline/tooling; owner sửa schema/logic module.
 
 <a name="w2-n5-ac05"></a>
 
-- [ ] **W2-N5-AC05** — Smoke test trên Compose/DB riêng.
-
-#### Clone sạch và CI
-
-<a name="w2-n5-ac06"></a>
-
-- [ ] **W2-N5-AC06** — Từ clone sạch, npm ci, test backend, build frontend chạy được.
-
-<a name="w2-n5-ac07"></a>
-
-- [ ] **W2-N5-AC07** — Test dùng DB riêng, không ghi vào DB cloud/demo thật.
-
-<a name="w2-n5-ac08"></a>
-
-- [ ] **W2-N5-AC08** — CI có log ca lỗi và hướng dẫn chạy lại.
-
-<a name="w2-n5-ac09"></a>
-
-- [ ] **W2-N5-AC09** — Các file cấu hình không chứa thông tin truy cập thật.
-
-<a name="w2-n5-ac10"></a>
-
-- [ ] **W2-N5-AC10** — Không mở mail sandbox công khai.
+- [ ] **W2-N5-AC05** — N5 **triển khai/duy trì bộ OpenAPI tooling** tại `packages/contracts/`: generator và registry dùng chung nhận Zod schema + route metadata do N1–N4 cung cấp; lệnh tái lập sinh **đủ 3 spec OpenAPI 3.1 JSON** cho Swagger/mock; cấu hình **Redocly lint + drift check** so sánh file sinh với file commit, exit code nonzero khi lệch/sai và có minh chứng chạy pass/fail. N5 tích hợp vào CI/CD; **N1–N4 tự viết/sửa schema, route metadata và validation unit tests theo module, N5 không viết thay**.
 
 #### Stack FE và test framework
 
-<a name="w2-n5-ac11"></a>
+<a name="w2-n5-ac06"></a>
 
-- [ ] **W2-N5-AC11** — Tailwind4/shadcn, Query5, RHF/resolver/Zod4, Recharts, nâng React Router 8.x (lockfile, Node/React tương thích, smoke Data Router), lazy route, provider/reducer skeleton.
+- [ ] **W2-N5-AC06** — Tailwind4/shadcn, Query5, RHF/resolver/Zod4, Recharts, nâng React Router 8.x (lockfile, Node/React tương thích, smoke Data Router), lazy route, provider/reducer skeleton.
 
-<a name="w2-n5-ac12"></a>
+<a name="w2-n5-ac07"></a>
 
-- [ ] **W2-N5-AC12** — Form/query/UI mẫu.
+- [ ] **W2-N5-AC07** — Form/query/UI mẫu.
 
-<a name="w2-n5-ac13"></a>
+<a name="w2-n5-ac08"></a>
 
-- [ ] **W2-N5-AC13** — N5 dựng Playwright config/runner/shared helpers, Compose/DB test và CI orchestration; N1/N2/N4 viết E2E theo luồng (N4 cả Customer/Guest), N1–N4 tự viết unit/API integration/fixtures; N5 giữ RTL/frontend test.
+- [ ] **W2-N5-AC08** — N5 dựng Playwright config/runner/shared helpers, Compose/DB test và CI orchestration; N1/N2/N4 viết E2E theo luồng (N4 cả Customer/Guest), N1–N4 tự viết unit/API integration/fixtures; N5 giữ RTL/frontend test.
 
 #### Compose và vận hành
 
-<a name="w2-n5-ac14"></a>
+<a name="w2-n5-ac09"></a>
 
-- [ ] **W2-N5-AC14** — N5 dựng Dockerfile và Compose full stack: SPA, ba Express REST và PostgreSQL, migrate/seed tự động với module owner, health 200 và CI test/build/npm audit; N1 chịu trách nhiệm Core HTTP middleware (request ID/compression/body limit/rate limit), N5 tích hợp vào Compose/CI.
+- [ ] **W2-N5-AC09** — N5 dựng **Dockerfile/Compose full stack** (SPA + Core, Payment, Notification Express + PostgreSQL) từ clone sạch; tự migrate/seed với N2, ba health 200 và smoke API, **test DB tách DB demo/cloud**, không ghi dữ liệu thật; lưu lệnh/log để chạy lại. N2 tự test schema/role; N1 chịu Core HTTP middleware; N5 chỉ điều phối Compose.
 
 #### Mốc UI T2 (mock/fixture)
 
 > Phạm vi / lưu ý: Không yêu cầu luồng tạo→email kích hoạt→login hoặc check-in thật ở T2. Cùng component chuyển sang Core thật tại W3-N5.
 
+<a name="w2-n5-ac10"></a>
+
+- [ ] **W2-N5-AC10** — Form Admin tạo Staff/Manager chạy với OpenAPI mock/fixture.
+
+<a name="w2-n5-ac11"></a>
+
+- [ ] **W2-N5-AC11** — Form tự kích hoạt chạy với OpenAPI mock/fixture.
+
+<a name="w2-n5-ac12"></a>
+
+- [ ] **W2-N5-AC12** — Màn hình Staff check-in chạy với OpenAPI mock/fixture.
+
+<a name="w2-n5-ac13"></a>
+
+- [ ] **W2-N5-AC13** — Kiểm thử giao diện mock/fixture: form và các màn có validation, loading, empty, success/error và lỗi 409, không dùng mock thay E2E API thật.
+
+<a name="w2-n5-ac14"></a>
+
+- [ ] **W2-N5-AC14** — Trên **mock/fixture Tuần 2**, Staff mở màn quét mới gọi camera qua **HTTPS hoặc localhost secure context**; cấp quyền thì video hiển thị và đọc đúng ảnh/QR fixture, không xin camera trước thao tác; có test permission/scan.
+
 <a name="w2-n5-ac15"></a>
 
-- [ ] **W2-N5-AC15** — Form Admin tạo Staff/Manager chạy với OpenAPI mock/fixture.
+- [ ] **W2-N5-AC15** — Trên mock/fixture Tuần 2, cả **từ chối quyền camera** lẫn **không có thiết bị** đều hiển thị lỗi tương ứng và có fallback nhập mã/QR thủ công để tiếp tục check-in; test hai nhánh.
 
 <a name="w2-n5-ac16"></a>
 
-- [ ] **W2-N5-AC16** — Form tự kích hoạt chạy với OpenAPI mock/fixture.
+- [ ] **W2-N5-AC16** — Camera dừng stream khi đóng chức năng hoặc rời màn.
 
 <a name="w2-n5-ac17"></a>
 
-- [ ] **W2-N5-AC17** — Màn hình Staff check-in chạy với OpenAPI mock/fixture.
-
-<a name="w2-n5-ac18"></a>
-
-- [ ] **W2-N5-AC18** — Kiểm thử giao diện mock/fixture: form và các màn có validation, loading, empty, success/error và lỗi 409, không dùng mock thay E2E API thật.
-
-<a name="w2-n5-ac19"></a>
-
-- [ ] **W2-N5-AC19** — Camera trên HTTPS hoặc localhost secure context chỉ xin quyền khi Staff mở chức năng quét.
-
-<a name="w2-n5-ac20"></a>
-
-- [ ] **W2-N5-AC20** — Khi cấp quyền camera, màn Staff nhận video để đọc QR fixture.
-
-<a name="w2-n5-ac21"></a>
-
-- [ ] **W2-N5-AC21** — Khi người dùng từ chối quyền camera, UI hiển thị lỗi và cho nhập mã thủ công.
-
-<a name="w2-n5-ac22"></a>
-
-- [ ] **W2-N5-AC22** — Khi thiếu thiết bị camera, UI cho nhập mã thủ công thay thế.
-
-<a name="w2-n5-ac23"></a>
-
-- [ ] **W2-N5-AC23** — Camera dừng stream khi đóng chức năng hoặc rời màn.
-
-<a name="w2-n5-ac24"></a>
-
-- [ ] **W2-N5-AC24** — Có thể dùng fake camera/ảnh QR fixture cho test UI.
-
-<a name="w2-n5-ac25"></a>
-
-- [ ] **W2-N5-AC25** — Cả **quét QR** và **nhập mã thủ công** đều tạo request check-in đúng DTO, nhận/hiển thị response từ OpenAPI mock/fixture.
-
-<a name="w2-n5-ac26"></a>
-
-- [ ] **W2-N5-AC26** — Lưu test hoặc screenshot với mock được ghi rõ.
+- [ ] **W2-N5-AC17** — Trên mock/fixture Tuần 2, test bằng **fake camera/ảnh QR fixture**; cả scan QR và nhập mã thủ công gửi request check-in đúng **DTO** và render response/error từ OpenAPI mock, lưu test/screenshot gắn nhãn **mock**; không dùng thay bằng chứng API thật.
 
 #### SeatMap và tương tác giao diện
 
+<a name="w2-n5-ac18"></a>
+
+- [ ] **W2-N5-AC18** — Giữ ghế lỗi 409 phản hồi được.
+
+<a name="w2-n5-ac19"></a>
+
+- [ ] **W2-N5-AC19** — Với booking tổng 0, UI nhận confirmed/paymentRequired=false và bỏ qua màn payment.
+
+<a name="w2-n5-ac20"></a>
+
+- [ ] **W2-N5-AC20** — UI hủy pending thành công, hiển thị kết quả và đồng bộ ghế đã nhả.
+
+<a name="w2-n5-ac21"></a>
+
+- [ ] **W2-N5-AC21** — UI hủy booking free đủ điều kiện thành công, đồng bộ ghế đã nhả.
+
+<a name="w2-n5-ac22"></a>
+
+- [ ] **W2-N5-AC22** — UI hiển thị lại QR của vé valid thuộc booking confirmed cho người có quyền.
+
+<a name="w2-n5-ac23"></a>
+
+- [ ] **W2-N5-AC23** — SeatMap polling 3 giây khi chọn ghế, dừng timer/polling khi rời màn, có test cleanup.
+
+<a name="w2-n5-ac24"></a>
+
+- [ ] **W2-N5-AC24** — UI không cho chọn quá 8 vị trí ghế trong một hold.
+
+<a name="w2-n5-ac25"></a>
+
+- [ ] **W2-N5-AC25** — UI phản ánh lỗi ghế lẻ mới giữa segment; không chặn ghế sát mép vì quy tắc ghế lẻ.
+
+<a name="w2-n5-ac26"></a>
+
+- [ ] **W2-N5-AC26** — Đổi ghế atomic thành công không reset countdown TTL.
+
 <a name="w2-n5-ac27"></a>
 
-- [ ] **W2-N5-AC27** — Giữ ghế lỗi 409 phản hồi được.
-
-<a name="w2-n5-ac28"></a>
-
-- [ ] **W2-N5-AC28** — Với booking tổng 0, UI nhận confirmed/paymentRequired=false và bỏ qua màn payment.
-
-<a name="w2-n5-ac29"></a>
-
-- [ ] **W2-N5-AC29** — UI hủy pending thành công, hiển thị kết quả và đồng bộ ghế đã nhả.
-
-<a name="w2-n5-ac30"></a>
-
-- [ ] **W2-N5-AC30** — UI hủy booking free đủ điều kiện thành công, đồng bộ ghế đã nhả.
-
-<a name="w2-n5-ac31"></a>
-
-- [ ] **W2-N5-AC31** — UI hiển thị lại QR của vé valid thuộc booking confirmed cho người có quyền.
-
-<a name="w2-n5-ac32"></a>
-
-- [ ] **W2-N5-AC32** — SeatMap polling 3 giây khi chọn ghế, dừng timer/polling khi rời màn, có test cleanup.
-
-<a name="w2-n5-ac33"></a>
-
-- [ ] **W2-N5-AC33** — UI không cho chọn quá 8 vị trí ghế trong một hold.
-
-<a name="w2-n5-ac34"></a>
-
-- [ ] **W2-N5-AC34** — UI phản ánh lỗi ghế lẻ mới giữa segment; không chặn ghế sát mép vì quy tắc ghế lẻ.
-
-<a name="w2-n5-ac35"></a>
-
-- [ ] **W2-N5-AC35** — Đổi ghế atomic thành công không reset countdown TTL.
-
-<a name="w2-n5-ac36"></a>
-
-- [ ] **W2-N5-AC36** — Lỗi đổi giữ nguyên lựa chọn cũ đã được server xác nhận.
-
-#### Công cụ tích hợp CI và đo web
-
-<a name="w2-n5-ac37"></a>
-
-- [ ] **W2-N5-AC37** — N5 tích hợp vào CI/CD: generator/Redocly N1, credential helper/keyring N1, schema/test N1–N4, script API N2, outbox validation theo owner; không sửa logic module hoặc viết lại test.
+- [ ] **W2-N5-AC27** — Lỗi đổi giữ nguyên lựa chọn cũ đã được server xác nhận.
 
 #### Review chéo trên GitHub
 
-<a name="w2-n5-ac38"></a>
+<a name="w2-n5-ac28"></a>
 
-- [ ] **W2-N5-AC38** — N5 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
+- [ ] **W2-N5-AC28** — N5 hoàn thành review các PR của task ở mục **Chịu trách nhiệm review**, chỉ trong phạm vi được giao; lưu link PR, GitHub Review/nhận xét cụ thể và commit SHA đã xem, ghi kết luận cùng link phản hồi/issue nếu cần. Không bắt reviewer kiểm tra toàn bộ công việc owner.
 
 ## Điều kiện chốt tuần
 

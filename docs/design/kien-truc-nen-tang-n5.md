@@ -69,13 +69,13 @@ flowchart LR
 
 ### 3.1. Shared Zod & Sinh OpenAPI (`packages/contracts`)
 
-**Owner triển khai Tuần 2–3:** N1 làm Core credential HMAC helper/keyring/rotation, request ID/compression/body limit/rate limit và generator/Redocly; N2 làm schema/role DB, credential seed bằng helper N1, API attendees/check-in và đo performance API list/seats; N3 giữ Booking/Ticket issuance/lookup/cancel/refund business và tối ưu query ghế khi chậm; N4 làm Payment/Notification, Core webhook transport, E2E Customer/Guest và đo Lighthouse/CSR-SSR/bundle trên build N5. N5 giữ Supabase/env/Compose/CI, Playwright framework, **trực tiếp deploy cả Core API, Payment và Notification lên Render Free và SPA lên Vercel** (duy nhất có quyền workspace) và độc quyền gen/chỉnh sửa/tối ưu frontend. N1–N4 bàn giao cấu hình, health/smoke tests và tự sửa lỗi module; N2 cung cấp SQL test role/schema cloud để N5 chạy khi cần quyền. Không thay kiến trúc/contract.
+**Owner triển khai Tuần 2–3:** N1 làm Core credential HMAC helper/keyring/rotation, request ID/compression/body limit/rate limit và schema/validation Auth–Users; N2 làm schema/role DB, credential seed bằng helper N1, API attendees/check-in và đo performance API list/seats; N3 giữ Booking/Ticket issuance/lookup/cancel/refund business và tối ưu query ghế khi chậm; N4 làm Payment/Notification, Core webhook transport, E2E Customer/Guest và đo Lighthouse/CSR-SSR/bundle trên build N5. N5 **triển khai/duy trì OpenAPI generator/registry/Redocly lint/drift check đã thiết kế từ Tuần 1**, tích hợp CI/CD và giữ Supabase/env/Compose, Playwright framework, **trực tiếp deploy cả Core API, Payment và Notification lên Render Free và SPA lên Vercel** (duy nhất có quyền workspace) và độc quyền gen/chỉnh sửa/tối ưu frontend. N1–N4 **tự viết/sửa shared Zod schema, route metadata và validation tests của module**, tự sửa lỗi schema khi lint/drift phát hiện, N5 không viết thay; đồng thời bàn giao cấu hình, health/smoke tests; N2 cung cấp SQL test role/schema cloud để N5 chạy khi cần quyền. Không thay kiến trúc/contract.
 
-- **Cấu trúc:** `packages/contracts/` chứa `schemas/` (Zod 4 dùng chung FE/BE), `registry/` (đăng ký path/status/example qua `zod-to-openapi`) và `scripts/generate-openapi.mjs`.
-- **Quy trình CI chống lệch (drift):**
+- **Cấu trúc và quyền sửa:** `packages/contracts/` chứa `schemas/` (**N1–N4 sở hữu schema theo module**), `registry/` (**N5 sở hữu registry chung nhận route metadata của N1–N4**) và `scripts/generate-openapi.mjs` (**N5**). N5 quản lý Redocly config và ba JSON sinh; N1–N4 tự viết path/status/examples/validation tests của module, không sửa công cụ chung.
+- **Quy trình CI chống lệch (drift) — N5 sở hữu:**
   1. Chạy script sinh 3 file `contracts/openapi.{core,payment,notification}.json`.
   2. Chạy `redocly lint` kiểm tra chuẩn OpenAPI 3.1.
-  3. Trong `.github/workflows/verify.yml`, chạy sinh lại và kiểm tra `git diff --exit-code contracts/` — nếu code sửa mà quên cập nhật spec thì CI báo lỗi ngay.
+  3. N5 tích hợp `.github/workflows/verify.yml`: chạy sinh lại và `git diff --exit-code contracts/`; code/schema/route metadata lệch spec thì fail. N5 sửa lỗi công cụ/CI; **owner N1–N4 tự sửa schema nghiệp vụ**. Generator/registry/Redocly/drift có chung một AC nghiệm thu.
 
 ### 3.2. Giao diện Keyring HMAC & Outbox AES-256-GCM
 Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [Database Contract §3.2](database-contract.md)):

@@ -9,7 +9,7 @@
 | Cấu hình dùng chung backend | `packages/server/config.js`, `db.js`, `http.js`, `bootstrap.js` | Khởi động, kiểm tra env, kết nối DB và lỗi dùng chung. Mỗi service giữ entry point và module nghiệp vụ riêng. |
 | Triển khai | `render.yaml`, `apps/web/vercel.json` | Blueprint ở gốc; config Vercel ở app root. **N5 sở hữu file config và trực tiếp deploy cả Core/Payment/Notification trên Render Free và SPA Vercel**; N1–N4 chỉ bàn giao env keys/health/smoke scripts, không truy cập workspace Render. |
 | Local | `docker-compose.yml`, `database/*.sql` | Compose chạy PostgreSQL local, thêm profile Mailpit khi demo email. SQL tạo schema/migration đánh số; seed chỉ dùng local/demo. |
-| API và CI | `contracts/openapi.*.json`, `.github/workflows/verify.yml` | T1 kiểm JSON/mock và CI smoke starter; T2 N1 làm generator/Redocly và quy ước shared Zod, N1–N4 làm schema theo module; N5 tích hợp lint/drift, test và security checks vào CI. Một tên workflow duy nhất; giữ lockfile cùng CI. |
+| API và CI | `packages/contracts/`, `contracts/openapi.*.json`, `.github/workflows/verify.yml` | T1 N5 thiết kế generator/registry, JSON/mock và CI smoke starter. T2–3 **N5 triển khai/duy trì generator/registry/Redocly lint/drift, sinh 3 spec và ghép CI/CD**; N1–N4 tự viết/sửa Zod/schema/route metadata/unit validation của module và tự xử lý lỗi schema. CI giữ test, audit/secret, lockfile và fail khi drift. |
 
 ## Credential và secret của Core
 
