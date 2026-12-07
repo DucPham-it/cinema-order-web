@@ -785,7 +785,7 @@ Set-Cookie: refresh_token=mock_refresh_token; Path=/api/v1/auth; Max-Age=604800;
 - Origin phải khớp WEB_ORIGIN.
 - Rotate refresh token trong transaction; reuse thu hồi toàn family và trả 401.
 - TTL tuyệt đối của family 7 ngày, không gia hạn khi rotate.
-- User disabled/unverified trả 401.
+- Tài khoản disabled/locked hoặc **Customer** chưa xác thực email bị từ chối refresh và trả 401; **Staff/Manager active do Admin tạo trực tiếp** vẫn refresh khi `emailVerified=false`/`email_verified_at IS NULL`. Giữ `auth_version`, refresh rotation/revoke và role/cinema scope.
 
 **Phản hồi (Responses):**
 
