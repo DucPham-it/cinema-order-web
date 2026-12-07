@@ -1,7 +1,5 @@
 # Quy ước cấu hình
 
-**Owner hiện hành Tuần 2–3:** N1 Auth/Users/Security/Core middleware/credential, Notification Service (ba template verify_email/reset_password/ticket_issued), Auth outbox và đo Lighthouse/CSR/SSR/bundle; N2 DB/Catalog/Showtimes/Reporting/Operations/check-in, API performance; N3 Hold/Booking/Ticket/Refund business và immutable Booking/Ticket outbox; N4 Payment/webhook sender/receiver/retry và frontend Checkout/Payment/Lookup/Bookings/Tickets, E2E Customer/Guest; N5 shared frontend/router/API client/Context/reducer, Catalog/Auth/Profile/SeatMap/Admin/Operations UI, Supabase/OpenAPI tooling/CI/Compose/Playwright runner và duy nhất deploy ba Render service + SPA Vercel, quản lý secret/env. N4/N5 cùng gen/sửa frontend theo feature; N1–N3 không sửa frontend. N1 đo web, N4 sửa frontend feature N4, N5 sửa shared/build/feature N5 và bàn giao production build, N1 đo lại. Notification chỉ nhận REST xác thực từ Core, không đọc Core DB hay có TICKET_SECRET/Hold-Booking keyring/Core outbox encryption key. Retry Core outbox vẫn thuộc từng producer. N3 cung cấp ticket payload/fixture, N1 giao Notification env/health/smoke cho N5. Phiếu Tuần 1 giữ nguyên; N4 đã thiết kế Notification contract.
-
 | Điểm cấu hình | Nơi đặt | Quy ước |
 |---|---|---|
 | Node backend, lệnh chạy và dependency | `package.json`, `package-lock.json` tại gốc | Một bộ dependency cho ba dịch vụ Express. Cài bằng `npm ci`. |
