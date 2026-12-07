@@ -161,8 +161,8 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 <a name="w2-n1-ac09"></a>
 
 - [ ] **W2-N1-AC09** — **Customer verify/reset TTL và Staff password policy.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
-  - Customer verify trước login; password 8–72 byte, verify24h/reset30m/refresh7d; Staff/Manager login không phụ thuộc Customer email verification.
-  - Admin tạo Staff/Manager active trực tiếp, kiểm bcrypt/password 8–72 ký tự/72 byte, response không chứa mật khẩu và không phát token activation.
+  - Customer verify trước login; password tối thiểu 8 ký tự, tối đa 72 byte UTF-8, verify24h/reset30m/refresh7d; Staff/Manager login không phụ thuộc Customer email verification.
+  - Admin tạo Staff/Manager active trực tiếp, kiểm bcrypt/password tối thiểu 8 ký tự, tối đa 72 byte UTF-8, response không chứa mật khẩu và không phát token activation.
 
 <a name="w2-n1-ac10"></a>
 
