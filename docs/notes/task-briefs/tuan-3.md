@@ -81,6 +81,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - POST /auth/register, /auth/email-verifications, /auth/login, /auth/refresh, /auth/logout;
 - GET /me;
+- PUT /me/password, PUT /admin/users/{userId}/password;
 - quyền booking/operations.
 - POST `/internal/notifications` — N1 tích hợp và nghiệm thu Notification thật, ba template verify/reset/ticket; không thêm endpoint mới.
 
@@ -125,7 +126,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac06"></a>
 
-- [ ] **W3-N1-AC06** — **Hồi quy tạo Staff/Manager trực tiếp và Auth policy.** Kiểm POST admin/users với password/hash/scope/role, active/login ngay và không trả secret; 401/403/409/422/disabled; loại bỏ activation endpoints/token TTL/email, Customer verify/reset vẫn chạy.
+- [ ] **W3-N1-AC06** — **Hồi quy tạo Staff/Manager trực tiếp và Auth policy.** Kiểm POST admin/users với password/hash/scope/role, active/login ngay và không trả secret; 401/403/409/422/disabled; loại bỏ activation endpoints/token TTL/email, Customer verify/reset vẫn chạy. Hồi quy hai API đổi/reset mật khẩu theo W2-N1-AC09 trên API thật; bcrypt, transaction/refresh race, revoke auth_version, không email.
   - Chỉ POST /admin/users tạo Staff/Manager; login trực tiếp, không còn endpoint activation/resend.
   - Test password bcrypt, account active và scope rạp đúng ngay, không trả password/hash.
   - Test password invalid, email trùng, role/rạp không hợp lệ, non-admin/disabled; Customer verify/reset vẫn còn.
@@ -165,7 +166,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac14"></a>
 
-- [ ] **W3-N1-AC14** — **E2E Admin tạo Staff/Manager trực tiếp.** Admin nhập email/fullName/role/cinemaId/password → 201 (không trả password/hash, `emailVerified=false`) → logout → Staff/Manager login trực tiếp → refresh thành công → kiểm role/cinema scope → khóa tài khoản thì login/refresh đều bị từ chối; middleware không chặn vì `email_verified_at` NULL. Negative duplicate email, password/role/cinema invalid, non-admin và disabled. Giữ auth_version/rotation/revoke; không email activation.
+- [ ] **W3-N1-AC14** — **E2E Admin tạo Staff/Manager trực tiếp.** Admin nhập email/fullName/role/cinemaId/password → 201 (không trả password/hash, `emailVerified=false`) → logout → Staff/Manager login trực tiếp → refresh thành công → kiểm role/cinema scope → khóa tài khoản thì login/refresh đều bị từ chối; middleware không chặn vì `email_verified_at` NULL. Negative duplicate email, password/role/cinema invalid, non-admin và disabled. Giữ auth_version/rotation/revoke; không email activation. Mở rộng cùng luồng E2E: Staff đổi mật khẩu bằng mật khẩu hiện tại → login lại bằng mật khẩu mới (cũ fail) → Admin reset khi nhân viên quên → Staff login bằng mật khẩu reset, phiên cũ access/refresh bị từ chối; reset không đổi role/scope/disabled. N1 sở hữu E2E, N5 sửa UI.
 
 <a name="w3-n1-ac15"></a>
 
@@ -185,7 +186,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n1-ac18"></a>
 
-- [ ] **W3-N1-AC18** — **Rate limit 429 hồi quy Core thật.** N1 chạy lại suite Tuần 2: staff account 5 lỗi 422/404 trong 5 phút → request tiếp 429, 409 không đếm, success không reset, window expiry phục hồi; bắn concurrent requests đảm bảo atomic counter không vượt ngưỡng, giữ IP limit và login/lookup/hold limit. Assert 429 không mutate ticket/booking/DB, không Redis, không log secret. Không viết lại unit tests Tuần 2; bổ sung API integration/negative evidence Core thật.
+- [ ] **W3-N1-AC18** — **Rate limit 429 hồi quy Core thật.** N1 chạy lại suite Tuần 2: staff account 5 lỗi 422/404 trong 5 phút → request tiếp 429, 409 không đếm, success không reset, window expiry phục hồi; bắn concurrent requests đảm bảo atomic counter không vượt ngưỡng, giữ IP limit và login/lookup/hold limit. Assert 429 không mutate ticket/booking/DB, không Redis, không log secret. Không viết lại unit tests Tuần 2; bổ sung API integration/negative evidence Core thật. N1 kiểm Map key JWT.sub, cửa sổ cố định từ lỗi đầu, mutex/queue cùng account, dọn entry/lock, tách account và restart reset; N5 xác minh một Core process/instance.
 
 <a name="w3-n1-ac19"></a>
 
@@ -771,7 +772,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w3-n5-ac10"></a>
 
-- [ ] **W3-N5-AC10** — N5 bỏ UI/route/form/fixture Staff activation và resend; Admin tạo Staff/Manager bằng mật khẩu ban đầu, không log/hiển thị lại mật khẩu trong response; Customer verify/reset UI giữ nguyên.
+- [ ] **W3-N5-AC10** — N5 bỏ UI/route/form/fixture Staff activation và resend; Admin tạo Staff/Manager bằng mật khẩu ban đầu, không log/hiển thị lại mật khẩu trong response; Customer verify/reset UI giữ nguyên. N5 nối hai form đổi/reset mật khẩu với Core thật; self thành công clear access/cache/session và điều hướng login, Admin reset giữ phiên Admin; 401 INVALID_CREDENTIALS không auto-refresh, 403/404/422/429, không log/password persistence; N1 sở hữu E2E.
 
 <a name="w3-n5-ac11"></a>
 

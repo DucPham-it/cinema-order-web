@@ -92,9 +92,11 @@ Nguồn đặc tả chính thức:
 |---|---|---|---|
 | GET | `/me` | Đọc hồ sơ bản thân | Authenticated User |
 | PUT | `/me` | Cập nhật hồ sơ bản thân | Authenticated User |
+| PUT | `/me/password` | Tự đổi mật khẩu bằng currentPassword/newPassword | User active |
 | GET | `/admin/users` | Danh sách tài khoản | Admin |
 | POST | `/admin/users` | Admin tạo Staff/Manager active, request có `password` bắt buộc | Admin |
 | PUT | `/admin/users/{userId}/access` | Quản lý quyền, trạng thái và rạp được phân công | Admin |
+| PUT | `/admin/users/{userId}/password` | Đặt lại mật khẩu Staff/Manager (newPassword) | Admin |
 
 Request body, response schema, validation, status code và error code chi tiết phải tuân theo OpenAPI.
 
@@ -122,6 +124,8 @@ Ký hiệu:
 | Quản lý tài khoản | — | — | — | — | All |
 | Hủy đơn hỗ trợ | — | — | — | — | All, theo policy |
 | Xem/sửa hồ sơ cá nhân | — | Own | Own | Own | Own |
+| Tự đổi mật khẩu | — | Own | Own | Own | Own |
+| Reset mật khẩu Staff/Manager | — | — | — | — | All (chỉ Staff/Manager) |
 | Hủy đơn của mình | Có mã | Own | — | — | — |
 | Xem đơn vận hành | — | — | — | Cinema | All |
 | Quản lý phim, rạp, phòng, giá | — | — | — | — | All |
@@ -448,6 +452,14 @@ Ca nghiệm thu: tạo hợp lệ rồi logout và login bằng Staff/Manager m�
 `PUT /admin/users/{userId}/access`
 
 Chỉ Admin được chuyển **Staff ↔ Manager** theo chính sách đã chốt, thay rạp phù hợp hoặc khóa/mở khóa tài khoản; không chuyển Customer/Admin thành tài khoản vận hành hoặc ngược lại. Bảo vệ Admin active cuối cùng trong transaction. Thay đổi role, cinemaId hoặc disabled tăng `auth_version` và thu hồi refresh sessions liên quan.
+
+### 3.8.1. Đổi mật khẩu và Admin đặt lại mật khẩu
+
+`PUT /me/password`: User active (Customer/Staff/Manager/Admin) tự đổi mật khẩu với currentPassword/newPassword. Kiểm bcrypt mật khẩu hiện tại dưới user lock; sai 401 INVALID_CREDENTIALS. Thành công 200 data.updated=true, clear refresh cookie như logout; client xóa access/session/cache, yêu cầu login lại. Không tự refresh/retry khi INVALID_CREDENTIALS. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+
+`PUT /admin/users/{userId}/password`: Chỉ Admin active đặt lại mật khẩu Staff/Manager theo userId với newPassword, không cần mật khẩu hiện tại của target. Target Customer/Admin trả 403 FORBIDDEN, không tồn tại 404 NOT_FOUND. Target disabled có thể reset nhưng không tự mở khóa. Thành công 200 data.updated=true, không clear phiên Admin. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+
+N1 backend/test/E2E, N5 form mock T2 và API thật T3.
 
 ### 3.9. Tích hợp Notification Service
 

@@ -70,7 +70,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N1 triển khai Auth/Users, phân quyền, credential HMAC helper/keyring/rotation, Core HTTP middleware (request ID/compression/body limit/rate limit, 413/429) **và toàn bộ Notification Service**: `POST /internal/notifications`, ba template `verify_email`/`reset_password`/`ticket_issued`, SMTP/Resend/Mailpit, repository/service/job/delivery, Notification idempotency/HMAC requestHash, lease/retry/recovery/restart/timeout. N1 viết Zod/route metadata/validation tests Auth–Users **và Notification**, unit/API integration/negative/replay tests và README, bàn giao schema cho N5 generator/Redocly, ticket payload/immutable outbox lấy từ N3. N1 viết seed Auth/Users và Notification giao N2 tích hợp, bàn giao helper credential cho N3 và chuẩn bị Lighthouse, CSR/SSR, bundle gzip trên build N5 bàn giao.
+- **Task tuần 2:** N1 triển khai Auth/Users, phân quyền, credential HMAC helper/keyring/rotation, Core HTTP middleware (request ID/compression/body limit/rate limit, 413/429) **và toàn bộ Notification Service**: `POST /internal/notifications`, ba template `verify_email`/`reset_password`/`ticket_issued`, SMTP/Resend/Mailpit, repository/service/job/delivery, Notification idempotency/HMAC requestHash, lease/retry/recovery/restart/timeout. N1 viết Zod/route metadata/validation tests Auth–Users **và Notification**, unit/API integration/negative/replay tests và README, bàn giao schema cho N5 generator/Redocly, ticket payload/immutable outbox lấy từ N3. N1 viết seed Auth/Users và Notification giao N2 tích hợp, bàn giao helper credential cho N3 và chuẩn bị Lighthouse, CSR/SSR, bundle gzip trên build N5 bàn giao. N1 triển khai hai API tự đổi mật khẩu/Admin reset Staff/Manager và Map limiter check-in; N5 làm UI.
 - **Ranh giới FE/kiểm thử:** N1 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 - **Bàn giao sớm:** middleware `authorize`/`scopeToCinema`, DTO phiên và API mẫu cho N2/N3/N4/N5; nhận route exports và mount vào Core theo từng PR ngay khi sẵn sàng.
 
@@ -96,6 +96,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 - POST /admin/users;
 - GET /admin/users;
 - PUT /admin/users/{userId}/access;
+- PUT /me/password và PUT /admin/users/{userId}/password;
 - POST `/internal/notifications` — Notification REST đã xác thực, chỉ N1 triển khai/test; N3 cung cấp immutable ticket payload, N5 deploy.
 
 ### Nghiệm thu trước khi duyệt PR
@@ -160,7 +161,9 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w2-n1-ac09"></a>
 
-- [ ] **W2-N1-AC09** — **Customer verify/reset TTL và Staff password policy.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+- [ ] **W2-N1-AC09** — **Customer verify/reset TTL, đổi mật khẩu và Admin reset Staff/Manager.** Các ca nghiệm thu giữ nguyên trong cùng đầu ra:
+  - N1 triển khai hai endpoint mới, schema/metadata và unit/API integration tests. PUT /me/password cho mọi User active, chỉ currentPassword/newPassword; PUT /admin/users/{userId}/password chỉ Admin active, target Staff/Manager, chỉ newPassword. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement, bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái/auth_version của caller, self kiểm bcrypt currentPassword; auth_version++, revoke mọi refresh family target, vô hiệu reset token chưa dùng nếu có; serialize với refresh/email reset, JWT cũ bị từ chối ngay. Không đổi role/scope/email_verified_at/disabled_at; disabled target reset được nhưng không mở khóa. Không thêm bảng/cột/template, không email hay log/trả password/hash. Self 200 updated=true, clear refresh cookie/client access/cache/session, login lại; Admin reset 200 updated=true và giữ phiên Admin. Sai currentPassword 401 INVALID_CREDENTIALS, không auto-refresh; non-admin/target Customer/Admin 403, target không tồn tại 404, invalid 422, 429 IP/actor.
+  - Test self đúng/sai currentPassword, invalid byte length, non-admin, target Customer/Admin/không tồn tại, reset target disabled không mở khóa, login password cũ fail/password mới đúng, access/refresh cũ fail và transaction/race với refresh; không gửi mail, không lộ secret.
   - Customer verify trước login; password tối thiểu 8 ký tự, tối đa 72 byte UTF-8, verify24h/reset30m/refresh7d; Staff/Manager login không phụ thuộc Customer email verification.
   - Admin tạo Staff/Manager active trực tiếp, kiểm bcrypt/password tối thiểu 8 ký tự, tối đa 72 byte UTF-8, response không chứa mật khẩu và không phát token activation.
 
@@ -195,6 +198,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 <a name="w2-n1-ac16"></a>
 
 - [ ] **W2-N1-AC16** — **Core rate limit lookup/hold/check-in (unit + API integration).** N1 giữ IP limiter; riêng check-in đếm lỗi raw format **422** hoặc public code/signature/scope **404** theo tài khoản Staff/Manager/Admin: **5 lần sai trong 5 phút**, các request tiếp theo 429 đến khi hết cửa sổ, success không reset bộ đếm, 409 trạng thái/time/used không đếm. Counter xử lý concurrent requests không vượt ngưỡng, không Redis/hạ tầng mới, 429 không mutate ticket/booking, không log mã/secret. Test wrong format/404/409/success/counter/race/blocked request.
+  - N1 dùng in-memory Map trong Core một HTTP process/instance (không cluster), key JWT.sub của Staff/Manager/Admin đã xác thực, cửa sổ cố định 5 phút từ lỗi 422/404 đầu tiên; sau auth/role và IP limiter, mutex/queue tuần tự hóa toàn bộ check-in cùng account (kiểm ngưỡng trước validate, lookup/scope, transaction, cập nhật counter trước response, release finally). Sau 5 lỗi mọi request tiếp theo 429 đến hết cửa sổ; success/409 không reset hay tăng, lỗi khác không tính; dọn entry/lock hết hạn khi không còn request chạy/chờ, không evict entry còn bị giới hạn. Giữ IP limiter, không DB/Redis, 429 không mutate booking/ticket/check-in. Restart/redeploy mất counter, không chia sẻ giữa process/instance; N5 giữ Core một process/instance, scale cần shared atomic store. Test đồng thời hơn 5 request lỗi (chỉ 5 nhận 422/404, còn lại 429), tách account, hết hạn/dọn entry, restart reset và IP limit.
 
 #### Chuẩn bị đo hiệu năng web
 
@@ -837,7 +841,7 @@ N4 viết RTL/component tests, gen UI của mình và xuất route/component exp
 
 <a name="w2-n5-ac09"></a>
 
-- [ ] **W2-N5-AC09** — N5 dựng **Dockerfile/Compose full stack** (SPA + Core, Payment, Notification Express + PostgreSQL) từ clone sạch; tự migrate/seed với N2, ba health 200 và smoke API, **test DB tách DB demo/cloud**, không ghi dữ liệu thật; lưu lệnh/log để chạy lại. N2 tự test schema/role; N1 chịu Core HTTP middleware; N5 chỉ điều phối Compose. N5 dùng baseline đích N2 viết, chạy runner/seed entrypoint chung local/CI/Supabase demo; không nạp starter cũ hay seed trước migration. N2 xác minh schema; N5 không viết thay DDL/seed nghiệp vụ.
+- [ ] **W2-N5-AC09** — N5 dựng **Dockerfile/Compose full stack** (SPA + Core, Payment, Notification Express + PostgreSQL) từ clone sạch; tự migrate/seed với N2, ba health 200 và smoke API, **test DB tách DB demo/cloud**, không ghi dữ liệu thật; lưu lệnh/log để chạy lại. N2 tự test schema/role; N1 chịu Core HTTP middleware; N5 chỉ điều phối Compose. N5 dùng baseline đích N2 viết, chạy runner/seed entrypoint chung local/CI/Supabase demo; không nạp starter cũ hay seed trước migration. N2 xác minh schema; N5 không viết thay DDL/seed nghiệp vụ. Core chạy một HTTP process/instance cho Map rate limiter N1, không cluster.
 
 #### Mốc UI T2 (mock/fixture)
 
@@ -849,7 +853,7 @@ N4 viết RTL/component tests, gen UI của mình và xuất route/component exp
 
 <a name="w2-n5-ac11"></a>
 
-- [ ] **W2-N5-AC11** — **Mock luồng đăng nhập Staff/Manager vừa được Admin tạo.** N5 mô phỏng Admin tạo Staff/Manager bằng password → logout → login trực tiếp → điều hướng Staff/Manager theo role/cinema scope, lỗi locked/invalid credentials; không route/email kích hoạt. Dùng lại form W2-N5-AC10, không viết lại RTL validation của form tạo.
+- [ ] **W2-N5-AC11** — **Mock luồng đăng nhập Staff/Manager vừa được Admin tạo.** N5 mô phỏng Admin tạo Staff/Manager bằng password → logout → login trực tiếp → điều hướng Staff/Manager theo role/cinema scope, lỗi locked/invalid credentials; không route/email kích hoạt. Dùng lại form W2-N5-AC10, không viết lại RTL validation của form tạo. N5 dựng mock form tự đổi mật khẩu cho mọi role active (menu tài khoản dùng chung, không giới hạn Customer) và Admin reset Staff/Manager; input masked, validation UTF-8, 401 INVALID_CREDENTIALS hiển thị lỗi form không auto-refresh, 403/404/422/429, self clear session/login lại, Admin giữ phiên; RTL/mock hai endpoint.
 
 <a name="w2-n5-ac12"></a>
 
