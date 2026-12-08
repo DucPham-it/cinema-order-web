@@ -83,8 +83,8 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W1-N3-AC01](task-briefs/tuan-1.md#w1-n3-ac01) | Fixture ghế và README | DB-07, QA-06 | — | — | Chưa xác minh |
 | [W1-N3-AC02](task-briefs/tuan-1.md#w1-n3-ac02) | Fixture ghế và README | REP-07 | — | — | Chưa xác minh |
 | [W1-N3-AC03](task-briefs/tuan-1.md#w1-n3-ac03) | Contract và credential | API-02, API-03, API-06, REP-03 | — | — | Chưa xác minh |
-| [W1-N3-AC04](task-briefs/tuan-1.md#w1-n3-ac04) | Contract và credential | DB-02, SEC-09, REP-07 | — | — | Chưa xác minh |
-| [W1-N3-AC05](task-briefs/tuan-1.md#w1-n3-ac05) | Chuỗi ví dụ nghiệp vụ | API-02, API-03, API-06, REP-03 | — | — | Chưa xác minh |
+| [W1-N3-AC04](task-briefs/tuan-1.md#w1-n3-ac04) | Contract và credential | DB-02, SEC-09, REP-07 | `71f7ad234c5828cdbbb1942e867424dd772610b6` | Hold/Booking fixtures 43 ký tự base64url; QR disclaimer được ghi rõ; OpenAPI JSON parse và fixture shape check pass. Runtime HMAC chưa kiểm thử. | Chưa xác minh |
+| [W1-N3-AC05](task-briefs/tuan-1.md#w1-n3-ac05) | Chuỗi ví dụ nghiệp vụ | API-02, API-03, API-06, REP-03 | `71f7ad234c5828cdbbb1942e867424dd772610b6` | OpenAPI, API Contract và curl dùng fixture Hold/Booking thống nhất; JSON parse và fixture shape check pass. API mock chưa chạy. | Chưa xác minh |
 | [W1-N3-AC06](task-briefs/tuan-1.md#w1-n3-ac06) | Chuỗi ví dụ nghiệp vụ | API-03, DB-05 | — | — | Chưa xác minh |
 | [W1-N3-AC07](task-briefs/tuan-1.md#w1-n3-ac07) | Chuỗi ví dụ nghiệp vụ | API-02, API-05, SEC-03 | — | — | Chưa xác minh |
 | [W1-N3-AC08](task-briefs/tuan-1.md#w1-n3-ac08) | Tình huống bắt buộc | API-02, DB-05 | — | — | Chưa xác minh |
@@ -261,7 +261,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N3-AC19](task-briefs/tuan-2.md#w2-n3-ac19) | PATCH owner và input invalid | API-02, SEC-03, QA-02 | — | — | Chưa xác minh |
 | [W2-N3-AC20](task-briefs/tuan-2.md#w2-n3-ac20) | Race PATCH/hold/release/booking | API-02, API-03, DB-05 | — | — | Chưa xác minh |
 | [W2-N3-AC21](task-briefs/tuan-2.md#w2-n3-ac21) | Payment fail terminal: nhả ghế, không vé | API-03, DB-05, API-04 | — | — | Chưa xác minh |
-| [W2-N3-AC22](task-briefs/tuan-2.md#w2-n3-ac22) | Event thanh toán lặp: không phát lại vé | API-04, DB-03 | — | — | Chưa xác minh |
+| [W2-N3-AC22](task-briefs/tuan-2.md#w2-n3-ac22) | Payment webhook đến sớm, identity và replay | API-04, DB-03 | `71f7ad234c5828cdbbb1942e867424dd772610b6` | Kế hoạch W2 bổ sung webhook trước response, bind khi refs/amount khớp, mismatch và event replay. Integration test chưa chạy. | Chưa xác minh |
 | [W2-N3-AC23](task-briefs/tuan-2.md#w2-n3-ac23) | Ticket lookup valid/used/void | API-05 | — | — | Chưa xác minh |
 | [W2-N3-AC24](task-briefs/tuan-2.md#w2-n3-ac24) | Ticket collision UNIQUE(public_code), 10 tries/rollback | API-06, DB-05, QA-02 | — | — | Chưa xác minh |
 | [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25) | Booking free và outbox ticket_issued | API-03, DB-05, DB-02, SEC-09, API-11 | — | — | Chưa xác minh |
