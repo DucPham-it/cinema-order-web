@@ -12,11 +12,11 @@
 - N5 nghiệm thu màn hình mẫu và đường gọi API.
 
 - Các đường dẫn tính từ gốc repo, dùng `cinema-deploy-ready.zip` làm mốc.
-- Baseline main chưa có `.github/workflows/verify.yml`;
+- Baseline ban đầu chưa có `.github/workflows/verify.yml`; PR #2 đã bổ sung workflow.
 - N5 tạo CI smoke starter, T2 mới mở rộng generator/Redocly và test framework.
 - Có SQL tại `database/` và hai trang React.
 - Các README mới nằm trong cây module của Phần 3.
-- Giữ vị trí SQL hiện tại trong Tuần 1 để Compose tiếp tục dùng cùng bộ schema/seed.
+- SQL hiện tại chỉ là starter dùng cho smoke T1; Database Contract là nguồn chuẩn schema đích. Baseline DDL/entrypoint seed do N2 thực hiện T2, mỗi owner cung cấp seed module, N5 chạy môi trường.
 - Các endpoint bên dưới viết tương đối với `/api/v1`.
 
 Theo dõi [ma trận truy vết](../requirement-traceability.md) và [bảng kết quả theo AC](../ac-evidence.md). Mỗi checkbox có AC ID cố định; PR ghi AC ID → mã yêu cầu → test/minh chứng → kết quả. Chỉ tick khi chính AC đạt. Không đánh số lại khi sửa câu hoặc di chuyển; AC mới dùng số chưa cấp, không tái sử dụng mã đã bỏ.
@@ -67,7 +67,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 - `POST /auth/register`, `POST /auth/email-verifications`, `POST /auth/email-verification-requests`.
 - `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`.
 - `POST /auth/password-reset-requests`, `POST /auth/password-resets`.
-- `GET /me`, `PUT /me`, `POST /admin/users`, `GET /admin/users`, `PUT /admin/users/{userId}/access`, `POST /auth/staff-activations`, `POST /admin/users/{userId}/activation-requests`.
+- `GET /me`, `PUT /me`, `POST /admin/users`, `GET /admin/users`, `PUT /admin/users/{userId}/access`, `PUT /me/password`, `PUT /admin/users/{userId}/password`.
 
 ### Nghiệm thu trước khi duyệt PR
 
@@ -83,17 +83,17 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 - [ ] **W1-N1-AC02** — Thống nhất các mục của N2/N3, phân biệt lệnh chạy hiện có và test dự kiến.
 
-#### Tạo và kích hoạt nhân viên
+#### Tạo tài khoản vận hành trực tiếp
 
 > Phạm vi / lưu ý: Chỉ contract/mock, test thật T2.
 
 <a name="w1-n1-ac03"></a>
 
-- [ ] **W1-N1-AC03** — Ba endpoint tạo/kích hoạt/gửi lại lời mời Staff/Manager có request/response và mẫu lỗi đúng OpenAPI.
+- [ ] **W1-N1-AC03** — POST /admin/users tạo Staff/Manager active trực tiếp với password ban đầu; PUT /me/password và PUT /admin/users/{userId}/password có request/response và mẫu lỗi theo OpenAPI.
 
 <a name="w1-n1-ac04"></a>
 
-- [ ] **W1-N1-AC04** — Mô tả token 24h, dùng một lần.
+- [ ] **W1-N1-AC04** — Customer verify token 24h, dùng một lần; Staff/Manager không cần token/email kích hoạt, không tự gán verified.
 
 <a name="w1-n1-ac05"></a>
 
@@ -161,18 +161,18 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n1-ac18"></a>
 
-- [ ] **W1-N1-AC18** — Admin trực tiếp tạo Staff/Manager đúng rạp qua POST /admin/users, kích hoạt email an toàn không gửi mật khẩu, token activate_staff 24h, POST /auth/staff-activations và POST /admin/users/{userId}/activation-requests.
+- [ ] **W1-N1-AC18** — Admin trực tiếp tạo Staff/Manager active đúng rạp với password ban đầu bcrypt; login/refresh được khi emailVerified=false; disabled/locked từ chối. Không activation token/link/email; không gửi password. Tự đổi mật khẩu hoặc Admin reset Staff/Manager thu hồi phiên theo contract.
 
 <a name="w1-n1-ac19"></a>
 
-- [ ] **W1-N1-AC19** — Template staff_activation thống nhất với N4.
+- [ ] **W1-N1-AC19** — Thống nhất với N4 ba template verify_email/reset_password/ticket_issued; không staff_activation.
 
 <a name="w1-n2"></a>
 
 ## N2 · Phim, cụm rạp, lịch chiếu và giá
 
 - **Task ID:** `W1-N2`
-- **Nhánh:** `feat/catalog-fixture`
+- **Nhánh:** `feat/catalog-fixture` (PR #4)
 - **Review:** N3 cho sơ đồ ghế và giá, N5 cho màn hình duyệt phim.
 
 ### File giao việc
@@ -465,7 +465,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n3-ac32"></a>
 
-- [ ] **W1-N3-AC32** — Contract mô tả cửa sổ check-in ±30 phút, trước endsAt; camera và nhập mã cùng gọi API soát vé.
+- [ ] **W1-N3-AC32** — Contract mô tả cửa sổ check-in ±30 phút, trước endsAt; nhập/dán qrToken qua biểu mẫu gọi API soát vé, không camera.
 
 <a name="w1-n3-ac33"></a>
 
@@ -476,17 +476,17 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 ## N4 · Hợp đồng Payment, webhook và Notification
 
 - **Task ID:** `W1-N4`
-- **Nhánh:** `docs/internal-service-contracts`
+- **Nhánh:** `feat/payment-notification` (PR #12)
 - **Review:** N3 cho payment/refund, N1 cho email xác thực.
 
 ### File giao việc
 
 - `contracts/openapi.payment.json` — sửa
   - Chốt tạo giao dịch, kết quả giả lập, hoàn tiền;
-  - khai báo `Idempotency-Key` ở các thao tác theo hợp đồng, mã trạng thái và ví dụ.
+  - dedup theo attemptRef/bookingRef và refundRef/paymentId, không yêu cầu Idempotency-Key; mã trạng thái và ví dụ.
 
 - `contracts/openapi.notification.json` — sửa
-  - Chốt enqueue và payload cho `verify_email`, `reset_password`, `staff_activation` và `ticket_issued` dùng email/QR fixture.
+  - Chốt enqueue và payload cho `verify_email`, `reset_password` và `ticket_issued` dùng email/QR fixture.
 
 - `contracts/openapi.core.json` — sửa riêng `POST /internal/payment-events`
   - Đặc tả event và header chữ ký/timestamp, phạm vi xác thực máy với máy và phản hồi khi đã xử lý event.
@@ -530,7 +530,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n4-ac03"></a>
 
-- [ ] **W1-N4-AC03** — Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason và 4 template có schema/example.
+- [ ] **W1-N4-AC03** — Payload attemptRef/paymentId/refundRef/refundId/occurredAt/reason và 3 template có schema/example.
 
 <a name="w1-n4-ac04"></a>
 
@@ -554,7 +554,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n4-ac08"></a>
 
-- [ ] **W1-N4-AC08** — Ghi rõ cùng khóa, cùng payload nhận lại kết quả trước.
+- [ ] **W1-N4-AC08** — Payment/Refund retry cùng identity và dữ liệu bất biến trả DTO hiện tại; Notification cùng UUID outbox và metadata trả 200/202, payload bất biến do Core bảo đảm; webhook dedup eventId/body.
 
 <a name="w1-n4-ac09"></a>
 
@@ -592,7 +592,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n4-ac16"></a>
 
-- [ ] **W1-N4-AC16** — Fail kết thúc đơn, duplicate/late/surplus refund.
+- [ ] **W1-N4-AC16** — Fail kết thúc đơn; duplicate hợp lệ no-op; late payment full refund; mismatch hoặc paymentId khác đã bind trả 409 không tự refund khoản thừa. Refund failed terminal.
 
 <a name="w1-n4-ac17"></a>
 
@@ -602,7 +602,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n4-ac18"></a>
 
-- [ ] **W1-N4-AC18** — Contract notification gồm verify_email, reset_password, staff_activation, ticket_issued.
+- [ ] **W1-N4-AC18** — Contract Notification gồm verify_email, reset_password, ticket_issued; dedup metadata không credential, không requestHash; polling 202 cùng ID không tính lượt gửi provider.
 
 <a name="w1-n4-ac19"></a>
 
@@ -658,7 +658,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n5-ac02"></a>
 
-- [ ] **W1-N5-AC02** — PR/link smoke ghi thực tế, không đánh dấu Done các yêu cầu T2–4.
+- [ ] **W1-N5-AC02** — PR/link smoke ghi thực tế, không đánh dấu Done các yêu cầu T2–3.
 
 #### Mock và thiết kế nền tảng
 
@@ -746,7 +746,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n5-ac20"></a>
 
-- [ ] **W1-N5-AC20** — N5 tích hợp UI AI, N1–N4 review module tương ứng.
+- [ ] **W1-N5-AC20** — N5 tích hợp hai màn hình starter/UI AI T1, N1–N4 review module tương ứng; T2–3 N4/N5 chia feature theo kiến trúc hiện hành.
 
 <a name="w1-n5-ac21"></a>
 

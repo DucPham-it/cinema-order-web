@@ -18,7 +18,7 @@ Cung cấp 9 API GET đọc danh mục và lịch chiếu (theo `contracts/opena
 | `GET /showtimes/{showtimeId}` | Thông tin một suất |
 | `GET /showtimes/{showtimeId}/seats` | Sơ đồ ghế, trạng thái và giá của suất |
 
-Chỉ trả suất `status = on_sale`, phòng và rạp `status = active`, `starts_at > now()`. Lọc theo múi giờ `Asia/Ho_Chi_Minh` (`+07:00`).
+Chỉ trả suất `status = on_sale`, phòng và rạp `status = active`, phim không archived, `starts_at > now()`. Lọc theo múi giờ `Asia/Ho_Chi_Minh` (`+07:00`).
 
 ## 2. ERD và bàn giao ID
 
@@ -171,6 +171,8 @@ Theo [runbook hiệu năng](../../../../../docs/runbooks/performance.md): T2 t�
 | `GET|POST /admin/price-rules` (+ `/{id}`) | Quản lý bảng giá (giá cho phép 0 VND) |
 | `GET|POST /admin/combos` (+ `/{id}`) | Quản lý combo |
 
-Phân trang mặc định `page=1`, `pageSize=20` (tối đa 100). Xóa chỉ được áp dụng đối tượng chưa bị tham chiếu; không hard-delete dữ liệu tham chiếu.
+Phân trang mặc định `page=1`, `pageSize=20` (tối đa 100).
+
+Ví dụ theo Core OpenAPI: POST /admin/movies với trailerUrl `https://www.youtube.com/watch?v=DEMO_VIDEO1`; omit trailerUrl khi POST = null, omit khi PUT /admin/movies/{id} = giữ cũ, gửi trailerUrl:null = xóa. Các trường khác theo request schema. POST /admin/price-rules dùng cinemaId UUID, format 2D, seatKind standard, amountVnd:0, active:true; response 201 có amountVnd:0. Giá null/thiếu rule không tương đương giá 0. Xóa chỉ được áp dụng đối tượng chưa bị tham chiếu; không hard-delete dữ liệu tham chiếu.
 
 **shortcut:** Chỉ ghi sai lệch contract vào task T2; Tuần 2 chỉ triển khai theo contract, auth sẽ được N1 bổ sung ở nhánh song song.
