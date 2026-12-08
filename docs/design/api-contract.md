@@ -308,7 +308,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 
 - JWT người dùng: ký HS256, kiểm chữ ký/algorithm whitelist, iss/aud/exp/auth_version; role, rạp, trạng thái tài khoản hiện hành được kiểm tại Core. FE chỉ lưu access token trong memory; refresh/logout qua same-origin, Origin đúng WEB_ORIGIN. Logout thu hồi refresh family nhưng access JWT cũ có thể còn hiệu lực đến exp (tối đa 15 phút).
 - Header `Authorization` là Service JWT EdDSA ở các API nội bộ, không phải access JWT người dùng. Xác minh X-API-Key timing-safe; webhook kiểm thêm chữ ký raw body và timestamp, tối đa lệch 300 giây. Browser không gọi Payment/Notification trực tiếp.
-- Hold/Booking Guest tiếp tục HMAC purpose/UUID/keyVersion 43 ký tự + SHA-256 hash. Riêng Ticket: 5 public ký tự alphabet `ABCDEFGHJKMNPQRTUVWXY346789` + 3 HMAC-SHA256(TICKET_SECRET,publicCode) từ toàn digest unsigned modulo 27³/base27. DB chỉ lưu `ticket_public_code` UNIQUE toàn hệ thống, không full qrToken/hash/nonce/version; Core tái tạo mã 8 ký tự, UI/email 4-4 và QR canonical.
+- Hold/Booking Guest tiếp tục HMAC purpose/UUID với CORE_CREDENTIAL_KEY cố định, 43 ký tự + SHA-256 hash. Riêng Ticket: 5 public ký tự alphabet `ABCDEFGHJKMNPQRTUVWXY346789` + 3 HMAC-SHA256(TICKET_SECRET,publicCode) từ toàn digest unsigned modulo 27³/base27. DB chỉ lưu `ticket_public_code` UNIQUE toàn hệ thống, không full qrToken/hash/nonce/version; Core tái tạo mã 8 ký tự, UI/email 4-4 và QR canonical.
 - Idempotency: auth trước replay; scope actor/operation/resource, canonical hash gồm method/path/resource/payload chuẩn hóa; replay giữ status/DTO/credential gốc. Cùng key khác hash 409; giữ metadata Core 7 ngày sau terminal; identity kinh tế và dedup event vẫn giữ độc lập. Không log credential/hash/key; các endpoint tra cứu/ghế/dữ liệu nhạy cảm dùng no-store theo contract.
 - Nguồn chuẩn machine-readable: [Core OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.core.json), [Payment OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.payment.json), [Notification OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.notification.json), [Database Contract](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/docs/design/database-contract.md). Shared Zod và generator sẽ triển khai theo kế hoạch tuần 2; tài liệu này diễn giải contract hiện có, không tạo contract mới.
 
@@ -1986,7 +1986,7 @@ Dùng schema [`Showtime`](#schema-showtime) tại mục 1.1.
 - Chặn ghế lẻ mới chỉ ở giữa hai vị trí không khả dụng cùng segment, không chặn mép; ghế đôi tính một vị trí.
 - TTL=min(now+5 phút, startsAt), version=1.
 - Guest holdToken opaque, Customer null.
-- HMAC-SHA256 theo purpose hold, UUID và credential_key_version; lưu SHA-256 hash, replay tái tạo đúng mã dù rotate active key.
+- HMAC-SHA256 theo purpose hold và UUID với CORE_CREDENTIAL_KEY cố định; lưu SHA-256 hash, replay tái tạo đúng mã qua restart/deploy.
 - Chỉ trả token cho caller chứng minh yêu cầu tạo ban đầu bằng guest session và cùng key/hash; thao tác sau cần holdToken.
 - Không đưa guest session/key vào URL hoặc log; lấy DB clock_timestamp() sau khi có lock để kiểm hết hạn.
 
@@ -2163,7 +2163,7 @@ Dùng schema [`Hold`](#schema-hold) tại mục 1.1.
 - Cùng danh sách no-op 200; khác danh sách mà expectedVersion stale trả 409.
 - Kiểm toàn bộ danh sách ghế dự kiến, ghế lẻ mới ở giữa; đổi atomic, version+1, giữ ID/TTL và token.
 - Lỗi rollback giữ ghế cũ còn hiệu lực; không hồi sinh hold hết hạn.
-- Kiểm clock_timestamp() sau khi có lock; không dùng hold.version làm credential key version.
+- Kiểm clock_timestamp() sau khi có lock; hold.version chỉ dùng kiểm soát cập nhật ghế.
 
 **Phản hồi (Responses):**
 
@@ -2286,7 +2286,7 @@ Dùng schema [`Hold`](#schema-hold) tại mục 1.1.
 - Guest có bookingCode, Customer null; replay 7 ngày sau terminal trả kết quả tạo.
 - FE xác nhận tổng mới trước payment.
 - Lấy clock_timestamp() sau khi lock.
-- BookingCode giữ HMAC purpose/UUID/keyVersion; Ticket QR dùng 5 public code UNIQUE + 3 HMAC từ TICKET_SECRET, replay tái tạo bằng public code/secret cố định, không version/nonce riêng Ticket.
+- BookingCode giữ HMAC purpose/UUID với CORE_CREDENTIAL_KEY cố định; Ticket QR dùng 5 public code UNIQUE + 3 HMAC từ TICKET_SECRET, replay tái tạo bằng public code/secret cố định, không version/nonce riêng Ticket.
 
 **Phản hồi (Responses):**
 
@@ -7316,7 +7316,7 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 - Core outbox retry lần đầu + 3 retry cùng key/payload, lease 60s > timeout; backoff 5/30/120 giây theo DB-06; provider replay window 23 giờ, sau đó reconcile.
 - Không log credential, không hứa exactly-once SMTP.
 - Core đọc `ticket_public_code` để tái tạo mã với `TICKET_SECRET` ổn định khi email retry, dùng snapshot immutable outbox (không raw mã), không đổi payload theo trạng thái vé hiện tại. Link verify/reset Customer vẫn dùng random token.
-- Notification không có Core keyring, không lưu raw QR/link/payload chứa credential; tính `requestHash` bằng HMAC-SHA256 trên **toàn payload được chuẩn hóa/serialize nhất quán** (kể cả `tickets[].qrToken`) với `NOTIFICATION_REQUEST_HASH_KEY` độc lập, không SHA-256 trơn. Khóa validate lúc startup và giữ ổn định qua restart/deploy **khi còn Notification job cần idempotency replay**. Cùng key/payload replay, cùng key khác `qrToken` trả 409; DB chỉ lưu requestHash/delivery metadata.
+- Notification không giữ khóa credential Core, không lưu raw QR/link/payload chứa credential; tính `requestHash` bằng HMAC-SHA256 trên **toàn payload được chuẩn hóa/serialize nhất quán** (kể cả `tickets[].qrToken`) với `NOTIFICATION_REQUEST_HASH_KEY` độc lập, không SHA-256 trơn. Khóa validate lúc startup và giữ ổn định qua restart/deploy **khi còn Notification job cần idempotency replay**. Cùng key/payload replay, cùng key khác `qrToken` trả 409; DB chỉ lưu requestHash/delivery metadata.
 - Retry cùng key/payload; 202 không tính là sent.
 
 **Phản hồi (Responses):**

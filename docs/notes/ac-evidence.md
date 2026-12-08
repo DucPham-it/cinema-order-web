@@ -194,8 +194,8 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N1-AC11](task-briefs/tuan-2.md#w2-n1-ac11) | User response DTO và bảo mật dữ liệu | API-10, SEC-08 | — | — | Chưa xác minh |
 | [W2-N1-AC12](task-briefs/tuan-2.md#w2-n1-ac12) | Shared Zod/route metadata Auth/Users | TECH-09, API-10, API-12 | — | — | Chưa xác minh |
 | [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13) | Auth Customer verify/reset outbox | DB-09, SEC-09, API-11 | — | — | Chưa xác minh |
-| [W2-N1-AC14](task-briefs/tuan-2.md#w2-n1-ac14) | Credential Hold/Booking keyring + ticket 5+3 HMAC helper | DB-02, SEC-09, QA-01 | — | — | Chưa xác minh |
-| [W2-N1-AC15](task-briefs/tuan-2.md#w2-n1-ac15) | Rotation, keyring config và replay | DB-02, SEC-09, API-05 | — | — | Chưa xác minh |
+| [W2-N1-AC14](task-briefs/tuan-2.md#w2-n1-ac14) | Credential Hold/Booking HMAC khóa cố định + ticket 5+3 HMAC helper | DB-02, SEC-09, QA-01 | — | — | Chưa xác minh |
+| [W2-N1-AC15](task-briefs/tuan-2.md#w2-n1-ac15) | Cấu hình khóa cố định và replay | DB-02, SEC-09, API-05 | — | — | Chưa xác minh |
 | [W2-N1-AC16](task-briefs/tuan-2.md#w2-n1-ac16) | Core rate limit lookup/hold/check-in, Map single process | SEC-06 | — | — | Chưa xác minh |
 | [W2-N1-AC17](task-briefs/tuan-2.md#w2-n1-ac17) | Lighthouse/CSR/SSR/bundle measurement setup | QA-06, REP-02 | — | — | Chưa xác minh |
 | [W2-N1-AC18](task-briefs/tuan-2.md#w2-n1-ac18) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
@@ -348,7 +348,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N1-AC13](task-briefs/tuan-3.md#w3-n1-ac13) | E2E Customer đăng ký/verify/login | API-10, DB-09, QA-04, FR-CUSTOMER | — | — | Chưa xác minh |
 | [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14) | E2E Admin create, Staff login/refresh/đổi/reset mật khẩu | API-10, SEC-03, QA-04, FR-ADMIN, FR-STAFF, SEC-02 | — | — | Chưa xác minh |
 | [W3-N1-AC15](task-briefs/tuan-3.md#w3-n1-ac15) | Hold/Booking HMAC và Ticket public-code integration | DB-02, SEC-09 | — | — | Chưa xác minh |
-| [W3-N1-AC16](task-briefs/tuan-3.md#w3-n1-ac16) | Key rotation, restart và fail-closed | DB-02, SEC-09 | — | — | Chưa xác minh |
+| [W3-N1-AC16](task-briefs/tuan-3.md#w3-n1-ac16) | Khóa cố định, restart và fail-closed | DB-02, SEC-09 | — | — | Chưa xác minh |
 | [W3-N1-AC17](task-briefs/tuan-3.md#w3-n1-ac17) | HTTP body limit và 413 | SEC-06 | — | — | Chưa xác minh |
 | [W3-N1-AC18](task-briefs/tuan-3.md#w3-n1-ac18) | Rate limit 429, Map/mutex/restart regression | SEC-06 | — | — | Chưa xác minh |
 | [W3-N1-AC19](task-briefs/tuan-3.md#w3-n1-ac19) | Compression, security/cache headers | QA-06, TECH-03 | — | — | Chưa xác minh |

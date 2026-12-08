@@ -29,7 +29,7 @@ Theo dõi [ma trận truy vết](../requirement-traceability.md) và [bảng k�
 - [Notification OpenAPI](../../../contracts/openapi.notification.json)
 - [tiêu chí nghiệm thu chung](../../design/yeu-cau-bat-buoc-va-nghiem-thu.md)
 
-Cơ chế credential HMAC, key rotation và email action outbox được quy định tại Database Contract mục 3.2.
+Cơ chế credential HMAC khóa cố định và email action outbox được quy định tại Database Contract mục 3.2.
 
 <a name="w1-n1"></a>
 
@@ -343,7 +343,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w1-n3-ac04"></a>
 
-- [ ] **W1-N3-AC04** — README mô tả interface helper HMAC theo Database Contract 3.2, dữ liệu hash/version và các ca test dự kiến (purpose separation, rotate key, sai mã, ghế lẻ, miễn phí, cancel pending, QR).
+- [ ] **W1-N3-AC04** — README mô tả interface helper HMAC theo Database Contract 3.2, dữ liệu hash và các ca test dự kiến (purpose separation, restart/replay, sai mã, ghế lẻ, miễn phí, cancel pending, QR).
 
 #### Chuỗi ví dụ nghiệp vụ
 
@@ -662,7 +662,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 #### Mock và thiết kế nền tảng
 
-> Phạm vi / lưu ý: Không yêu cầu sinh spec, validate keyring hoặc chạy seed helper trong T1.
+> Phạm vi / lưu ý: Không yêu cầu sinh spec, validate khóa credential hoặc chạy seed helper trong T1.
 
 <a name="w1-n5-ac03"></a>
 
@@ -678,7 +678,7 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 <a name="w1-n5-ac06"></a>
 
-- [ ] **W1-N5-AC06** — Chốt thiết kế packages/contracts/generator/Redocly, interface keyring HMAC/outbox và cách seed đích.
+- [ ] **W1-N5-AC06** — Chốt thiết kế packages/contracts/generator/Redocly, interface HMAC khóa cố định/outbox và cách seed đích.
 
 <a name="w1-n5-ac07"></a>
 
@@ -766,6 +766,6 @@ Cơ chế credential HMAC, key rotation và email action outbox được quy đ�
 
 - Tất cả W1-N1…W1-N5 có contract/schema/example, README thiết kế, fixture và smoke starter/mock tương ứng;
 - có PR và minh chứng T1 trong ma trận.
-- Các ca nghiệp vụ thật, generator/Redocly, keyring/helper, migration đích và seed HMAC chuyển T2.
+- Các ca nghiệp vụ thật, generator/Redocly, helper HMAC, migration đích và seed HMAC chuyển T2.
 - CI smoke dùng test/build hiện có.
 - Không dùng kết quả mock để đánh dấu yêu cầu triển khai đã hoàn thành.

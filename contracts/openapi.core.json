@@ -3,7 +3,7 @@
   "info": {
     "title": "Cinema Core API",
     "version": "0.2.0",
-    "description": "Hold/Booking giữ keyring/version HMAC và SHA-256 hash; Ticket dùng ticket_public_code 5 ký tự + HMAC 3 ký tự qua TICKET_SECRET, không QR hash/nonce/version. Staff được Admin tạo trực tiếp với password, không activation."
+    "description": "Hold/Booking dùng HMAC với CORE_CREDENTIAL_KEY cố định và SHA-256 hash; Ticket dùng ticket_public_code 5 ký tự + HMAC 3 ký tự qua TICKET_SECRET, không QR hash/nonce/version. Staff được Admin tạo trực tiếp với password, không activation."
   },
   "servers": [
     {
@@ -6102,7 +6102,7 @@
             }
           }
         },
-        "description": "Guest bắt buộc X-Guest-Session UUID per tab; Customer JWT. Header không xác thực hold. Một active hold/pending booking còn hạn mỗi actor/suất; rate limit IP/actor. Idempotency-Key theo actor/suất. Khóa showtime trước mọi biến đổi kho; expire stale, on_sale trước start, 1–8 vị trí unique cùng suất, có giá (0 hợp lệ). Chặn ghế lẻ mới chỉ ở giữa 2 vị trí không khả dụng cùng segment; không tính mép. Hold TTL min(now+5m,start), version=1; guest token opaque/customer null; Mã Guest HMAC-SHA256 theo purpose hold, UUID và credential_key_version; lưu SHA-256 hash; replay tái tạo đúng mã kể cả rotate active key. Token chỉ trả cho caller đã chứng minh yêu cầu tạo ban đầu bằng guest session ngẫu nhiên và cùng Idempotency-Key/hash; sau tạo phải xác thực holdToken. Guest session/key không được đưa URL hoặc log. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock.",
+        "description": "Guest bắt buộc X-Guest-Session UUID per tab; Customer JWT. Header không xác thực hold. Một active hold/pending booking còn hạn mỗi actor/suất; rate limit IP/actor. Idempotency-Key theo actor/suất. Khóa showtime trước mọi biến đổi kho; expire stale, on_sale trước start, 1–8 vị trí unique cùng suất, có giá (0 hợp lệ). Chặn ghế lẻ mới chỉ ở giữa 2 vị trí không khả dụng cùng segment; không tính mép. Hold TTL min(now+5m,start), version=1; guest token opaque/customer null; Mã Guest HMAC-SHA256 theo purpose hold và UUID với CORE_CREDENTIAL_KEY cố định; lưu SHA-256 hash; replay tái tạo đúng mã qua restart/deploy. Token chỉ trả cho caller đã chứng minh yêu cầu tạo ban đầu bằng guest session ngẫu nhiên và cùng Idempotency-Key/hash; sau tạo phải xác thực holdToken. Guest session/key không được đưa URL hoặc log. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock.",
         "x-error-codes": {
           "409": [
             "SEAT_UNAVAILABLE",
@@ -6633,7 +6633,7 @@
           }
         },
         "x-permissions": "Customer chủ hold / Guest X-Hold-Token",
-        "description": "Auth trước; khóa showtime→hold→kho, còn hạn active chưa booking. Cùng danh sách no-op 200; khác danh sách mà version stale 409. Kiểm trạng thái sau đổi và ghế lẻ mới ở giữa, atomic, version+1, không đổi ID/TTL; lỗi rollback giữ ghế cũ còn hiệu lực. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock. Giữ nguyên holdToken và credential_key_version, không dùng hold.version làm key version.",
+        "description": "Auth trước; khóa showtime→hold→kho, còn hạn active chưa booking. Cùng danh sách no-op 200; khác danh sách mà version stale 409. Kiểm trạng thái sau đổi và ghế lẻ mới ở giữa, atomic, version+1, không đổi ID/TTL; lỗi rollback giữ ghế cũ còn hiệu lực. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock. Giữ nguyên holdToken; hold.version chỉ dùng kiểm soát cập nhật ghế.",
         "parameters": [
           {
             "name": "holdId",
@@ -7171,7 +7171,7 @@
             }
           }
         },
-        "description": "Auth/replay trước state; khóa showtime/hold/kho, version khớp, active còn hạn; contact đủ, combo optional=[], IDs unique, quantity nguyên dương int32, active đúng rạp, tổng <=MAX_SAFE_INTEGER. Chốt snapshot server; hold converted. total>0 pending_payment, paymentRequired=true, expiresAt=hold expiry, ghế held gắn booking. total=0 confirmed/paymentRequired=false, ghế sold, phát QR+outbox atomic, không gọi Payment. Guest bookingCode, Customer null; replay 7 ngày trả kết quả tạo. FE xác nhận tổng mới trước payment. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock. Mã booking Guest và QR dùng HMAC theo purpose booking/ticket, UUID và key version; replay DTO gốc tái tạo credential theo version đã lưu, Customer bookingCode=null.",
+        "description": "Auth/replay trước state; khóa showtime/hold/kho, version khớp, active còn hạn; contact đủ, combo optional=[], IDs unique, quantity nguyên dương int32, active đúng rạp, tổng <=MAX_SAFE_INTEGER. Chốt snapshot server; hold converted. total>0 pending_payment, paymentRequired=true, expiresAt=hold expiry, ghế held gắn booking. total=0 confirmed/paymentRequired=false, ghế sold, phát QR+outbox atomic, không gọi Payment. Guest bookingCode, Customer null; replay 7 ngày trả kết quả tạo. FE xác nhận tổng mới trước payment. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock. Mã booking Guest dùng HMAC theo purpose booking và UUID với CORE_CREDENTIAL_KEY cố định; Ticket QR dùng public code 5 ký tự + 3 HMAC qua TICKET_SECRET độc lập. Replay DTO gốc tái tạo credential với khóa ổn định, Customer bookingCode=null.",
         "x-error-codes": {
           "409": [
             "HOLD_EXPIRED",
@@ -7963,7 +7963,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "Chính chủ, sai chủ 404, QR chỉ valid+confirmed; checked_in/void null; pending quá hạn terminal. QR valid tái tạo HMAC theo ticket ID/key version; không trả hash/version; thiếu key 503."
+        "description": "Chính chủ, sai chủ 404, QR chỉ valid+confirmed; checked_in/void null; pending quá hạn terminal. QR valid tái tạo từ ticket_public_code và TICKET_SECRET; không trả hash/version; thiếu key 503."
       }
     },
     "/bookings/{bookingId}/payments": {

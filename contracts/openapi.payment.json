@@ -3,7 +3,7 @@
   "info": {
     "title": "Cinema Payment API",
     "version": "0.2.0",
-    "description": "Contract triển khai đã chốt phạm vi cơ bản. Credential hold/booking/QR dùng HMAC-SHA256 tại Core, lưu hash và key version; xem docs/design/database-contract.md. Đây là đặc tả, chưa phải code thực thi."
+    "description": "Contract triển khai đã chốt phạm vi cơ bản. Credential Hold/Booking dùng HMAC-SHA256 với CORE_CREDENTIAL_KEY cố định tại Core, lưu SHA-256 hash; Ticket dùng public code 5 ký tự + 3 HMAC qua TICKET_SECRET; xem docs/design/database-contract.md. Đây là đặc tả, chưa phải code thực thi."
   },
   "servers": [
     {
