@@ -11,7 +11,7 @@
 
 ### Phụ thuộc trong tuần
 
-- **Mã vé:** N1 bàn giao helper Ticket public-code/HMAC bằng TICKET_SECRET và normalize (khóa HMAC cố định riêng Hold/Booking) cho N3 phát vé và N2 check-in, N2 phối hợp N3 migration Tickets; N3 bàn giao ticket fixture/immutable outbox cho N2/N1/N4/N5; N1 bàn giao Notification HMAC requestHash/email, N5 sở hữu form/mock/OpenAPI/CI/cloud, không sửa mã nguồn thay owner.
+- **Mã vé:** N1 bàn giao helper Ticket public-code/HMAC bằng TICKET_SECRET và normalize (khóa HMAC cố định riêng Hold/Booking) cho N3 phát vé và N2 check-in, N2 phối hợp N3 migration Tickets; N3 bàn giao ticket fixture/immutable outbox cho N2/N1/N4/N5; N1 bàn giao Notification dedup theo ID outbox/email, N5 sở hữu form/mock/OpenAPI/CI/cloud, không sửa mã nguồn thay owner.
 
 - N1 tích hợp Customer email verification với Notification; N4 đối chiếu hành vi trong E2E;
 - N2 đo cả list/seats và thực hiện check-in; N3 cung cấp fixture/rule Booking, tối ưu query khi N2 báo chậm; N1 chịu middleware/credential.
@@ -59,7 +59,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 3:** N1 tích hợp Auth/session/role và Notification thật với Core qua REST xác thực, kiểm verify/reset/ticket email demo (QR canonical/chữ 4-4), HMAC requestHash/idempotency, retry/lease/restart/recovery, Zod/route metadata và unit/API integration evidence; bàn giao Notification README, env key names/health/smoke/config mẫu cho N5 trực tiếp deploy. N1 kiểm helper HMAC khóa cố định và Core HTTP 413/429/compression/request ID, viết Auth E2E, nộp README/fixture/test/evidence theo module. N1 trực tiếp đo Lighthouse/CSR-SSR/bundle baseline/final REP-02/06; N4 tối ưu frontend feature N4, N5 tối ưu shared/build/feature N5 và bàn giao production build, N1 đo lại.
+- **Task tuần 3:** N1 tích hợp Auth/session/role và Notification thật với Core qua REST xác thực, kiểm verify/reset/ticket email demo (QR canonical/chữ 4-4), dedup theo ID outbox/metadata, retry/lease/restart/recovery, Zod/route metadata và unit/API integration evidence; bàn giao Notification README, env key names/health/smoke/config mẫu cho N5 trực tiếp deploy. N1 kiểm helper HMAC khóa cố định và Core HTTP 413/429/compression/request ID, viết Auth E2E, nộp README/fixture/test/evidence theo module. N1 trực tiếp đo Lighthouse/CSR-SSR/bundle baseline/final REP-02/06; N4 tối ưu frontend feature N4, N5 tối ưu shared/build/feature N5 và bàn giao production build, N1 đo lại.
 - **Ranh giới FE/kiểm thử:** N1 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 
 - **Bàn giao kiểm thử:** N1–N4 viết, chạy và lưu evidence module/E2E/performance của mình; N5 chỉ tích hợp runner/CI và tổng hợp nghiệm thu. Nếu module fail, owner sửa; N3 sửa Booking/query chậm, N4 sửa frontend feature N4 chậm, N5 sửa shared/build/feature N5 chậm.
@@ -71,7 +71,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 - `services/api/src/modules/users/service.js`
 - `services/api/src/app.js` — Core middleware/route mounting N1
 - `services/api/src/modules/credentials/crypto.js` — HMAC helper khóa cố định N1
-- `services/notification/` — N1 tích hợp repository/service/jobs/delivery, ba email template, requestHash/replay/recovery, README và unit/API integration tests; env key names, health/smoke/config mẫu giao N5 deploy.
+- `services/notification/` — N1 tích hợp repository/service/jobs/delivery, ba email template, dedup/replay/recovery, README và unit/API integration tests; env key names, health/smoke/config mẫu giao N5 deploy.
 - `packages/contracts/schemas/` Notification Zod/route metadata/validation tests — N1 sở hữu, N5 nhận generator/CI.
 - `packages/contracts/schemas/` — N1–N3 sửa schema/route metadata theo module; **N5** sinh OpenAPI JSON và lint/drift
 
@@ -224,9 +224,9 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w3-n1-ac25"></a>
 
-- [ ] **W3-N1-AC25** — **Notification thật, ba template, HMAC/replay/mail demo và deploy handoff.** Các ca nghiệm thu trong cùng đầu ra:
-  - Notification xử lý đủ ba template theo API-11: `verify_email`, `reset_password`, `ticket_issued`. Notification HMAC requestHash toàn payload, key độc lập/validate startup, Zod canonical, email QR + chữ 4-4. NOTIFICATION_REQUEST_HASH_KEY phải giữ khi còn Notification job cần idempotency replay. N1 tích hợp Core qua REST, kiểm email verify/reset/ticket thực, QR canonical/chữ 4-4, unit/API/recovery evidence, README/env key names/health/smoke mẫu; N5 duy nhất quản lý secret và deploy, N4 chỉ kiểm hành vi email trong Customer/Guest E2E.
-  - E2E liên dịch vụ với inbox demo: email xác thực Customer và vé thực gửi đúng người, QR hợp lệ; lưu minh chứng nhận thư/đường link hoạt động, không lộ secret. Email retry sau restart giữ mã và payload; cùng idempotency key/khác qrToken trả 409, cùng payload replay.
+- [ ] **W3-N1-AC25** — **Notification thật, ba template, dedup/replay/mail demo và deploy handoff.** Các ca nghiệm thu trong cùng đầu ra:
+  - Notification xử lý đủ ba template theo API-11: `verify_email`, `reset_password`, `ticket_issued`. Notification dedup theo UUID Core outbox event ổn định, UNIQUE/lock/trạng thái, kiểm metadata không credential, Zod canonical, email QR + chữ 4-4. Core giữ payload bất biến qua retry/restart; Notification không hash toàn payload hoặc lưu credential. N1 tích hợp Core qua REST, kiểm email verify/reset/ticket thực, QR canonical/chữ 4-4, unit/API/recovery evidence, README/env key names/health/smoke mẫu; N5 duy nhất quản lý secret và deploy, N4 chỉ kiểm hành vi email trong Customer/Guest E2E.
+  - E2E liên dịch vụ với inbox demo: email xác thực Customer và vé thực gửi đúng người, QR hợp lệ; lưu minh chứng nhận thư/đường link hoạt động, không lộ secret. Email retry sau restart giữ mã và payload; cùng ID/khác template/recipient/bookingId/seatLabels trả 409, cùng ID/metadata replay; Core producer test giữ nguyên credential khi retry.
   - Ghi rõ phương án Free đã chạy được.
 
 <a name="w3-n1-ac26"></a>
@@ -739,7 +739,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w3-n5-ac02"></a>
 
-- [ ] **W3-N5-AC02** — N5 **tích hợp và xác minh CI**: generator/registry/Redocly lint/drift do N5 duy trì sinh đúng 3 OpenAPI/Swagger và phát hiện spec drift; chạy validation/schema N1–N4, **HMAC khóa cố định/restart N1**, DB seed/role/perf script N2, Booking/outbox N3, Payment/webhook/transport/retry N4, UI/RTL/Playwright smoke; lưu CI artifact/command, **kiểm contract và secret không rò repo/build/log**, lỗi module do owner sửa. Mock không thay E2E API thật. CI tích hợp public-code lookup/xác minh HMAC signature, public-code collision 10 thử tổng, Notification requestHash/replay và check-in 422/404/409/429 của N1–N4.
+- [ ] **W3-N5-AC02** — N5 **tích hợp và xác minh CI**: generator/registry/Redocly lint/drift do N5 duy trì sinh đúng 3 OpenAPI/Swagger và phát hiện spec drift; chạy validation/schema N1–N4, **HMAC khóa cố định/restart N1**, DB seed/role/perf script N2, Booking/outbox N3, Payment/webhook/transport/retry N4, UI/RTL/Playwright smoke; lưu CI artifact/command, **kiểm contract và secret không rò repo/build/log**, lỗi module do owner sửa. Mock không thay E2E API thật. CI tích hợp public-code lookup/xác minh HMAC signature, public-code collision 10 thử tổng, Notification dedup/replay và check-in 422/404/409/429 của N1–N4.
 
 <a name="w3-n5-ac03"></a>
 

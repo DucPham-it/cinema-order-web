@@ -70,4 +70,4 @@ Danh mục Public, lookup guest và quyền quản lý đơn đã có đường 
 
 
 
-**Phạm vi soát vé đã chốt:** chỉ form nhập/dán qrToken, vẫn phát QR và gửi email, không camera/scanner/device permission. Vé canonical 8 ký tự; hash lookup và Notification requestHash dùng HMAC khóa riêng. Xem Database Contract §3.2–3.3 và phiếu Tuần 2–3.
+**Phạm vi soát vé đã chốt:** chỉ form nhập/dán qrToken, vẫn phát QR và gửi email, không camera/scanner/device permission. Vé canonical 8 ký tự; Ticket dùng public code + chữ ký HMAC riêng; Notification dedup theo ID Core outbox ổn định, không hash payload chứa credential. Xem Database Contract §3.2–3.3 và phiếu Tuần 2–3.

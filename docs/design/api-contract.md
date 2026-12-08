@@ -298,7 +298,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 | **Guest Session** | `X-Guest-Session: <uuid>` | `POST /showtimes/{id}/holds` | Bắt buộc với Guest khi tạo hold, UUID ngẫu nhiên theo tab; không thay thế credential holdToken. Dùng để chống giữ ghế ảo và gắn định danh actor cho phiên giữ. |
 | **Guest Hold Token** | `X-Hold-Token: <token>` | `DELETE/PATCH /holds/{id}`, `POST /bookings` | Token bảo mật 43 ký tự sinh bằng HMAC-SHA256 theo phiên bản khóa tại Core, cấp cho Guest khi giữ ghế. Bắt buộc gửi kèm để chứng minh quyền sở hữu phiên giữ khi đổi/nhả ghế hoặc tạo đơn. |
 | **Guest Booking Code** | `X-Booking-Code: <token>` | `POST .../payments`, `POST .../payments/{paymentId}/simulations`, `POST .../cancellations`; tra cứu qua body `POST /bookings/lookup` | Mã đặt chỗ bí mật sinh bằng HMAC-SHA256 cấp cho Guest sau khi tạo đơn. Bắt buộc gửi qua header khi thao tác thanh toán/hủy hoặc gửi qua body khi tra cứu. |
-| **Idempotency Key** | `Idempotency-Key: <key>` | Các thao tác nhạy cảm: Tạo hold, tạo booking, tạo payment, refund, notification, hủy vé | Chuỗi 1..128 ký tự `[A-Za-z0-9._:-]`. Hệ thống băm canonical request hash; nếu cùng key và cùng hash thì trả lại kết quả cũ (replay an toàn), nếu cùng key khác payload thì trả `409 IDEMPOTENCY_MISMATCH`. |
+| **Idempotency Key** | `Idempotency-Key: <key>` | Các thao tác nhạy cảm: Tạo hold, tạo booking, tạo payment, refund, notification, hủy vé | Chuỗi 1..128 ký tự `[A-Za-z0-9._:-]`. Hold/Booking/Payment/Refund/Cancel băm canonical request hash; cùng key/hash replay, khác hash trả `409 IDEMPOTENCY_MISMATCH`. Riêng Notification dùng ID Core outbox ổn định và so sánh metadata theo quy tắc riêng của endpoint, không hash toàn payload. |
 | **Service API Key** | `X-API-Key: <key>` | Giao tiếp nội bộ giữa 3 dịch vụ | Khóa bí mật tĩnh cấu hình qua biến môi trường, so sánh an toàn thời gian (`timingSafeEqual`). |
 | **Service Token** | `Authorization: Bearer <ed25519_jwt>` | Core → Payment / Notification; Payment → Core webhook | Token JWT ký bằng Ed25519 (EdDSA), hạn 60 giây, kiểm tra `aud`, `iss`, `scope`, chữ ký, thời hạn chặt chẽ; gửi cùng X-API-Key, webhook còn cần chữ ký và timestamp. |
 | **Webhook Signature** | `X-Webhook-Signature`, `X-Webhook-Timestamp` | Payment → Core webhook | Ký HMAC-SHA256 dạng hex trên timestamp ASCII + dấu `.` + raw body bytes bằng secret riêng. Thời gian timestamp không được lệch quá 300 giây (chống tấn công phát lại - replay attack). |
@@ -7241,7 +7241,18 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 
 | Tên tham số | Vị trí | Kiểu | Bắt buộc | Mô tả & Ràng buộc |
 |---|---|---|---|---|
-| `Idempotency-Key` | `header` | `string` | Có | Pattern `^[A-Za-z0-9._:-]{1,128}$` |
+| `Idempotency-Key` | `header` | `string` | Có | Pattern `^[A-Za-z0-9._:-]{1,128}### POST `/api/v1/internal/notifications`
+
+* **Chức năng:** Đưa email vào hàng gửi theo mẫu
+* **Dịch vụ tiếp nhận:** Notification Service
+* **Quyền hạn truy cập:** `Core service · notifications:send`
+* **Xác thực thực tế:** Đồng thời `X-API-Key` và `Authorization: Bearer <service_jwt>` (EdDSA), đúng caller/audience/scope.
+
+**Tham số Headers / Query / Path:**
+
+| Tên tham số | Vị trí | Kiểu | Bắt buộc | Mô tả & Ràng buộc |
+|---|---|---|---|---|
+; Core gửi UUID outbox event ổn định. |
 
 **Request Body (`application/json`):**
 
@@ -7312,11 +7323,11 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 **Quy tắc xử lý nghiệp vụ:**
 
 - Ba template; actionUrl đúng MAIL_ACTION_ORIGIN, HTTPS cloud, không userinfo; demo recipient allowlist.
-- Idempotency key/hash; sent replay 200, processing 202, provider fail 503.
+- Idempotency-Key là ID Core outbox ổn định; sent replay 200, processing 202, provider fail 503.
 - Core outbox retry lần đầu + 3 retry cùng key/payload, lease 60s > timeout; backoff 5/30/120 giây theo DB-06; provider replay window 23 giờ, sau đó reconcile.
 - Không log credential, không hứa exactly-once SMTP.
 - Core đọc `ticket_public_code` để tái tạo mã với `TICKET_SECRET` ổn định khi email retry, dùng snapshot immutable outbox (không raw mã), không đổi payload theo trạng thái vé hiện tại. Link verify/reset Customer vẫn dùng random token; Core mã hóa actionUrl trong email-action outbox bằng AES-256-GCM với CORE_OUTBOX_KEY cố định riêng theo Database Contract §3.2, không keyring/version/rotation. Notification không nhận khóa mã hóa; HTTP payload và retry không đổi.
-- Notification không giữ khóa credential Core, không lưu raw QR/link/payload chứa credential; tính `requestHash` bằng HMAC-SHA256 trên **toàn payload được chuẩn hóa/serialize nhất quán** (kể cả `tickets[].qrToken`) với `NOTIFICATION_REQUEST_HASH_KEY` độc lập, không SHA-256 trơn. Khóa validate lúc startup và giữ ổn định qua restart/deploy **khi còn Notification job cần idempotency replay**. Cùng key/payload replay, cùng key khác `qrToken` trả 409; DB chỉ lưu requestHash/delivery metadata.
+- Core dùng UUID outbox event làm Idempotency-Key và giữ toàn bộ payload bất biến qua retry/restart; email mới hợp lệ có ID mới. Notification xác thực Core và validate schema trước dedup, UNIQUE idempotency_key + transaction/lock; so sánh template, recipient normalize và metadata không chứa credential (bookingId, seatLabels theo thứ tự đối với ticket_issued). Metadata khác trả 409 IDEMPOTENCY_MISMATCH; cùng metadata replay theo trạng thái, retry hợp lệ dùng lại cùng provider key và payload Core gửi. Không hash toàn payload (kể cả SHA-256 trơn), không lưu raw QR/bookingCode/actionUrl, không nhận khóa credential Core. Notification không tự phát hiện thay đổi chỉ ở credential; Core producer chịu trách nhiệm bất biến payload. Giữ nguyên lease/retry/window provider và xác thực REST.
 - Retry cùng key/payload; 202 không tính là sent.
 
 **Phản hồi (Responses):**
@@ -7391,7 +7402,7 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 
   | Mã lỗi | Điều kiện phát sinh theo contract |
   |---|---|
-  | `IDEMPOTENCY_MISMATCH` | Cùng scope/key nhưng hash request khác. |
+  | `IDEMPOTENCY_MISMATCH` | Cùng key nhưng template/recipient/metadata không chứa credential khác. |
   | `DELIVERY_RETRY_EXHAUSTED` | Đã hết số lượt gửi tự động theo DB-06. |
 
 
