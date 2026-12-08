@@ -23,7 +23,7 @@ const QR_TOKEN_REGEX =
 const UUID_REGEX =
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-// Validate and decode a base64 key.
+// Validate the base64 secret and its decoded length.
 function decodeKey(raw, name, exact = true) {
   if (
     typeof raw !== "string" ||
@@ -32,41 +32,65 @@ function decodeKey(raw, name, exact = true) {
     throw new Error(`Invalid configuration: ${name}`);
   }
 
-  const bytes = Buffer.from(raw, "base64");
+  const key = Buffer.from(raw, "base64");
 
   const canonical =
-    bytes.toString("base64").replace(/=+$/, "") ===
+    key.toString("base64").replace(/=+$/, "") ===
     raw.replace(/=+$/, "");
 
   if (
     !canonical ||
-    (exact ? bytes.length !== 32 : bytes.length < 32)
+    (exact ? key.length !== 32 : key.length < 32)
   ) {
     throw new Error(`Invalid configuration: ${name}`);
   }
 
-  return bytes;
+  return key;
 }
 
-function versionOf(raw) {
-  if (
-    !/^[1-9][0-9]*$/.test(String(raw)) ||
-    !Number.isSafeInteger(Number(raw))
-  ) {
-    throw new Error("Invalid credential key version");
+function assertIndependentKeys(keys) {
+  for (let i = 0; i < keys.length; i++) {
+    for (let j = i + 1; j < keys.length; j++) {
+      if (keys[i].equals(keys[j])) {
+        throw new Error("Core secrets must be independent");
+      }
+    }
   }
-
-  return Number(raw);
 }
 
-// Hash the token before storing it in the database.
+// AC15: Validate all three keys when Core starts.
+export function validateCoreSecrets(env = process.env) {
+  const credentialKey = decodeKey(
+    env.CORE_CREDENTIAL_KEY,
+    "CORE_CREDENTIAL_KEY",
+  );
+
+  const outboxKey = decodeKey(
+    env.CORE_OUTBOX_KEY,
+    "CORE_OUTBOX_KEY",
+  );
+
+  const ticketKey = decodeKey(
+    env.TICKET_SECRET,
+    "TICKET_SECRET",
+    false,
+  );
+
+  assertIndependentKeys([
+    credentialKey,
+    outboxKey,
+    ticketKey,
+  ]);
+}
+
+// Hash the credential before storing it in the database.
 export function hashCredential(token) {
   return createHash("sha256")
     .update(token, "utf8")
     .digest("hex");
 }
 
-// Verify the credential without comparing strings directly.
+// Verify a credential against its stored hash.
 export function verifyCredentialHash(token, storedHash) {
   if (
     typeof token !== "string" ||
@@ -84,14 +108,17 @@ export function verifyCredentialHash(token, storedHash) {
   );
 }
 
-
+// Generate a five-character random public code.
 export function issueTicketPublicCode() {
   return Array.from(
     { length: 5 },
-    () => TICKET_ALPHABET[randomInt(TICKET_ALPHABET.length)],
+    () => TICKET_ALPHABET[
+      randomInt(TICKET_ALPHABET.length)
+    ],
   ).join("");
 }
 
+// Normalize a ticket code entered or pasted by staff.
 export function normalizeQrTokenInput(raw) {
   if (
     typeof raw !== "string" ||
@@ -101,19 +128,19 @@ export function normalizeQrTokenInput(raw) {
     throw new AppError(
       422,
       "VALIDATION_ERROR",
-      "Invalid input",
+      "Dữ liệu không hợp lệ",
     );
   }
 
   const normalized = raw
-    .replace(/[-\s]/g, "")
-    .toUpperCase();
+    .toUpperCase()
+    .replace(/[-\s]/g, "");
 
   if (!QR_TOKEN_REGEX.test(normalized)) {
     throw new AppError(
       422,
       "VALIDATION_ERROR",
-      "Invalid input",
+      "Dữ liệu không hợp lệ",
     );
   }
 
@@ -121,97 +148,49 @@ export function normalizeQrTokenInput(raw) {
 }
 
 export function createCredentialCrypto(env = process.env) {
-  const activeKeyVersion = versionOf(
-    env.CORE_CREDENTIAL_ACTIVE_KEY_VERSION,
+  const credentialKey = decodeKey(
+    env.CORE_CREDENTIAL_KEY,
+    "CORE_CREDENTIAL_KEY",
   );
 
-  let parsed;
-
-  try {
-    parsed = JSON.parse(env.CORE_CREDENTIAL_KEYS_JSON);
-  } catch {
-    throw new Error(
-      "Invalid configuration: CORE_CREDENTIAL_KEYS_JSON",
-    );
-  }
-
-  if (
-    !parsed ||
-    typeof parsed !== "object" ||
-    Array.isArray(parsed)
-  ) {
-    throw new Error(
-      "Invalid configuration: CORE_CREDENTIAL_KEYS_JSON",
-    );
-  }
-
-  const keys = new Map(
-    Object.entries(parsed).map(([version, key]) => [
-      versionOf(version),
-      decodeKey(key, "CORE_CREDENTIAL_KEYS_JSON"),
-    ]),
-  );
-
-  if (!keys.has(activeKeyVersion)) {
-    throw new Error("Active credential key missing");
-  }
-
-  
-  const ticketSecret = decodeKey(
+  const ticketKey = decodeKey(
     env.TICKET_SECRET,
     "TICKET_SECRET",
     false,
   );
 
-  if (
-    [...keys.values()].some(
-      (key) => key.equals(ticketSecret),
-    )
-  ) {
-    throw new Error(
-      "TICKET_SECRET must be independent of credential keys",
-    );
-  }
+  assertIndependentKeys([
+    credentialKey,
+    ticketKey,
+  ]);
 
-  function issueCredential(
-    purpose,
-    id,
-    keyVersion = activeKeyVersion,
-  ) {
+  // Create or recreate a hold token or booking code.
+  function issueCredential(purpose, id) {
     if (
       !["hold", "booking"].includes(purpose) ||
       typeof id !== "string" ||
       !UUID_REGEX.test(id)
     ) {
-      throw new TypeError("Invalid credential purpose or id");
-    }
-
-    const version = versionOf(keyVersion);
-    const key = keys.get(version);
-
-    if (!key) {
-      throw new AppError(
-        503,
-        "SERVICE_UNAVAILABLE",
-        "Service temporarily unavailable",
+      throw new TypeError(
+        "Invalid credential purpose or id",
       );
     }
 
+    // v1 identifies the format namespace, not a key version.
     const input =
-      `cinema:v1:${purpose}:${id.toLowerCase()}:${version}`;
+      `cinema:v1:${purpose}:${id.toLowerCase()}`;
 
-    const token = createHmac("sha256", key)
+    const token = createHmac("sha256", credentialKey)
       .update(input, "utf8")
       .digest("base64url");
 
     return {
       token,
       tokenHash: hashCredential(token),
-      keyVersion: version,
     };
   }
 
-  // Derive the ticket token from five public characters and three HMAC characters.
+  // Recreate the ticket code from five public and three HMAC characters.
   function deriveTicketQrToken(publicCode) {
     if (
       typeof publicCode !== "string" ||
@@ -220,11 +199,10 @@ export function createCredentialCrypto(env = process.env) {
       throw new TypeError("Invalid ticket public code");
     }
 
-    const digest = createHmac("sha256", ticketSecret)
+    const digest = createHmac("sha256", ticketKey)
       .update(publicCode, "utf8")
       .digest("hex");
 
-    // Interpret the full digest as an unsigned BigInt.
     let value = BigInt(`0x${digest}`) % (27n ** 3n);
 
     let signature = "";
@@ -240,7 +218,7 @@ export function createCredentialCrypto(env = process.env) {
     return publicCode + signature;
   }
 
-  // Verify the ticket token's HMAC signature.
+  // Verify the ticket code's HMAC signature.
   function verifyTicketSignature(publicCode, signature) {
     if (
       typeof publicCode !== "string" ||
@@ -251,7 +229,8 @@ export function createCredentialCrypto(env = process.env) {
       return false;
     }
 
-    const expected = deriveTicketQrToken(publicCode).slice(5);
+    const expected =
+      deriveTicketQrToken(publicCode).slice(5);
 
     return timingSafeEqual(
       Buffer.from(expected, "utf8"),
@@ -260,7 +239,6 @@ export function createCredentialCrypto(env = process.env) {
   }
 
   return Object.freeze({
-    activeKeyVersion,
     issueCredential,
     hashCredential,
     verifyCredentialHash,

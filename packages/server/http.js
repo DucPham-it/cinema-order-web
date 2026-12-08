@@ -48,7 +48,7 @@ function errorHandler(error, req, res, next) {
   });
 }
 
-export function createApp({ serviceName, probe, apiRouter, pageRouter, webOrigin, logLevel }) {
+export function createApp({ serviceName, probe, apiRouter, pageRouter, webOrigin, logLevel, beforeApi = [] }) {
   const app = express();
   app.disable("x-powered-by");
   app.use(pinoHttp({
@@ -81,7 +81,14 @@ export function createApp({ serviceName, probe, apiRouter, pageRouter, webOrigin
 
   if (pageRouter) app.use(pageRouter);
   // Signed webhook routes belong before the JSON parser.
-  if (apiRouter) app.use("/api/v1", express.json({ limit: "100kb" }), apiRouter);
+  if (apiRouter) {
+    app.use(
+      "/api/v1",
+      ...beforeApi,
+      express.json({ limit: "100kb" }),
+      apiRouter,
+    );
+  }
   app.use((_req, _res, next) => next(new AppError(404, "NOT_FOUND", "Không tìm thấy tài nguyên")));
   app.use(errorHandler);
   return app;
