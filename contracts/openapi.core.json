@@ -5858,7 +5858,7 @@
                     ],
                     "version": 1,
                     "expiresAt": "2026-12-20T10:05:00Z",
-                    "holdToken": "hold_abcdefghijklmnopqrstuvwxyz0123456789"
+                    "holdToken": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ"
                   }
                 }
               }
@@ -6822,7 +6822,7 @@
                   "message": "OK",
                   "data": {
                     "id": "00000000-0000-4000-8000-000000000012",
-                    "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789",
+                    "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
                     "status": "pending_payment",
                     "paymentRequired": true,
                     "totalVnd": 160000,
@@ -6854,7 +6854,7 @@
                   "message": "OK",
                   "data": {
                     "id": "00000000-0000-4000-8000-000000000012",
-                    "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789",
+                    "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
                     "status": "confirmed",
                     "paymentRequired": false,
                     "totalVnd": 0,
@@ -7452,7 +7452,7 @@
                 ]
               },
               "example": {
-                "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789"
+                "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ"
               }
             }
           }
@@ -23054,7 +23054,7 @@
             "minLength": 8,
             "maxLength": 8,
             "pattern": "^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$",
-            "description": "Canonical 8 ký tự alphabet 27 (5 public + 3 HMAC), chỉ trả confirmed/valid; null checked_in/void; UI email 4-4, QR canonical."
+            "description": "Canonical 8 ký tự alphabet 27 (5 public + 3 HMAC), chỉ trả confirmed/valid; null checked_in/void; UI email 4-4, QR canonical. Ví dụ K7M9Q3XA (K7M9-Q3XA) chỉ minh họa định dạng hoặc fixture mock, không đảm bảo chữ ký HMAC hợp lệ."
           }
         },
         "required": [

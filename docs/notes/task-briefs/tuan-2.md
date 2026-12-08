@@ -577,7 +577,10 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w2-n3-ac22"></a>
 
-- [ ] **W2-N3-AC22** — Event lặp không phát lại vé.
+- [ ] **W2-N3-AC22** — **Payment event identity, webhook đến sớm và replay.** Các ca integration trên DB test:
+  - Khi `external_payment_id IS NULL`, gửi webhook hợp lệ **trước khi response tạo Payment về tới Core**; sau khi `attemptRef`, `bookingRef` và `amountVnd` khớp, Core bind `paymentId` vào `external_payment_id` rồi xử lý event, không từ chối do race.
+  - Với `attemptRef`, `bookingRef` hoặc `amountVnd` không khớp, trả `409`, không bind ID, không ghi processed event/revenue và không đổi booking/ghế/vé.
+  - Gửi lại event cùng `eventId`/payload không tạo vé hoặc thông báo lần hai; cùng `eventId` nhưng payload khác trả `409`.
 
 <a name="w2-n3-ac23"></a>
 

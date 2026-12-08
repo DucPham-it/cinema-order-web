@@ -160,7 +160,7 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 | `id` | `string` | Có | UUID |
 | `seatLabel` | `string` | Có | 1–40 ký tự |
 | `status` | `string` | Có | Enum: `valid`, `checked_in`, `void` |
-| `qrToken` | `string hoặc null` | Có | canonical 8 ký tự hoặc null |
+| `qrToken` | `string hoặc null` | Có | canonical 8 ký tự hoặc null. Ví dụ `K7M9Q3XA` (`K7M9-Q3XA`) chỉ minh họa định dạng / fixture mock, không đảm bảo chữ ký HMAC hợp lệ. |
 
 <a id="schema-bookingsummary"></a>
 
@@ -2012,7 +2012,7 @@ Dùng schema [`Hold`](#schema-hold) tại mục 1.1.
     ],
     "version": 1,
     "expiresAt": "2026-12-20T10:05:00Z",
-    "holdToken": "hold_abcdefghijklmnopqrstuvwxyz0123456789"
+    "holdToken": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ"
   }
 }
   ```
@@ -2315,7 +2315,7 @@ Dùng schema [`Hold`](#schema-hold) tại mục 1.1.
   "message": "OK",
   "data": {
     "id": "00000000-0000-4000-8000-000000000012",
-    "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789",
+    "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
     "status": "pending_payment",
     "paymentRequired": true,
     "totalVnd": 160000,
@@ -2396,7 +2396,7 @@ Dùng schema [`Hold`](#schema-hold) tại mục 1.1.
 *Ví dụ payload gửi lên:*
 ```json
 {
-  "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789"
+  "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ"
 }
 ```
 
@@ -7266,7 +7266,7 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
   "recipient": "linh@example.test",
   "data": {
     "bookingId": "00000000-0000-4000-8000-000000000012",
-    "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789",
+    "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
     "tickets": [
       {
         "seatLabel": "A1",
