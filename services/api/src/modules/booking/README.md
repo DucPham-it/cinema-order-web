@@ -15,7 +15,7 @@ Booking Module thuộc Core API Service (`services/api`), quản lý toàn bộ 
 | Phạm vi | Owner triển khai | Ghi chú phối hợp |
 |---|---|---|
 | Hold (`POST`/`PATCH`/`DELETE`), Booking (`POST`, `lookup`, `GET /me/bookings`, `GET /bookings/{id}`), Payment orchestration (`POST .../payments`, `.../simulations`, callback state handler), Cancellation (`POST .../cancellations`, `POST /operations/bookings/{id}/cancellations`), Operations Booking (`GET /operations/bookings*`), Booking/Ticket outbox nghiệp vụ | **N3** | Giữ toàn bộ invariant kho ghế, chốt giá, trạng thái giao dịch và phát hành vé. |
-| Credential helper `services/api/src/modules/credentials/crypto.js` (Hold/Booking HMAC keyring, Ticket 5+3 HMAC, Outbox AES-256-GCM), Auth/Role/Scope middleware, Rate limit Core & Notification Service | **N1** | N3 gọi helper của N1 để phát/xác minh mã và tạo seed fixture Booking/Ticket. |
+| Credential helper `services/api/src/modules/credentials/crypto.js` (Hold/Booking HMAC khóa cố định `CORE_CREDENTIAL_KEY`, Ticket 5+3 HMAC `TICKET_SECRET`, Outbox AES-256-GCM `CORE_OUTBOX_KEY`), Auth/Role/Scope middleware, Rate limit Core & Notification Service | **N1** | N3 gọi helper của N1 để phát/xác minh mã và tạo seed fixture Booking/Ticket. |
 | Baseline DDL đích 3 schema, seed entrypoint, Catalog/Showtimes/Reporting, `GET /showtimes/{id}/seats`, `POST /ticket-check-ins` & `GET /operations/showtimes/{id}/attendees`, benchmark API list/seats | **N2** | N2 và N3 dùng chung thứ tự khóa `showtime` và quy ước kho ghế snapshot. |
 | Payment Service (`services/payment`), Core webhook transport (`POST /internal/payment-events` xác minh HMAC + service JWT rồi forward cho N3) & Frontend Checkout/Payment/Lookup/Bookings/Tickets | **N4** | N4 chỉ xác minh transport và forward event hợp lệ; N3 xử lý state booking/vé/refund. |
 
@@ -54,7 +54,7 @@ Chỉ **Guest** và **Customer** được phép giữ ghế và đặt vé. Tài
    - Request gửi **toàn bộ danh sách `seatIds` mới** và `expectedVersion`.
    - Nếu tập `seatIds` mới trùng hoàn toàn tập ghế hiện tại: trả `200 OK` (no-op), **không tăng `version`**, không đổi TTL.
    - Nếu tập `seatIds` khác và `expectedVersion !== hold.version`: trả `409 HOLD_VERSION_CONFLICT`.
-   - Trong 1 transaction: tính trạng thái dự kiến sau khi nhả ghế cũ không còn chọn và giữ ghế mới → kiểm tra max 8, tồn tại kho, available, đủ `price_rules` (0 VND hợp lệ) và quy tắc ghế lẻ → nếu toàn bộ hợp lệ thì cập nhật kho ghế, tăng `hold.version = version + 1`, **giữ nguyên `holdId`, `expires_at`, `holdToken` và `credential_key_version`** → nếu bất kỳ điều kiện nào lỗi thì **rollback toàn bộ**, giữ nguyên danh sách ghế cũ còn hiệu lực.
+   - Trong 1 transaction: tính trạng thái dự kiến sau khi nhả ghế cũ không còn chọn và giữ ghế mới → kiểm tra max 8, tồn tại kho, available, đủ `price_rules` (0 VND hợp lệ) và quy tắc ghế lẻ → nếu toàn bộ hợp lệ thì cập nhật kho ghế, tăng `hold.version = version + 1` (**`hold.version` chỉ dùng kiểm soát cập nhật ghế**), **giữ nguyên `holdId`, `expires_at` và `holdToken`** → nếu bất kỳ điều kiện nào lỗi thì **rollback toàn bộ**, giữ nguyên danh sách ghế cũ còn hiệu lực.
 7. **Giải phóng phiên giữ — `DELETE /holds/{holdId}`:**
    - Hold `active` và còn hạn: đổi `released`, nhả đúng các ghế của hold về `available`, trả `200 { id, status: "released" }`.
    - Hold đã `released` hoặc `expired` (kể cả vừa quá hạn): trả `200` với trạng thái terminal hiện tại (`released` hoặc `expired`).
@@ -63,7 +63,8 @@ Chỉ **Guest** và **Customer** được phép giữ ghế và đặt vé. Tài
 ### 1.4. Quy tắc Tạo đơn, Chốt giá & Combo (`API-03`, `W1-N3-AC22..AC25`)
 
 1. **Điều kiện tạo đơn (`POST /bookings`):**
-   - Bắt buộc `Idempotency-Key`, `holdId`, `holdVersion` (khớp `hold.version`, lệch trả `409 HOLD_VERSION_CONFLICT`), hold `active` và còn hạn (`now < expires_at`).
+   - Không yêu cầu header `Idempotency-Key` (chống trùng theo `UNIQUE(hold_id)`, header cũ nếu gửi sẽ bị bỏ qua). Auth chủ hold (kể cả khi hold đã `converted`) trước kiểm trạng thái: nếu đã có booking `pending_payment`/`confirmed` với `holdVersion`, `contact` và `combos` (đã chuẩn hóa) khớp snapshot bất biến thì trả `201` theo DTO hiện tại (`bookingCode` tái tạo cho Guest; `paymentRequired` chỉ `true` khi `pending_payment`); khác payload trả `409 IDEMPOTENCY_MISMATCH`; booking đã terminal (`expired`/`payment_failed`/`cancelled`) trả `409 HOLD_NOT_ACTIVE`.
+   - Nếu chưa có booking: kiểm `holdVersion` (khớp `hold.version`, lệch trả `409 HOLD_VERSION_CONFLICT`), hold `active` và còn hạn (`now < expires_at`).
    - **`contact` bắt buộc (`W1-N3-AC24`):** đủ `name` (1–100 ký tự), `email` (email hợp lệ, tối đa 254 ký tự), `phone` (khớp `^\+?[0-9]{8,15}$`). Thiếu hoặc sai định dạng trả `422 VALIDATION_ERROR`.
    - **Combo (`W1-N3-AC25`):** `combos` optional (mặc định `[]`), `comboId` không trùng, phải là combo `active` thuộc **đúng rạp** của suất chiếu (sai rạp/inactive trả `409 COMBO_UNAVAILABLE`), `quantity` nguyên dương `int32` (`1..2147483647`). **Không quản tồn kho và không cap số lượng nghiệp vụ**; chỉ kiểm tra tràn số tổng tiền (`<= Number.MAX_SAFE_INTEGER = 9.007.199.254.740.991`).
 2. **Chốt giá phía server (`W1-N3-AC06`, `AC22`):**
@@ -78,15 +79,15 @@ Chỉ **Guest** và **Customer** được phép giữ ghế và đặt vé. Tài
 
 1. **Khởi tạo & Mô phỏng thanh toán:**
    - `POST /bookings/{bookingId}/payments`: chỉ hợp lệ khi booking `pending_payment`, `totalVnd > 0` và `now < expires_at` (đơn free hoặc terminal trả `409 BOOKING_NOT_PAYABLE`).
-   - Mỗi booking chỉ có tối đa **1 `payment_attempts`** (`UNIQUE(booking_id)`). `paymentId` ở API Core là `payment_attempts.id` (`attemptRef`), tách biệt với `external_payment_id` của Payment Service.
-   - Tạo attempt + outbox atomic, sau commit gọi Payment Service với `attemptRef` và `Idempotency-Key` ổn định: trả `201 pending` khi Payment xác nhận tạo, hoặc `202 processing` khi lỗi/timeout transport chưa rõ kết quả (client retry cùng `Idempotency-Key`, không tạo attempt mới).
+   - Mỗi booking chỉ có tối đa **1 `payment_attempts`** (`UNIQUE(booking_id)`). `paymentId` ở API Core là `payment_attempts.id` (`attemptRef`), tách biệt với `external_payment_id` của Payment Service. Không yêu cầu header `Idempotency-Key` (retry cùng `bookingId` khi đơn còn `pending_payment`, `totalVnd > 0`, còn hạn sẽ trả attempt hiện có: `201 pending` nếu đã biết `external_payment_id`, hoặc `202 processing` nếu chưa biết, không tạo attempt/outbox mới).
+   - Tạo attempt + outbox atomic, sau commit gọi Payment Service với `attemptRef` ổn định (Payment chống trùng theo `UNIQUE(attempt_ref)` và `UNIQUE(booking_ref)`).
    - `POST /bookings/{bookingId}/payments/{paymentId}/simulations`: chỉ mở khi bật cờ môi trường demo (`PAYMENT_SIMULATION_ENABLED`), nhận `outcome` (`succeeded` | `failed`), trả `202 processing`. **Trạng thái `202` không xác nhận đơn**; chỉ webhook `POST /internal/payment-events` đã được N4 xác minh chữ ký HMAC + Ed25519 JWT mới làm đổi trạng thái đơn.
 2. **Xử lý Callback từ Payment (handler nghiệp vụ N3):**
    - `payment.failed` (khi booking đang `pending_payment`, `W1-N3-AC26`): ghi `processed_payment_events`, đổi attempt → `failed`, booking → `payment_failed` và **nhả ghế về `available` ngay**. Không cho tạo payment mới trên đơn đã fail; khách muốn mua lại phải tạo hold/booking mới. Callback `payment.failed` đến muộn sau khi booking đã `confirmed` không đảo ngược trạng thái.
    - `payment.succeeded` (khi booking đang `pending_payment`, `now < expires_at` và toàn bộ `showtime_seats` vẫn thuộc booking): trong 1 transaction ghi `processed_payment_events`, attempt → `succeeded` (`confirmed_for_booking = true`), booking → `confirmed`, `showtime_seats` → `sold`, phát đủ `tickets` (`valid`) và ghi `outbox_events` (`ticket_issued`).
-   - `payment.succeeded` đến muộn / thừa (`W1-N3-AC10`): nếu booking đã `expired`, `payment_failed`, `cancelled` hoặc đã mất quyền giữ ghế → ghi `processed_payment_events` (ghi nhận khoản thu hợp lệ), đưa yêu cầu hoàn tiền toàn phần vào `outbox_events` (`kind = 'payment.refund'`, `reason = 'late_payment'` hoặc `'duplicate_payment'`), **không phát vé và không giải phóng/ghi đè ghế của đơn khác**.
+   - `payment.succeeded` đến muộn (`W1-N3-AC10`): nếu booking đã `expired`, `payment_failed`, `cancelled` hoặc đã mất quyền giữ ghế → ghi `processed_payment_events` (ghi nhận khoản thu hợp lệ), đưa yêu cầu hoàn tiền toàn phần vào `outbox_events` (`kind = 'payment.refund'`, `reason = 'late_payment'`), **không phát vé và không giải phóng/ghi đè ghế của đơn khác**. Mỗi booking chỉ có tối đa 1 giao dịch Payment (`UNIQUE(booking_ref)`, `UNIQUE(attempt_ref)`); webhook mang `paymentId` khác với `external_payment_id` đã bind hoặc sai refs trả `409`, không mutate và không tự tạo hoàn tiền khoản thừa. Event thành công cùng identity/dữ liệu đã ghi là no-op `200`.
    - **Webhook đến trước response tạo Payment:** Khi `payment_attempts.external_payment_id` đang `NULL` do race condition mạng giữa response `POST /internal/payments` và webhook callback, Core được phép gán `external_payment_id` từ `paymentId` của webhook sau khi xác minh `attemptRef`, `bookingRef` và `amountVnd` đều khớp (dưới lock `showtime → booking → attempt`), rồi tiếp tục xử lý trạng thái bình thường để không từ chối nhầm webhook hợp lệ.
-   - **Sai lệch `amount`/`refs`:** trả `409`, ghi cảnh báo đối soát (reconciliation), **không ghi `processed_payment_events`** và không đổi booking/ghế/vé/email.
+   - **Sai lệch `amount`/`refs`:** trả `409`, ghi cảnh báo mismatch, **không ghi `processed_payment_events`** và không đổi booking/ghế/vé/email.
 3. **Chính sách Hủy đơn (`W1-N3-AC27..AC31`):**
    - **Đơn `pending_payment` chưa xác nhận (`AC27`):** chuyển `cancelled`, nhả toàn bộ ghế về `available` ngay, trả **`200 { id, status: "cancelled" }`**. Nếu `payment.succeeded` đến sau đó sẽ đi nhánh hoàn tiền `late_payment`.
    - **Đơn `confirmed` (`AC28`):** chỉ cho hủy **toàn bộ đơn** khi thỏa đồng thời:
@@ -94,8 +95,8 @@ Chỉ **Guest** và **Customer** được phép giữ ghế và đặt vé. Tài
      - Chưa có vé nào `checked_in` (có vé đã soát trả `409 TICKET_ALREADY_USED`).
      - Chuyển tất cả vé `valid → void` trong cùng transaction.
    - **Đơn `confirmed` miễn phí (`totalVnd = 0`, `AC29`):** void vé, đổi booking → `cancelled`, nhả toàn bộ ghế `sold → available` ngay, trả **`200 { id, status: "cancelled" }`**, không gọi Payment/refund.
-   - **Đơn `confirmed` trả phí (`totalVnd > 0`, `AC30`):** void vé, đổi booking → `cancellation_pending`, ghi outbox `payment.refund` **hoàn 100% `totalVnd` (bao gồm cả combo)**, trả **`202 { id, status: "cancellation_pending" }`**. Ghế `sold` chỉ được nhả về `available` và booking chuyển `cancelled` khi nhận webhook `refund.succeeded` (`reason = 'booking_cancellation'`) khớp đúng `attempt`/`refundRef`. Nếu refund hết retry và ghi `refund.failed`, booking giữ nguyên `cancellation_pending` để operator chạy retry bằng cùng `refundRef`.
-   - **Admin hủy hỗ trợ (`POST /operations/bookings/{bookingId}/cancellations`, `AC31`):** bắt buộc `reason` + `Idempotency-Key`; áp dụng **đúng cùng policy** như trên (không override mốc 120 phút hoặc vé đã soát); lưu `cancelled_by_user_id` và `cancellation_reason`. Manager/Staff gọi trả `403`.
+   - **Đơn `confirmed` trả phí (`totalVnd > 0`, `AC30`):** void vé, đổi booking → `cancellation_pending`, ghi outbox `payment.refund` **hoàn 100% `totalVnd` (bao gồm cả combo)**, trả **`202 { id, status: "cancellation_pending" }`**. Chỉ webhook `refund.succeeded` (`reason = 'booking_cancellation'`) khớp đúng booking/attempt/payment/`refundRef`/amount/currency mới chuyển booking sang `cancelled` và nhả ghế `sold → available`. Khi hết retry tự động (lần đầu + tối đa 3 retry) và phát sự kiện `refund.failed`: đây là **trạng thái kết thúc (terminal)** trong phạm vi đồ án — `refunds.status = 'failed'`, payment/attempt không tự chuyển `refunded`, booking giữ nguyên `cancellation_pending`, ghế vẫn `sold`, vé đã void giữ nguyên, không ghi `cancelled_at` và không trừ doanh thu hoàn tiền; **không retry thủ công qua operator/CLI/API, không tự mở lại khi restart/replay và không tạo refund thứ hai** (giữ trạng thái/log để chẩn đoán; retry delivery sự kiện `refund.failed` vẫn theo DB-06).
+   - **Admin hủy hỗ trợ (`POST /operations/bookings/{bookingId}/cancellations`, `AC31`):** bắt buộc `reason` (không yêu cầu header `Idempotency-Key`; đã `cancelled` trả `200`, `cancellation_pending` trả `202` không tạo refund mới và không ghi đè actor/reason); áp dụng **đúng cùng policy** như trên (không override mốc 120 phút hoặc vé đã soát); lưu `cancelled_by_user_id` và `cancellation_reason`. Manager/Staff gọi trả `403`.
 
 ### 1.6. Bốn tình huống bắt buộc (`W1-N3-AC08..AC11`)
 
@@ -120,16 +121,16 @@ Tất cả endpoint sử dụng prefix `/api/v1`. Nguồn chuẩn machine-readab
 | `POST` | `/showtimes/{showtimeId}/holds` | Giữ ghế (1–8 vị trí), cấp `holdToken` cho Guest | `Idempotency-Key`*, `X-Guest-Session` (Guest*) / `Authorization` (Customer*) | `201` | `SEAT_UNAVAILABLE`, `ORPHAN_SEAT`, `HOLD_ALREADY_ACTIVE`, `SHOWTIME_NOT_BOOKABLE`, `PRICE_UNAVAILABLE`, `IDEMPOTENCY_MISMATCH` | Guest / Customer |
 | `PATCH` | `/holds/{holdId}` | Đổi danh sách ghế atomic trước booking | `X-Hold-Token` (Guest*) / `Authorization` (Customer*) | `200` | `HOLD_EXPIRED`, `HOLD_NOT_ACTIVE`, `HOLD_VERSION_CONFLICT`, `SEAT_UNAVAILABLE`, `ORPHAN_SEAT`, `PRICE_UNAVAILABLE` | Chủ hold |
 | `DELETE` | `/holds/{holdId}` | Giải phóng hold chưa tạo đơn | `X-Hold-Token` (Guest*) / `Authorization` (Customer*) | `200` | `HOLD_CONVERTED` | Chủ hold |
-| `POST` | `/bookings` | Tạo đơn, chốt snapshot giá server | `Idempotency-Key`*, `X-Hold-Token` (Guest*) / `Authorization` (Customer*) | `201` | `HOLD_EXPIRED`, `HOLD_NOT_ACTIVE`, `HOLD_VERSION_CONFLICT`, `IDEMPOTENCY_MISMATCH`, `COMBO_UNAVAILABLE`, `PRICE_UNAVAILABLE` | Chủ hold |
+| `POST` | `/bookings` | Tạo đơn, chốt snapshot giá server | `X-Hold-Token` (Guest*) / `Authorization` (Customer*) | `201` | `HOLD_EXPIRED`, `HOLD_NOT_ACTIVE`, `HOLD_VERSION_CONFLICT`, `IDEMPOTENCY_MISMATCH`, `COMBO_UNAVAILABLE`, `PRICE_UNAVAILABLE` | Chủ hold |
 | `POST` | `/bookings/lookup` | Tra cứu đơn Guest bằng `bookingCode` trong body | — | `200` | — *(sai mã trả `404`)* | Public + mã Guest |
 | `GET` | `/me/bookings` | Lịch sử đơn của Customer (`createdAt DESC, id`) | `Authorization`* | `200` | — | Customer |
 | `GET` | `/bookings/{bookingId}` | Chi tiết đơn chính chủ Customer | `Authorization`* | `200` | — *(sai chủ trả `404`)* | Customer chủ đơn |
-| `POST` | `/bookings/{bookingId}/payments` | Khởi tạo 1 payment attempt (đơn `totalVnd > 0`) | `Idempotency-Key`*, `X-Booking-Code` (Guest*) / `Authorization` (Customer*) | `201` / `202` | `BOOKING_NOT_PAYABLE`, `IDEMPOTENCY_MISMATCH`, `PAYMENT_ALREADY_PENDING` | Chủ đơn |
+| `POST` | `/bookings/{bookingId}/payments` | Khởi tạo 1 payment attempt (đơn `totalVnd > 0`) | `X-Booking-Code` (Guest*) / `Authorization` (Customer*) | `201` / `202` | `BOOKING_NOT_PAYABLE`, `PAYMENT_ALREADY_PENDING` | Chủ đơn |
 | `POST` | `/bookings/{bookingId}/payments/{paymentId}/simulations` | Mô phỏng kết quả thanh toán (`succeeded`/`failed`) | `X-Booking-Code` (Guest*) / `Authorization` (Customer*) | `202` | `BOOKING_NOT_PAYABLE`, `PAYMENT_NOT_READY`, `PAYMENT_OUTCOME_CONFLICT` | Chủ đơn · demo only |
-| `POST` | `/bookings/{bookingId}/cancellations` | Hủy đơn theo chính sách | `Idempotency-Key`*, `X-Booking-Code` (Guest*) / `Authorization` (Customer*) | `200` / `202` | `CANCELLATION_NOT_ALLOWED`, `TICKET_ALREADY_USED`, `IDEMPOTENCY_MISMATCH`, `CANCELLATION_ALREADY_REQUESTED` | Chủ đơn |
+| `POST` | `/bookings/{bookingId}/cancellations` | Hủy đơn theo chính sách | `X-Booking-Code` (Guest*) / `Authorization` (Customer*) | `200` / `202` | `CANCELLATION_NOT_ALLOWED`, `TICKET_ALREADY_USED`, `CANCELLATION_ALREADY_REQUESTED` | Chủ đơn |
 | `GET` | `/operations/bookings` | Danh sách đơn vận hành theo rạp | `Authorization`* | `200` | — | Manager@rạp / Admin |
 | `GET` | `/operations/bookings/{bookingId}` | Chi tiết đơn vận hành (masked contact, không raw QR) | `Authorization`* | `200` | — | Manager@rạp / Admin |
-| `POST` | `/operations/bookings/{bookingId}/cancellations` | Admin hủy hỗ trợ theo cùng policy | `Idempotency-Key`*, `Authorization`* | `200` / `202` | `CANCELLATION_NOT_ALLOWED`, `TICKET_ALREADY_USED`, `IDEMPOTENCY_MISMATCH`, `CANCELLATION_ALREADY_REQUESTED` | Admin |
+| `POST` | `/operations/bookings/{bookingId}/cancellations` | Admin hủy hỗ trợ theo cùng policy | `Authorization`* | `200` / `202` | `CANCELLATION_NOT_ALLOWED`, `TICKET_ALREADY_USED`, `CANCELLATION_ALREADY_REQUESTED` | Admin |
 
 > Các endpoint `POST /ticket-check-ins` và `GET /operations/showtimes/{showtimeId}/attendees` được đặc tả chi tiết tại [Tickets Module README](../tickets/README.md).
 
@@ -234,7 +235,7 @@ Guest gửi `X-Hold-Token: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ` (Custome
 
 #### Bước 4 · Tạo đơn & chốt giá phía Core (`POST /api/v1/bookings`)
 
-Gửi `Idempotency-Key: booking-demo-1` và `X-Hold-Token` (Guest) hoặc `Authorization: Bearer <jwt>` (Customer). Core tự tính `ticketSubtotalVnd = 95000`, `comboSubtotalVnd = 65000`, `totalVnd = 160000` (bỏ qua mọi giá client):
+Gửi `X-Hold-Token` (Guest) hoặc `Authorization: Bearer <jwt>` (Customer). Core tự tính `ticketSubtotalVnd = 95000`, `comboSubtotalVnd = 65000`, `totalVnd = 160000` (bỏ qua mọi giá client):
 
 ```json
 // Request
@@ -281,7 +282,7 @@ Gửi `Idempotency-Key: booking-demo-1` và `X-Hold-Token` (Guest) hoặc `Autho
 Guest gửi `X-Booking-Code: BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ` (Customer gửi `Authorization: Bearer <jwt>`):
 
 ```json
-// POST /api/v1/bookings/00000000-0000-4000-8000-000000000012/payments (Idempotency-Key: pay-demo-1)
+// POST /api/v1/bookings/00000000-0000-4000-8000-000000000012/payments
 // Response 201
 {
   "success": true,
@@ -376,25 +377,25 @@ erDiagram
 | Bảng (`cinema_core`) | Vai trò trong Booking Module | Trường cốt lõi & Ràng buộc chính (theo `docs/design/database-contract.md`) |
 |---|---|---|
 | `showtime_seats` | Kho ghế snapshot theo suất | `PK(showtime_id, seat_id)`; FK ghép `(showtime_id, auditorium_id)` & `(seat_id, auditorium_id)`; snapshot immutable `row_label`, `seat_number`, `segment_no`, `seat_kind`, `x`, `y`; `status` (`available`/`held`/`sold`), `hold_id`, `hold_expires_at`, `booking_id`. Index `(hold_expires_at) WHERE status='held'` và `(showtime_id, row_label, segment_no, seat_number)`. |
-| `seat_holds` | Phiên giữ ghế & idempotency tạo hold | `customer_id XOR guest_secret_hash`; `guest_session_hash` & `credential_key_version` bắt buộc iff Guest; `expires_at`, `status` (`active`/`released`/`expired`/`converted`), `version >= 1`, `actor_key`, `create_key`, `create_hash`, `create_result`, `create_replay_until`. Partial `UNIQUE(actor_key, showtime_id, create_key)`. |
-| `bookings` | Đơn đặt vé & idempotency tạo/hủy đơn | `UNIQUE(hold_id)`, `FK(hold_id, showtime_id)`; `booking_code_hash` & `credential_key_version` nonnull iff Guest; `contact_name/email/phone` NOT NULL; `status` (`pending_payment`/`confirmed`/`expired`/`payment_failed`/`cancellation_pending`/`cancelled`); `total_vnd >= 0`; cột idempotency tách biệt cho `create_*` và `cancel_*`; audit `cancellation_requested_at`, `cancellation_reason`, `cancelled_by_user_id`. |
+| `seat_holds` | Phiên giữ ghế & chống trùng tạo hold | `customer_id XOR guest_secret_hash`; `guest_session_hash` bắt buộc iff Guest; `expires_at`, `status` (`active`/`released`/`expired`/`converted`), `version >= 1`, `actor_key`, `create_key` (NOT NULL), `create_hash` (NOT NULL). `UNIQUE(actor_key, showtime_id, create_key)` (không có `credential_key_version`, `create_result`, `create_replay_until`). |
+| `bookings` | Đơn đặt vé & chống trùng theo `hold_id` | `UNIQUE(hold_id)`, `FK(hold_id, showtime_id)`; `booking_code_hash` nonnull iff Guest (không có `credential_key_version`); `contact_name/email/phone` NOT NULL; `status` (`pending_payment`/`confirmed`/`expired`/`payment_failed`/`cancellation_pending`/`cancelled`); `total_vnd >= 0`; audit `cancellation_requested_at`, `cancellation_reason`, `cancelled_by_user_id` (không cột generic `create_*`/`cancel_*`). |
 | `booking_seats` | Snapshot ghế & giá vé tại lúc đặt | `PK(booking_id, seat_id)`, `FK(booking_id, showtime_id)`, `FK(showtime_id, seat_id)`, `seat_label`, `seat_kind`, `price_vnd >= 0` (immutable). |
 | `booking_combos` | Snapshot combo & đơn giá tại lúc đặt | `PK(booking_id, combo_id)`, `FK(bookings)`, `FK(combos)`, `name`, `unit_price_vnd >= 0`, `quantity > 0` (immutable). |
-| `payment_attempts` | Lần thử thanh toán (tối đa 1/booking) | `UNIQUE(booking_id)`, `UNIQUE(external_payment_id)`, `amount_vnd > 0`, `status` (`pending`/`succeeded`/`failed`/`refunded`), `confirmed_for_booking`, cột idempotency `actor_key`/`create_key`/`create_hash`/`create_result`/`create_replay_until`. |
-| `processed_payment_events` | Projection sự kiện thanh toán & chống lặp | `event_id PK`, `payment_attempt_id`, `kind` (`payment.succeeded`/`payment.failed`/`refund.succeeded`/`refund.failed`), `payload_hash`, `payment_id`, `refund_id`, `refund_ref`, `reason`, `amount_vnd > 0`, `currency = 'VND'`, `occurred_at`. Partial `UNIQUE(payment_id) WHERE kind='payment.succeeded'`, `UNIQUE(refund_id) WHERE kind='refund.succeeded'`. |
-| `outbox_events` | Hàng đợi outbox nội bộ (dùng chung Core) | `UNIQUE(kind, dedup_key)`, `kind` (`payment.create`/`payment.refund`/`notification.send`), `status`, `attempts`, `next_attempt_at`, `claimed_until`, `last_error_code`. Không lưu raw token/QR plaintext. |
+| `payment_attempts` | Lần thử thanh toán (tối đa 1/booking) | `UNIQUE(booking_id)`, `UNIQUE(external_payment_id)`, `amount_vnd > 0`, `status` (`pending`/`succeeded`/`failed`/`refunded`), `confirmed_for_booking` (không cột `actor_key`/`create_*`). |
+| `processed_payment_events` | Projection sự kiện thanh toán & chống lặp | `event_id PK`, `payment_attempt_id`, `kind` (`payment.succeeded`/`payment.failed`/`refund.succeeded`/`refund.failed`), `payload_hash`, `payment_id`, `refund_id`, `refund_ref`, `reason` (`booking_cancellation`/`late_payment`), `amount_vnd > 0`, `currency = 'VND'`, `occurred_at`. Partial `UNIQUE(payment_id) WHERE kind='payment.succeeded'`, `UNIQUE(refund_id) WHERE kind='refund.succeeded'`. |
+| `outbox_events` | Hàng đợi outbox nội bộ (dùng chung Core) | `UNIQUE(kind, dedup_key)`, `kind` (`payment.create`/`payment.refund`/`notification.send`), `status` (`pending`/`processing`/`sent`/`failed`), `attempts`, `next_attempt_at`, `last_error_code`, `index(status, next_attempt_at)`. Không lưu `claimed_until`/lease hay raw token/QR plaintext. |
 
 ### 3.2. Đối chiếu Baseline Starter (`database/001_init_schema.sql`, `database/seed.sql`) vs Schema đích
 
 Đã đối chiếu SQL/seed starter với Database Contract, ghi nhận các phần đã khớp và các sai lệch cần cập nhật trong tuần 2. [`docs/design/database-contract.md`](../../../../../docs/design/database-contract.md) là **nguồn chuẩn duy nhất về schema đích**; phần đối chiếu SQL starter bên dưới chỉ để tham khảo hiện trạng. Không sửa `database/001_init_schema.sql` hoặc `database/seed.sql` trong PR này.
 - **Đã có sẵn ở starter:** FK ghép `(showtime_id, auditorium_id)` và `(seat_id, auditorium_id)` trên `showtime_seats`; FK ghép `(hold_id, showtime_id)` trên `bookings`; FK ghép `(booking_id, showtime_id)` và `(showtime_id, seat_id)` trên `booking_seats`; `UNIQUE(hold_id)` trên `bookings`; CHECK ràng buộc trạng thái `showtime_seats` (`available`/`held`/`sold`); `seed.sql` có suất `on_sale` tương lai (`cinema-demo:show:2`) đủ 5 ghế `available`, 3 loại giá (`standard`/`vip`/`couple`) và 5 combo cùng `cinema-demo:cinema:1`.
-- **Cần bổ sung vào baseline DDL đích Tuần 2 (N2 viết, N3 review theo `W2-N3-AC04`):**
+- **Cần cập nhật vào baseline DDL đích Tuần 2 (N2 viết, N3 review theo `W2-N3-AC04`):**
   1. `showtime_seats`: thêm các cột snapshot vị trí (`row_label`, `seat_number`, `segment_no`, `seat_kind`, `x`, `y`) và index `(showtime_id, row_label, segment_no, seat_number)`.
-  2. `seat_holds`: thêm `credential_key_version`, `guest_session_hash`, `version`, `actor_key` và các cột idempotency `create_*` + partial unique index.
-  3. `bookings`: cho phép `booking_code_hash` nullable (chỉ nonnull với Guest `user_id IS NULL`), bắt buộc `contact_phone NOT NULL`, thêm `payment_failed` vào CHECK `status`, thêm `credential_key_version`, `failure_reason`, cột idempotency `create_*` / `cancel_*` và audit hủy (`cancellation_requested_at`, `cancellation_reason`, `cancelled_by_user_id`).
-  4. `payment_attempts`: thêm `UNIQUE(booking_id)`, `confirmed_for_booking`, cột idempotency `create_*`.
-  5. `processed_payment_events`: thêm `payload_hash`, `payment_id`, `refund_id`, `refund_ref`, `reason`, `amount_vnd`, `currency`, `occurred_at` và 2 partial unique index kinh tế.
-  6. `outbox_events`: thêm `dedup_key` (`UNIQUE(kind, dedup_key)`), `claimed_until`, `last_error_code`.
+  2. `seat_holds`: thêm `guest_session_hash`, `version`, `actor_key`, `create_key`, `create_hash` và `UNIQUE(actor_key, showtime_id, create_key)` (không thêm `credential_key_version`, `create_result`, `create_replay_until`).
+  3. `bookings`: cho phép `booking_code_hash` nullable (chỉ nonnull với Guest `user_id IS NULL`), bắt buộc `contact_phone NOT NULL`, thêm `payment_failed` vào CHECK `status`, thêm `failure_reason` và audit hủy (`cancellation_requested_at`, `cancellation_reason`, `cancelled_by_user_id`); không thêm `credential_key_version` hay cột generic `create_*`/`cancel_*`.
+  4. `payment_attempts`: thêm `UNIQUE(booking_id)`, `confirmed_for_booking` (không thêm cột `create_*`).
+  5. `processed_payment_events`: thêm `payload_hash`, `payment_id`, `refund_id`, `refund_ref`, `reason` (`booking_cancellation`/`late_payment`), `amount_vnd`, `currency`, `occurred_at` và 2 partial unique index kinh tế.
+  6. `outbox_events`: thêm `dedup_key` (`UNIQUE(kind, dedup_key)`), `last_error_code` và `index(status, next_attempt_at)` (worker tuần tự + startup recovery DB-06 mới, không dùng `claimed_until`/lease).
   7. `tickets`: chuyển sang `ticket_public_code CHAR(5) NOT NULL UNIQUE` theo `Database Contract §3.3` (chi tiết tại [Tickets README](../tickets/README.md)).
 
 ### 3.3. Bảng trạng thái (State Machines)
@@ -404,7 +405,7 @@ erDiagram
 | `seat_holds` | `active → released` (DELETE) · `active → expired` (`now >= expires_at`) · `active → converted` (`POST /bookings`) | `released`, `expired`, `converted` |
 | `showtime_seats` | `available → held` (POST/PATCH hold) · `held → available` (DELETE/PATCH/expiry/fail/pending cancel) · `held → sold` (confirm paid/free) · `sold → available` (chỉ sau hủy free hoặc `refund.succeeded` của `booking_cancellation`) | — *(tái sử dụng khi hủy hợp lệ)* |
 | `bookings` | `pending_payment → confirmed` (webhook success) · `pending_payment → expired` (`now >= expires_at`) · `pending_payment → payment_failed` (webhook fail) · `pending_payment → cancelled` (cancel pending) · `[new total=0] → confirmed` · `confirmed → cancelled` (cancel free) · `confirmed → cancellation_pending → cancelled` (cancel paid + `refund.succeeded`) | `expired`, `payment_failed`, `cancelled` |
-| `payment_attempts` | `pending → succeeded` · `pending → failed` · `succeeded → refunded` | `failed`, `refunded` |
+| `payment_attempts` | `pending → succeeded` · `pending → failed` · `succeeded → refunded` *(chỉ khi `refund.succeeded`; nếu `refund.failed` giữ nguyên trạng thái đã thu)* | `failed`, `refunded` |
 
 ### 3.4. Thứ tự khóa Transaction & Phân tích các ca đua (`W1-N3-AC08`, `AC14`, `AC21`)
 
@@ -428,39 +429,38 @@ Mọi thao tác ghi tác động kho ghế / booking / vé của một suất đ
    - Nếu `PATCH` đua với `POST /bookings` gửi `holdVersion = 1`: nếu `PATCH` thắng trước (`version → 2`), `POST /bookings` nhận `409 HOLD_VERSION_CONFLICT` để client xác nhận lại danh sách ghế mới.
 3. **Hold/Booking expiry đua với `POST /bookings` hoặc webhook `payment.succeeded`:** kiểm `clock_timestamp() < expires_at` dưới lock `showtimes` + `bookings`; nếu quá hạn thì không confirm mà chuyển nhánh `expired` / queue refund `late_payment`.
 4. **Hủy đơn `confirmed` đua với `POST /ticket-check-ins`:** cả hai cùng khóa `showtimes → bookings → tickets` → nếu check-in thắng trước thì cancel thấy vé `checked_in` và trả `409 TICKET_ALREADY_USED`; nếu cancel thắng trước thì check-in thấy vé `void` và trả `409 TICKET_NOT_VALID`.
-5. **Idempotency request đồng thời cùng `actor/key/hash`:** bảo vệ bằng partial `UNIQUE` + lock; không tạo 2 hold/booking/attempt trùng.
-6. **Webhook Payment đến trước response tạo Payment (`POST /internal/payments`):** dưới lock `showtimes → bookings → payment_attempts`, nếu `external_payment_id IS NULL` và `attemptRef`, `bookingRef`, `amountVnd` đều khớp thì Core bind `external_payment_id` từ webhook và xử lý tiếp; nếu bất kỳ trường nào không khớp thì trả `409` và không ghi revenue.
+5. **Thao tác đồng thời cùng ID nghiệp vụ (`DB-02`):** `POST /holds` (cùng `actor/suất/key`), `POST /bookings` (cùng `holdId`), `POST .../payments` (cùng `bookingId`), `POST .../cancellations` bảo vệ bằng `UNIQUE` + lock `showtime` nên không tạo bản ghi trùng.
+6. **Webhook Payment đến trước response tạo Payment (`POST /internal/payments`):** dưới lock `showtimes → bookings → payment_attempts`, nếu `external_payment_id IS NULL` và `attemptRef`, `bookingRef`, `amountVnd` đều khớp thì Core bind `external_payment_id` từ webhook và xử lý tiếp; nếu bất kỳ trường nào không khớp (hoặc `paymentId` khác ID đã bind) thì trả `409` và không ghi revenue.
 
-### 3.5. Idempotency theo bảng nghiệp vụ (`DB-02`, `W1-N3-AC15`)
+### 3.5. Chống trùng theo nghiệp vụ (`DB-02`, `W1-N3-AC15`) & Worker Outbox Tuần tự (`DB-06`)
 
-Không dùng bảng idempotency chung; metadata lưu trực tiếp trên 3 bảng nghiệp vụ:
-- `seat_holds` (`create_*`): thao tác `POST /showtimes/{showtimeId}/holds` (scope: `actor_key + showtime_id + create_key`).
-- `bookings` (`create_*` và `cancel_*` tách riêng): thao tác `POST /bookings` và `POST /bookings/{id}/cancellations` / `POST /operations/bookings/{id}/cancellations`.
-- `payment_attempts` (`create_*`): thao tác `POST /bookings/{id}/payments`.
+**1) Chống trùng theo ID nghiệp vụ (`DB-02`):**
+- Chỉ `POST /showtimes/{showtimeId}/holds` (và `POST /internal/notifications` dùng UUID outbox) yêu cầu `Idempotency-Key` (`^[A-Za-z0-9._:-]{1,128}$`). `POST /bookings`, `.../payments`, `.../cancellations` và Admin cancel dedup theo khóa nghiệp vụ & trạng thái (không lưu snapshot response `*_result` hay retention 7 ngày; luôn xác thực actor trước khi kiểm tra trạng thái).
+- **Create Hold (`seat_holds`):** `UNIQUE(actor_key, showtime_id, create_key)` với `create_hash` = SHA-256 danh sách `seatIds` ban đầu đã validate/sort. Cùng `key/hash` + hold `active` còn hạn trả `201` DTO hiện tại (tái tạo đúng `holdToken` cho Guest chỉ khi cùng `X-Guest-Session`); khác `hash` trả `409 IDEMPOTENCY_MISMATCH`; hold hết hạn/terminal trả `409 HOLD_ALREADY_ACTIVE` (không cấp lại token).
+- **Create Booking (`bookings`):** `UNIQUE(hold_id)`. Auth chủ hold kể cả `converted`: đã có booking `pending_payment`/`confirmed` và `holdVersion`/`contact`/`combos` chuẩn hóa khớp snapshot → trả `201` DTO hiện tại + tái tạo `bookingCode` Guest; khác payload → `409 IDEMPOTENCY_MISMATCH`; terminal → `409 HOLD_NOT_ACTIVE`.
+- **Payment & Cancel:** `payment_attempts` dùng `UNIQUE(booking_id)` trả attempt hiện có (`201`/`202`) nếu còn payable, terminal trả `409`. Hủy đơn đã `cancelled` trả `200`, đang `cancellation_pending` trả `202` không tạo refund thứ hai hay ghi đè actor/reason.
 
-**Quy tắc chung:**
-- `Idempotency-Key`: `^[A-Za-z0-9._:-]{1,128}$`.
-- **Auth trước replay:** luôn xác thực actor (JWT / `X-Hold-Token` / `X-Booking-Code` / `X-Guest-Session`) trước khi tra cứu bản ghi idempotency.
-- **Canonical Request Hash:** SHA-256 trên canonical JSON gồm `method`, `path`, `resourceId` và payload đã validate/chuẩn hóa (sort object keys; sort `seatIds` và `combos` theo ID).
-- Cùng key + cùng hash: trả đúng HTTP status & DTO ban đầu (replay **7 ngày sau khi thao tác/đơn đạt terminal**). Cùng key + khác hash: trả **`409 IDEMPOTENCY_MISMATCH`**, không mutate DB.
-- Cột `*_result` **không lưu plaintext raw token**; chỉ lưu DTO snapshot đã bỏ trường bí mật cùng reference ID/phiên bản để tái tạo đúng credential gốc khi replay.
+**2) Retry & Startup Recovery cho `outbox_events` (`DB-06`):**
+- **Worker tuần tự:** 1 process Core thực sự hoạt động, mỗi hàng đợi (`payment.create`/`payment.refund`/`notification.send` Booking tách khỏi Auth) chạy 1 vòng worker tuần tự — **không `claimed_until`, không lease, không fencing, không `SKIP LOCKED`, không advisory lock, không deploy chồng process**.
+- **Startup recovery:** Trước khi mở HTTP listener hoặc khởi chạy worker (sau khi xác nhận process cũ đã dừng), chạy một lệnh: `UPDATE outbox_events SET status = 'pending' WHERE status = 'processing'` — giữ nguyên `attempts`, `next_attempt_at` và identity (`id`/`kind`/`dedup_key`); không chạm vào `sent`/`failed`.
+- **Claim & Retry:** Claim job `pending` đến hạn bằng transaction ngắn chuyển `status = 'processing'` và tăng `attempts` trước I/O (không giữ transaction/connection DB qua REST). Tối đa **1 lần đầu + 3 retry** (backoff `5/30/120` giây) với timeout hữu hạn; hết lượt hoặc lỗi `409` terminal chuyển `failed` + log (không tự mở lại sau restart). Crash sau side effect trước commit sẽ retry bằng cùng `outbox_events.id` / `attemptRef` / `refundRef` ổn định.
 
 ### 3.6. Giao diện Credential Helper HMAC (`Database Contract §3.2–3.3`, `W1-N3-AC04`)
 
-Core dùng chung 1 helper duy nhất **`services/api/src/modules/credentials/crypto.js`** (do **N1** triển khai và giữ README riêng từ Tuần 2; **N3** tiêu thụ trong Booking/Tickets và seed fixture).
+Core dùng chung 1 helper duy nhất **`services/api/src/modules/credentials/crypto.js`** (do **N1** triển khai bằng khóa cố định và giữ README riêng từ Tuần 2; **N3** tiêu thụ trong Booking/Tickets và seed fixture).
 
 | Purpose | Nguồn dữ liệu đầu vào | Dữ liệu lưu DB | Biến môi trường (Core-only) | Output / Tái tạo |
 |---|---|---|---|---|
-| `hold` | `seat_holds.id` (UUID) + `credential_key_version` | `guest_secret_hash` (SHA-256 hex 64) + `credential_key_version` (nullable Customer) | `CORE_CREDENTIAL_ACTIVE_KEY_VERSION`, `CORE_CREDENTIAL_KEYS_JSON` (32 byte/version) | Đúng 43 ký tự `base64url` không padding; `HMAC-SHA256(keyBytes, "cinema:v1:hold:<uuid>:<ver>")` *(không thêm tiền tố `hold_`)* |
-| `booking` | `bookings.id` (UUID) + `credential_key_version` | `booking_code_hash` (SHA-256 hex 64) + `credential_key_version` (nullable Customer) | `CORE_CREDENTIAL_ACTIVE_KEY_VERSION`, `CORE_CREDENTIAL_KEYS_JSON` | Đúng 43 ký tự `base64url` không padding; `HMAC-SHA256(keyBytes, "cinema:v1:booking:<uuid>:<ver>")` *(không thêm tiền tố `booking_`)* |
-| `ticket` | `tickets.ticket_public_code` (5 ký tự ngẫu nhiên) | `tickets.ticket_public_code` (`CHAR(5) UNIQUE`, **không lưu hash/version/full token**) | `TICKET_SECRET` (độc lập, base64 >= 32 byte, không auto rotate) | 8 ký tự canonical (`5 public + 3 HMAC base27`) — xem chi tiết tại [Tickets README](../tickets/README.md) |
+| `hold` | `seat_holds.id` (UUID) | `guest_secret_hash` (SHA-256 hex 64) · *không lưu key version* | `CORE_CREDENTIAL_KEY` (1 khóa cố định base64 decode đúng 32 byte) | Đúng 43 ký tự `base64url` không padding; `HMAC-SHA256(keyBytes, "cinema:v1:hold:<uuid>")` *(không thêm tiền tố `hold_`)* |
+| `booking` | `bookings.id` (UUID) | `booking_code_hash` (SHA-256 hex 64) · *không lưu key version* | `CORE_CREDENTIAL_KEY` | Đúng 43 ký tự `base64url` không padding; `HMAC-SHA256(keyBytes, "cinema:v1:booking:<uuid>")` *(không thêm tiền tố `booking_`)* |
+| `ticket` | `tickets.ticket_public_code` (5 ký tự ngẫu nhiên) | `tickets.ticket_public_code` (`CHAR(5) UNIQUE`, **không lưu hash/version/full token**) | `TICKET_SECRET` (độc lập, base64 >= 32 byte, ổn định qua restart) | 8 ký tự canonical (`5 public + 3 HMAC base27`) — xem chi tiết tại [Tickets README](../tickets/README.md) |
 
 **Interface hàm N3 sử dụng từ `credentials/crypto.js`:**
-- `issueCredential(purpose, uuid, keyVersion)` → `{ token, tokenHash, keyVersion }` (chỉ dùng cho `purpose` là `"hold"` hoặc `"booking"`).
+- `issueCredential(purpose, UUID)` → `{ token, tokenHash }` (chỉ dùng cho `purpose` là `"hold"` hoặc `"booking"`; `cinema:v1` là namespace định dạng, không phải version khóa).
 - `verifyCredential(rawToken, expectedHash)` → `boolean` (so sánh `timingSafeEqual` trên SHA-256 hash).
 - `issueTicketPublicCode()` → chuỗi 5 ký tự từ `crypto.randomInt(27)` trên alphabet `ABCDEFGHJKMNPQRTUVWXY346789`.
 - `deriveTicketQrToken(publicCode)` → chuỗi 8 ký tự canonical `publicCode + 3-char HMAC`.
-- **Fail-closed & Rotation:** thiếu `keyVersion` hoặc `TICKET_SECRET` trả `503 SERVICE_UNAVAILABLE` (không phát mã thay thế). Rotate `CORE_CREDENTIAL_ACTIVE_KEY_VERSION` chỉ áp dụng cho hold/booking mới; bản ghi cũ giữ nguyên `credential_key_version` nên replay/lookup vẫn tái tạo đúng mã cũ. Không chia sẻ key với Payment, Notification hay frontend; không log token/hash/key.
+- **Khóa cố định & Fail-closed:** Không keyring, không `credential_key_version`, không `CORE_CREDENTIAL_ACTIVE_KEY_VERSION` / `CORE_CREDENTIAL_KEYS_JSON` và không auto key rotation. **`hold.version` chỉ dùng để kiểm soát lạc quan khi đổi/đặt ghế**, `PATCH` giữ nguyên `holdToken`. `CORE_CREDENTIAL_KEY`, `TICKET_SECRET` và `CORE_OUTBOX_KEY` là 3 khóa Core-only độc lập, validate lúc startup/fail closed (`503 SERVICE_UNAVAILABLE` nếu phát hiện lỗi lúc xử lý, không phát mã thay thế), giữ cố định qua restart/deploy. Không chia sẻ key với Payment, Notification hay frontend; không log token/hash/key.
 
 ---
 
@@ -508,7 +508,7 @@ curl -i -X PATCH "http://localhost:4010/api/v1/holds/00000000-0000-4000-8000-000
 
 # 3. Tạo đơn (201), tra cứu Guest (200 & lỗi 404)
 curl -i -X POST http://localhost:4010/api/v1/bookings \
-  -H "Content-Type: application/json" -H "Idempotency-Key: smoke-booking-1" \
+  -H "Content-Type: application/json" \
   -H "X-Hold-Token: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ" \
   -d '{"holdId":"00000000-0000-4000-8000-000000000011","holdVersion":1,"combos":[],"contact":{"name":"Nguyễn Linh","email":"linh@example.test","phone":"0900000000"}}'
 
@@ -517,9 +517,9 @@ curl -i -X POST "http://localhost:4010/api/v1/bookings/lookup?__status=404" \
 
 # 4. Hủy đơn: 200 (pending/free) và 202 (paid confirmed)
 curl -i -X POST http://localhost:4010/api/v1/bookings/00000000-0000-4000-8000-000000000012/cancellations \
-  -H "Idempotency-Key: smoke-cancel-1"
+  -H "X-Booking-Code: BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ"
 curl -i -X POST "http://localhost:4010/api/v1/bookings/00000000-0000-4000-8000-000000000012/cancellations?__status=202" \
-  -H "Idempotency-Key: smoke-cancel-2"
+  -H "X-Booking-Code: BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ"
 ```
 
 ### 4.3. Mapping FR / BR → Kế hoạch Kiểm thử Tuần 2–3 (`W1-N3-AC04`, `AC14`, `AC33`)
@@ -531,13 +531,14 @@ curl -i -X POST "http://localhost:4010/api/v1/bookings/00000000-0000-4000-8000-0
 | **BR-Hold-01** (`API-02`, `DB-05`) | Max 8 vị trí (ghế đôi = 1), không trùng, suất `on_sale` trước `starts_at` | Unit Zod + API Integration | 9 ghế → `422`; suất `started`/`draft` → `409 SHOWTIME_NOT_BOOKABLE` |
 | **BR-Hold-02** (`API-02`, `QA-01`) | Ghế lẻ chỉ chặn khi tạo ghế lẻ mới giữa 2 ghế không khả dụng cùng `segment_no`, không chặn mép/xuyên lối đi | Unit pure function + API Integration | Giữa segment → `409 ORPHAN_SEAT`; sát mép/lối đi hoặc mua ghế lẻ sẵn → `201`/`200` |
 | **BR-Hold-03** (`DB-05`, `AC08`) | Tranh chấp 2 request giữ cùng 1 ghế & multi-seat atomic | API Concurrency (`Promise.all`) | Đúng 1 `201`, 1 `409 SEAT_UNAVAILABLE`; 1 ghế lỗi → rollback toàn bộ |
-| **BR-Hold-04** (`API-02`, `AC18..AC21`) | `PATCH /holds/{id}`: `expectedVersion`, no-op, giữ TTL/`holdToken`, rollback lỗi, race với `DELETE`/`POST /bookings` | API Integration + Concurrency | Same list `200` không đổi version/TTL; stale version `409`; lỗi ghế rollback giữ ghế cũ |
+| **BR-Hold-04** (`API-02`, `AC18..AC21`) | `PATCH /holds/{id}`: `expectedVersion`, no-op, giữ TTL/`holdToken` (`hold.version` độc lập với `CORE_CREDENTIAL_KEY`), rollback lỗi, race với `DELETE`/`POST /bookings` | API Integration + Concurrency | Same list `200` không đổi version/TTL; stale version `409`; lỗi ghế rollback giữ ghế cũ |
 | **BR-Hold-05** (`DB-05`, `AC09`) | TTL 5 phút, expiry theo `clock_timestamp()`, không hồi sinh hold cũ | API Integration + DB assert | `now >= expires_at`: hold/booking → `expired`, ghế → `available`, hold mới giữ được |
 | **BR-Pricing-01** (`API-03`, `QA-01`, `AC22..AC25`) | Giá server, snapshot, giá `0 VND` hợp lệ, đơn `0đ` confirm atomic không gọi Payment, contact bắt buộc, combo đúng rạp không cap | Unit pricing + API Integration | Giá client bị bỏ qua; thiếu contact `422`; combo khác rạp `409`; `total=0` → `confirmed`, `paymentRequired: false`, 0 row `payment_attempts` |
-| **BR-Idem-01** (`DB-02`, `AC15`) | Idempotency trên `seat_holds`/`bookings`/`payment_attempts`, concurrent & mismatch | API Integration + Concurrency | Cùng actor/key/hash replay 7 ngày đúng DTO/credential cũ; khác hash `409 IDEMPOTENCY_MISMATCH` |
-| **BR-Cred-01** (`SEC-09`, `AC04`) | Purpose separation (`hold` ≠ `booking`), rotate key giữ mã cũ, sai mã/chủ bị chặn | Unit helper (N1) + API Integration (N3) | Rotate active key vẫn lookup/replay mã cũ; sai `X-Hold-Token`/`X-Booking-Code` → `404`; thiếu key → `503` |
-| **BR-Pay-01** (`API-03`, `API-04`, `AC10`, `AC26`) | `payment.failed` terminal nhả ghế; `payment.succeeded` confirm 1 lần; **webhook đến trước response tạo Payment (`external_payment_id IS NULL`) bind ID khi khớp `attemptRef`/`bookingRef`/`amountVnd`**; late/duplicate payment queue refund không phát vé; mismatch `409` | API Integration (gateway mock T2 → thật T3) | Fail → `payment_failed` + ghế `available`; webhook đến sớm khớp refs/amount được bind và xử lý hợp lệ (không bị từ chối do race); event trùng `200` không phát vé lại; late → outbox `payment.refund` (`late_payment`); mismatch `409` |
-| **BR-Cancel-01** (`API-03`, `API-07`, `AC27..AC31`) | Hủy pending (`200`), hủy confirmed free (`200`), hủy confirmed paid `>= 120m` (`202` + refund 100% gồm combo), `< 120m` hoặc đã check-in (`409`), Admin hủy theo cùng policy | API Integration + Concurrency (cancel vs check-in) | Pending/free nhả ghế ngay; paid chờ `refund.succeeded`; Manager/Staff gọi Admin cancel `403`; Admin không override policy |
-| **FR-Guest & FR-Customer** (`API-05`, `SEC-03`) | Ownership & masking: Guest lookup masked contact, Customer detail full contact, sai chủ `404`, Staff/Manager/Admin cấm checkout `403` | API Integration + Security | Không lộ PII/hash/token/keyVersion trong DTO hoặc log |
+| **BR-Idem-01** (`DB-02`, `AC15`) | Chống trùng theo ID nghiệp vụ: chỉ Hold dùng `Idempotency-Key` + hash `seatIds`; Booking `UNIQUE(hold_id)` + snapshot match; Payment `UNIQUE(booking_id)`; Cancel theo state; đồng thời & sai lệch | API Integration + Concurrency | Cùng điều kiện retry trả DTO hiện tại không tạo trùng; sai hash/snapshot hoặc terminal → `409`; không snapshot `*_result`/7 ngày |
+| **BR-Cred-01** (`SEC-09`, `AC04`) | Purpose separation (`hold` ≠ `booking`) bằng `issueCredential(purpose, UUID)` với `CORE_CREDENTIAL_KEY` cố định, replay qua restart/deploy, sai mã/thiếu key | Unit helper (N1) + API Integration (N3) | Restart giữ nguyên `CORE_CREDENTIAL_KEY` vẫn lookup/replay mã cũ; sai `X-Hold-Token`/`X-Booking-Code` → `404`; thiếu/sai key → startup fail / `503` |
+| **BR-Pay-01** (`API-03`, `API-04`, `AC10`, `AC26`) | `payment.failed` terminal nhả ghế; `payment.succeeded` confirm 1 lần; **webhook đến trước response tạo Payment (`external_payment_id IS NULL`) bind ID khi khớp `attemptRef`/`bookingRef`/`amountVnd`**; late payment queue refund `late_payment` không phát vé; `paymentId` khác đã bind hoặc mismatch `409` | API Integration (gateway mock T2 → thật T3) | Fail → `payment_failed` + ghế `available`; webhook đến sớm khớp refs/amount được bind và xử lý hợp lệ; event trùng `200` không phát vé lại; late → outbox `payment.refund` (`late_payment`), không có `duplicate_payment`; mismatch `409` |
+| **BR-Cancel-01** (`API-03`, `API-07`, `AC27..AC31`) | Hủy pending (`200`), hủy confirmed free (`200`), hủy confirmed paid `>= 120m` (`202` + refund 100% gồm combo), `< 120m` hoặc đã check-in (`409`), Admin hủy theo cùng policy; **`refund.failed` terminal giữ `cancellation_pending`/`sold`, không retry CLI/API, không tạo refund thứ hai**; chỉ `refund.succeeded` (`booking_cancellation`) đúng identity mới `cancelled`/nhả `sold` | API Integration + Concurrency (cancel vs check-in) | Pending/free nhả ghế ngay; `refund.failed` (kể cả replay) giữ nguyên `cancellation_pending`, ghế `sold`, attempt không `refunded`, `cancelled_at = null`, không mở lại khi restart; `refund.succeeded` sai identity/reason `late_payment` bị từ chối; Manager/Staff Admin cancel `403` |
+| **BR-Outbox-01** (`DB-06`, `W2-N3-AC25`) | Worker tuần tự Core Booking (không `claimed_until`/lease/advisory lock), startup recovery `processing → pending` giữ `attempts`/identity trước listen, short claim, tối đa 1+3 lượt (5/30/120s), exhausted `failed` terminal | API Integration + Restart Recovery | Restart recovery phục hồi đúng `processing → pending` không reset job `failed`/`sent`; job hết 4 lượt không gửi thêm; crash sau REST trước commit retry cùng UUID/`attemptRef`/`refundRef` |
+| **FR-Guest & FR-Customer** (`API-05`, `SEC-03`) | Ownership & masking: Guest lookup masked contact, Customer detail full contact, sai chủ `404`, Staff/Manager/Admin cấm checkout `403` | API Integration + Security | Không lộ PII/hash/token/key trong DTO hoặc log |
 
 Theo dõi tiến độ nghiệm thu tại [`docs/notes/ac-evidence.md`](../../../../../docs/notes/ac-evidence.md#w1-n3-evidence) và [`docs/notes/requirement-traceability.md`](../../../../../docs/notes/requirement-traceability.md).
