@@ -449,7 +449,7 @@
                                   "minLength": 8,
                                   "maxLength": 8,
                                   "pattern": "^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$",
-                                  "description": "Canonical 8 ký tự; UI/email hiển thị nhóm 4-4, QR chứa canonical."
+                                  "description": "Canonical 8 ký tự; UI/email hiển thị nhóm 4-4, QR chứa canonical. Ví dụ K7M9Q3XA (K7M9-Q3XA) chỉ minh họa định dạng hoặc fixture mock, không đảm bảo chữ ký HMAC hợp lệ."
                                 }
                               },
                               "required": [
@@ -481,7 +481,7 @@
                 "recipient": "linh@example.test",
                 "data": {
                   "bookingId": "00000000-0000-4000-8000-000000000012",
-                  "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789",
+                  "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
                   "tickets": [
                     {
                       "seatLabel": "A1",

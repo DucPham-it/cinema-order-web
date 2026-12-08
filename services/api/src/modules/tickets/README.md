@@ -31,7 +31,7 @@ Tickets Module thuộc Core API Service (`services/api`), quản lý việc phá
 
 | Trạng thái vé | Chuyển đổi hợp lệ | Hiển thị `qrToken` ở Guest Lookup / Customer Detail | Hiển thị ở Operations (`attendees`, `operations/bookings`) |
 |---|---|---|---|
-| `valid` | `valid → checked_in` (soát vé thành công) · `valid → void` (hủy đơn `confirmed` hợp lệ) | Trả chuỗi 8 ký tự canonical (VD: `"K7M9Q3XA"`) **chỉ khi `booking.status = confirmed`**; UI/email hiển thị dạng `4-4` (`K7M9-Q3XA`) + mã QR chứa chuỗi canonical 8 ký tự | **Không bao giờ trả `qrToken`** |
+| `valid` | `valid → checked_in` (soát vé thành công) · `valid → void` (hủy đơn `confirmed` hợp lệ) | Trả chuỗi 8 ký tự canonical (VD định dạng: `"K7M9Q3XA"` — chỉ là fixture minh họa, không đảm bảo chữ ký HMAC hợp lệ) **chỉ khi `booking.status = confirmed`**; UI/email hiển thị dạng `4-4` (`K7M9-Q3XA`) + mã QR chứa chuỗi canonical 8 ký tự | **Không bao giờ trả `qrToken`** |
 | `checked_in` | Terminal (không thể soát lại hoặc hủy đơn) | `null` | **Không trả `qrToken`** (chỉ có `status: "checked_in"` và `checkedInAt`) |
 | `void` | Terminal (vé đã vô hiệu hóa khi hủy đơn) | `null` | **Không trả `qrToken`** (và bị loại khỏi `attendees`) |
 
@@ -83,7 +83,7 @@ Tất cả endpoint sử dụng prefix `/api/v1`.
 
 #### 1) Soát vé thành công (`POST /api/v1/ticket-check-ins` → `201`)
 
-Nhân viên rạp nhập mã với chữ thường, khoảng trắng và dấu gạch `" k7m9 - q3xa "` → Core chuẩn hóa về `"K7M9Q3XA"`, tra `ticket_public_code = "K7M9Q"`, xác minh 3 ký tự chữ ký `"3XA"` bằng `timingSafeEqual`:
+Nhân viên rạp nhập mã với chữ thường, khoảng trắng và dấu gạch `" k7m9 - q3xa "` → Core chuẩn hóa về `"K7M9Q3XA"`, tra `ticket_public_code = "K7M9Q"`, xác minh 3 ký tự chữ ký `"3XA"` bằng `timingSafeEqual` *(lưu ý: `K7M9Q3XA` / `K7M9-Q3XA` chỉ là mã minh họa định dạng / fixture mock theo OpenAPI, không đảm bảo chữ ký HMAC hợp lệ)*:
 
 ```json
 // Request (Authorization: Bearer <staff_jwt>)
@@ -162,7 +162,7 @@ Chỉ liệt kê vé `valid` và `checked_in` (bỏ `void`), che tên liên hệ
 | `ticket_check_ins` | `id`, `ticket_id UNIQUE REFERENCES tickets`, `staff_id REFERENCES users`, `checked_in_at` | Giữ nguyên cấu trúc; `staff_id` ghi nhận actor Staff/Manager/Admin thực hiện soát vé. |
 | `outbox_events` *(dùng chung Core)* | `id`, `kind`, `payload`, `status`, `attempts`, `next_attempt_at`, `created_at` | Bổ sung `dedup_key` (`UNIQUE(kind, dedup_key)`), `claimed_until`, `last_error_code`. Payload `ticket_issued` lưu snapshot bất biến không chứa raw `qrToken`. |
 
-> **Lưu ý đối chiếu Tuần 1:** Giữ nguyên `database/001_init_schema.sql` và `database/seed.sql` trong Tuần 1 để Compose local hoạt động ổn định. N2 sẽ xây baseline DDL đích ở ngày 1–2 Tuần 2 (N3 review) và N3 viết seed Ticket bằng helper của N1 (`W2-N3-AC04`, `W2-N2-AC10`).
+> **Lưu ý đối chiếu Tuần 1:** [`docs/design/database-contract.md`](../../../../../docs/design/database-contract.md) là **nguồn chuẩn duy nhất về schema đích**. Phần đối chiếu `database/001_init_schema.sql` và `database/seed.sql` ở trên chỉ để tham khảo hiện trạng starter (không sửa SQL starter trong PR này). N2 sẽ xây baseline DDL đích ở ngày 1–2 Tuần 2 (N3 review) và N3 viết seed Ticket bằng helper của N1 (`W2-N3-AC04`, `W2-N2-AC10`).
 
 ### 3.2. Công thức Mã vé 8 ký tự Canonical & Xử lý Collision (`Database Contract §3.2–3.3`, `W1-N3-AC04`)
 
@@ -172,7 +172,7 @@ Chỉ liệt kê vé `valid` và `checked_in` (bỏ `void`), che tên liên hệ
   1. **Sinh `publicCode`:** gọi `crypto.randomInt(27)` 5 lần (tuyệt đối không dùng `Math.random()`).
   2. **Tính chữ ký 3 ký tự:** tính `digest = HMAC-SHA256(ticketSecretBytes, publicCode)` (với `TICKET_SECRET` Core-only, giải mã base64 tối thiểu 32 byte, validate startup/fail closed `503`, không auto rotate), diễn giải **toàn bộ 32-byte digest như số nguyên không dấu (`BigInt("0x" + digest.toString("hex"))`)**, lấy `value = digestBigInt % (27n ** 3n)` rồi chuyển sang đúng 3 ký tự base-27 theo thứ tự **MSB-first** (trái → phải) trên `ALPHABET`.
   3. **Xác minh:** tái tính 3 ký tự chữ ký từ `publicCode` và so sánh bằng `crypto.timingSafeEqual` trên 2 `Buffer` UTF-8 dài 3 byte.
-  4. **Định dạng hiển thị:** API JSON và dữ liệu nhúng trong hình QR dùng chuỗi 8 ký tự canonical không dấu gạch (`K7M9Q3XA`); giao diện người dùng và nội dung chữ trong email định dạng `4-4` (`K7M9-Q3XA`).
+  4. **Định dạng hiển thị:** API JSON và dữ liệu nhúng trong hình QR dùng chuỗi 8 ký tự canonical không dấu gạch (`K7M9Q3XA`); giao diện người dùng và nội dung chữ trong email định dạng `4-4` (`K7M9-Q3XA`). *(Các chuỗi `K7M9Q3XA` / `K7M9-Q3XA` chỉ là ví dụ minh họa định dạng / fixture mock, không đảm bảo chữ ký HMAC hợp lệ).*
 - **Xử lý trùng `ticket_public_code` (Collision):**
   - Chèn vé bằng `INSERT ... ON CONFLICT (ticket_public_code) DO NOTHING RETURNING id` (hoặc `SAVEPOINT`) — **chỉ retry khi trùng `ticket_public_code`**, không nuốt các lỗi constraint khác.
   - Tối đa **10 lần thử tổng cộng** (lần đầu + tối đa 9 lần sinh lại `publicCode`). Nếu hết 10 lần vẫn trùng, **rollback toàn bộ transaction phát hành vé / xác nhận booking** (giữ nguyên khóa §3.1).

@@ -85,6 +85,7 @@ Chỉ **Guest** và **Customer** được phép giữ ghế và đặt vé. Tài
    - `payment.failed` (khi booking đang `pending_payment`, `W1-N3-AC26`): ghi `processed_payment_events`, đổi attempt → `failed`, booking → `payment_failed` và **nhả ghế về `available` ngay**. Không cho tạo payment mới trên đơn đã fail; khách muốn mua lại phải tạo hold/booking mới. Callback `payment.failed` đến muộn sau khi booking đã `confirmed` không đảo ngược trạng thái.
    - `payment.succeeded` (khi booking đang `pending_payment`, `now < expires_at` và toàn bộ `showtime_seats` vẫn thuộc booking): trong 1 transaction ghi `processed_payment_events`, attempt → `succeeded` (`confirmed_for_booking = true`), booking → `confirmed`, `showtime_seats` → `sold`, phát đủ `tickets` (`valid`) và ghi `outbox_events` (`ticket_issued`).
    - `payment.succeeded` đến muộn / thừa (`W1-N3-AC10`): nếu booking đã `expired`, `payment_failed`, `cancelled` hoặc đã mất quyền giữ ghế → ghi `processed_payment_events` (ghi nhận khoản thu hợp lệ), đưa yêu cầu hoàn tiền toàn phần vào `outbox_events` (`kind = 'payment.refund'`, `reason = 'late_payment'` hoặc `'duplicate_payment'`), **không phát vé và không giải phóng/ghi đè ghế của đơn khác**.
+   - **Webhook đến trước response tạo Payment:** Khi `payment_attempts.external_payment_id` đang `NULL` do race condition mạng giữa response `POST /internal/payments` và webhook callback, Core được phép gán `external_payment_id` từ `paymentId` của webhook sau khi xác minh `attemptRef`, `bookingRef` và `amountVnd` đều khớp (dưới lock `showtime → booking → attempt`), rồi tiếp tục xử lý trạng thái bình thường để không từ chối nhầm webhook hợp lệ.
    - **Sai lệch `amount`/`refs`:** trả `409`, ghi cảnh báo đối soát (reconciliation), **không ghi `processed_payment_events`** và không đổi booking/ghế/vé/email.
 3. **Chính sách Hủy đơn (`W1-N3-AC27..AC31`):**
    - **Đơn `pending_payment` chưa xác nhận (`AC27`):** chuyển `cancelled`, nhả toàn bộ ghế về `available` ngay, trả **`200 { id, status: "cancelled" }`**. Nếu `payment.succeeded` đến sau đó sẽ đi nhánh hoàn tiền `late_payment`.
@@ -145,9 +146,13 @@ Tất cả endpoint sử dụng prefix `/api/v1`. Nguồn chuẩn machine-readab
 | Hold | `00000000-0000-4000-8000-000000000011` | — *(tạo runtime)* | `version: 1 → 2` |
 | Booking | `00000000-0000-4000-8000-000000000012` | — *(tạo runtime)* | Tổng `160000` = `95000` + `65000` |
 | Core Payment Attempt (`paymentId`/`attemptRef`) | `00000000-0000-4000-8000-000000000013` | — *(tạo runtime)* | Tách biệt với `external_payment_id` `...0014` bên Payment |
-| Ticket (`A1`) | `00000000-0000-4000-8000-000000000019` | — *(tạo runtime)* | `qrToken` canonical 8 ký tự (VD: `K7M9Q3XA`) |
+| Ticket (`A1`) | `00000000-0000-4000-8000-000000000019` | — *(tạo runtime)* | `qrToken` canonical 8 ký tự (VD: `K7M9Q3XA` — chỉ minh họa định dạng / fixture mock, không đảm bảo chữ ký HMAC hợp lệ) |
 
 ### 2.3. Chuỗi ví dụ nghiệp vụ xuyên suốt (`W1-N3-AC05`, `AC06`, `AC07`)
+
+> **Lưu ý về mã fixture trong các ví dụ bên dưới:**
+> - Fixture Hold Token là `AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ`; fixture Booking Code là `BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ`. Mỗi fixture có đúng 43 ký tự base64url theo Credential Contract (`Database Contract §3.2`); đây là giá trị mock theo định dạng, không khẳng định là HMAC hợp lệ cho một UUID cụ thể. Quy tắc sinh mã thực tế tại Core không tự bổ sung tiền tố `hold_` hoặc `booking_`.
+> - Mã vé `K7M9Q3XA` (hiển thị `4-4`: `K7M9-Q3XA`) chỉ là **mã minh họa định dạng / fixture mock**, không đảm bảo chữ ký HMAC hợp lệ.
 
 #### Bước 1 · Xem sơ đồ ghế suất mở bán (`GET /api/v1/showtimes/00000000-0000-4000-8000-000000000009/seats`)
 
@@ -196,14 +201,14 @@ Tất cả endpoint sử dụng prefix `/api/v1`. Nguồn chuẩn machine-readab
     "seatIds": ["00000000-0000-4000-8000-000000000007"],
     "version": 1,
     "expiresAt": "2026-12-20T10:05:00Z",
-    "holdToken": "hold_abcdefghijklmnopqrstuvwxyz0123456789"
+    "holdToken": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ"
   }
 }
 ```
 
 #### Bước 3 · Đổi ghế atomic trước khi tạo đơn (`PATCH /api/v1/holds/00000000-0000-4000-8000-000000000011`)
 
-Guest gửi `X-Hold-Token: hold_abcdefghijklmnopqrstuvwxyz0123456789` (Customer gửi `Authorization: Bearer <access_jwt>`). `version` tăng `1 → 2`, `expiresAt` và `holdToken` **giữ nguyên**:
+Guest gửi `X-Hold-Token: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ` (Customer gửi `Authorization: Bearer <access_jwt>`). `version` tăng `1 → 2`, `expiresAt` và `holdToken` **giữ nguyên**:
 
 ```json
 // Request
@@ -251,7 +256,7 @@ Gửi `Idempotency-Key: booking-demo-1` và `X-Hold-Token` (Guest) hoặc `Autho
   "message": "OK",
   "data": {
     "id": "00000000-0000-4000-8000-000000000012",
-    "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789",
+    "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
     "status": "pending_payment",
     "paymentRequired": true,
     "totalVnd": 160000,
@@ -273,7 +278,7 @@ Gửi `Idempotency-Key: booking-demo-1` và `X-Hold-Token` (Guest) hoặc `Autho
 
 #### Bước 5 · Khởi tạo & Mô phỏng thanh toán (chỉ khi `paymentRequired: true`)
 
-Guest gửi `X-Booking-Code: booking_abcdefghijklmnopqrstuvwxyz0123456789` (Customer gửi `Authorization: Bearer <jwt>`):
+Guest gửi `X-Booking-Code: BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ` (Customer gửi `Authorization: Bearer <jwt>`):
 
 ```json
 // POST /api/v1/bookings/00000000-0000-4000-8000-000000000012/payments (Idempotency-Key: pay-demo-1)
@@ -305,7 +310,7 @@ Guest gửi `X-Booking-Code: booking_abcdefghijklmnopqrstuvwxyz0123456789` (Cust
 
 #### Bước 6 · Xem vé đã phát hành (Guest Lookup vs Customer Detail)
 
-- **Guest:** `POST /api/v1/bookings/lookup` với body `{"bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789"}` → `contact` được che (`"Nguyễn L***"`, `"l***@example.test"`, `"******0000"`), `tickets[0].qrToken = "K7M9Q3XA"` (chỉ khi `confirmed` + `valid`).
+- **Guest:** `POST /api/v1/bookings/lookup` với body `{"bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ"}` → `contact` được che (`"Nguyễn L***"`, `"l***@example.test"`, `"******0000"`), `tickets[0].qrToken = "K7M9Q3XA"` (chỉ khi `confirmed` + `valid`).
 - **Customer:** `GET /api/v1/bookings/00000000-0000-4000-8000-000000000012` với `Authorization: Bearer <jwt>` → `contact` đầy đủ, `tickets[0].qrToken = "K7M9Q3XA"`.
 - **Soát vé tại rạp:** Nhân viên rạp nhập/dán `qrToken` gọi `POST /api/v1/ticket-check-ins` → xem tiếp ví dụ ở [Tickets Module README](../tickets/README.md).
 
@@ -381,7 +386,7 @@ erDiagram
 
 ### 3.2. Đối chiếu Baseline Starter (`database/001_init_schema.sql`, `database/seed.sql`) vs Schema đích
 
-Đã rà soát [`database/001_init_schema.sql`](../../../../../database/001_init_schema.sql) và [`database/seed.sql`](../../../../../database/seed.sql) trong Tuần 1 (giữ nguyên file SQL starter để không ảnh hưởng Compose local; ghi nhận danh sách nâng cấp cho baseline DDL đích Tuần 2 phối hợp cùng N2):
+Đã đối chiếu SQL/seed starter với Database Contract, ghi nhận các phần đã khớp và các sai lệch cần cập nhật trong tuần 2. [`docs/design/database-contract.md`](../../../../../docs/design/database-contract.md) là **nguồn chuẩn duy nhất về schema đích**; phần đối chiếu SQL starter bên dưới chỉ để tham khảo hiện trạng. Không sửa `database/001_init_schema.sql` hoặc `database/seed.sql` trong PR này.
 - **Đã có sẵn ở starter:** FK ghép `(showtime_id, auditorium_id)` và `(seat_id, auditorium_id)` trên `showtime_seats`; FK ghép `(hold_id, showtime_id)` trên `bookings`; FK ghép `(booking_id, showtime_id)` và `(showtime_id, seat_id)` trên `booking_seats`; `UNIQUE(hold_id)` trên `bookings`; CHECK ràng buộc trạng thái `showtime_seats` (`available`/`held`/`sold`); `seed.sql` có suất `on_sale` tương lai (`cinema-demo:show:2`) đủ 5 ghế `available`, 3 loại giá (`standard`/`vip`/`couple`) và 5 combo cùng `cinema-demo:cinema:1`.
 - **Cần bổ sung vào baseline DDL đích Tuần 2 (N2 viết, N3 review theo `W2-N3-AC04`):**
   1. `showtime_seats`: thêm các cột snapshot vị trí (`row_label`, `seat_number`, `segment_no`, `seat_kind`, `x`, `y`) và index `(showtime_id, row_label, segment_no, seat_number)`.
@@ -424,6 +429,7 @@ Mọi thao tác ghi tác động kho ghế / booking / vé của một suất đ
 3. **Hold/Booking expiry đua với `POST /bookings` hoặc webhook `payment.succeeded`:** kiểm `clock_timestamp() < expires_at` dưới lock `showtimes` + `bookings`; nếu quá hạn thì không confirm mà chuyển nhánh `expired` / queue refund `late_payment`.
 4. **Hủy đơn `confirmed` đua với `POST /ticket-check-ins`:** cả hai cùng khóa `showtimes → bookings → tickets` → nếu check-in thắng trước thì cancel thấy vé `checked_in` và trả `409 TICKET_ALREADY_USED`; nếu cancel thắng trước thì check-in thấy vé `void` và trả `409 TICKET_NOT_VALID`.
 5. **Idempotency request đồng thời cùng `actor/key/hash`:** bảo vệ bằng partial `UNIQUE` + lock; không tạo 2 hold/booking/attempt trùng.
+6. **Webhook Payment đến trước response tạo Payment (`POST /internal/payments`):** dưới lock `showtimes → bookings → payment_attempts`, nếu `external_payment_id IS NULL` và `attemptRef`, `bookingRef`, `amountVnd` đều khớp thì Core bind `external_payment_id` từ webhook và xử lý tiếp; nếu bất kỳ trường nào không khớp thì trả `409` và không ghi revenue.
 
 ### 3.5. Idempotency theo bảng nghiệp vụ (`DB-02`, `W1-N3-AC15`)
 
@@ -445,8 +451,8 @@ Core dùng chung 1 helper duy nhất **`services/api/src/modules/credentials/cry
 
 | Purpose | Nguồn dữ liệu đầu vào | Dữ liệu lưu DB | Biến môi trường (Core-only) | Output / Tái tạo |
 |---|---|---|---|---|
-| `hold` | `seat_holds.id` (UUID) + `credential_key_version` | `guest_secret_hash` (SHA-256 hex 64) + `credential_key_version` (nullable Customer) | `CORE_CREDENTIAL_ACTIVE_KEY_VERSION`, `CORE_CREDENTIAL_KEYS_JSON` (32 byte/version) | 43 ký tự `base64url` không padding; `HMAC-SHA256(keyBytes, "cinema:v1:hold:<uuid>:<ver>")` |
-| `booking` | `bookings.id` (UUID) + `credential_key_version` | `booking_code_hash` (SHA-256 hex 64) + `credential_key_version` (nullable Customer) | `CORE_CREDENTIAL_ACTIVE_KEY_VERSION`, `CORE_CREDENTIAL_KEYS_JSON` | 43 ký tự `base64url` không padding; `HMAC-SHA256(keyBytes, "cinema:v1:booking:<uuid>:<ver>")` |
+| `hold` | `seat_holds.id` (UUID) + `credential_key_version` | `guest_secret_hash` (SHA-256 hex 64) + `credential_key_version` (nullable Customer) | `CORE_CREDENTIAL_ACTIVE_KEY_VERSION`, `CORE_CREDENTIAL_KEYS_JSON` (32 byte/version) | Đúng 43 ký tự `base64url` không padding; `HMAC-SHA256(keyBytes, "cinema:v1:hold:<uuid>:<ver>")` *(không thêm tiền tố `hold_`)* |
+| `booking` | `bookings.id` (UUID) + `credential_key_version` | `booking_code_hash` (SHA-256 hex 64) + `credential_key_version` (nullable Customer) | `CORE_CREDENTIAL_ACTIVE_KEY_VERSION`, `CORE_CREDENTIAL_KEYS_JSON` | Đúng 43 ký tự `base64url` không padding; `HMAC-SHA256(keyBytes, "cinema:v1:booking:<uuid>:<ver>")` *(không thêm tiền tố `booking_`)* |
 | `ticket` | `tickets.ticket_public_code` (5 ký tự ngẫu nhiên) | `tickets.ticket_public_code` (`CHAR(5) UNIQUE`, **không lưu hash/version/full token**) | `TICKET_SECRET` (độc lập, base64 >= 32 byte, không auto rotate) | 8 ký tự canonical (`5 public + 3 HMAC base27`) — xem chi tiết tại [Tickets README](../tickets/README.md) |
 
 **Interface hàm N3 sử dụng từ `credentials/crypto.js`:**
@@ -454,7 +460,7 @@ Core dùng chung 1 helper duy nhất **`services/api/src/modules/credentials/cry
 - `verifyCredential(rawToken, expectedHash)` → `boolean` (so sánh `timingSafeEqual` trên SHA-256 hash).
 - `issueTicketPublicCode()` → chuỗi 5 ký tự từ `crypto.randomInt(27)` trên alphabet `ABCDEFGHJKMNPQRTUVWXY346789`.
 - `deriveTicketQrToken(publicCode)` → chuỗi 8 ký tự canonical `publicCode + 3-char HMAC`.
-- **Fail-closed & Rotation:** thiếu `keyVersion` hoặc `TICKET_SECRET` trả `503 SERVICE_UNAVAILABLE` (không phát mã thay thế). Rotate `CORE_CREDENTIAL_ACTIVE_KEY_VERSION` chỉ áp dụng cho hold/booking mới; bản ghi cũ giữ nguyên `credential_key_version` nên replay/lookup vẫn tái tạo đúng mã cũ. Không chia sẻ key với Payment, Notification hay frontend; không log token/hash/key.
+- **Fail-closed & Rotation:** thiếu `keyVersion` hoặc `TICKET_SECRET` trả `503 SERVICE_UNAVAILABLE` (không phát mã thay thế). Rotate `CORE_CREDENTIAL_ACTIVE_KEY_VERSION` chỉ áp dụng cho hold/booking mới; bản ghi cũ giữ nguyên `credential_key_version` nên replay/lookup vẫn tái tạo đúng mã cũ. Không tự bổ sung tiền tố `hold_` hoặc `booking_` vào quy tắc sinh mã thực tế (chuỗi có tiền tố ở `§2.3`/`§4.2` chỉ là fixture mock khớp OpenAPI). Không chia sẻ key với Payment, Notification hay frontend; không log token/hash/key.
 
 ---
 
@@ -493,7 +499,7 @@ curl -i -X POST "http://localhost:4010/api/v1/showtimes/00000000-0000-4000-8000-
 
 # 2. Đổi ghế atomic PATCH: 200, 409, 404, 422
 curl -i -X PATCH http://localhost:4010/api/v1/holds/00000000-0000-4000-8000-000000000011 \
-  -H "Content-Type: application/json" -H "X-Hold-Token: hold_abcdefghijklmnopqrstuvwxyz0123456789" \
+  -H "Content-Type: application/json" -H "X-Hold-Token: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ" \
   -d '{"seatIds":["00000000-0000-4000-8000-000000000008"],"expectedVersion":1}'
 
 curl -i -X PATCH "http://localhost:4010/api/v1/holds/00000000-0000-4000-8000-000000000011?__status=409"
@@ -503,11 +509,11 @@ curl -i -X PATCH "http://localhost:4010/api/v1/holds/00000000-0000-4000-8000-000
 # 3. Tạo đơn (201), tra cứu Guest (200 & lỗi 404)
 curl -i -X POST http://localhost:4010/api/v1/bookings \
   -H "Content-Type: application/json" -H "Idempotency-Key: smoke-booking-1" \
-  -H "X-Hold-Token: hold_abcdefghijklmnopqrstuvwxyz0123456789" \
+  -H "X-Hold-Token: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ" \
   -d '{"holdId":"00000000-0000-4000-8000-000000000011","holdVersion":1,"combos":[],"contact":{"name":"Nguyễn Linh","email":"linh@example.test","phone":"0900000000"}}'
 
 curl -i -X POST "http://localhost:4010/api/v1/bookings/lookup?__status=404" \
-  -H "Content-Type: application/json" -d '{"bookingCode":"booking_invalid_code_000000000000000000000"}'
+  -H "Content-Type: application/json" -d '{"bookingCode":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ"}'
 
 # 4. Hủy đơn: 200 (pending/free) và 202 (paid confirmed)
 curl -i -X POST http://localhost:4010/api/v1/bookings/00000000-0000-4000-8000-000000000012/cancellations \
@@ -530,7 +536,7 @@ curl -i -X POST "http://localhost:4010/api/v1/bookings/00000000-0000-4000-8000-0
 | **BR-Pricing-01** (`API-03`, `QA-01`, `AC22..AC25`) | Giá server, snapshot, giá `0 VND` hợp lệ, đơn `0đ` confirm atomic không gọi Payment, contact bắt buộc, combo đúng rạp không cap | Unit pricing + API Integration | Giá client bị bỏ qua; thiếu contact `422`; combo khác rạp `409`; `total=0` → `confirmed`, `paymentRequired: false`, 0 row `payment_attempts` |
 | **BR-Idem-01** (`DB-02`, `AC15`) | Idempotency trên `seat_holds`/`bookings`/`payment_attempts`, concurrent & mismatch | API Integration + Concurrency | Cùng actor/key/hash replay 7 ngày đúng DTO/credential cũ; khác hash `409 IDEMPOTENCY_MISMATCH` |
 | **BR-Cred-01** (`SEC-09`, `AC04`) | Purpose separation (`hold` ≠ `booking`), rotate key giữ mã cũ, sai mã/chủ bị chặn | Unit helper (N1) + API Integration (N3) | Rotate active key vẫn lookup/replay mã cũ; sai `X-Hold-Token`/`X-Booking-Code` → `404`; thiếu key → `503` |
-| **BR-Pay-01** (`API-03`, `API-04`, `AC10`, `AC26`) | `payment.failed` terminal nhả ghế; `payment.succeeded` confirm 1 lần; late/duplicate payment queue refund không phát vé; mismatch `409` | API Integration (gateway mock T2 → thật T3) | Fail → `payment_failed` + ghế `available`; event trùng `200` không phát vé lại; late → outbox `payment.refund` (`late_payment`) |
+| **BR-Pay-01** (`API-03`, `API-04`, `AC10`, `AC26`) | `payment.failed` terminal nhả ghế; `payment.succeeded` confirm 1 lần; **webhook đến trước response tạo Payment (`external_payment_id IS NULL`) bind ID khi khớp `attemptRef`/`bookingRef`/`amountVnd`**; late/duplicate payment queue refund không phát vé; mismatch `409` | API Integration (gateway mock T2 → thật T3) | Fail → `payment_failed` + ghế `available`; webhook đến sớm khớp refs/amount được bind và xử lý hợp lệ (không bị từ chối do race); event trùng `200` không phát vé lại; late → outbox `payment.refund` (`late_payment`); mismatch `409` |
 | **BR-Cancel-01** (`API-03`, `API-07`, `AC27..AC31`) | Hủy pending (`200`), hủy confirmed free (`200`), hủy confirmed paid `>= 120m` (`202` + refund 100% gồm combo), `< 120m` hoặc đã check-in (`409`), Admin hủy theo cùng policy | API Integration + Concurrency (cancel vs check-in) | Pending/free nhả ghế ngay; paid chờ `refund.succeeded`; Manager/Staff gọi Admin cancel `403`; Admin không override policy |
 | **FR-Guest & FR-Customer** (`API-05`, `SEC-03`) | Ownership & masking: Guest lookup masked contact, Customer detail full contact, sai chủ `404`, Staff/Manager/Admin cấm checkout `403` | API Integration + Security | Không lộ PII/hash/token/keyVersion trong DTO hoặc log |
 
