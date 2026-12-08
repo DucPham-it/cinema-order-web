@@ -1,40 +1,73 @@
 # Module Reporting — Báo cáo doanh thu và chiếm ghế
 
-**Owner:** N2 | **Review:** N5 (màn hình duyệt phim, biểu đồ) | **Mốc:** Tuần 1 (contract/mock, chưa chạy báo cáo thật)
+**Owner:** N2 | **Review:** N5 | **Mốc:** Tuần 1 (contract/mock)
 
 ## 1. Chức năng
 
-Báo cáo doanh thu theo ngày chiếu Việt Nam, theo phim/rạp/ngày, tách ròng tổng và vé–combo, với trạng thái vé `issued/void/active` và tỉ lệ chiếm ghế (occupancy) theo snapshot kho.
+Theo [Database Contract §6](../../../../../docs/design/database-contract.md) và Core OpenAPI. Chỉ suất có kho snapshot (on_sale/started/completed). Manager bị ép scope rạp; Admin xem toàn hệ thống. Ngày báo cáo theo ngày chiếu Asia/Ho_Chi_Minh, không phải ngày thanh toán.
 
-## 2. API báo cáo
+## 2. API
 
-| API | Ý nghĩa |
-|-----|---------|
-| `GET /operations/reports/sales` | Doanh thu theo ngày chiếu VN, groupBy movie/cinema/day (mặc định day), totals trước pagination |
+GET /api/v1/operations/reports/sales?fromDate=2026-12-01&toDate=2026-12-31&groupBy=movie&page=1&pageSize=20
 
-Query lọc: `movieId`, `cinemaId`, `date` (ngày chiếu VN), múi giờ `Asia/Ho_Chi_Minh`. Có ví dụ filter/timezone/error (W1-N2-AC13).
+fromDate/toDate bắt buộc, inclusive, from<=to, tối đa 366 ngày; movieId/cinemaId tùy chọn; groupBy một trong movie/cinema/day (default day). Sort groupKey, totals toàn bộ filter trước pagination. Sai range/format trả 422; thiếu auth 401, thiếu quyền/scope 403 theo OpenAPI. DTO data.groupBy/items/totals/pagination; groupKey/label và movieId/cinemaId/date (chiều không group null).
 
-## 3. Bảng dữ liệu (theo `database/001_init_schema.sql`)
+Ví dụ OpenAPI (mock):
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "OK",
+  "data": {
+    "groupBy": "movie",
+    "items": [
+      {
+        "groupKey": "00000000-0000-4000-8000-000000000005",
+        "label": "Mặt Trời",
+        "movieId": "00000000-0000-4000-8000-000000000005",
+        "cinemaId": null,
+        "date": null,
+        "netRevenueVnd": 160000,
+        "ticketRevenueVnd": 95000,
+        "comboRevenueVnd": 65000,
+        "issuedTicketCount": 1,
+        "cancelledTicketCount": 0,
+        "activeTicketCount": 1,
+        "ticketCount": 1,
+        "soldSeatCount": 1,
+        "capacity": 100,
+        "occupancyRate": 0.01
+      }
+    ],
+    "totals": {
+      "netRevenueVnd": 160000,
+      "ticketRevenueVnd": 95000,
+      "comboRevenueVnd": 65000,
+      "issuedTicketCount": 1,
+      "cancelledTicketCount": 0,
+      "activeTicketCount": 1,
+      "ticketCount": 1,
+      "soldSeatCount": 1,
+      "capacity": 100,
+      "occupancyRate": 0.01
+    },
+    "pagination": {
+      "page": 1,
+      "pageSize": 20,
+      "total": 1
+    }
+  }
+}
+```
 
-Doanh thu tính từ các bảng giao dịch, **không cần bảng report/data warehouse/Redis riêng**:
+## 3. Bảng dữ liệu và công thức
 
-- `bookings` (`status`, `total_vnd`, `created_at`, `confirmed_at`, `cancelled_at`)
-- `booking_seats` (`price_vnd`, `seat_kind`)
-- `booking_combos` (`unit_price_vnd`, `quantity`)
-- `showtime_seats` (`status`, `hold_expires_at`) — snapshot chiếm ghế
-- `showtimes`, `movies`, `cinemas` — để nhóm theo phim/rạp/ngày
+Nguồn chuẩn schema đích là Database Contract, không phải SQL starter. Dùng processed_payment_events, bookings, booking_seats, booking_combos, tickets, showtime_seats, showtimes/movies/auditoriums/cinemas; không thêm warehouse/Redis/ledger. Aggregate economic identity trước join, dedup payment.succeeded theo paymentId và refund.succeeded theo refundId; chỉ event success hợp lệ tính doanh thu, mismatch loại và log, không đếm failed. Thu muộn/hoàn muộn cùng booking tính đúng một lần nếu refs hợp lệ. Net = thu thành công − hoàn thành công, tách phần vé/combo theo snapshot giá bất biến; netRevenueVnd = ticketRevenueVnd + comboRevenueVnd. Free tiền 0 vẫn đếm vé. Lịch sử không mất khi archive/ngừng bán.
 
-DTO báo cáo (W1-N2-AC04): `groupKey`, `label`, `movieId`, `cinemaId`, `date`, `totals` cho toàn bộ bộ lọc (trước pagination).
+- issuedTicketCount = toàn bộ tickets; cancelledTicketCount = void; activeTicketCount = valid + checked_in; ticketCount alias active; soldSeatCount = activeTicketCount.
+- capacity = count(showtime_seats snapshot), couple một vị trí; occupancyRate = active/capacity (0 nếu capacity=0). Totals dùng tỷ lệ có trọng số sức chứa, không trung bình đơn giản.
+- valid, checked_in, void mới là trạng thái vé DB; issued/active là nhóm số liệu, không phải trạng thái.
 
-## 4. Ca đối soát và kiểm thử dự kiến
+## 4. Kiểm thử và bàn giao
 
-- Đối soát theo ngày chiếu VN; chuẩn hóa `processed_payment_events` (`amount`, `currency`, `occurred_at`, identity payment-refund) để tránh đếm trùng (W1-N2-AC02/AC12).
-- Tách ròng vé/combo từ snapshot, không join nhân dòng; dedup sự kiện và giao dịch kinh tế.
-- Kiểm thử: fixture counts, EXPLAIN, API raw (W1-N2-AC01); occupancy snapshot trước/sau (W3-N2 tương lai).
-- Không xuất Excel/PDF phía server; báo cáo JSON, chart đơn giản phía frontend (xem audit "dễ tiêu tốn thời gian").
-
-## 5. Cách kiểm thử (mock)
-
-Gọi `GET /api/v1/operations/reports/sales` qua mock, kiểm tra `groupBy` và `totals`. N5 nhận hợp đồng autocomplete, filter và biểu đồ (W1-N2-AC14).
-
-**shortcut:** Tuần 1 chỉ thiết kế README + DTO + ca đối soát; triển khai báo cáo thật chuyển sang Tuần 3 (kế hoạch 3 tuần, báo cáo ở tuần cuối).
+T1 mock response success/422/403; N5 dùng items cho chart và totals cho summary. T2/T3 theo kế hoạch: kiểm ngày VN ở biên, groupBy/total trước paginate, scope, duplicate event, late payment/refund, refund.failed không trừ thu, free, void/checked_in, capacity và weighted occupancy, join không nhân dòng. Dữ liệu lịch sử giữ nguyên. Không xuất Excel/PDF server. Chưa chạy báo cáo thật trong T1.
