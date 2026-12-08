@@ -23,7 +23,7 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": "Thành công",
+            "description": "Tạo mới hoặc retry cùng attemptRef và dữ liệu bất biến khớp: DTO hiện tại.",
             "content": {
               "application/json": {
                 "schema": {
@@ -694,7 +694,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Thành công",
+            "description": "Tiếp nhận refund hoặc retry cùng refundRef và dữ liệu bất biến khớp: DTO hiện tại; không mở lại refund failed.",
             "content": {
               "application/json": {
                 "schema": {

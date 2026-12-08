@@ -2,17 +2,16 @@
 
 ## Chức năng
 
-Core cấp `attemptRef` cho một lần thanh toán. Payment tạo giao dịch VND có số tiền dương và hạn trong tương lai, trả ID giao dịch. Khi mô phỏng, Payment khóa giao dịch pending, ghi outcome và delivery trong cùng transaction. Core xử lý webhook để quyết định phát vé.
+Chỉ tạo mới khi amountVnd > 0, currency VND, expiresAt > now; free không gọi Payment. Core cấp attemptRef. Khi mô phỏng lock pending → succeeded/failed trước expiry, ghi outcome và event/delivery cùng transaction. Không gọi Core trong transaction.
 
 ## Endpoint
 
-- `POST /api/v1/internal/payments` nhận `bookingRef`, `attemptRef`, `amountVnd`, `currency`, `expiresAt` và `Idempotency-Key`. Cùng key và payload trả kết quả 201 ban đầu. Key cũ với payload khác trả 409 `IDEMPOTENCY_MISMATCH`.
-- `POST /api/v1/internal/payments/{paymentId}/simulations` nhận `outcome` là `succeeded` hoặc `failed`. Cùng outcome đã chốt trả lại 202. Outcome xung đột trả 409.
+POST /api/v1/internal/payments nhận bookingRef, attemptRef, amountVnd, currency, expiresAt; không yêu cầu Idempotency-Key (header cũ bỏ qua). Retry cùng attemptRef và bookingRef/amount/currency/expiry khớp trả 201 DTO hiện tại; mismatch 409 IDEMPOTENCY_MISMATCH; bookingRef có attempt khác 409 ATTEMPT_ALREADY_EXISTS. POST /api/v1/internal/payments/{paymentId}/simulations chỉ demo, outcome succeeded/failed. Same outcome replay 202, khác 409 PAYMENT_OUTCOME_CONFLICT, pending hết hạn 409 PAYMENT_EXPIRED. 202 chưa xác nhận booking.
 
 ## Bảng dữ liệu
 
-`payments.id` là `paymentId` trong webhook. `attempt_ref` nhận diện lần thanh toán do Core tạo. `booking_ref` trỏ tới đơn theo contract liên dịch vụ. `webhook_deliveries` lưu event khi kết quả được chốt.
+payments.id là Payment UUID khác attemptRef Core. UNIQUE attempt_ref và booking_ref, amount_vnd, currency, expires_at, status pending/succeeded/failed/refunded, outcome_at. Không request hash/response snapshot; webhook_deliveries ghi atomic với outcome.
 
 ## Kiểm thử
 
-Smoke test dùng `createPayment.body` từ fixture và kiểm HTTP 201, trạng thái pending. Kiểm thử tích hợp bao gồm hết hạn, request đồng thời cùng key và hai outcome xung đột theo API-03, DB-02 và QA-01/02. [Fixture và lệnh smoke](../../../../../docs/evidence/payment-notification-smoke.md)
+T1 fixture/mock 201/202/409; T2+ kiểm replay DTO hiện tại, concurrent same bookingRef, mismatch, expiry, outcome conflict, event atomic. API-03/04, DB-02/06, QA-01/02. [Fixture](../../../../../docs/evidence/payment-notification-smoke.md).

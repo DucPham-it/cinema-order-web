@@ -2,14 +2,14 @@
 
 ## Payload thử để đính kèm PR
 
-[Bộ fixture JSON](payment-notification-fixtures.json) chứa payload mẫu dùng để đối chiếu OpenAPI và chạy smoke test. Đường dẫn HTTP dưới đây dùng tiền tố `/api/v1`.
+[Bộ fixture JSON](payment-notification-fixtures.json) chứa payload mẫu dùng để đối chiếu OpenAPI và chạy smoke test. Đường dẫn HTTP dưới đây dùng tiền tố `/api/v1`. QR/bookingCode chỉ là fixture định dạng mock, không đảm bảo HMAC hợp lệ. Payment/refund không yêu cầu Idempotency-Key; Notification dùng UUID Core outbox event.
 
 | Luồng | Thứ tự dùng fixture |
 |---|---|
 | Thanh toán và nhận vé | POST `createPayment.body` đến `/internal/payments`, nhận `createPayment.response` (201). Payment gửi `webhooks["payment.succeeded"].body` đến `/internal/payment-events`. Sau khi xác nhận đơn, Core gửi `notifications.ticket_issued` đến `/internal/notifications`. |
 | Hoàn tiền khi hủy đơn | Lấy `createRefund.pathParams.paymentId` điền vào `/internal/payments/{paymentId}/refunds`. POST `createRefund.body`, nhận `createRefund.response` (202). Khi hoàn tiền thành công, Payment gửi `webhooks["refund.succeeded"].body`. |
 | Thanh toán hoặc hoàn tiền thất bại | Chọn `webhooks["payment.failed"]` hoặc `webhooks["refund.failed"]` làm kết quả thay thế cho lần mô phỏng tương ứng. `fixtureReason` mô tả nguyên nhân cho người chạy thử. Chỉ gửi `body` theo schema Core. Trường `body.reason` của refund mô tả lý do yêu cầu hoàn tiền (`booking_cancellation`). |
-| Email tài khoản | POST lần lượt `notifications.verify_email`, `notifications.reset_password`, `notifications.staff_activation` đến `/internal/notifications`. Mỗi payload có `data.actionUrl` minh họa trên origin `https://example.test`. |
+| Email tài khoản | POST lần lượt `notifications.verify_email`, `notifications.reset_password` đến `/internal/notifications`. Mỗi payload có `data.actionUrl` minh họa trên origin `https://example.test`. |
 
 ## Đối chiếu định danh
 
@@ -30,6 +30,8 @@ Response tạo Refund theo contract hiện tại trả `data.refundId`, `data.re
 ```bash
 python3 - <<'PY'
 import json
+import re
+from uuid import UUID
 from pathlib import Path
 
 f = json.loads(Path('docs/evidence/payment-notification-fixtures.json').read_text())
@@ -53,10 +55,14 @@ for kind, case in f['webhooks'].items():
         assert case['fixtureReason'].strip()
 assert len({c['body']['eventId'] for c in f['webhooks'].values()}) == 4
 emails = f['notifications']
+assert set(emails) == {'verify_email', 'reset_password', 'ticket_issued'}
+UUID(f['notificationOutboxId'])
+assert re.fullmatch(r'[A-Za-z0-9_-]{43}', emails['ticket_issued']['data']['bookingCode'])
+assert all(re.fullmatch(r'[ABCDEFGHJKMNPQRTUVWXY346789]{8}', t['qrToken']) for t in emails['ticket_issued']['data']['tickets'])
 assert emails['ticket_issued']['data']['bookingId'] == p['bookingRef']
-for name in ('verify_email', 'reset_password', 'staff_activation'):
+for name in ('verify_email', 'reset_password'):
     assert emails[name]['template'] == name and emails[name]['data']['actionUrl'].startswith('https://example.test/')
-print('OK: Payment, Refund, 4 webhook, 4 email')
+print('OK: Payment, Refund, 4 webhook, 3 email')
 PY
 ```
 
@@ -82,7 +88,7 @@ Từ repo root, chạy khối Bash dưới đây với Node/npm, curl, jq và se
   payment=$(jq -c '.createPayment.body' "$fixture")
   event=$(jq -c '.webhooks["payment.succeeded"].body' "$fixture")
   email=$(jq -c '.notifications.ticket_issued' "$fixture")
-  mail_key='Idempotency-Key: demo-ticket-issued-12'
+  mail_key="Idempotency-Key: $(jq -r '.notificationOutboxId' "$fixture")"
 
   post() {
     local url=$1 payload=$2 expected=$3 check=$4 status
@@ -96,7 +102,7 @@ Từ repo root, chạy khối Bash dưới đây với Node/npm, curl, jq và se
     jq -e --argjson status "$expected" "(.success == true and .statusCode == \$status) and ($check)" "$work/body" >/dev/null
   }
 
-  post 'http://127.0.0.1:4011/api/v1/internal/payments' "$payment" 201 '.data.status == "pending"' -H 'Idempotency-Key: booking-demo-attempt-1'
+  post 'http://127.0.0.1:4011/api/v1/internal/payments' "$payment" 201 '.data.status == "pending"'
   post 'http://127.0.0.1:4010/api/v1/internal/payment-events' "$event" 200 '.data.accepted == true'
   url='http://127.0.0.1:4012/api/v1/internal/notifications'
   post "$url" "$email" 200 '.data.status == "sent"' -H "$mail_key"
@@ -104,9 +110,9 @@ Từ repo root, chạy khối Bash dưới đây với Node/npm, curl, jq và se
 )
 ```
 
-## Output thực tế
+## Output lịch sử PR #12
 
-Mã thoát của khối kiểm thử là `0`.
+Output dưới đây do tác giả ghi nhận trước closeout, exit 0, với fixture cũ. Chưa chạy lại khối lệnh đã sửa; mock chỉ trả example tĩnh, không xác minh auth, dedup hoặc nghiệp vụ.
 
 ```text
 

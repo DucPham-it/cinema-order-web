@@ -30,12 +30,12 @@
               "pattern": "^[A-Za-z0-9._:-]{1,128}$"
             },
             "description": "UUID Core outbox event ổn định qua retry/restart; email mới có ID mới.",
-            "example": "00000000-0000-4000-8000-000000000018"
+            "example": "00000000-0000-4000-8000-000000000020"
           }
         ],
         "responses": {
           "200": {
-            "description": "Đã gửi. Cùng key và payload trả lại kết quả đã lưu.",
+            "description": "Đã gửi. Cùng key và metadata hợp lệ trả kết quả đã lưu; Core giữ payload bất biến.",
             "content": {
               "application/json": {
                 "schema": {
@@ -101,7 +101,7 @@
             }
           },
           "202": {
-            "description": "Cùng yêu cầu đang được xử lý. Dùng lại key và payload khi kiểm tra trạng thái.",
+            "description": "Cùng key/metadata đang xử lý; poll cùng ID/payload, không tăng lượt gửi provider và không coi là sent.",
             "content": {
               "application/json": {
                 "schema": {
@@ -237,7 +237,7 @@
             }
           },
           "409": {
-            "description": "IDEMPOTENCY_MISMATCH khi cùng key có payload khác. DELIVERY_RETRY_EXHAUSTED khi đã hết lượt hoặc hết thời hạn retry.",
+            "description": "IDEMPOTENCY_MISMATCH khi template, recipient normalize hoặc metadata khác với cùng key. DELIVERY_RETRY_EXHAUSTED khi hết lượt/window. Không phát hiện thay đổi chỉ ở credential.",
             "content": {
               "application/json": {
                 "schema": {
@@ -477,18 +477,43 @@
                   }
                 ]
               },
-              "example": {
-                "template": "ticket_issued",
-                "recipient": "linh@example.test",
-                "data": {
-                  "bookingId": "00000000-0000-4000-8000-000000000012",
-                  "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
-                  "tickets": [
-                    {
-                      "seatLabel": "A1",
-                      "qrToken": "K7M9Q3XA"
+              "examples": {
+                "verify_email": {
+                  "summary": "verify_email",
+                  "value": {
+                    "template": "verify_email",
+                    "recipient": "linh@example.test",
+                    "data": {
+                      "actionUrl": "https://example.test/verify_email?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
                     }
-                  ]
+                  }
+                },
+                "reset_password": {
+                  "summary": "reset_password",
+                  "value": {
+                    "template": "reset_password",
+                    "recipient": "linh@example.test",
+                    "data": {
+                      "actionUrl": "https://example.test/reset_password?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
+                    }
+                  }
+                },
+                "ticket_issued": {
+                  "summary": "ticket_issued",
+                  "value": {
+                    "template": "ticket_issued",
+                    "recipient": "linh@example.test",
+                    "data": {
+                      "bookingId": "00000000-0000-4000-8000-000000000012",
+                      "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
+                      "tickets": [
+                        {
+                          "seatLabel": "A1",
+                          "qrToken": "K7M9Q3XA"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }

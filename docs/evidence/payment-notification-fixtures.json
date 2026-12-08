@@ -115,26 +115,20 @@
         "actionUrl": "https://example.test/reset_password?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
       }
     },
-    "staff_activation": {
-      "template": "staff_activation",
-      "recipient": "linh@example.test",
-      "data": {
-        "actionUrl": "https://example.test/staff_activation?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
-      }
-    },
     "ticket_issued": {
       "template": "ticket_issued",
       "recipient": "linh@example.test",
       "data": {
         "bookingId": "00000000-0000-4000-8000-000000000012",
-        "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789",
+        "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
         "tickets": [
           {
             "seatLabel": "A1",
-            "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+            "qrToken": "K7M9Q3XA"
           }
         ]
       }
     }
-  }
+  },
+  "notificationOutboxId": "00000000-0000-4000-8000-000000000020"
 }

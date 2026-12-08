@@ -2,16 +2,16 @@
 
 ## Chức năng
 
-Core yêu cầu hoàn toàn bộ một khoản đã thu với lý do `booking_cancellation`, `late_payment` hoặc `duplicate_payment`. Payment mô phỏng hoàn tiền tự động. Thành công chuyển refund sang succeeded, cập nhật payment và phát `refund.succeeded`. Hết lượt tự động thì ghi failed và phát `refund.failed`.
+Hoàn toàn bộ khoản đã thu, reason booking_cancellation hoặc late_payment. Một refund/payment. Refund mock xử lý pending đến hạn trong transaction, không có processing để reset. Lần đầu + 3 retry (5/30/120s), giữ refundRef. Thành công đổi refund succeeded, payment refunded, enqueue refund.succeeded atomic. Hết lượt refund failed + last_error_code + event refund.failed atomic; payment vẫn succeeded. Failed terminal: không retry thủ công/CLI/API, không reset attempts, không mở lại khi restart/replay, không tạo refund thứ hai. Retry delivery refund.failed độc lập với retry nghiệp vụ.
 
 ## Endpoint
 
-`POST /api/v1/internal/payments/{paymentId}/refunds` nhận `refundRef`, `amountVnd`, `reason` và `Idempotency-Key`. HTTP 202 trả `refundId`, `refundRef` và trạng thái pending. Gửi lại cùng key, payment và payload trả kết quả cũ. Đổi payload với key cũ trả 409 `IDEMPOTENCY_MISMATCH`.
+POST /api/v1/internal/payments/{paymentId}/refunds nhận refundRef, amountVnd, reason; không Idempotency-Key. Lock payment, amount bằng toàn bộ khoản thu. Retry cùng refundRef/paymentId/amount/reason khớp trả 202 DTO hiện tại (refundId/refundRef/status). Mismatch 409 IDEMPOTENCY_MISMATCH; payment có refund khác 409 REFUND_ALREADY_EXISTS; không đủ điều kiện 409 REFUND_NOT_ALLOWED.
 
 ## Bảng dữ liệu
 
-`refunds.payment_id` liên kết với `payments.id`. Theo schema đích, mỗi payment có tối đa một refund. `refund_ref`, key, request hash và số tiền cố định qua các lần thử. Khi retry vận hành một refund failed, dùng lại bản ghi và `refundRef`. Delivery mang cả `refundId` và `refundRef`.
+refunds FK payment_id, UNIQUE refund_ref và payment_id; amount_vnd, reason, status pending/succeeded/failed, attempts, next_attempt_at, last_error_code; index(status,next_attempt_at). Không generic key/hash/snapshot. Delivery mang refundId/refundRef.
 
 ## Kiểm thử
 
-Kiểm tra fixture đối chiếu response 202 với hai webhook refund. Kiểm thử tích hợp bao gồm hoàn toàn phần, xung đột key, hết lượt do lỗi và retry cùng refundRef theo API-03, DB-06 và QA-01/02. [Kiểm tra fixture](../../../../../docs/evidence/payment-notification-smoke.md#kiểm-tra-lại-từ-thư-mục-gốc-repo)
+T1 fixture 202 và webhook; T2+ full amount, mismatch, concurrent, retry cùng identity, hết 4 lượt failed terminal, restart/replay không mở lại, event atomic và delivery retry riêng (API-03/04, DB-02/06, QA-01/02). [Fixture](../../../../../docs/evidence/payment-notification-smoke.md).
