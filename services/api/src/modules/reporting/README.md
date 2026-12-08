@@ -12,7 +12,9 @@ Báo cáo doanh thu theo ngày chiếu Việt Nam, theo phim/rạp/ngày, tách 
 |-----|---------|
 | `GET /operations/reports/sales` | Doanh thu theo ngày chiếu VN, groupBy movie/cinema/day (mặc định day), totals trước pagination |
 
-Query lọc: `movieId`, `cinemaId`, `date` (ngày chiếu VN), múi giờ `Asia/Ho_Chi_Minh`. Có ví dụ filter/timezone/error (W1-N2-AC13).
+Query bắt buộc: `fromDate`, `toDate` (định dạng `YYYY-MM-DD`, ngày chiếu theo `Asia/Ho_Chi_Minh`, bao gồm hai đầu, tối đa 366 ngày). Query tùy chọn: `movieId`, `cinemaId`, `groupBy=movie|cinema|day` (mặc định `day`), `page`, `pageSize`. `date` là trường trong DTO nhóm theo ngày, không phải query lọc.
+
+Ví dụ: `GET /api/v1/operations/reports/sales?fromDate=2026-12-01&toDate=2026-12-31&groupBy=day`. Manager chỉ xem rạp của mình; Admin có thể lọc rạp theo contract. Thiếu/sai ngày hoặc khoảng ngày không hợp lệ trả `422 VALIDATION_ERROR`; ví dụ lỗi và quyền lấy từ Core OpenAPI (W1-N2-AC13).
 
 ## 3. Bảng dữ liệu (theo `database/001_init_schema.sql`)
 
@@ -35,6 +37,6 @@ DTO báo cáo (W1-N2-AC04): `groupKey`, `label`, `movieId`, `cinemaId`, `date`, 
 
 ## 5. Cách kiểm thử (mock)
 
-Gọi `GET /api/v1/operations/reports/sales` qua mock, kiểm tra `groupBy` và `totals`. N5 nhận hợp đồng autocomplete, filter và biểu đồ (W1-N2-AC14).
+Chạy `npm run mock`, gọi `http://localhost:4010/api/v1/operations/reports/sales?fromDate=2026-12-01&toDate=2026-12-31&groupBy=day`, kiểm tra envelope, trường nhóm và `totals` trong example. Thêm `&__status=422` để lấy ví dụ lỗi. Mock chỉ trả example tĩnh, không xác thực quyền, validate query hay tổng hợp báo cáo thật. N5 nhận hợp đồng autocomplete, filter và biểu đồ (W1-N2-AC14).
 
 **shortcut:** Tuần 1 chỉ thiết kế README + DTO + ca đối soát; triển khai báo cáo thật chuyển sang Tuần 3 (kế hoạch 3 tuần, báo cáo ở tuần cuối).
