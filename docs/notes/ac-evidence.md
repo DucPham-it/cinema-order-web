@@ -13,6 +13,8 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 - Reviewer chỉ review phạm vi được giao trong task brief; AC review yêu cầu GitHub PR/review/comment, SHA đã xem, kết luận/issue thực tế. N5 trực tiếp deploy 3 Render API và SPA Vercel; N2 soạn lệnh cloud DB role/schema, N5 thực thi khi cần quyền và trả output đã che secret.
 - Mỗi PR ghi test/lệnh, assertion/DB snapshot, CI artifact, PR/SHA và reviewer; `—` là chưa có bằng chứng. Trạng thái: `Chưa xác minh`, `Pass`, `Fail`, `Blocked`; fail/blocked có issue + owner; Done cần reviewer xác nhận.
 
+**Closeout T1:** Các dòng Pass có thể là đối chiếu tài liệu/contract hoặc kết quả đã được tác giả PR/CI ghi nhận (nêu rõ nguồn); không ngụ ý đã chạy lại độc lập hay triển khai nghiệp vụ. Các mục cần output mới/xác nhận người bàn giao vẫn để Chưa xác minh. Giữ nguyên 33 dòng N3 đã nghiệm thu.
+
 ### Mẫu bảng trong PR
 
 | AC ID | Mã yêu cầu | Test/minh chứng (lệnh + link, SHA) | Kết quả thực tế |
@@ -29,25 +31,25 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W1-N1-AC01](task-briefs/tuan-1.md#w1-n1-ac01) | README và bàn giao | REP-07 | — | — | Chưa xác minh |
-| [W1-N1-AC02](task-briefs/tuan-1.md#w1-n1-ac02) | README và bàn giao | REP-07 | — | — | Chưa xác minh |
-| [W1-N1-AC03](task-briefs/tuan-1.md#w1-n1-ac03) | Tạo và kích hoạt nhân viên | API-10, DB-09, REP-03 | — | — | Chưa xác minh |
-| [W1-N1-AC04](task-briefs/tuan-1.md#w1-n1-ac04) | Tạo và kích hoạt nhân viên | API-10, DB-09 | — | — | Chưa xác minh |
-| [W1-N1-AC05](task-briefs/tuan-1.md#w1-n1-ac05) | Tạo và kích hoạt nhân viên | API-10, DB-09 | — | — | Chưa xác minh |
-| [W1-N1-AC06](task-briefs/tuan-1.md#w1-n1-ac06) | Ma trận quyền và lỗi | SEC-03, REP-01 | — | — | Chưa xác minh |
-| [W1-N1-AC07](task-briefs/tuan-1.md#w1-n1-ac07) | Ma trận quyền và lỗi | SEC-03 | — | — | Chưa xác minh |
-| [W1-N1-AC08](task-briefs/tuan-1.md#w1-n1-ac08) | Phiên đăng nhập | SEC-01, SEC-02, SEC-05, API-10 | — | — | Chưa xác minh |
-| [W1-N1-AC09](task-briefs/tuan-1.md#w1-n1-ac09) | Phiên đăng nhập | SEC-08 | — | — | Chưa xác minh |
-| [W1-N1-AC10](task-briefs/tuan-1.md#w1-n1-ac10) | Smoke mock Auth | API-10, API-12 | — | — | Chưa xác minh |
-| [W1-N1-AC11](task-briefs/tuan-1.md#w1-n1-ac11) | Smoke mock Auth | API-10, API-12 | — | — | Chưa xác minh |
-| [W1-N1-AC12](task-briefs/tuan-1.md#w1-n1-ac12) | Smoke mock Auth | API-10, API-11 | — | — | Chưa xác minh |
-| [W1-N1-AC13](task-briefs/tuan-1.md#w1-n1-ac13) | Phân quyền và use case | SEC-03, REP-01 | — | — | Chưa xác minh |
-| [W1-N1-AC14](task-briefs/tuan-1.md#w1-n1-ac14) | Phân quyền và use case | API-06, SEC-03, FR-STAFF | — | — | Chưa xác minh |
-| [W1-N1-AC15](task-briefs/tuan-1.md#w1-n1-ac15) | Phân quyền và use case | API-07 | — | — | Chưa xác minh |
-| [W1-N1-AC16](task-briefs/tuan-1.md#w1-n1-ac16) | Phân quyền và use case | REP-01, SEC-01, SEC-03, SEC-08, API-10 | — | — | Chưa xác minh |
-| [W1-N1-AC17](task-briefs/tuan-1.md#w1-n1-ac17) | Chính sách mật khẩu và token | API-10, SEC-02 | — | — | Chưa xác minh |
-| [W1-N1-AC18](task-briefs/tuan-1.md#w1-n1-ac18) | Chính sách mật khẩu và token | API-10, DB-09, FR-ADMIN | — | — | Chưa xác minh |
-| [W1-N1-AC19](task-briefs/tuan-1.md#w1-n1-ac19) | Chính sách mật khẩu và token | API-11, DB-09 | — | — | Chưa xác minh |
+| [W1-N1-AC01](task-briefs/tuan-1.md#w1-n1-ac01) | README và bàn giao | REP-07 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Core/Auth/Users README có chức năng, API, DB ownership và test; PR #3. | Pass |
+| [W1-N1-AC02](task-briefs/tuan-1.md#w1-n1-ac02) | README và bàn giao | REP-07 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Có README và phân biệt test dự kiến; thiếu xác nhận phối hợp N2/N3. | Chưa xác minh |
+| [W1-N1-AC03](task-briefs/tuan-1.md#w1-n1-ac03) | Tạo và kích hoạt nhân viên | API-10, DB-09, REP-03 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Core OpenAPI POST /admin/users, PUT /me/password, PUT /admin/users/{userId}/password có schema/example/lỗi; Users README chính sách tạo trực tiếp. | Pass |
+| [W1-N1-AC04](task-briefs/tuan-1.md#w1-n1-ac04) | Tạo và kích hoạt nhân viên | API-10, DB-09 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Auth README và Database Contract: verify Customer 24h một lần, không Staff activation. | Pass |
+| [W1-N1-AC05](task-briefs/tuan-1.md#w1-n1-ac05) | Tạo và kích hoạt nhân viên | API-10, DB-09 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Users README §3.5–3.6 cấm chuyển Customer thành vận hành. | Pass |
+| [W1-N1-AC06](task-briefs/tuan-1.md#w1-n1-ac06) | Ma trận quyền và lỗi | SEC-03, REP-01 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Auth README ma trận role/scope, Guest public, Customer own, Staff check-in, Manager scope, Admin. | Pass |
+| [W1-N1-AC07](task-briefs/tuan-1.md#w1-n1-ac07) | Ma trận quyền và lỗi | SEC-03 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Auth README ranh giới 401/403/404; Booking README tương ứng. | Pass |
+| [W1-N1-AC08](task-briefs/tuan-1.md#w1-n1-ac08) | Phiên đăng nhập | SEC-01, SEC-02, SEC-05, API-10 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Auth README access 15m, refresh rotation/family/revoke/reuse, cookie và Origin. | Pass |
+| [W1-N1-AC09](task-briefs/tuan-1.md#w1-n1-ac09) | Phiên đăng nhập | SEC-08 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | OpenAPI login/User DTO không chứa password/hash/refresh token JSON. | Pass |
+| [W1-N1-AC10](task-briefs/tuan-1.md#w1-n1-ac10) | Smoke mock Auth | API-10, API-12 | `ac6feec1a6d87d5047946383e0a2051061398411` | PR #3 tác giả báo smoke login 200/401; chưa chạy lại độc lập. | Pass |
+| [W1-N1-AC11](task-briefs/tuan-1.md#w1-n1-ac11) | Smoke mock Auth | API-10, API-12 | `ac6feec1a6d87d5047946383e0a2051061398411` | PR #3 tác giả báo envelope và Set-Cookie đúng; chưa chạy lại độc lập. | Pass |
+| [W1-N1-AC12](task-briefs/tuan-1.md#w1-n1-ac12) | Smoke mock Auth | API-10, API-11 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Fixture verify/reset đã đồng bộ OpenAPI Notification; cần xác nhận bàn giao N4. | Chưa xác minh |
+| [W1-N1-AC13](task-briefs/tuan-1.md#w1-n1-ac13) | Phân quyền và use case | SEC-03, REP-01 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Auth README ma trận Guest/Customer và tài khoản vận hành. | Pass |
+| [W1-N1-AC14](task-briefs/tuan-1.md#w1-n1-ac14) | Phân quyền và use case | API-06, SEC-03, FR-STAFF | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Auth README Staff GET suất đúng rạp, không tạo/sửa/xóa. | Pass |
+| [W1-N1-AC15](task-briefs/tuan-1.md#w1-n1-ac15) | Phân quyền và use case | API-07 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Auth và Booking README mô tả Admin hủy cùng policy. | Pass |
+| [W1-N1-AC16](task-briefs/tuan-1.md#w1-n1-ac16) | Phân quyền và use case | REP-01, SEC-01, SEC-03, SEC-08, API-10 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Auth README user story, ma trận quyền/lỗi, DTO an toàn và SEC. | Pass |
+| [W1-N1-AC17](task-briefs/tuan-1.md#w1-n1-ac17) | Chính sách mật khẩu và token | API-10, SEC-02 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Database Contract và Auth README password 8 ký tự–72 byte, verify 24h/reset30m, refresh7d, revoke. | Pass |
+| [W1-N1-AC18](task-briefs/tuan-1.md#w1-n1-ac18) | Chính sách mật khẩu và token | API-10, DB-09, FR-ADMIN | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Users README §3.5/3.7 tạo Staff/Manager active, bcrypt, scope/lock, đổi/reset password và revoke. | Pass |
+| [W1-N1-AC19](task-briefs/tuan-1.md#w1-n1-ac19) | Chính sách mật khẩu và token | API-11, DB-09 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Notification contract 3 template và fixture đã đồng bộ; chờ xác nhận N1/N4. | Chưa xác minh |
 
 <a name="w1-n2-evidence"></a>
 
@@ -57,20 +59,20 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W1-N2-AC01](task-briefs/tuan-1.md#w1-n2-ac01) | Kế hoạch đo hiệu năng | DB-07, QA-06 | — | — | Chưa xác minh |
-| [W1-N2-AC02](task-briefs/tuan-1.md#w1-n2-ac02) | Database và DTO báo cáo | DB-04, DB-08 | — | — | Chưa xác minh |
-| [W1-N2-AC03](task-briefs/tuan-1.md#w1-n2-ac03) | Database và DTO báo cáo | API-08 | — | — | Chưa xác minh |
-| [W1-N2-AC04](task-briefs/tuan-1.md#w1-n2-ac04) | Database và DTO báo cáo | API-09 | — | — | Chưa xác minh |
-| [W1-N2-AC05](task-briefs/tuan-1.md#w1-n2-ac05) | Fixture và bàn giao dữ liệu | DB-01, API-01, API-02 | — | — | Chưa xác minh |
-| [W1-N2-AC06](task-briefs/tuan-1.md#w1-n2-ac06) | Fixture và bàn giao dữ liệu | DB-01, REP-03 | — | — | Chưa xác minh |
-| [W1-N2-AC07](task-briefs/tuan-1.md#w1-n2-ac07) | Trailer | API-01 | — | — | Chưa xác minh |
-| [W1-N2-AC08](task-briefs/tuan-1.md#w1-n2-ac08) | Trailer | API-08 | — | — | Chưa xác minh |
-| [W1-N2-AC09](task-briefs/tuan-1.md#w1-n2-ac09) | README và response mẫu | REP-07, API-01, DB-08 | — | — | Chưa xác minh |
-| [W1-N2-AC10](task-briefs/tuan-1.md#w1-n2-ac10) | README và response mẫu | API-01, API-02 | — | — | Chưa xác minh |
-| [W1-N2-AC11](task-briefs/tuan-1.md#w1-n2-ac11) | ERD và lịch chiếu | DB-01, DB-04, DB-08, API-08, REP-03 | — | — | Chưa xác minh |
-| [W1-N2-AC12](task-briefs/tuan-1.md#w1-n2-ac12) | Báo cáo và bàn giao FE | DB-03, DB-04, API-09 | — | — | Chưa xác minh |
-| [W1-N2-AC13](task-briefs/tuan-1.md#w1-n2-ac13) | Báo cáo và bàn giao FE | API-01 | — | — | Chưa xác minh |
-| [W1-N2-AC14](task-briefs/tuan-1.md#w1-n2-ac14) | Báo cáo và bàn giao FE | API-01, API-09 | — | — | Chưa xác minh |
+| [W1-N2-AC01](task-briefs/tuan-1.md#w1-n2-ac01) | Kế hoạch đo hiệu năng | DB-07, QA-06 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Catalog README §4 manifest/URL/counts/EXPLAIN theo runbook; chưa đo T1. | Pass |
+| [W1-N2-AC02](task-briefs/tuan-1.md#w1-n2-ac02) | Database và DTO báo cáo | DB-04, DB-08 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Showtimes README và Database Contract: segment_no, occupied_until, immutable snapshot. | Pass |
+| [W1-N2-AC03](task-briefs/tuan-1.md#w1-n2-ac03) | Database và DTO báo cáo | API-08 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Catalog README §5 và OpenAPI cho giá 0 VND, khác thiếu rule. | Pass |
+| [W1-N2-AC04](task-briefs/tuan-1.md#w1-n2-ac04) | Database và DTO báo cáo | API-09 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Reporting README §2 DTO OpenAPI, groupKey/label/dimensions/totals. | Pass |
+| [W1-N2-AC05](task-briefs/tuan-1.md#w1-n2-ac05) | Fixture và bàn giao dữ liệu | DB-01, API-01, API-02 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Có ID starter và checklist 9 GET; chưa có output Core+seed cho luồng phim/suất/ghế/combo. | Chưa xác minh |
+| [W1-N2-AC06](task-briefs/tuan-1.md#w1-n2-ac06) | Fixture và bàn giao dữ liệu | DB-01, REP-03 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Catalog README §2/4 bảng ID starter và lệnh 9 GET, phân biệt mock/manifest đích. | Pass |
+| [W1-N2-AC07](task-briefs/tuan-1.md#w1-n2-ac07) | Trailer | API-01 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Trailer có/null được nêu trong Catalog README; chưa có output thật hai phim starter. | Chưa xác minh |
+| [W1-N2-AC08](task-briefs/tuan-1.md#w1-n2-ac08) | Trailer | API-08 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Core OpenAPI POST/PUT admin movies và Catalog README §5 omit/null trailer. | Pass |
+| [W1-N2-AC09](task-briefs/tuan-1.md#w1-n2-ac09) | README và response mẫu | REP-07, API-01, DB-08 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Catalog/Showtimes README timezone VN, SHOWTIME_TIME_CONFLICT, trạng thái ghế. | Pass |
+| [W1-N2-AC10](task-briefs/tuan-1.md#w1-n2-ac10) | README và response mẫu | API-01, API-02 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Có hai response mẫu OpenAPI được ghi rõ mock; thiếu raw Core+seed. | Chưa xác minh |
+| [W1-N2-AC11](task-briefs/tuan-1.md#w1-n2-ac11) | ERD và lịch chiếu | DB-01, DB-04, DB-08, API-08, REP-03 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Showtimes README exclusion [start,end+15m), draft-only, không hủy đã mở bán, snapshot immutable. | Pass |
+| [W1-N2-AC12](task-briefs/tuan-1.md#w1-n2-ac12) | Báo cáo và bàn giao FE | DB-03, DB-04, API-09 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Reporting README §3 net/split, issued/void/active, capacity/weighted occupancy, grouping. | Pass |
+| [W1-N2-AC13](task-briefs/tuan-1.md#w1-n2-ac13) | Báo cáo và bàn giao FE | API-01 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Catalog/Reporting README filter, timezone, 422/403 và ví dụ OpenAPI. | Pass |
+| [W1-N2-AC14](task-briefs/tuan-1.md#w1-n2-ac14) | Báo cáo và bàn giao FE | API-01, API-09 | `efb170af4e56739de9400a7c33bba5bd6dffc3cd` | Catalog README bàn giao autocomplete/filter/chart; thiếu xác nhận N5 đã nhận. | Chưa xác minh |
 
 <a name="w1-n3-evidence"></a>
 
@@ -122,25 +124,25 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W1-N4-AC01](task-briefs/tuan-1.md#w1-n4-ac01) | README dịch vụ | REP-07 | — | — | Chưa xác minh |
-| [W1-N4-AC02](task-briefs/tuan-1.md#w1-n4-ac02) | README dịch vụ | REP-02, TECH-07 | — | — | Chưa xác minh |
-| [W1-N4-AC03](task-briefs/tuan-1.md#w1-n4-ac03) | Schema event và template | API-04, API-11, REP-03 | — | — | Chưa xác minh |
-| [W1-N4-AC04](task-briefs/tuan-1.md#w1-n4-ac04) | Schema event và template | API-04, DB-06 | — | — | Chưa xác minh |
-| [W1-N4-AC05](task-briefs/tuan-1.md#w1-n4-ac05) | Ví dụ liên dịch vụ | API-04 | — | — | Chưa xác minh |
-| [W1-N4-AC06](task-briefs/tuan-1.md#w1-n4-ac06) | Ví dụ liên dịch vụ | API-04, DB-03 | — | — | Chưa xác minh |
-| [W1-N4-AC07](task-briefs/tuan-1.md#w1-n4-ac07) | Idempotency và xác thực | DB-02, API-04, API-11 | — | — | Chưa xác minh |
-| [W1-N4-AC08](task-briefs/tuan-1.md#w1-n4-ac08) | Idempotency và xác thực | DB-02 | — | — | Chưa xác minh |
-| [W1-N4-AC09](task-briefs/tuan-1.md#w1-n4-ac09) | Idempotency và xác thực | API-04, DB-03 | — | — | Chưa xác minh |
-| [W1-N4-AC10](task-briefs/tuan-1.md#w1-n4-ac10) | Idempotency và xác thực | SEC-07 | — | — | Chưa xác minh |
-| [W1-N4-AC11](task-briefs/tuan-1.md#w1-n4-ac11) | Smoke ba mock | API-03, API-04, API-11, API-12 | — | — | Chưa xác minh |
-| [W1-N4-AC12](task-briefs/tuan-1.md#w1-n4-ac12) | Smoke ba mock | API-03, API-04, API-11, API-12 | — | — | Chưa xác minh |
-| [W1-N4-AC13](task-briefs/tuan-1.md#w1-n4-ac13) | Smoke ba mock | API-11, DB-06 | — | — | Chưa xác minh |
-| [W1-N4-AC14](task-briefs/tuan-1.md#w1-n4-ac14) | Smoke ba mock | API-12, REP-03 | — | — | Chưa xác minh |
-| [W1-N4-AC15](task-briefs/tuan-1.md#w1-n4-ac15) | Projection và retry | API-04, DB-03 | — | — | Chưa xác minh |
-| [W1-N4-AC16](task-briefs/tuan-1.md#w1-n4-ac16) | Projection và retry | API-03, API-04, DB-03 | — | — | Chưa xác minh |
-| [W1-N4-AC17](task-briefs/tuan-1.md#w1-n4-ac17) | Projection và retry | DB-03, DB-06 | — | — | Chưa xác minh |
-| [W1-N4-AC18](task-briefs/tuan-1.md#w1-n4-ac18) | Contract Notification | API-11 | — | — | Chưa xác minh |
-| [W1-N4-AC19](task-briefs/tuan-1.md#w1-n4-ac19) | Contract Notification | API-11, REP-03 | — | — | Chưa xác minh |
+| [W1-N4-AC01](task-briefs/tuan-1.md#w1-n4-ac01) | README dịch vụ | REP-07 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | 6 README dịch vụ/module có chức năng/API/DB/test gắn mã yêu cầu. | Pass |
+| [W1-N4-AC02](task-briefs/tuan-1.md#w1-n4-ac02) | README dịch vụ | REP-02, TECH-07 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | README và kiến trúc N5 thống nhất SOA; chưa có xác nhận review hai bên. | Chưa xác minh |
+| [W1-N4-AC03](task-briefs/tuan-1.md#w1-n4-ac03) | Schema event và template | API-04, API-11, REP-03 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | OpenAPI Core 4 event schema/example; Notification 3 template schema/example. | Pass |
+| [W1-N4-AC04](task-briefs/tuan-1.md#w1-n4-ac04) | Schema event và template | API-04, DB-06 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Refunds README, OpenAPI Payment 409 và retry identity/terminal. | Pass |
+| [W1-N4-AC05](task-briefs/tuan-1.md#w1-n4-ac05) | Ví dụ liên dịch vụ | API-04 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Fixture cùng bookingRef/attemptRef/paymentId/amountVnd/currency và refundRef/refundId. | Pass |
+| [W1-N4-AC06](task-briefs/tuan-1.md#w1-n4-ac06) | Ví dụ liên dịch vụ | API-04, DB-03 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Fixture 4 event và Webhooks README điều kiện/state. | Pass |
+| [W1-N4-AC07](task-briefs/tuan-1.md#w1-n4-ac07) | Idempotency và xác thực | DB-02, API-04, API-11 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Payment/refund identity, Notification UUID outbox, webhook eventId mô tả rõ. | Pass |
+| [W1-N4-AC08](task-briefs/tuan-1.md#w1-n4-ac08) | Idempotency và xác thực | DB-02 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | DB-02, Payment/Notification README và OpenAPI: current DTO/metadata dedup, immutable payload. | Pass |
+| [W1-N4-AC09](task-briefs/tuan-1.md#w1-n4-ac09) | Idempotency và xác thực | API-04, DB-03 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Webhooks README dedup event/economic identity, không tạo thêm vé/email. | Pass |
+| [W1-N4-AC10](task-briefs/tuan-1.md#w1-n4-ac10) | Idempotency và xác thực | SEC-07 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Webhooks README và Core OpenAPI auth JWT/HMAC raw bytes, timestamp skew, TTL. | Pass |
+| [W1-N4-AC11](task-briefs/tuan-1.md#w1-n4-ac11) | Smoke ba mock | API-03, API-04, API-11, API-12 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | PR #12 có output 3 mock trên fixture cũ; lệnh closeout đã sửa, cần chạy lại. | Chưa xác minh |
+| [W1-N4-AC12](task-briefs/tuan-1.md#w1-n4-ac12) | Smoke ba mock | API-03, API-04, API-11, API-12 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Output lịch sử 201/200/200; chưa rerun fixture mới. | Chưa xác minh |
+| [W1-N4-AC13](task-briefs/tuan-1.md#w1-n4-ac13) | Smoke ba mock | API-11, DB-06 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Output lịch sử 202 từ __status; cần rerun fixture UUID mới, không chứng minh dedup runtime. | Chưa xác minh |
+| [W1-N4-AC14](task-briefs/tuan-1.md#w1-n4-ac14) | Smoke ba mock | API-12, REP-03 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | docs/evidence/payment-notification-fixtures.json dữ liệu giả, 3 template và 4 event. | Pass |
+| [W1-N4-AC15](task-briefs/tuan-1.md#w1-n4-ac15) | Projection và retry | API-04, DB-03 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Core OpenAPI, Webhooks README và fixture 4 event đủ amount/identity/time. | Pass |
+| [W1-N4-AC16](task-briefs/tuan-1.md#w1-n4-ac16) | Projection và retry | API-03, API-04, DB-03 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Webhooks/Refunds README fail, replay no-op, late_payment, mismatch409, failed terminal. | Pass |
+| [W1-N4-AC17](task-briefs/tuan-1.md#w1-n4-ac17) | Projection và retry | DB-03, DB-06 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Webhooks/Jobs README startup recovery, attempts/identity, tuần tự, không overlap. | Pass |
+| [W1-N4-AC18](task-briefs/tuan-1.md#w1-n4-ac18) | Contract Notification | API-11 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Notification README/OpenAPI 3 template, metadata, polling 202. | Pass |
+| [W1-N4-AC19](task-briefs/tuan-1.md#w1-n4-ac19) | Contract Notification | API-11, REP-03 | `4c821eae9deaebdc9891d1ad0c71b08466546ea1` | Notification OpenAPI examples và lỗi 409/503, Jobs README origin/TTL/QR. | Pass |
 
 <a name="w1-n5-evidence"></a>
 
@@ -150,28 +152,28 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W1-N5-AC01](task-briefs/tuan-1.md#w1-n5-ac01) | Kế hoạch đo và truy vết | QA-06, REP-02, REP-01 | — | — | Chưa xác minh |
-| [W1-N5-AC02](task-briefs/tuan-1.md#w1-n5-ac02) | Kế hoạch đo và truy vết | REP-07 | — | — | Chưa xác minh |
-| [W1-N5-AC03](task-briefs/tuan-1.md#w1-n5-ac03) | Mock và thiết kế nền tảng | API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC04](task-briefs/tuan-1.md#w1-n5-ac04) | Mock và thiết kế nền tảng | API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC05](task-briefs/tuan-1.md#w1-n5-ac05) | Mock và thiết kế nền tảng | API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC06](task-briefs/tuan-1.md#w1-n5-ac06) | Mock và thiết kế nền tảng | TECH-09, SEC-09, DB-01 | — | — | Chưa xác minh |
-| [W1-N5-AC07](task-briefs/tuan-1.md#w1-n5-ac07) | Mock và thiết kế nền tảng | SEC-09 | — | — | Chưa xác minh |
-| [W1-N5-AC08](task-briefs/tuan-1.md#w1-n5-ac08) | Clone sạch và health | TECH-11, API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC09](task-briefs/tuan-1.md#w1-n5-ac09) | Clone sạch và health | TECH-08, DB-01, TECH-11 | — | — | Chưa xác minh |
-| [W1-N5-AC10](task-briefs/tuan-1.md#w1-n5-ac10) | Clone sạch và health | TECH-07, TECH-11 | — | — | Chưa xác minh |
-| [W1-N5-AC11](task-briefs/tuan-1.md#w1-n5-ac11) | CI smoke | TECH-01 | — | — | Chưa xác minh |
-| [W1-N5-AC12](task-briefs/tuan-1.md#w1-n5-ac12) | CI smoke | REP-07 | — | — | Chưa xác minh |
-| [W1-N5-AC13](task-briefs/tuan-1.md#w1-n5-ac13) | CI smoke | API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC14](task-briefs/tuan-1.md#w1-n5-ac14) | CI smoke | API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC15](task-briefs/tuan-1.md#w1-n5-ac15) | Màn hình mẫu | TECH-02, REP-05 | — | — | Chưa xác minh |
-| [W1-N5-AC16](task-briefs/tuan-1.md#w1-n5-ac16) | Màn hình mẫu | QA-07 | — | — | Chưa xác minh |
-| [W1-N5-AC17](task-briefs/tuan-1.md#w1-n5-ac17) | Màn hình mẫu | SEC-09 | — | — | Chưa xác minh |
-| [W1-N5-AC18](task-briefs/tuan-1.md#w1-n5-ac18) | Stack và kiến trúc FE | TECH-01, TECH-02, TECH-03, TECH-04, TECH-05, TECH-06, TECH-07, TECH-08, TECH-09, TECH-10, TECH-11, REP-04 | — | — | Chưa xác minh |
-| [W1-N5-AC19](task-briefs/tuan-1.md#w1-n5-ac19) | Stack và kiến trúc FE | TECH-02, TECH-07, TECH-08, TECH-09, DB-01 | — | — | Chưa xác minh |
-| [W1-N5-AC20](task-briefs/tuan-1.md#w1-n5-ac20) | Bàn giao thiết kế | REP-01 | — | — | Chưa xác minh |
-| [W1-N5-AC21](task-briefs/tuan-1.md#w1-n5-ac21) | Bàn giao thiết kế | REP-07 | — | — | Chưa xác minh |
-| [W1-N5-AC22](task-briefs/tuan-1.md#w1-n5-ac22) | Bàn giao thiết kế | REP-01, REP-02 | — | — | Chưa xác minh |
+| [W1-N5-AC01](task-briefs/tuan-1.md#w1-n5-ac01) | Kế hoạch đo và truy vết | QA-06, REP-02, REP-01 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Runbook performance và kiến trúc N5 có phương pháp/owner; thiếu xác nhận N2/N3/N4. | Chưa xác minh |
+| [W1-N5-AC02](task-briefs/tuan-1.md#w1-n5-ac02) | Kế hoạch đo và truy vết | REP-07 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | PR #2 có smoke local; CI sau merge #12 success: https://github.com/DucPham-it/cinema-order-web/actions/runs/48061470393 | Pass |
+| [W1-N5-AC03](task-briefs/tuan-1.md#w1-n5-ac03) | Mock và thiết kế nền tảng | API-12 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | scripts/mock.mjs đọc ba OpenAPI, cổng 4010/4011/4012; CI verify success. | Pass |
+| [W1-N5-AC04](task-briefs/tuan-1.md#w1-n5-ac04) | Mock và thiết kế nền tảng | API-12 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | PR #2 CORS PATCH + X-Guest-Session, verify workflow smoke cancellation 202; CI success. | Pass |
+| [W1-N5-AC05](task-briefs/tuan-1.md#w1-n5-ac05) | Mock và thiết kế nền tảng | API-12 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | CI verify 7 HTTP checks success/error (run 48061470393). | Pass |
+| [W1-N5-AC06](task-briefs/tuan-1.md#w1-n5-ac06) | Mock và thiết kế nền tảng | TECH-09, SEC-09, DB-01 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Kiến trúc N5 + Database Contract định hướng generator/Redocly, HMAC/AES cố định, seed owner. | Pass |
+| [W1-N5-AC07](task-briefs/tuan-1.md#w1-n5-ac07) | Mock và thiết kế nền tảng | SEC-09 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Rà .env.example và apps/web/.env.example: placeholder/blank secrets, local demo config. | Pass |
+| [W1-N5-AC08](task-briefs/tuan-1.md#w1-n5-ac08) | Clone sạch và health | TECH-11, API-12 | `8934186800147c908f49951837fe29ae684e700c` | PR #2 báo chạy mock và Compose local, README có lệnh; thiếu xác nhận clone sạch sau ghép. | Chưa xác minh |
+| [W1-N5-AC09](task-briefs/tuan-1.md#w1-n5-ac09) | Clone sạch và health | TECH-08, DB-01, TECH-11 | `8934186800147c908f49951837fe29ae684e700c` | PR #2 báo PostgreSQL healthy và 5 phim seed, chưa có output 3 schema/suất mẫu. | Chưa xác minh |
+| [W1-N5-AC10](task-briefs/tuan-1.md#w1-n5-ac10) | Clone sạch và health | TECH-07, TECH-11 | `8934186800147c908f49951837fe29ae684e700c` | PR #2 tác giả báo 3 health 200 database ready; chưa chạy lại local. | Pass |
+| [W1-N5-AC11](task-briefs/tuan-1.md#w1-n5-ac11) | CI smoke | TECH-01 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | verify.yml npm ci, npm test, build Vite; CI run 48061470393 success. | Pass |
+| [W1-N5-AC12](task-briefs/tuan-1.md#w1-n5-ac12) | CI smoke | REP-07 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | CI job/run sau merge #12: https://github.com/DucPham-it/cinema-order-web/actions/runs/48061470393 | Pass |
+| [W1-N5-AC13](task-briefs/tuan-1.md#w1-n5-ac13) | CI smoke | API-12 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Workflow smoke movies/hold409/payment/notification, CI run 48061470393 success. | Pass |
+| [W1-N5-AC14](task-briefs/tuan-1.md#w1-n5-ac14) | CI smoke | API-12 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | scripts/mock.mjs trả response example, __status; workflow success. | Pass |
+| [W1-N5-AC15](task-briefs/tuan-1.md#w1-n5-ac15) | Màn hình mẫu | TECH-02, REP-05 | `8934186800147c908f49951837fe29ae684e700c` | PR #2 báo hai màn hình, 404 và SSR; chưa có ảnh/clip + bước reload URL. | Chưa xác minh |
+| [W1-N5-AC16](task-briefs/tuan-1.md#w1-n5-ac16) | Màn hình mẫu | QA-07 | `8934186800147c908f49951837fe29ae684e700c` | PR #2 báo RouteError/404; thiếu minh chứng trạng thái rỗng. | Chưa xác minh |
+| [W1-N5-AC17](task-briefs/tuan-1.md#w1-n5-ac17) | Màn hình mẫu | SEC-09 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | README và env example tách Core/FE; không đưa secret vào VITE config. | Pass |
+| [W1-N5-AC18](task-briefs/tuan-1.md#w1-n5-ac18) | Stack và kiến trúc FE | TECH-01, TECH-02, TECH-03, TECH-04, TECH-05, TECH-06, TECH-07, TECH-08, TECH-09, TECH-10, TECH-11, REP-04 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | docs/design/kien-truc-nen-tang-n5.md mô tả SOA/stack/router/Flux/poll3s, hold TTL. | Pass |
+| [W1-N5-AC19](task-briefs/tuan-1.md#w1-n5-ac19) | Stack và kiến trúc FE | TECH-02, TECH-07, TECH-08, TECH-09, DB-01 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Kiến trúc N5 và PR #2 kế hoạch RR8/tooling/migration/CI; implementation T2. | Pass |
+| [W1-N5-AC20](task-briefs/tuan-1.md#w1-n5-ac20) | Bàn giao thiết kế | REP-01 | `8934186800147c908f49951837fe29ae684e700c` | PR #2 báo UI starter được tích hợp; cần xác nhận review module N1–N4. | Chưa xác minh |
+| [W1-N5-AC21](task-briefs/tuan-1.md#w1-n5-ac21) | Bàn giao thiết kế | REP-07 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | README/workflow và task plan 3 tuần có sẵn; cần owner xác nhận ngân sách 160h. | Chưa xác minh |
+| [W1-N5-AC22](task-briefs/tuan-1.md#w1-n5-ac22) | Bàn giao thiết kế | REP-01, REP-02 | `825e94c7eaf4c56054c730e2224d8d27fc39eb2b` | Tài liệu thiết kế tổng thể, kiến trúc N5 và Auth README có FR/BR/user story/use case. | Pass |
 
 <a name="w2-n1-evidence"></a>
 
