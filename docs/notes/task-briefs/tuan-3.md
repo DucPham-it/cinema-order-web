@@ -456,7 +456,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 - [ ] **W3-N3-AC08** — **Cancellation confirmed/refund fail/success.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
   - Hủy confirmed toàn đơn đủ 120 phút gồm combo.
-  - Refund fail giữ ghế đến success.
+  - Regression test Core: booking paid đủ điều kiện hủy, tạo cancellation_pending và ghế sold, vé void. Nhận refund.failed đúng identity sau hết retry: booking vẫn cancellation_pending, ghế vẫn sold, attempt không refunded, cancelled_at không được ghi, không trừ doanh thu refund; replay event không mutate. Event refund.succeeded sai booking/attempt/payment/refundRef/amount/currency bị từ chối, không nhả ghế; event reason late_payment/duplicate_payment không hoàn tất cancellation. Ca success riêng: chỉ refund.succeeded đúng identity/reason booking_cancellation mới chuyển cancelled và nhả sold trong transaction, duplicate không nhả lần hai.
 
 #### Hồi quy suite Tuần 2
 
@@ -630,7 +630,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w3-n4-ac08"></a>
 
-- [ ] **W3-N4-AC08** — **Refund retry/refundRef không đổi.** Refund tự động có fixture lỗi, retry cùng refundRef.
+- [ ] **W3-N4-AC08** — **Refund retry/refundRef không đổi.** Refund tự động có fixture lỗi, retry cùng refundRef. Test hết 4 lượt tổng cộng: refunds.status=failed, payment vẫn succeeded, event refund.failed đúng identity; restart/replay không mở lại job, không reset counter, không tạo refund thứ hai. Không CLI/API retry vận hành; retry delivery event vẫn giữ.
 
 #### Payment integration và cloud
 

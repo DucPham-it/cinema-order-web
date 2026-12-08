@@ -8941,7 +8941,7 @@
             "bookingCode": []
           }
         ],
-        "description": "Auth/replay trước state, khóa showtime/booking/tickets. Pending: cancelled, nhả ghế ngay 200; success đến sau refund late. Confirmed: >=120m trước start, chưa vé checked_in, void tất cả. Free total=0: cancelled/nhả ngay 200, không Payment. Paid: cancellation_pending + full refund outbox 202; refund success mới cancelled/nhả sold. Hết retry giữ cancellation_pending; operator retry cùng refundRef. Replay 7d không tạo refund nữa.",
+        "description": "Auth/replay trước state, khóa showtime/booking/tickets. Pending: cancelled, nhả ghế ngay 200; success đến sau refund late. Confirmed: >=120m trước start, chưa vé checked_in, void tất cả. Free total=0: cancelled/nhả ngay 200, không Payment. Paid: cancellation_pending + full refund outbox 202; Chỉ refund.succeeded đúng booking/attempt/payment/refundRef/amount/currency, reason booking_cancellation mới cancelled/nhả sold. Hết retry tự động: refund failed, booking giữ cancellation_pending, ghế sold, payment/attempt không refunded; không CLI/API retry vận hành. Replay 7d không tạo refund nữa.",
         "x-error-codes": {
           "409": [
             "CANCELLATION_NOT_ALLOWED",
@@ -22311,7 +22311,7 @@
             }
           }
         },
-        "description": "API key+EdDSA JWT+HMAC SHA256 hex(timestamp ASCII+'.'+raw body), epoch seconds skew<=300s. Retry timestamp mới, cùng body/eventId. Correlate attemptRef Core, paymentId Payment, bookingRef, amount/currency; refund identity/reason bắt buộc. Mismatch 409, không confirm/processed/revenue, log mask cảnh báo. Same eventId/body 200, khác 409; dedup economic success. Lock showtime/booking/attempt; event+state+ticket/outbox atomic. Fail pending terminal nhả, success còn hạn/đủ ghế confirm; late/thừa full refund, không cấp vé. Refund success cancellation mới trả sold/cancelled; fail giữ trạng thái. Economic success trùng identity và dữ liệu nhất quán trả 200 no-op dù eventId mới; mismatch 409. Callback trước response tạo Payment được bind external id nếu attemptRef/bookingRef/amount khớp và external ID null.",
+        "description": "API key+EdDSA JWT+HMAC SHA256 hex(timestamp ASCII+'.'+raw body), epoch seconds skew<=300s. Retry timestamp mới, cùng body/eventId. Correlate attemptRef Core, paymentId Payment, bookingRef, amount/currency; refund identity/reason bắt buộc. Mismatch 409, không confirm/processed/revenue, log mask cảnh báo. Same eventId/body 200, khác 409; dedup economic success. Lock showtime/booking/attempt; event+state+ticket/outbox atomic. Fail pending terminal nhả, success còn hạn/đủ ghế confirm; late/thừa full refund, không cấp vé. Chỉ refund.succeeded hợp lệ reason booking_cancellation của đúng booking/attempt/payment/refundRef/amount/currency mới nhả sold/cancelled; refund.failed giữ cancellation_pending/ghế sold, payment/attempt không refunded, không ghi cancelled_at hoặc trừ doanh thu hoàn tiền. Economic success trùng identity và dữ liệu nhất quán trả 200 no-op dù eventId mới; mismatch 409. Callback trước response tạo Payment được bind external id nếu attemptRef/bookingRef/amount khớp và external ID null.",
         "x-error-codes": {
           "409": [
             "EVENT_PAYLOAD_MISMATCH",
@@ -22629,7 +22629,7 @@
           }
         },
         "x-permissions": "Admin",
-        "description": "Auth/replay trước state, khóa showtime/booking/tickets. Pending: cancelled, nhả ghế ngay 200; success đến sau refund late. Confirmed: >=120m trước start, chưa vé checked_in, void tất cả. Free total=0: cancelled/nhả ngay 200, không Payment. Paid: cancellation_pending + full refund outbox 202; refund success mới cancelled/nhả sold. Hết retry giữ cancellation_pending; operator retry cùng refundRef. Replay 7d không tạo refund nữa. Admin lưu actor/reason, không override.",
+        "description": "Auth/replay trước state, khóa showtime/booking/tickets. Pending: cancelled, nhả ghế ngay 200; success đến sau refund late. Confirmed: >=120m trước start, chưa vé checked_in, void tất cả. Free total=0: cancelled/nhả ngay 200, không Payment. Paid: cancellation_pending + full refund outbox 202; Chỉ refund.succeeded đúng booking/attempt/payment/refundRef/amount/currency, reason booking_cancellation mới cancelled/nhả sold. Hết retry tự động: refund failed, booking giữ cancellation_pending, ghế sold, payment/attempt không refunded; không CLI/API retry vận hành. Replay 7d không tạo refund nữa. Admin lưu actor/reason, không override.",
         "parameters": [
           {
             "name": "bookingId",

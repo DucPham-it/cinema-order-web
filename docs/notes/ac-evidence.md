@@ -402,7 +402,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N3-AC05](task-briefs/tuan-3.md#w3-n3-ac05) | Idempotency replay, concurrency và retention | DB-02 | — | — | Chưa xác minh |
 | [W3-N3-AC06](task-briefs/tuan-3.md#w3-n3-ac06) | Payment success trùng | API-04, DB-03 | — | — | Chưa xác minh |
 | [W3-N3-AC07](task-briefs/tuan-3.md#w3-n3-ac07) | Payment success muộn/thừa và refund | API-03, API-04, DB-03, DB-05 | — | — | Chưa xác minh |
-| [W3-N3-AC08](task-briefs/tuan-3.md#w3-n3-ac08) | Cancellation confirmed/refund fail/success | API-03, DB-05 | — | — | Chưa xác minh |
+| [W3-N3-AC08](task-briefs/tuan-3.md#w3-n3-ac08) | Cancellation confirmed/refund failed giữ cancellation_pending/ghế sold; success đúng identity mới nhả | API-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC09](task-briefs/tuan-3.md#w3-n3-ac09) | PATCH API thật: atomic/rollback/replay/converted | DB-02, API-02, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC10](task-briefs/tuan-3.md#w3-n3-ac10) | Ticket issuance/public-code collision/restart | API-05, DB-02 | — | — | Chưa xác minh |
 | [W3-N3-AC11](task-briefs/tuan-3.md#w3-n3-ac11) | Ticket lookup theo quyền và trạng thái | API-05 | — | — | Chưa xác minh |
@@ -433,7 +433,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05) | Stale/invalid event và lease/restart recovery | API-04, SEC-07, DB-06 | — | — | Chưa xác minh |
 | [W3-N4-AC06](task-briefs/tuan-3.md#w3-n4-ac06) | X-Request-Id và không log credential | TECH-11, SEC-04, SEC-09 | — | — | Chưa xác minh |
 | [W3-N4-AC07](task-briefs/tuan-3.md#w3-n4-ac07) | Payment UI states/202, lỗi payment_failed | API-03, QA-03, QA-04 | — | — | Chưa xác minh |
-| [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08) | Refund retry/refundRef không đổi | API-03, DB-06 | — | — | Chưa xác minh |
+| [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08) | Refund retry/refundRef không đổi; hết retry failed terminal, payment vẫn succeeded | API-03, DB-06 | — | — | Chưa xác minh |
 | [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09) | Payment fail/late/refund: N4 transport, N3 Core state | API-04, DB-03, API-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N4-AC10](task-briefs/tuan-3.md#w3-n4-ac10) | SOA authentication architecture evidence | REP-06 | — | — | Chưa xác minh |
 | [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11) | Playwright Guest paid/lookup/QR/cancel journey | API-02, API-03, API-05, QA-04, FR-GUEST | — | — | Chưa xác minh |

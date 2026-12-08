@@ -2877,7 +2877,7 @@ Dùng schema [`BookingDetail`](#schema-bookingdetail) tại mục 1.1.
 - Confirmed: ít nhất 120 phút trước start, chưa vé checked_in, void toàn bộ vé.
 - Free total=0: cancelled và nhả ngay 200, không Payment.
 - Paid: cancellation_pending + full refund outbox, trả 202; chỉ refund success mới cancelled và nhả ghế sold.
-- Hết retry giữ cancellation_pending; operator retry cùng refundRef.
+- Hết retry tự động: refund failed, booking giữ cancellation_pending, ghế vẫn sold, payment/attempt không tự chuyển refunded; không có CLI/API retry vận hành.
 - Replay 7 ngày không tạo refund nữa.
 
 **Phản hồi (Responses):**
@@ -3311,7 +3311,7 @@ Dùng schema [`OperationsBookingDetail`](#schema-operationsbookingdetail) tại 
 - Confirmed: >=120 phút trước start, chưa vé checked_in, void tất cả.
 - Free: cancelled/nhả ngay 200, không Payment.
 - Paid: cancellation_pending và full refund outbox 202; refund success mới cancelled/nhả sold.
-- Hết retry giữ cancellation_pending; operator retry cùng refundRef.
+- Hết retry tự động: refund failed, booking giữ cancellation_pending, ghế vẫn sold, payment/attempt không tự chuyển refunded; không có CLI/API retry vận hành.
 - Replay 7 ngày không tạo refund mới.
 - Admin lưu actor/reason và không override policy.
 
@@ -6879,7 +6879,7 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 - Cùng eventId/body 200, khác 409; dedup economic success.
 - Khóa showtime/booking/attempt; event+state+ticket/outbox atomic.
 - Fail khi pending terminal nhả ghế; success còn hạn và đủ ghế confirm; late/thừa full refund, không cấp vé.
-- Refund success booking_cancellation mới nhả sold và cancelled; refund fail giữ trạng thái.
+- Chỉ refund.succeeded hợp lệ reason booking_cancellation, đúng booking/attempt/payment/refundRef/amount/currency mới nhả sold và chuyển cancelled; refund.failed giữ cancellation_pending và ghế sold, không chuyển payment/attempt refunded, không ghi cancelled_at hoặc trừ doanh thu hoàn tiền. Event sai identity 409; duplicate không mutate lần hai.
 - Economic success trùng identity/dữ liệu nhất quán trả 200 no-op dù eventId mới; mismatch 409.
 - Callback trước response tạo Payment được bind external id nếu attemptRef/bookingRef/amount khớp và external ID null.
 
@@ -7167,9 +7167,8 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 - Mock tự refund, có fixture lỗi.
 - Một full refund/payment; khóa payment, amount bằng toàn bộ tiền đã thu, refundRef/key/hash ổn định.
 - Replay cùng key/hash trả kết quả cũ, khác 409.
-- Worker lần đầu + 3 retry; success cập nhật payment/refund và webhook; hết retry failed và event refund.failed.
-- Operator retry cùng refundRef, không tạo refund thứ hai.
-- Lệnh vận hành Payment: `npm run jobs:retry -- --kind refund --id <refundRef>`; lock failed, kiểm chưa hoàn thành, reset attempt counter và next_attempt_at, giữ identity; không public API.
+- Worker lần đầu + tối đa 3 retry cùng refundRef/key/hash; success cập nhật payment/refund và webhook; hết retry ghi refund failed + event refund.failed, giữ payment đã thu, không chuyển refunded.
+- Refund failed là terminal trong phạm vi đồ án; replay/restart không reset counter hoặc mở lại job, không tạo refund thứ hai, không CLI/API retry vận hành. Lưu trạng thái/log để chẩn đoán; retry delivery của event vẫn giữ nguyên theo DB-06.
 
 **Phản hồi (Responses):**
 

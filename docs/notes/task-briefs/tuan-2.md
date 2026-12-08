@@ -704,7 +704,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 <a name="w2-n4-ac07"></a>
 
 - [ ] **W2-N4-AC07** — **Refund retry identity, duplicate/stale/restart.** Các ca nghiệm thu trong cùng đầu ra:
-  - Refund tự động có fixture lỗi; khi retry **giữ nguyên refundRef**, không tạo thêm refund, có assertion trạng thái và số lần thử.
+  - Refund tự động có fixture lỗi; lần đầu + tối đa 3 retry **giữ nguyên refundRef**, không tạo thêm refund, có assertion trạng thái và số lần thử. Hết retry refunds.status=failed, payment giữ succeeded, enqueue refund.failed cùng identity; restart/replay không mở lại refund, không reset counter, không có CLI/API retry vận hành.
   - Event fail hợp lệ, duplicate/stale và refund không tạo trùng, restart recovery.
 
 #### Payment transport, schema và API tests
