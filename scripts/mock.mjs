@@ -36,10 +36,10 @@ for (const [service, port] of Object.entries(services)) {
       res.setHeader("Access-Control-Allow-Credentials", "true");
       res.setHeader("Vary", "Origin");
     }
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", [
-      "Content-Type", "Authorization", "Idempotency-Key", "X-Hold-Token", "X-Booking-Code",
-      "X-API-Key", "X-Webhook-Timestamp", "X-Webhook-Signature",
+      "Content-Type", "Authorization", "Idempotency-Key", "X-Guest-Session", "X-Hold-Token",
+      "X-Booking-Code", "X-API-Key", "X-Webhook-Timestamp", "X-Webhook-Signature",
     ].join(", "));
     res.setHeader("Cache-Control", "no-store");
     req.resume();

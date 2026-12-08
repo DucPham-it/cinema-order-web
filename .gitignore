@@ -7,3 +7,7 @@ playwright-report/
 !.env.example
 .secrets/
 *.pem
+
+# Private design & assignment specs
+docs/design/cinema-ticket-booking-de-bai-full.md
+
