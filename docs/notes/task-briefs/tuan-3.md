@@ -615,8 +615,8 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 <a name="w3-n4-ac05"></a>
 
 - [ ] **W3-N4-AC05** — **Stale/invalid event và restart recovery.** Các ca nghiệm thu trong cùng đầu ra:
-  - HMAC fail event và success muộn, refund duplicate, signature sai/stale, aud sai, tối đa 3 retry + recovery processing sau khi lấy session advisory lock.
-  - Sau restart chỉ worker/request lấy được session advisory lock mới recover processing, giữ identity/attempts; không xử lý đồng thời, không lease/fencing.
+  - HMAC fail event và success muộn, refund duplicate, signature sai/stale, aud sai, tối đa 3 retry + startup recovery processing → pending giữ attempts/identity.
+  - Startup sau khi process cũ đã dừng, trước listen/worker, reset processing → pending giữ identity/attempts; không xử lý chồng, không lease/fencing/advisory lock. Test hết số lượt không gửi thêm; N5 kiểm điều kiện không deploy chồng process.
 
 <a name="w3-n4-ac06"></a>
 

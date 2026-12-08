@@ -596,7 +596,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n4-ac17"></a>
 
-- [ ] **W1-N4-AC17** — Chuẩn hóa processed_payment_events, retry tối đa 3 lần sau lần đầu và worker tuần tự, session advisory lock và phục hồi processing sau restart.
+- [ ] **W1-N4-AC17** — Chuẩn hóa processed_payment_events, retry tối đa 3 lần sau lần đầu và worker tuần tự và startup reset processing → pending giữ attempts/identity, không deploy chồng process.
 
 #### Contract Notification
 
