@@ -460,7 +460,7 @@ Core dùng chung 1 helper duy nhất **`services/api/src/modules/credentials/cry
 - `verifyCredential(rawToken, expectedHash)` → `boolean` (so sánh `timingSafeEqual` trên SHA-256 hash).
 - `issueTicketPublicCode()` → chuỗi 5 ký tự từ `crypto.randomInt(27)` trên alphabet `ABCDEFGHJKMNPQRTUVWXY346789`.
 - `deriveTicketQrToken(publicCode)` → chuỗi 8 ký tự canonical `publicCode + 3-char HMAC`.
-- **Fail-closed & Rotation:** thiếu `keyVersion` hoặc `TICKET_SECRET` trả `503 SERVICE_UNAVAILABLE` (không phát mã thay thế). Rotate `CORE_CREDENTIAL_ACTIVE_KEY_VERSION` chỉ áp dụng cho hold/booking mới; bản ghi cũ giữ nguyên `credential_key_version` nên replay/lookup vẫn tái tạo đúng mã cũ. Không tự bổ sung tiền tố `hold_` hoặc `booking_` vào quy tắc sinh mã thực tế (chuỗi có tiền tố ở `§2.3`/`§4.2` chỉ là fixture mock khớp OpenAPI). Không chia sẻ key với Payment, Notification hay frontend; không log token/hash/key.
+- **Fail-closed & Rotation:** thiếu `keyVersion` hoặc `TICKET_SECRET` trả `503 SERVICE_UNAVAILABLE` (không phát mã thay thế). Rotate `CORE_CREDENTIAL_ACTIVE_KEY_VERSION` chỉ áp dụng cho hold/booking mới; bản ghi cũ giữ nguyên `credential_key_version` nên replay/lookup vẫn tái tạo đúng mã cũ. Không chia sẻ key với Payment, Notification hay frontend; không log token/hash/key.
 
 ---
 
