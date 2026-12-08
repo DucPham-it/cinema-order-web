@@ -70,7 +70,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 2:** N1 triển khai Auth/Users, phân quyền, credential HMAC helper khóa cố định, Core HTTP middleware (request ID/compression/body limit/rate limit, 413/429) **và toàn bộ Notification Service**: `POST /internal/notifications`, ba template `verify_email`/`reset_password`/`ticket_issued`, SMTP/Resend/Mailpit, repository/service/job/delivery, Notification dedup theo ID outbox/metadata, lease/retry/recovery/restart/timeout. N1 viết Zod/route metadata/validation tests Auth–Users **và Notification**, unit/API integration/negative/replay tests và README, bàn giao schema cho N5 generator/Redocly, ticket payload/immutable outbox lấy từ N3. N1 viết seed Auth/Users và Notification giao N2 tích hợp, bàn giao helper credential cho N3 và chuẩn bị Lighthouse, CSR/SSR, bundle gzip trên build N5 bàn giao. N1 triển khai hai API tự đổi mật khẩu/Admin reset Staff/Manager và Map limiter check-in; N5 làm UI.
+- **Task tuần 2:** N1 triển khai Auth/Users, phân quyền, credential HMAC helper khóa cố định, Core HTTP middleware (request ID/compression/body limit/rate limit, 413/429) **và toàn bộ Notification Service**: `POST /internal/notifications`, ba template `verify_email`/`reset_password`/`ticket_issued`, SMTP/Resend/Mailpit, repository/service/job/delivery, Notification dedup theo ID outbox/metadata, retry/recovery/restart/timeout. N1 viết Zod/route metadata/validation tests Auth–Users **và Notification**, unit/API integration/negative/replay tests và README, bàn giao schema cho N5 generator/Redocly, ticket payload/immutable outbox lấy từ N3. N1 viết seed Auth/Users và Notification giao N2 tích hợp, bàn giao helper credential cho N3 và chuẩn bị Lighthouse, CSR/SSR, bundle gzip trên build N5 bàn giao. N1 triển khai hai API tự đổi mật khẩu/Admin reset Staff/Manager và Map limiter check-in; N5 làm UI.
 - **Ranh giới FE/kiểm thử:** N1 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 - **Bàn giao sớm:** middleware `authorize`/`scopeToCinema`, DTO phiên và API mẫu cho N2/N3/N4/N5; nhận route exports và mount vào Core theo từng PR ngay khi sẵn sàng.
 
@@ -84,7 +84,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 - `services/api/src/modules/users/{routes,service,repository}.js`
 - `services/api/src/app.js` — N1 độc quyền Core HTTP middleware và **mount route N2/N3/N4 ngay khi từng PR/module sẵn sàng**, không đợi ngày 6–7
 - `services/api/src/modules/credentials/crypto.js` — N1 sở hữu helper HMAC khóa cố định
-- `services/notification/` — toàn bộ Notification Service, README, `src/modules/jobs/{routes,service,repository}.js`, template `verify_email`, `reset_password`, `ticket_issued`, mail delivery/provider, idempotency theo ID outbox/retry/lease/recovery và unit/API integration tests do N1 triển khai.
+- `services/notification/` — toàn bộ Notification Service, README, `src/modules/jobs/{routes,service,repository}.js`, template `verify_email`, `reset_password`, `ticket_issued`, mail delivery/provider, idempotency theo ID outbox/retry/recovery và unit/API integration tests do N1 triển khai.
 - `packages/contracts/schemas/` Notification Zod/route metadata/validation tests — N1 sở hữu; N5 chỉ giữ generator/registry/Redocly/CI.
 - `packages/contracts/schemas/` Auth/Users và Notification — N1 viết shared Zod/route metadata/validation test; N5 sở hữu generator/registry và 3 OpenAPI JSON.
 
@@ -229,7 +229,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w2-n1-ac21"></a>
 
-- [ ] **W2-N1-AC21** — **Notification job/repository/service/delivery, README, retry/recovery và evidence.** N1 validate outbox/delivery/notification jobs theo schema/idempotency/lease/retry, test lỗi cấu hình và không gửi trùng; N5 env/CI. Lease/fence, 1+3 lượt gửi, backoff 5/30/120s và cửa sổ provider 23h vẫn theo DB-06; đây là cơ chế delivery/recovery riêng, không phải payload hash. Đồng bộ starter claim 120s và giới hạn 3 lượt tổng thành contract đích 60s và tối đa 4 lượt tổng. Cùng ID/metadata replay; khác template/recipient/bookingId/seatLabels 409, không gửi. Test concurrent duplicate, restart/replay cùng ID và provider key, Core retry giữ nguyên payload (kể cả qrToken/actionUrl/bookingCode). Notification không phát hiện thay đổi chỉ ở credential; Core producer bảo đảm bất biến, không lưu hash toàn payload hoặc raw credential. N1 chịu trách nhiệm toàn bộ `services/notification/`, email provider SMTP/Resend/Mailpit, README, unit/API integration tests/evidence; bàn giao env key names, health/smoke/config mẫu cho N5. Notification chỉ nhận REST xác thực, không đọc Core DB hoặc nhận TICKET_SECRET/CORE_CREDENTIAL_KEY/Core outbox encryption key. N1 viết seed Notification jobs đúng schema/delivery/idempotency, không lưu raw credential; giao N2 tích hợp.
+- [ ] **W2-N1-AC21** — **Notification job/repository/service/delivery, README, retry/recovery và evidence.** N1 validate outbox/delivery/notification jobs theo schema/idempotency/retry, test lỗi cấu hình và không gửi trùng; N5 env/CI. DB-06: bỏ lease/fence/claimed_until; xử lý tuần tự theo session advisory lock, phục hồi processing khi lấy lock sau restart, 1+3 lượt gửi, backoff 5/30/120s, provider window 23h. Đồng bộ starter giới hạn 3 lượt tổng thành tối đa 4 lượt tổng; 202 không tính lượt gửi provider. Cùng ID/metadata replay; khác template/recipient/bookingId/seatLabels 409, không gửi. Test concurrent duplicate, restart/replay cùng ID và provider key, Core retry giữ nguyên payload (kể cả qrToken/actionUrl/bookingCode). Notification không phát hiện thay đổi chỉ ở credential; Core producer bảo đảm bất biến, không lưu hash toàn payload hoặc raw credential. N1 chịu trách nhiệm toàn bộ `services/notification/`, email provider SMTP/Resend/Mailpit, README, unit/API integration tests/evidence; bàn giao env key names, health/smoke/config mẫu cho N5. Notification chỉ nhận REST xác thực, không đọc Core DB hoặc nhận TICKET_SECRET/CORE_CREDENTIAL_KEY/Core outbox encryption key. N1 viết seed Notification jobs đúng schema/delivery/idempotency, không lưu raw credential; giao N2 tích hợp.
 
 
 <a name="w2-n2"></a>
@@ -476,9 +476,9 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 - [ ] **W2-N3-AC05** — **Idempotency scope, replay và concurrent.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
   - Lặp request giữ ghế không tạo hold trùng.
-  - Metadata idempotency seat_holds/bookings/payment_attempts, unique theo scope/operation, replay 7 ngày.
-  - Test request idempotency đồng thời cùng actor/key/hash không tạo bản ghi trùng.
-  - Cùng actor/operation/key/hash trả kết quả cũ; cùng key khác hash trả 409, không tạo thêm bản ghi.
+  - Chỉ Hold giữ create_key/create_hash của seatIds ban đầu; UNIQUE actor/suất/key. Booking UNIQUE hold_id, Payment UNIQUE booking_id, Cancel theo trạng thái; bỏ generic hash/result/replay_until, không retention 7 ngày.
+  - Test concurrent hold cùng actor/key/hash, booking cùng holdId, payment cùng bookingId và cancel cùng booking không tạo bản ghi trùng.
+  - Hold active cùng actor/key/hash trả DTO hiện tại và đúng Guest token, khác hash 409, terminal không cấp token; booking pending/confirmed cùng holdId và snapshot khớp trả DTO hiện tại, khác payload 409; terminal 409. Payment/Cancel trả theo trạng thái và ID hiện tại.
 
 <a name="w2-n3-ac06"></a>
 
@@ -671,9 +671,9 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w2-n4-ac02"></a>
 
-- [ ] **W2-N4-AC02** — **Worker retry tối đa 4 lượt, lease > timeout.** Các ca nghiệm thu trong cùng đầu ra:
+- [ ] **W2-N4-AC02** — **Worker tuần tự, retry tối đa 4 lượt và recovery.** Các ca nghiệm thu trong cùng đầu ra:
   - Sửa starter và kiểm thử worker/job: **1 lần đầu + tối đa 3 retry = 4 lượt tự động**; không vượt giới hạn DB-06 sau timeout/restart.
-  - Lease có thời hạn lớn hơn timeout gọi REST/provider theo DB-06.
+  - Session advisory lock theo queue/job, connection riêng, release finally; timeout hữu hạn, không transaction qua REST/provider, không lease/fencing. Recovery processing sau khi lấy lock, không reset attempts.
 
 <a name="w2-n4-ac03"></a>
 
@@ -693,7 +693,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 - [ ] **W2-N4-AC05** — **Payment Core mock 200/409 và delivery evidence.** Các ca nghiệm thu trong cùng đầu ra:
   - Core mock 200: delivery ghi sent.
-  - Core mock 409 reconciliation: ghi lỗi/cảnh báo, không delivered, không tự sửa amount/reference, không retry vô hạn.
+  - Core mock 409 identity mismatch: ghi lỗi/cảnh báo, không delivered, không tự sửa amount/reference, không retry vô hạn.
   - Lưu assertion request nhận được, trạng thái delivery, số lần thử.
 
 <a name="w2-n4-ac06"></a>

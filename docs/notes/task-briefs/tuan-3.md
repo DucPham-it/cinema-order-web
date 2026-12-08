@@ -59,7 +59,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
 
-- **Task tuần 3:** N1 tích hợp Auth/session/role và Notification thật với Core qua REST xác thực, kiểm verify/reset/ticket email demo (QR canonical/chữ 4-4), dedup theo ID outbox/metadata, retry/lease/restart/recovery, Zod/route metadata và unit/API integration evidence; bàn giao Notification README, env key names/health/smoke/config mẫu cho N5 trực tiếp deploy. N1 kiểm helper HMAC khóa cố định và Core HTTP 413/429/compression/request ID, viết Auth E2E, nộp README/fixture/test/evidence theo module. N1 trực tiếp đo Lighthouse/CSR-SSR/bundle baseline/final REP-02/06; N4 tối ưu frontend feature N4, N5 tối ưu shared/build/feature N5 và bàn giao production build, N1 đo lại.
+- **Task tuần 3:** N1 tích hợp Auth/session/role và Notification thật với Core qua REST xác thực, kiểm verify/reset/ticket email demo (QR canonical/chữ 4-4), dedup theo ID outbox/metadata, retry/restart/recovery, Zod/route metadata và unit/API integration evidence; bàn giao Notification README, env key names/health/smoke/config mẫu cho N5 trực tiếp deploy. N1 kiểm helper HMAC khóa cố định và Core HTTP 413/429/compression/request ID, viết Auth E2E, nộp README/fixture/test/evidence theo module. N1 trực tiếp đo Lighthouse/CSR-SSR/bundle baseline/final REP-02/06; N4 tối ưu frontend feature N4, N5 tối ưu shared/build/feature N5 và bàn giao production build, N1 đo lại.
 - **Ranh giới FE/kiểm thử:** N1 chỉ review UI, không gen/sửa frontend; tự chuẩn bị fixture, README, unit/API integration tests, E2E thuộc luồng được giao và tự cập nhật AC evidence/PR của module.
 
 - **Bàn giao kiểm thử:** N1–N4 viết, chạy và lưu evidence module/E2E/performance của mình; N5 chỉ tích hợp runner/CI và tổng hợp nghiệm thu. Nếu module fail, owner sửa; N3 sửa Booking/query chậm, N4 sửa frontend feature N4 chậm, N5 sửa shared/build/feature N5 chậm.
@@ -297,7 +297,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 <a name="w3-n2-ac03"></a>
 
 - [ ] **W3-N2-AC03** — **Refund/duplicate/late fixtures và đối soát.** Các ca nghiệm thu trong cùng đầu ra:
-  - Đối chiếu đơn có combo hoàn toàn bộ, callback lặp và thu muộn/thừa hoàn tiền.
+  - Đối chiếu đơn có combo hoàn toàn bộ, callback lặp và thu muộn hoàn tiền.
   - Đối chiếu seed và dữ liệu hủy/hoàn.
 
 <a name="w3-n2-ac04"></a>
@@ -373,7 +373,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 - **Được review bởi:**
   - [N1 · W3-N1](tuan-3.md#w3-n1) — credential HMAC khóa cố định, authorization/scope và replay trên Core thật.
   - [N2 · W3-N2](tuan-3.md#w3-n2) — cancellation, transaction/locking và race check-in/hủy; đối chiếu DB state.
-  - [N4 · W3-N4](tuan-3.md#w3-n4) — Payment event/reconciliation/refund và ranh giới webhook transport–Booking.
+  - [N4 · W3-N4](tuan-3.md#w3-n4) — Payment event/identity/refund và ranh giới webhook transport–Booking.
 
 - **Chịu trách nhiệm review:**
   - [W3-N1](tuan-3.md#w3-n1) — HMAC khóa cố định/QR, immutable ticket email payload/outbox và Notification retry/dedup interface; không kiểm thử lại Notification backend.
@@ -418,9 +418,9 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w3-n3-ac02"></a>
 
-- [ ] **W3-N3-AC02** — **Reconciliation: amount/reference mismatch.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
-  - N3 kiểm nghiệp vụ Booking với **event đã qua xác thực transport N4** nhưng amountVnd không khớp: 409 reconciliation; snapshot booking/attempt/ghế không đổi, không thêm vé/outbox/processed_payment_events; test DB thật, không viết middleware webhook.
-  - N3 kiểm nghiệp vụ Booking với **event đã qua xác thực transport N4** nhưng reference sai: 409 reconciliation, không mutate booking/attempt/seat/tickets/outbox/processed events; lưu DB assertion.
+- [ ] **W3-N3-AC02** — **Amount/reference mismatch.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - N3 kiểm nghiệp vụ Booking với **event đã qua xác thực transport N4** nhưng amountVnd không khớp: 409 identity mismatch; snapshot booking/attempt/ghế không đổi, không thêm vé/outbox/processed_payment_events; test DB thật, không viết middleware webhook.
+  - N3 kiểm nghiệp vụ Booking với **event đã qua xác thực transport N4** nhưng reference sai: 409 identity mismatch, không mutate booking/attempt/seat/tickets/outbox/processed events; lưu DB assertion.
 
 <a name="w3-n3-ac03"></a>
 
@@ -437,9 +437,9 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w3-n3-ac05"></a>
 
-- [ ] **W3-N3-AC05** — **Idempotency replay, concurrency và retention.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
-  - Replay cùng actor/key/hash trả kết quả cũ, không tạo hold/booking/payment mới.
-  - Test idempotency concurrent/replay 7 ngày và invariant sau retention.
+- [ ] **W3-N3-AC05** — **Chống trùng theo nghiệp vụ và concurrency.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - Hold active cùng actor/key/hash trả DTO hiện tại và đúng Guest token; khác hash/terminal 409, không cấp lại token terminal; booking cùng holdId/snapshot trả DTO hiện tại khi pending/confirmed, khác payload/terminal 409; payment cùng bookingId khi payable trả attempt hiện có; cancel theo trạng thái.
+  - Test concurrent/retry các thao tác theo ID nghiệp vụ, auth trước state, không snapshot response/retention 7 ngày; không tạo thêm hold/booking/payment/refund.
 
 <a name="w3-n3-ac06"></a>
 
@@ -447,16 +447,16 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w3-n3-ac07"></a>
 
-- [ ] **W3-N3-AC07** — **Payment success muộn/thừa và refund.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
-  - Success muộn/thừa không phát thêm vé, hoàn khoản thừa/muộn.
+- [ ] **W3-N3-AC07** — **Payment success muộn và refund.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
+  - Success muộn không phát vé, hoàn late_payment; paymentId khác đã bind hoặc booking/attempt mismatch 409, không tạo refund khoản thừa.
   - Lưu test payment success đến muộn khi không còn giữ ghế: không phát vé, queue refund.
-  - N3 xử lý event success muộn/trùng do N4 xác minh: không phát thêm vé, hoàn khoản thừa theo Booking/refund policy; N4 kiểm transport/delivery/retry.
+  - N3 xử lý event success muộn/trùng do N4 xác minh: không phát thêm vé, hoàn late_payment đúng identity; callback trùng no-op, khác identity 409; N4 kiểm transport/delivery/retry.
 
 <a name="w3-n3-ac08"></a>
 
 - [ ] **W3-N3-AC08** — **Cancellation confirmed/refund fail/success.** Bao gồm đầy đủ các assertion/ca kiểm thử trong cùng đầu ra nghiệm thu:
   - Hủy confirmed toàn đơn đủ 120 phút gồm combo.
-  - Regression test Core: booking paid đủ điều kiện hủy, tạo cancellation_pending và ghế sold, vé void. Nhận refund.failed đúng identity sau hết retry: booking vẫn cancellation_pending, ghế vẫn sold, attempt không refunded, cancelled_at không được ghi, không trừ doanh thu refund; replay event không mutate. Event refund.succeeded sai booking/attempt/payment/refundRef/amount/currency bị từ chối, không nhả ghế; event reason late_payment/duplicate_payment không hoàn tất cancellation. Ca success riêng: chỉ refund.succeeded đúng identity/reason booking_cancellation mới chuyển cancelled và nhả sold trong transaction, duplicate không nhả lần hai.
+  - Regression test Core: booking paid đủ điều kiện hủy, tạo cancellation_pending và ghế sold, vé void. Nhận refund.failed đúng identity sau hết retry: booking vẫn cancellation_pending, ghế vẫn sold, attempt không refunded, cancelled_at không được ghi, không trừ doanh thu refund; replay event không mutate. Event refund.succeeded sai booking/attempt/payment/refundRef/amount/currency bị từ chối, không nhả ghế; event reason late_payment không hoàn tất cancellation. Ca success riêng: chỉ refund.succeeded đúng identity/reason booking_cancellation mới chuyển cancelled và nhả sold trong transaction, duplicate không nhả lần hai.
 
 #### Hồi quy suite Tuần 2
 
@@ -540,7 +540,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 - **Chịu trách nhiệm review:**
   - [W3-N1](tuan-3.md#w3-n1) — service authentication/REST interface và delivery contract của Notification N1.
-  - [W3-N3](tuan-3.md#w3-n3) — Payment event/reconciliation/refund và ranh giới webhook transport–Booking.
+  - [W3-N3](tuan-3.md#w3-n3) — Payment event/identity/refund và ranh giới webhook transport–Booking.
   - [W3-N5](tuan-3.md#w3-n5) — review SeatMap→Checkout handoff, shared Context/reducer/router/API client.
 
 - **Giới hạn review:** Chỉ review đúng phạm vi được phân công trên PR, không phải kiểm tra lại toàn bộ task của owner.
@@ -607,16 +607,16 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 <a name="w3-n4-ac04"></a>
 
 - [ ] **W3-N4-AC04** — **Retry timeout/5xx, 409 terminal, tối đa 4 attempts.** Các ca nghiệm thu trong cùng đầu ra:
-  - N4 kiểm transport webhook timeout/5xx: retry theo DB-06 giữ eventId/raw body/economic identity, ký timestamp mới; lease/recovery, không tạo payment/refund mới.
+  - N4 kiểm transport webhook timeout/5xx: retry theo DB-06 giữ eventId/raw body/economic identity, ký timestamp mới; recovery, không tạo payment/refund mới.
   - 409 không retry vô hạn.
   - N4 kiểm webhook transport REST timeout/retry đúng contract, không treo worker hoặc phát duplicate business event; handler Booking do N3 test trạng thái.
-  - Hồi quy job retry: tối đa **3 lần retry sau lần đầu**, tổng 4 lượt tự động; không retry vô hạn khi 409 reconciliation, lưu trạng thái delivery và raw evidence.
+  - Hồi quy job retry: tối đa **3 lần retry sau lần đầu**, tổng 4 lượt tự động; không retry vô hạn khi 409 identity mismatch, lưu trạng thái delivery và raw evidence.
 
 <a name="w3-n4-ac05"></a>
 
-- [ ] **W3-N4-AC05** — **Stale/invalid event và lease/restart recovery.** Các ca nghiệm thu trong cùng đầu ra:
-  - HMAC fail event và success muộn/thừa, refund duplicate, signature sai/stale, aud sai, tối đa 3 retry + lease/recovery sau restart/claim.
-  - Lease hết hạn sau restart cho phép recovery đúng identity, không xử lý đồng thời trái contract.
+- [ ] **W3-N4-AC05** — **Stale/invalid event và restart recovery.** Các ca nghiệm thu trong cùng đầu ra:
+  - HMAC fail event và success muộn, refund duplicate, signature sai/stale, aud sai, tối đa 3 retry + recovery processing sau khi lấy session advisory lock.
+  - Sau restart chỉ worker/request lấy được session advisory lock mới recover processing, giữ identity/attempts; không xử lý đồng thời, không lease/fencing.
 
 <a name="w3-n4-ac06"></a>
 
@@ -637,7 +637,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 <a name="w3-n4-ac09"></a>
 
 - [ ] **W3-N4-AC09** — **Payment fail/late/refund: N4 transport, N3 Core state.** Các ca nghiệm thu trong cùng đầu ra:
-  - N4 kiểm chứng sender/receiver transport cho payment.fail, callback replay, success muộn/thừa, refund theo cùng event/refund identity, lưu log delivery/HTTP; không tự kiểm tra lại vé/ghế/Booking/refund state, trích dẫn các test/evidence Core N3 và report N2.
+  - N4 kiểm chứng sender/receiver transport cho payment.fail, callback replay, success muộn, refund theo cùng event/refund identity, lưu log delivery/HTTP; không tự kiểm tra lại vé/ghế/Booking/refund state, trích dẫn các test/evidence Core N3 và report N2.
   - N4 kiểm transport và delivery khi refund.failed, giữ identity/refundRef; việc giữ ghế sold/cancellation_pending và chỉ release sau refund success dùng DB evidence owner N3, không chạy lại assertion nghiệp vụ.
 
 <a name="w3-n4-ac10"></a>

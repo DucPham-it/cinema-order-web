@@ -20,18 +20,7 @@
           "internal"
         ],
         "x-permissions": "Core service · payments:create",
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
-            },
-            "example": "booking-demo-attempt-1"
-          }
-        ],
+        "parameters": [],
         "responses": {
           "201": {
             "description": "Thành công",
@@ -359,7 +348,7 @@
             }
           }
         },
-        "description": "Chỉ amount>0; free không gọi Payment. attemptRef UNIQUE, key/hash; same replay kết quả tạo, khác 409, new expiry>now; không gọi Core trong transaction.",
+        "description": "Chỉ amount>0; free không gọi Payment. UNIQUE attemptRef và bookingRef. Retry cùng attemptRef, bookingRef/amount/currency/expiry khớp trả 201 DTO hiện tại; khác dữ liệu 409 IDEMPOTENCY_MISMATCH, bookingRef đã có attempt khác 409 ATTEMPT_ALREADY_EXISTS. Chỉ tạo mới khi expiry>now. Không request hash/response snapshot; không gọi Core trong transaction.",
         "x-error-codes": {
           "409": [
             "IDEMPOTENCY_MISMATCH",
@@ -690,16 +679,6 @@
               "format": "uuid"
             },
             "example": "00000000-0000-4000-8000-000000000014"
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
-            },
-            "example": "booking-demo-attempt-1"
           }
         ],
         "responses": {
@@ -978,8 +957,7 @@
                     "type": "string",
                     "enum": [
                       "booking_cancellation",
-                      "late_payment",
-                      "duplicate_payment"
+                      "late_payment"
                     ]
                   }
                 },
@@ -997,7 +975,7 @@
             }
           }
         },
-        "description": "Mock tự refund, fixture lỗi. Một full refund/payment; khóa payment, amount=full captured, refundRef/key/hash ổn định; same replay, khác 409. Worker lần đầu + tối đa 3 retry cùng refundRef/key/hash, success cập nhật payment/refund+webhook; hết retry refund failed + event refund.failed, payment giữ trạng thái đã thu, không refunded. Failed terminal trong đồ án, replay/restart không mở lại job/reset counter, không tạo refund thứ hai; không CLI/API retry vận hành. Retry delivery event vẫn theo DB-06.",
+        "description": "Mock tự refund, fixture lỗi. Một full refund/payment; khóa payment, amount=full captured, refundRef và paymentId UNIQUE; retry cùng refundRef và paymentId/amount/reason khớp trả 202 trạng thái hiện tại; khác dữ liệu 409 IDEMPOTENCY_MISMATCH, payment đã có refund khác 409 REFUND_ALREADY_EXISTS. Worker lần đầu + tối đa 3 retry cùng refundRef, success cập nhật payment/refund+webhook; hết retry refund failed + event refund.failed, payment giữ trạng thái đã thu, không refunded. Failed terminal trong đồ án, replay/restart không mở lại job/reset counter, không tạo refund thứ hai; không CLI/API retry vận hành. Retry delivery event vẫn theo DB-06.",
         "x-error-codes": {
           "409": [
             "IDEMPOTENCY_MISMATCH",

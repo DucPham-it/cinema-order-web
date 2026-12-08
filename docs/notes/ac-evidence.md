@@ -244,7 +244,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N3-AC02](task-briefs/tuan-2.md#w2-n3-ac02) | Shared Zod, OpenAPI, DTO Hold/Booking/Ticket | API-02, TECH-09, API-03, API-06, API-12 | — | — | Chưa xác minh |
 | [W2-N3-AC03](task-briefs/tuan-2.md#w2-n3-ac03) | Ticket public-code HMAC helper integration/replay | DB-02, API-02, API-06, SEC-09 | — | — | Chưa xác minh |
 | [W2-N3-AC04](task-briefs/tuan-2.md#w2-n3-ac04) | Review baseline Booking/idempotency và seed module | DB-01, DB-02, TECH-08, DB-05 | — | — | Chưa xác minh |
-| [W2-N3-AC05](task-briefs/tuan-2.md#w2-n3-ac05) | Idempotency scope, replay và concurrent | API-02, DB-02, QA-02 | — | — | Chưa xác minh |
+| [W2-N3-AC05](task-briefs/tuan-2.md#w2-n3-ac05) | Chống trùng theo ID nghiệp vụ, retry/concurrent | API-02, DB-02, QA-02 | — | — | Chưa xác minh |
 | [W2-N3-AC06](task-briefs/tuan-2.md#w2-n3-ac06) | X-Guest-Session khi tạo hold | API-02, SEC-06 | — | — | Chưa xác minh |
 | [W2-N3-AC07](task-briefs/tuan-2.md#w2-n3-ac07) | Giới hạn 8 vị trí hold | API-02, DB-05 | — | — | Chưa xác minh |
 | [W2-N3-AC08](task-briefs/tuan-2.md#w2-n3-ac08) | Quy tắc ghế lẻ: unit/API | API-02, DB-05, QA-01 | — | — | Chưa xác minh |
@@ -280,7 +280,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 |---|---|---|---|---|---|
 
 | [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment | REP-07 | — | — | Chưa xác minh |
-| [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker retry tối đa 4 lượt, lease > timeout | DB-06 | — | — | Chưa xác minh |
+| [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker tuần tự, retry tối đa 4 lượt, recovery | DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03) | Payment event schema/identity/idempotency | API-04, DB-02, API-03 | — | — | Chưa xác minh |
 | [W2-N4-AC04](task-briefs/tuan-2.md#w2-n4-ac04) | Caller service JWT/API key/HMAC auth | SEC-07 | — | — | Chưa xác minh |
 | [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05) | Payment Core mock 200/409 và delivery evidence | API-04, DB-06 | — | — | Chưa xác minh |
@@ -396,12 +396,12 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
 | [W3-N3-AC01](task-briefs/tuan-3.md#w3-n3-ac01) | Đối chiếu Core OpenAPI/shared schema | API-02, API-03, API-06, TECH-09 | — | — | Chưa xác minh |
-| [W3-N3-AC02](task-briefs/tuan-3.md#w3-n3-ac02) | Reconciliation: amount/reference mismatch | API-04, DB-03, DB-05 | — | — | Chưa xác minh |
+| [W3-N3-AC02](task-briefs/tuan-3.md#w3-n3-ac02) | Amount/reference mismatch | API-04, DB-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC03](task-briefs/tuan-3.md#w3-n3-ac03) | Payment event hợp lệ và DB transaction | API-04, QA-02, DB-03 | — | — | Chưa xác minh |
 | [W3-N3-AC04](task-briefs/tuan-3.md#w3-n3-ac04) | Payment fail terminal, booking mới và 409 | API-03, DB-05 | — | — | Chưa xác minh |
-| [W3-N3-AC05](task-briefs/tuan-3.md#w3-n3-ac05) | Idempotency replay, concurrency và retention | DB-02 | — | — | Chưa xác minh |
+| [W3-N3-AC05](task-briefs/tuan-3.md#w3-n3-ac05) | Chống trùng theo nghiệp vụ và concurrency | DB-02 | — | — | Chưa xác minh |
 | [W3-N3-AC06](task-briefs/tuan-3.md#w3-n3-ac06) | Payment success trùng | API-04, DB-03 | — | — | Chưa xác minh |
-| [W3-N3-AC07](task-briefs/tuan-3.md#w3-n3-ac07) | Payment success muộn/thừa và refund | API-03, API-04, DB-03, DB-05 | — | — | Chưa xác minh |
+| [W3-N3-AC07](task-briefs/tuan-3.md#w3-n3-ac07) | Payment success muộn và refund | API-03, API-04, DB-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC08](task-briefs/tuan-3.md#w3-n3-ac08) | Cancellation confirmed/refund failed giữ cancellation_pending/ghế sold; success đúng identity mới nhả | API-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC09](task-briefs/tuan-3.md#w3-n3-ac09) | PATCH API thật: atomic/rollback/replay/converted | DB-02, API-02, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC10](task-briefs/tuan-3.md#w3-n3-ac10) | Ticket issuance/public-code collision/restart | API-05, DB-02 | — | — | Chưa xác minh |
@@ -430,7 +430,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N4-AC02](task-briefs/tuan-3.md#w3-n4-ac02) | Webhook auth: JWT, key, raw HMAC, freshness/dedup | API-04, DB-03, SEC-07 | — | — | Chưa xác minh |
 | [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03) | Signed mismatch 409: transport N4, DB N3, report N2 | API-04, DB-03, DB-05, API-09, DB-06 | — | — | Chưa xác minh |
 | [W3-N4-AC04](task-briefs/tuan-3.md#w3-n4-ac04) | Retry timeout/5xx, 409 terminal, tối đa 4 attempts | API-04, DB-06, DB-02, SEC-06 | — | — | Chưa xác minh |
-| [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05) | Stale/invalid event và lease/restart recovery | API-04, SEC-07, DB-06 | — | — | Chưa xác minh |
+| [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05) | Stale/invalid event và restart recovery | API-04, SEC-07, DB-06 | — | — | Chưa xác minh |
 | [W3-N4-AC06](task-briefs/tuan-3.md#w3-n4-ac06) | X-Request-Id và không log credential | TECH-11, SEC-04, SEC-09 | — | — | Chưa xác minh |
 | [W3-N4-AC07](task-briefs/tuan-3.md#w3-n4-ac07) | Payment UI states/202, lỗi payment_failed | API-03, QA-03, QA-04 | — | — | Chưa xác minh |
 | [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08) | Refund retry/refundRef không đổi; hết retry failed terminal, payment vẫn succeeded | API-03, DB-06 | — | — | Chưa xác minh |

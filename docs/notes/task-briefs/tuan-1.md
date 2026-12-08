@@ -395,7 +395,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n3-ac15"></a>
 
-- [ ] **W1-N3-AC15** — ERD/contract DB-02/05 và API-02/03/05/06/07 mô tả idempotency theo bảng nghiệp vụ, replay 7 ngày.
+- [ ] **W1-N3-AC15** — ERD/contract DB-02/05 và API-02/03/05/06/07 mô tả chống trùng theo ID nghiệp vụ, chỉ hold và Notification có Idempotency-Key, không snapshot/retention 7 ngày.
 
 <a name="w1-n3-ac16"></a>
 
@@ -550,7 +550,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n4-ac07"></a>
 
-- [ ] **W1-N4-AC07** — Phân biệt ý nghĩa của `Idempotency-Key` khi tạo giao dịch/hoàn tiền/enqueue và `eventId` khi nhận webhook.
+- [ ] **W1-N4-AC07** — Phân biệt ý nghĩa của attemptRef khi tạo giao dịch, refundRef khi hoàn tiền, `Idempotency-Key` khi enqueue Notification và `eventId` khi nhận webhook.
 
 <a name="w1-n4-ac08"></a>
 
@@ -596,7 +596,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n4-ac17"></a>
 
-- [ ] **W1-N4-AC17** — Chuẩn hóa processed_payment_events, retry tối đa 3 lần sau lần đầu và lease phục hồi.
+- [ ] **W1-N4-AC17** — Chuẩn hóa processed_payment_events, retry tối đa 3 lần sau lần đầu và worker tuần tự, session advisory lock và phục hồi processing sau restart.
 
 #### Contract Notification
 

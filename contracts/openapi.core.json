@@ -6102,7 +6102,7 @@
             }
           }
         },
-        "description": "Guest bắt buộc X-Guest-Session UUID per tab; Customer JWT. Header không xác thực hold. Một active hold/pending booking còn hạn mỗi actor/suất; rate limit IP/actor. Idempotency-Key theo actor/suất. Khóa showtime trước mọi biến đổi kho; expire stale, on_sale trước start, 1–8 vị trí unique cùng suất, có giá (0 hợp lệ). Chặn ghế lẻ mới chỉ ở giữa 2 vị trí không khả dụng cùng segment; không tính mép. Hold TTL min(now+5m,start), version=1; guest token opaque/customer null; Mã Guest HMAC-SHA256 theo purpose hold và UUID với CORE_CREDENTIAL_KEY cố định; lưu SHA-256 hash; replay tái tạo đúng mã qua restart/deploy. Token chỉ trả cho caller đã chứng minh yêu cầu tạo ban đầu bằng guest session ngẫu nhiên và cùng Idempotency-Key/hash; sau tạo phải xác thực holdToken. Guest session/key không được đưa URL hoặc log. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock.",
+        "description": "Guest bắt buộc X-Guest-Session UUID per tab; Customer JWT. Header không xác thực hold. Một active hold/pending booking còn hạn mỗi actor/suất; rate limit IP/actor. Idempotency-Key theo actor/suất, SHA-256 danh sách seatIds ban đầu đã validate/sort. Cùng key/hash và hold active còn hạn trả 201 DTO hiện tại (ghế/version có thể đã PATCH), cùng key/hash nhưng terminal/hết hạn 409 HOLD_ALREADY_ACTIVE, khác hash 409 IDEMPOTENCY_MISMATCH. Không lưu response gốc; tạo hold mới dùng key mới. Khóa showtime trước mọi biến đổi kho; expire stale, on_sale trước start, 1–8 vị trí unique cùng suất, có giá (0 hợp lệ). Chặn ghế lẻ mới chỉ ở giữa 2 vị trí không khả dụng cùng segment; không tính mép. Hold TTL min(now+5m,start), version=1; guest token opaque/customer null; Mã Guest HMAC-SHA256 theo purpose hold và UUID với CORE_CREDENTIAL_KEY cố định; lưu SHA-256 hash; replay tái tạo đúng mã qua restart/deploy. Token chỉ trả cho caller đã chứng minh yêu cầu tạo ban đầu bằng guest session ngẫu nhiên và cùng Idempotency-Key/hash; sau tạo phải xác thực holdToken. Guest session/key không được đưa URL hoặc log. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock.",
         "x-error-codes": {
           "409": [
             "SEAT_UNAVAILABLE",
@@ -6704,18 +6704,7 @@
           "booking"
         ],
         "x-permissions": "Customer chủ hold / Guest X-Hold-Token",
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
-            },
-            "example": "demo-operation-1"
-          }
-        ],
+        "parameters": [],
         "responses": {
           "201": {
             "description": "Thành công",
@@ -7171,7 +7160,7 @@
             }
           }
         },
-        "description": "Auth/replay trước state; khóa showtime/hold/kho, version khớp, active còn hạn; contact đủ, combo optional=[], IDs unique, quantity nguyên dương int32, active đúng rạp, tổng <=MAX_SAFE_INTEGER. Chốt snapshot server; hold converted. total>0 pending_payment, paymentRequired=true, expiresAt=hold expiry, ghế held gắn booking. total=0 confirmed/paymentRequired=false, ghế sold, phát QR+outbox atomic, không gọi Payment. Guest bookingCode, Customer null; replay 7 ngày trả kết quả tạo. FE xác nhận tổng mới trước payment. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock. Mã booking Guest dùng HMAC theo purpose booking và UUID với CORE_CREDENTIAL_KEY cố định; Ticket QR dùng public code 5 ký tự + 3 HMAC qua TICKET_SECRET độc lập. Replay DTO gốc tái tạo credential với khóa ổn định, Customer bookingCode=null.",
+        "description": "Auth chủ hold trước state kể cả converted; UNIQUE(hold_id); booking đã có pending/confirmed và holdVersion/contact/combos khớp snapshot trả 201 DTO hiện tại/cùng Guest bookingCode, paymentRequired chỉ true khi pending_payment; khác payload 409 IDEMPOTENCY_MISMATCH, terminal 409 HOLD_NOT_ACTIVE; khóa showtime/hold/kho, version khớp, active còn hạn; contact đủ, combo optional=[], IDs unique, quantity nguyên dương int32, active đúng rạp, tổng <=MAX_SAFE_INTEGER. Chốt snapshot server; hold converted. total>0 pending_payment, paymentRequired=true, expiresAt=hold expiry, ghế held gắn booking. total=0 confirmed/paymentRequired=false, ghế sold, phát QR+outbox atomic, không gọi Payment. Guest bookingCode, Customer null; không lưu response gốc. FE xác nhận tổng mới trước payment. Kiểm expiry bằng DB clock_timestamp() lấy sau khi có lock. Mã booking Guest dùng HMAC theo purpose booking và UUID với CORE_CREDENTIAL_KEY cố định; Ticket QR dùng public code 5 ký tự + 3 HMAC qua TICKET_SECRET độc lập. Retry hợp lệ tái tạo credential với khóa ổn định, Customer bookingCode=null.",
         "x-error-codes": {
           "409": [
             "HOLD_EXPIRED",
@@ -7984,16 +7973,6 @@
               "format": "uuid"
             },
             "example": "00000000-0000-4000-8000-000000000012"
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
-            },
-            "example": "booking-demo-attempt-1"
           }
         ],
         "responses": {
@@ -8197,7 +8176,7 @@
             }
           },
           "409": {
-            "description": "BOOKING_NOT_PAYABLE, IDEMPOTENCY_MISMATCH, PAYMENT_ALREADY_PENDING",
+            "description": "BOOKING_NOT_PAYABLE, PAYMENT_ALREADY_PENDING",
             "content": {
               "application/json": {
                 "schema": {
@@ -8285,11 +8264,10 @@
             "bookingCode": []
           }
         ],
-        "description": "paymentId Core attempt UUID; không nhận amount FE. Auth/replay trước state; chỉ pending_payment total>0 còn hạn; một attempt/booking. Tạo attempt/outbox atomic, gọi Payment ngoài transaction, attemptRef/key ổn định. 201 pending, 202 transport chưa rõ; retry cùng key, không tạo lần mới. Free/terminal 409.",
+        "description": "paymentId Core attempt UUID; không nhận amount FE. Auth trước state; chỉ pending_payment total>0 còn hạn. UNIQUE(booking_id), một attempt/outbox; retry bookingId trả 201 pending khi biết external ID, 202 processing nếu chưa, không tạo mới. Gọi Payment ngoài transaction, attemptRef ổn định. Free/terminal 409; FE GET/lookup trạng thái.",
         "x-error-codes": {
           "409": [
             "BOOKING_NOT_PAYABLE",
-            "IDEMPOTENCY_MISMATCH",
             "PAYMENT_ALREADY_PENDING"
           ]
         }
@@ -8647,16 +8625,6 @@
               "format": "uuid"
             },
             "example": "00000000-0000-4000-8000-000000000012"
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
-            },
-            "example": "booking-demo-attempt-1"
           }
         ],
         "responses": {
@@ -8853,7 +8821,7 @@
             }
           },
           "409": {
-            "description": "CANCELLATION_NOT_ALLOWED, TICKET_ALREADY_USED, IDEMPOTENCY_MISMATCH, CANCELLATION_ALREADY_REQUESTED",
+            "description": "CANCELLATION_NOT_ALLOWED, TICKET_ALREADY_USED, CANCELLATION_ALREADY_REQUESTED",
             "content": {
               "application/json": {
                 "schema": {
@@ -8941,12 +8909,11 @@
             "bookingCode": []
           }
         ],
-        "description": "Auth/replay trước state, khóa showtime/booking/tickets. Pending: cancelled, nhả ghế ngay 200; success đến sau refund late. Confirmed: >=120m trước start, chưa vé checked_in, void tất cả. Free total=0: cancelled/nhả ngay 200, không Payment. Paid: cancellation_pending + full refund outbox 202; Chỉ refund.succeeded đúng booking/attempt/payment/refundRef/amount/currency, reason booking_cancellation mới cancelled/nhả sold. Hết retry tự động: refund failed, booking giữ cancellation_pending, ghế sold, payment/attempt không refunded; không CLI/API retry vận hành. Replay 7d không tạo refund nữa.",
+        "description": "Auth trước state, cancelled trả 200, cancellation_pending trả 202 không tạo refund mới/không ghi đè actor/reason; khóa showtime/booking/tickets. Pending: cancelled, nhả ghế ngay 200; success đến sau refund late. Confirmed: >=120m trước start, chưa vé checked_in, void tất cả. Free total=0: cancelled/nhả ngay 200, không Payment. Paid: cancellation_pending + full refund outbox 202; Chỉ refund.succeeded đúng booking/attempt/payment/refundRef/amount/currency, reason booking_cancellation mới cancelled/nhả sold. Hết retry tự động: refund failed, booking giữ cancellation_pending, ghế sold, payment/attempt không refunded; không CLI/API retry vận hành. Không lưu snapshot response.",
         "x-error-codes": {
           "409": [
             "CANCELLATION_NOT_ALLOWED",
             "TICKET_ALREADY_USED",
-            "IDEMPOTENCY_MISMATCH",
             "CANCELLATION_ALREADY_REQUESTED"
           ]
         }
@@ -22277,8 +22244,7 @@
                         "type": "string",
                         "enum": [
                           "booking_cancellation",
-                          "late_payment",
-                          "duplicate_payment"
+                          "late_payment"
                         ]
                       }
                     },
@@ -22311,7 +22277,7 @@
             }
           }
         },
-        "description": "API key+EdDSA JWT+HMAC SHA256 hex(timestamp ASCII+'.'+raw body), epoch seconds skew<=300s. Retry timestamp mới, cùng body/eventId. Correlate attemptRef Core, paymentId Payment, bookingRef, amount/currency; refund identity/reason bắt buộc. Mismatch 409, không confirm/processed/revenue, log mask cảnh báo. Same eventId/body 200, khác 409; dedup economic success. Lock showtime/booking/attempt; event+state+ticket/outbox atomic. Fail pending terminal nhả, success còn hạn/đủ ghế confirm; late/thừa full refund, không cấp vé. Chỉ refund.succeeded hợp lệ reason booking_cancellation của đúng booking/attempt/payment/refundRef/amount/currency mới nhả sold/cancelled; refund.failed giữ cancellation_pending/ghế sold, payment/attempt không refunded, không ghi cancelled_at hoặc trừ doanh thu hoàn tiền. Economic success trùng identity và dữ liệu nhất quán trả 200 no-op dù eventId mới; mismatch 409. Callback trước response tạo Payment được bind external id nếu attemptRef/bookingRef/amount khớp và external ID null.",
+        "description": "API key+EdDSA JWT+HMAC SHA256 hex(timestamp ASCII+'.'+raw body), epoch seconds skew<=300s. Retry timestamp mới, cùng body/eventId. Correlate attemptRef Core, paymentId Payment, bookingRef, amount/currency; refund identity/reason bắt buộc. Mismatch 409, không confirm/processed/revenue, log mask cảnh báo. Same eventId/body 200, khác 409; dedup success cùng identity. Một Payment/booking; paymentId khác với ID đã bind hoặc refs mismatch 409, không tự refund khoản thừa. Lock showtime/booking/attempt; event+state+ticket/outbox atomic. Fail pending terminal nhả, success còn hạn/đủ ghế confirm; late_payment full refund, không cấp vé. Chỉ refund.succeeded hợp lệ reason booking_cancellation của đúng booking/attempt/payment/refundRef/amount/currency mới nhả sold/cancelled; refund.failed giữ cancellation_pending/ghế sold, payment/attempt không refunded, không ghi cancelled_at hoặc trừ doanh thu hoàn tiền. Success trùng identity và dữ liệu nhất quán trả 200 no-op dù eventId mới; mismatch 409. Callback trước response tạo Payment được bind external id nếu attemptRef/bookingRef/amount khớp và external ID null.",
         "x-error-codes": {
           "409": [
             "EVENT_PAYLOAD_MISMATCH",
@@ -22528,7 +22494,7 @@
             }
           },
           "409": {
-            "description": "CANCELLATION_NOT_ALLOWED, TICKET_ALREADY_USED, IDEMPOTENCY_MISMATCH, CANCELLATION_ALREADY_REQUESTED",
+            "description": "CANCELLATION_NOT_ALLOWED, TICKET_ALREADY_USED, CANCELLATION_ALREADY_REQUESTED",
             "content": {
               "application/json": {
                 "schema": {
@@ -22629,7 +22595,7 @@
           }
         },
         "x-permissions": "Admin",
-        "description": "Auth/replay trước state, khóa showtime/booking/tickets. Pending: cancelled, nhả ghế ngay 200; success đến sau refund late. Confirmed: >=120m trước start, chưa vé checked_in, void tất cả. Free total=0: cancelled/nhả ngay 200, không Payment. Paid: cancellation_pending + full refund outbox 202; Chỉ refund.succeeded đúng booking/attempt/payment/refundRef/amount/currency, reason booking_cancellation mới cancelled/nhả sold. Hết retry tự động: refund failed, booking giữ cancellation_pending, ghế sold, payment/attempt không refunded; không CLI/API retry vận hành. Replay 7d không tạo refund nữa. Admin lưu actor/reason, không override.",
+        "description": "Auth trước state, cancelled trả 200, cancellation_pending trả 202 không tạo refund mới/không ghi đè actor/reason; khóa showtime/booking/tickets. Pending: cancelled, nhả ghế ngay 200; success đến sau refund late. Confirmed: >=120m trước start, chưa vé checked_in, void tất cả. Free total=0: cancelled/nhả ngay 200, không Payment. Paid: cancellation_pending + full refund outbox 202; Chỉ refund.succeeded đúng booking/attempt/payment/refundRef/amount/currency, reason booking_cancellation mới cancelled/nhả sold. Hết retry tự động: refund failed, booking giữ cancellation_pending, ghế sold, payment/attempt không refunded; không CLI/API retry vận hành. Không lưu snapshot response. Admin lưu actor/reason, không override.",
         "parameters": [
           {
             "name": "bookingId",
@@ -22640,16 +22606,6 @@
               "format": "uuid"
             },
             "example": "00000000-0000-4000-8000-000000000012"
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
-            },
-            "example": "demo-operation-1"
           }
         ],
         "requestBody": {
@@ -22680,7 +22636,6 @@
           "409": [
             "CANCELLATION_NOT_ALLOWED",
             "TICKET_ALREADY_USED",
-            "IDEMPOTENCY_MISMATCH",
             "CANCELLATION_ALREADY_REQUESTED"
           ]
         }
