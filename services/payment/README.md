@@ -2,20 +2,20 @@
 
 ## Chức năng
 
-Core yêu cầu thu tiền vé theo đơn. Payment mô phỏng kết quả giao dịch, xử lý hoàn tiền và thông báo kết quả về Core bằng webhook. Core quản lý đơn, kho ghế và vé. Các dịch vụ trao đổi tham chiếu qua REST.
+Core yêu cầu thu tiền vé theo đơn. Payment mô phỏng kết quả giao dịch, xử lý hoàn tiền và thông báo kết quả về Core bằng webhook. Core quản lý đơn, kho ghế và vé. Các dịch vụ trao đổi tham chiếu qua REST, không FK/join xuyên schema. N4 sở hữu Payment và xác thực webhook tại Core rồi forward handler Booking của N3; N1 sở hữu Notification runtime. Database Contract là nguồn chuẩn schema đích; SQL hiện tại chỉ là starter.
 
 ## Endpoint
 
 | POST dưới `/api/v1` | Caller → receiver | Scope | Thành công |
 |---|---|---|---|
-| `/internal/payments` | Core → Payment | `payments:create` | 201, giao dịch pending |
+| `/internal/payments` | Core → Payment | `payments:create` | 201, DTO giao dịch hiện tại |
 | `/internal/payments/{paymentId}/simulations` | Core → Payment | `payments:simulate` | 202, đã nhận kết quả mô phỏng |
 | `/internal/payments/{paymentId}/refunds` | Core → Payment | `payments:refund` | 202, đã nhận yêu cầu hoàn |
 | `/internal/payment-events` | Payment → Core | `payment-events:write` | 200, đã tiếp nhận event |
 
 ## Bảng dữ liệu
 
-Schema `cinema_payment` sở hữu `payments`, `refunds` và `webhook_deliveries`. Hai bảng nghiệp vụ lưu key/hash của yêu cầu tạo. Delivery lưu event cần chuyển tới Core. [Payments](src/modules/payments/README.md) · [Refunds](src/modules/refunds/README.md) · [Webhooks](src/modules/webhooks/README.md)
+Schema `cinema_payment` sở hữu `payments`, `refunds` và `webhook_deliveries`. `payments` có UNIQUE `attempt_ref`, `booking_ref`; `refunds` có UNIQUE `refund_ref`, `payment_id`. Không lưu generic request key/hash/snapshot. Chỉ Hold và Notification yêu cầu `Idempotency-Key`. Delivery lưu event cần chuyển tới Core. [Payments](src/modules/payments/README.md) · [Refunds](src/modules/refunds/README.md) · [Webhooks](src/modules/webhooks/README.md)
 
 ## Kiểm thử
 
