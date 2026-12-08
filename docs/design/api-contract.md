@@ -7315,7 +7315,7 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 - Idempotency key/hash; sent replay 200, processing 202, provider fail 503.
 - Core outbox retry lần đầu + 3 retry cùng key/payload, lease 60s > timeout; backoff 5/30/120 giây theo DB-06; provider replay window 23 giờ, sau đó reconcile.
 - Không log credential, không hứa exactly-once SMTP.
-- Core đọc `ticket_public_code` để tái tạo mã với `TICKET_SECRET` ổn định khi email retry, dùng snapshot immutable outbox (không raw mã), không đổi payload theo trạng thái vé hiện tại. Link verify/reset Customer vẫn dùng random token.
+- Core đọc `ticket_public_code` để tái tạo mã với `TICKET_SECRET` ổn định khi email retry, dùng snapshot immutable outbox (không raw mã), không đổi payload theo trạng thái vé hiện tại. Link verify/reset Customer vẫn dùng random token; Core mã hóa actionUrl trong email-action outbox bằng AES-256-GCM với CORE_OUTBOX_KEY cố định riêng theo Database Contract §3.2, không keyring/version/rotation. Notification không nhận khóa mã hóa; HTTP payload và retry không đổi.
 - Notification không giữ khóa credential Core, không lưu raw QR/link/payload chứa credential; tính `requestHash` bằng HMAC-SHA256 trên **toàn payload được chuẩn hóa/serialize nhất quán** (kể cả `tickets[].qrToken`) với `NOTIFICATION_REQUEST_HASH_KEY` độc lập, không SHA-256 trơn. Khóa validate lúc startup và giữ ổn định qua restart/deploy **khi còn Notification job cần idempotency replay**. Cùng key/payload replay, cùng key khác `qrToken` trả 409; DB chỉ lưu requestHash/delivery metadata.
 - Retry cùng key/payload; 202 không tính là sent.
 

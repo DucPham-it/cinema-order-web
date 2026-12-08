@@ -183,7 +183,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w2-n1-ac13"></a>
 
-- [ ] **W2-N1-AC13** — **Auth outbox Customer verify/reset.** N1 kiểm outbox `verify_email` và `reset_password` Customer: purpose/TTL/action URL AES-GCM/nonce/expiry, unit/API test và không log secrets; không còn activation Staff/Manager.
+- [ ] **W2-N1-AC13** — **Auth outbox Customer verify/reset.** N1 kiểm outbox `verify_email` và `reset_password` Customer: purpose/TTL/expiry, mã hóa action URL AES-256-GCM với CORE_OUTBOX_KEY cố định (base64 decode đúng 32 byte, Core-only, độc lập với các khóa khác), envelope `{iv,ciphertext,tag}` base64, IV ngẫu nhiên 12 byte mới mỗi lần mã hóa, tag 16 byte, AAD `cinema:email-action:v1:<outboxId>:<template>`. Unit/API test startup thiếu/sai key fail closed, round-trip, IV mới, ciphertext/tag/AAD bị sửa phải bị từ chối, restart/retry cùng link, xóa envelope khi sent/expired, không log secrets. Không keyring/version/rotation; không còn activation Staff/Manager.
 
 <a name="w2-n1-ac14"></a>
 

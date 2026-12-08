@@ -678,7 +678,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w1-n5-ac06"></a>
 
-- [ ] **W1-N5-AC06** — Chốt thiết kế packages/contracts/generator/Redocly, interface HMAC khóa cố định/outbox và cách seed đích.
+- [ ] **W1-N5-AC06** — Chốt thiết kế packages/contracts/generator/Redocly, interface HMAC khóa cố định/AES-256-GCM outbox khóa cố định và cách seed đích.
 
 <a name="w1-n5-ac07"></a>
 

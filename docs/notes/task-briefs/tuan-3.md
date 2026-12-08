@@ -176,7 +176,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w3-n1-ac16"></a>
 
-- [ ] **W3-N1-AC16** — **Khóa cố định, restart và fail-closed.** N1 kiểm trên Core thật: cùng CORE_CREDENTIAL_KEY qua restart/deploy tái tạo đúng Hold/Booking credential, replay trả mã cũ; không lộ raw key/token; thiếu/sai cấu hình khóa fail closed. Ticket TICKET_SECRET cố định độc lập, restart không đổi qrToken, đổi secret vô hiệu vé cũ. Không kiểm thử xoay khóa Hold/Booking.
+- [ ] **W3-N1-AC16** — **Khóa cố định, restart và fail-closed.** N1 kiểm trên Core thật: cùng CORE_CREDENTIAL_KEY qua restart/deploy tái tạo đúng Hold/Booking credential, replay trả mã cũ; không lộ raw key/token; thiếu/sai cấu hình khóa fail closed. Ticket TICKET_SECRET cố định độc lập, restart không đổi qrToken, đổi secret vô hiệu vé cũ. Core email-action outbox dùng CORE_OUTBOX_KEY cố định độc lập; restart/retry giải mã đúng link gốc, sai khóa/tag/AAD không gửi email, không log secret. Không kiểm thử xoay khóa Hold/Booking hoặc email-action outbox.
 
 #### Middleware regression và review
 
