@@ -195,12 +195,12 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N1-AC12](task-briefs/tuan-2.md#w2-n1-ac12) | Shared Zod/route metadata Auth/Users | TECH-09, API-10, API-12 | — | — | Chưa xác minh |
 | [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13) | Auth Customer verify/reset outbox, AES-GCM khóa cố định | DB-09, SEC-09, API-11 | — | — | Chưa xác minh |
 | [W2-N1-AC14](task-briefs/tuan-2.md#w2-n1-ac14) | Credential Hold/Booking HMAC khóa cố định + ticket 5+3 HMAC helper | DB-02, SEC-09, QA-01 | — | — | Chưa xác minh |
-| [W2-N1-AC15](task-briefs/tuan-2.md#w2-n1-ac15) | Cấu hình khóa cố định và replay | DB-02, SEC-09, API-05 | — | — | Chưa xác minh |
+| [W2-N1-AC15](task-briefs/tuan-2.md#w2-n1-ac15) | Cấu hình ba khóa Core cố định, placeholder .env.example và replay | DB-02, SEC-09, API-05 | — | — | Chưa xác minh |
 | [W2-N1-AC16](task-briefs/tuan-2.md#w2-n1-ac16) | Core rate limit lookup/hold/check-in, Map single process | SEC-06 | — | — | Chưa xác minh |
 | [W2-N1-AC17](task-briefs/tuan-2.md#w2-n1-ac17) | Lighthouse/CSR/SSR/bundle measurement setup | QA-06, REP-02 | — | — | Chưa xác minh |
 | [W2-N1-AC18](task-briefs/tuan-2.md#w2-n1-ac18) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
 
-| [W2-N1-AC19](task-briefs/tuan-2.md#w2-n1-ac19) | Notification REST/Zod/route metadata, ba template, dedup theo ID outbox và API tests | API-11 | — | — | Chưa xác minh |
+| [W2-N1-AC19](task-briefs/tuan-2.md#w2-n1-ac19) | Notification REST/Zod/route metadata, ba template, bỏ requestHash starter, dedup theo ID outbox và API tests | API-11 | — | — | Chưa xác minh |
 | [W2-N1-AC20](task-briefs/tuan-2.md#w2-n1-ac20) | Demo mailbox Customer verify/reset và ticket QR | API-11, TECH-11, DB-09, DB-06 | — | — | Chưa xác minh |
 | [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21) | N1 Notification repository/job/delivery, README, idempotency/retry/recovery/evidence; seed Notification | DB-06, API-04, API-11, SEC-09, DB-01 | — | — | Chưa xác minh |
 

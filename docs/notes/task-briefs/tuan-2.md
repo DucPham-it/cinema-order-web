@@ -193,7 +193,8 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 - [ ] **W2-N1-AC15** — **Cấu hình khóa cố định và replay.** Các ca nghiệm thu trong cùng đầu ra:
   - Cùng khóa cố định qua restart/deploy, replay tái tạo đúng mã.
-  - N1 validate khóa credential HMAC credential Core (purpose/key version/rotation/giữ key cũ), test thiếu key version fail closed, không lộ mã/key; dùng helper do N1 sở hữu và unit test HMAC cùng task, N5 chỉ cấp env/secret và tích hợp CI. Validate TICKET_SECRET base64 decode >=32 byte Core-only lúc startup/fail closed, giữ nguyên qua restart/deploy, độc lập với khóa Hold/Booking.
+  - N1 validate CORE_CREDENTIAL_KEY và CORE_OUTBOX_KEY (mỗi khóa base64 decode đúng 32 byte), TICKET_SECRET (base64 decode >=32 byte) tại Core startup; ba khóa độc lập, Core-only, thiếu/sai cấu hình fail closed, không log mã/key, giữ ổn định qua restart/deploy theo Database Contract §3.2. Không keyring/key version/rotation. N1 sở hữu helper và unit test; N5 cấp env/secret và tích hợp CI.
+  - Khi triển khai helper, N1 bổ sung ba tên biến `CORE_CREDENTIAL_KEY`, `CORE_OUTBOX_KEY`, `TICKET_SECRET` vào `.env.example` (chỉ placeholder rỗng và chú thích độ dài/base64, không giá trị thật), bàn giao config cho N5. N5 kiểm tra mẫu, cấu hình secret thực tế trên local/Compose/CI/cloud và không đưa vào frontend.
 
 <a name="w2-n1-ac16"></a>
 
@@ -215,7 +216,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 - [ ] **W2-N1-AC19** — **Notification schema, ba template, dedup theo ID outbox, Zod và API integration.** Các ca nghiệm thu trong cùng đầu ra:
   - Notification lưu kết quả và xử lý đúng payload/schema của ba template `verify_email`, `reset_password`, `ticket_issued`; kiểm success/error theo API-11. Core gửi UUID outbox event làm Idempotency-Key, giữ payload bất biến; Notification dedup theo UNIQUE key và trạng thái, so sánh template/recipient normalize/bookingId/seatLabels theo thứ tự, không hash toàn payload hoặc persist raw credential. Zod Notification chỉ canonical 8 ký tự.
   - N1 sở hữu POST `/internal/notifications`, Notification shared schema/Zod/route metadata/validation tests, test negative/REST auth, README và tích hợp OpenAPI generator do N5 sở hữu.
-  - Notification xử lý đủ ba template verify_email/reset_password/ticket_issued trong stack tích hợp. N1 cập nhật services/notification/src/modules/jobs/routes.js, email QR canonical + mã chữ 4-4, không nhận Core credential key.
+  - Notification xử lý đủ ba template verify_email/reset_password/ticket_issued trong stack tích hợp. N1 cập nhật `services/notification/src/modules/jobs/routes.js`: bỏ `requestHash = hash(JSON.stringify(input))`, bỏ lưu/so sánh `data.requestHash`; thay bằng dedup theo UUID Core outbox event + UNIQUE/transaction/lock/trạng thái, đối chiếu template/recipient normalize và metadata không credential (`{}` cho verify/reset; `{bookingId, seatLabels}` cho ticket theo thứ tự). Không thêm NOTIFICATION_REQUEST_HASH_KEY, không hash toàn payload. Giữ hash phục vụ xác thực API key/provider key nếu cần, không nhầm với requestHash. Cập nhật fixture và unit/API integration tests; N2 phối hợp migration dữ liệu cũ nếu có theo Database Contract, không tự xóa job đã gửi. Email QR canonical + mã chữ 4-4; không nhận Core credential key.
 
 <a name="w2-n1-ac20"></a>
 
@@ -228,7 +229,7 @@ Cơ chế credential HMAC khóa cố định và email action outbox được qu
 
 <a name="w2-n1-ac21"></a>
 
-- [ ] **W2-N1-AC21** — **Notification job/repository/service/delivery, README, retry/recovery và evidence.** N1 validate outbox/delivery/notification jobs theo schema/idempotency/lease/retry, test lỗi cấu hình và không gửi trùng; N5 env/CI. Cùng ID/metadata replay; khác template/recipient/bookingId/seatLabels 409, không gửi. Test concurrent duplicate, restart/replay cùng ID và provider key, Core retry giữ nguyên payload (kể cả qrToken/actionUrl/bookingCode). Notification không phát hiện thay đổi chỉ ở credential; Core producer bảo đảm bất biến, không lưu hash toàn payload hoặc raw credential. N1 chịu trách nhiệm toàn bộ `services/notification/`, email provider SMTP/Resend/Mailpit, README, unit/API integration tests/evidence; bàn giao env key names, health/smoke/config mẫu cho N5. Notification chỉ nhận REST xác thực, không đọc Core DB hoặc nhận TICKET_SECRET/CORE_CREDENTIAL_KEY/Core outbox encryption key. N1 viết seed Notification jobs đúng schema/delivery/idempotency, không lưu raw credential; giao N2 tích hợp.
+- [ ] **W2-N1-AC21** — **Notification job/repository/service/delivery, README, retry/recovery và evidence.** N1 validate outbox/delivery/notification jobs theo schema/idempotency/lease/retry, test lỗi cấu hình và không gửi trùng; N5 env/CI. Lease/fence, 1+3 lượt gửi, backoff 5/30/120s và cửa sổ provider 23h vẫn theo DB-06; đây là cơ chế delivery/recovery riêng, không phải payload hash. Đồng bộ starter claim 120s và giới hạn 3 lượt tổng thành contract đích 60s và tối đa 4 lượt tổng. Cùng ID/metadata replay; khác template/recipient/bookingId/seatLabels 409, không gửi. Test concurrent duplicate, restart/replay cùng ID và provider key, Core retry giữ nguyên payload (kể cả qrToken/actionUrl/bookingCode). Notification không phát hiện thay đổi chỉ ở credential; Core producer bảo đảm bất biến, không lưu hash toàn payload hoặc raw credential. N1 chịu trách nhiệm toàn bộ `services/notification/`, email provider SMTP/Resend/Mailpit, README, unit/API integration tests/evidence; bàn giao env key names, health/smoke/config mẫu cho N5. Notification chỉ nhận REST xác thực, không đọc Core DB hoặc nhận TICKET_SECRET/CORE_CREDENTIAL_KEY/Core outbox encryption key. N1 viết seed Notification jobs đúng schema/delivery/idempotency, không lưu raw credential; giao N2 tích hợp.
 
 
 <a name="w2-n2"></a>
@@ -811,7 +812,7 @@ N4 viết RTL/component tests, gen UI của mình và xuất route/component exp
 
 <a name="w2-n5-ac03"></a>
 
-- [ ] **W2-N5-AC03** — N5 quản lý env/secret Supabase, Compose, CI/cloud và kiểm tra `.env.example`, config, log, **frontend build không lộ key/token/password thật**; mail sandbox/inbox demo không mở công khai. N1–N4 tự kiểm secret/validation nghiệp vụ của module mình.
+- [ ] **W2-N5-AC03** — N5 quản lý env/secret Supabase, Compose, CI/cloud; kiểm tra ba placeholder Core do N1 bổ sung theo W2-N1-AC15 trong `.env.example`, config, log, **frontend build không lộ key/token/password thật**; mail sandbox/inbox demo không mở công khai. N1–N4 tự kiểm secret/validation nghiệp vụ của module mình.
 
 #### OpenAPI tooling và CI
 
