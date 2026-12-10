@@ -114,12 +114,16 @@ export function createCoreRoutes({ db, config }) {
   );
   apiRouter.use(createCatalogAdminRouter(catalog));
 
-  // Showtime operations
+// Showtime operations
+apiRouter.use(
+  "/operations/showtimes",
+  auth.authenticate,
+);
+
 apiRouter.use(
   createShowtimesRouter(
     showtimes,
     showtimesRepository,
-    auth.authenticate,
   ),
 );
 
