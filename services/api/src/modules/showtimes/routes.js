@@ -9,6 +9,11 @@ const page = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+const showtimeListFilters = page.extend({
+  cinemaId: uuid.optional(),
+  status: z.enum(["draft", "on_sale", "started", "completed", "cancelled"]).optional(),
+});
+
 const showtimeBody = z.object({
   movieId: uuid,
   auditoriumId: uuid,
@@ -29,7 +34,7 @@ export function createShowtimesRouter(showtimes) {
   const router = Router();
 
   router.get("/operations/showtimes", async (req, res) =>
-    send(res, 200, await showtimes.listShowtimesAdmin(page.parse(req.query))));
+    send(res, 200, await showtimes.listShowtimesAdmin(showtimeListFilters.parse(req.query))));
 
   router.post("/operations/showtimes", async (req, res) => {
     const data = await showtimes.createShowtime(showtimeBody.parse(req.body));

@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { test } from "node:test";
+import knex from "knex";
+import { createApp } from "../../../packages/server/http.js";
+import { createCatalogRepository } from "../src/modules/catalog/repository.js";
+import { createShowtimesRouter } from "../src/modules/showtimes/routes.js";
+
+const movieId = "00000000-0000-4000-8000-000000000001";
+const genreId = "00000000-0000-4000-8000-000000000002";
+const cinemaId = "00000000-0000-4000-8000-000000000003";
+
+test("movie and genre changes commit together or roll back on an insert failure", async (t) => {
+  const db = knex({ client: "pg" });
+  t.after(() => db.destroy());
+  const statements = [];
+  const insertError = new Error("genre foreign key violation");
+  let failInsert = false;
+  const connection = {
+    query({ text, values }, callback) {
+      const command = text.split(/\s/, 1)[0].replace(";", "").toUpperCase();
+      statements.push({ command, values });
+      if (command === "INSERT" && failInsert) return callback(insertError);
+      const rows = command === "UPDATE" ? [{ id: movieId, title: "New title" }]
+        : command === "SELECT" ? [{ genre_id: genreId }] : [];
+      callback(null, { command, rows, rowCount: rows.length });
+    },
+  };
+  db.client.acquireConnection = async () => connection;
+  db.client.releaseConnection = async () => {};
+  const catalog = createCatalogRepository(db);
+
+  const update = { title: "New title", genreIds: [genreId] };
+  assert.deepEqual(await catalog.updateMovie(movieId, update), { id: movieId, ...update });
+  assert.deepEqual(statements.map(({ command }) => command), ["BEGIN", "UPDATE", "DELETE", "INSERT", "SELECT", "COMMIT"]);
+  assert.deepEqual(statements[3].values, [genreId, movieId]);
+
+  statements.length = 0;
+  failInsert = true;
+  await assert.rejects(catalog.updateMovie(movieId, update), (error) => error === insertError);
+  assert.deepEqual(statements.map(({ command }) => command), ["BEGIN", "UPDATE", "DELETE", "INSERT", "ROLLBACK"]);
+});
+
+test("operations showtime list forwards cinema and status filters and rejects invalid values", async (t) => {
+  const calls = [];
+  const app = createApp({
+    serviceName: "test",
+    logLevel: "silent",
+    apiRouter: createShowtimesRouter({
+      listShowtimesAdmin(filters) {
+        calls.push(filters);
+        return { items: [] };
+      },
+    }),
+  });
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  await once(server, "listening");
+  const url = `http://127.0.0.1:${server.address().port}/api/v1/operations/showtimes`;
+
+  const ok = await fetch(`${url}?cinemaId=${cinemaId}&status=cancelled&page=2&pageSize=10`);
+  assert.equal(ok.status, 200);
+  await ok.json();
+  assert.deepEqual(calls, [{ cinemaId, status: "cancelled", page: 2, pageSize: 10 }]);
+
+  for (const query of ["cinemaId=invalid", "status=invalid"]) {
+    const response = await fetch(`${url}?${query}`);
+    assert.equal(response.status, 422);
+    assert.equal((await response.json()).error.code, "VALIDATION_ERROR");
+  }
+  assert.equal(calls.length, 1);
+});

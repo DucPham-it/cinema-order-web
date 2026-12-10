@@ -256,21 +256,25 @@ export function createCatalogRepository(db) {
       return { id: insertId, title, slug, synopsis, posterUrl, trailerUrl, durationMinutes, ageRating, releaseDate, genreIds, status };
     },
     async updateMovie(movieId, { title, slug, synopsis, posterUrl, durationMinutes, ageRating, releaseDate, genreIds, status, trailerUrl }) {
-      const exists = await from("movies").where({ id: movieId }).first("id");
-      if (!exists) return null;
-      await from("movies").where({ id: movieId }).update({
-        title, slug, synopsis, poster_url: posterUrl, trailer_url: trailerUrl,
-        duration_minutes: durationMinutes, age_rating: ageRating, release_date: releaseDate, status,
-      });
-      if (genreIds !== undefined) {
-        await from("movie_genres").where({ movie_id: movieId }).del();
-        if (genreIds.length) {
-          await from("movie_genres").insert(genreIds.map((genreId) => ({ movie_id, genre_id: genreId })));
+      return db.transaction(async (trx) => {
+        const table = (name) => trx.withSchema("cinema_core").from(name);
+        const [movie] = await table("movies").where({ id: movieId }).update({
+          title, slug, synopsis, poster_url: posterUrl, trailer_url: trailerUrl,
+          duration_minutes: durationMinutes, age_rating: ageRating, release_date: releaseDate, status,
+        }).returning([
+          "id", "title", "slug", "synopsis", "poster_url as posterUrl", "trailer_url as trailerUrl",
+          "duration_minutes as durationMinutes", "age_rating as ageRating", "release_date as releaseDate", "status",
+        ]);
+        if (!movie) return null;
+        if (genreIds !== undefined) {
+          await table("movie_genres").where({ movie_id: movieId }).del();
+          if (genreIds.length) {
+            await table("movie_genres").insert(genreIds.map((genreId) => ({ movie_id: movieId, genre_id: genreId })));
+          }
         }
-      }
-      const movie = await this.getMovieAdmin(movieId);
-      movie.genreIds = await from("movie_genres").where({ movie_id: movieId }).orderBy("genre_id").pluck("genre_id");
-      return movie;
+        movie.genreIds = await table("movie_genres").where({ movie_id: movieId }).orderBy("genre_id").pluck("genre_id");
+        return movie;
+      });
     },
     async deleteMovie(movieId) {
       const exists = await from("movies").where({ id: movieId }).first("id");
