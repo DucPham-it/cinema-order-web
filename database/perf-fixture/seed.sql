@@ -84,8 +84,10 @@ ON CONFLICT DO NOTHING;
 
 -- Seat snapshot for perf showtimes only (~120 x 60 = 7,200 rows)
 -- Lọc chỉ suất trong phòng perf để không chạm showtimes demo khác nếu seed chạy trên DB đã có dữ liệu demo.
-INSERT INTO showtime_seats (showtime_id, seat_id, auditorium_id, status)
-SELECT s.id, st.id, s.auditorium_id, 'available'
+INSERT INTO showtime_seats (
+  showtime_id, seat_id, auditorium_id, row_label, seat_number, segment_no, seat_kind, x, y, status
+)
+SELECT s.id, st.id, s.auditorium_id, st.row_label, st.seat_number, st.segment_no, st.kind, st.x, st.y, 'available'
 FROM showtimes s
 JOIN auditoriums a ON a.id = s.auditorium_id
 JOIN seats st ON st.auditorium_id = s.auditorium_id AND st.is_active = true

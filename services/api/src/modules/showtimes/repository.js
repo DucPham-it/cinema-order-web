@@ -70,7 +70,7 @@ export function createShowtimesRepository(db) {
         .where("a.id", auditoriumId)
         .where("s.status", "<>", "cancelled")
         .where("s.starts_at", "<", until)
-        .andWhere("s.ends_at", ">", startsAt);
+        .andWhere("s.occupied_until", ">", startsAt);
       if (excludeId) query.whereNot("s.id", excludeId);
       return query.first(["s.id", "s.starts_at", "s.ends_at", "s.status"]);
     },
@@ -93,8 +93,35 @@ export function createShowtimesRepository(db) {
       });
     },
 
-    async changeStatus(showtimeId, status) {
-      await from("showtimes").where({ id: showtimeId }).update({ status });
+    async transitionShowtime(showtimeId, expectedStatus, status) {
+      return db.transaction(async (trx) => {
+        const fromTransaction = (table) => trx.withSchema("cinema_core").from(table);
+        const showtime = await fromTransaction("showtimes")
+          .where({ id: showtimeId })
+          .forUpdate()
+          .first(["status", "auditorium_id"]);
+        if (!showtime || showtime.status !== expectedStatus) return false;
+
+        if (status === "on_sale") {
+          const seats = await fromTransaction("seats")
+            .where({ auditorium_id: showtime.auditorium_id, is_active: true })
+            .select({
+              seat_id: "id", row_label: "row_label", seat_number: "seat_number",
+              segment_no: "segment_no", seat_kind: "kind", x: "x", y: "y",
+            });
+          if (seats.length === 0) {
+            return "no-seats";
+          }
+          await fromTransaction("showtime_seats").insert(seats.map((seat) => ({
+            showtime_id: showtimeId, seat_id: seat.seat_id, auditorium_id: showtime.auditorium_id,
+            row_label: seat.row_label, seat_number: seat.seat_number, segment_no: seat.segment_no,
+            seat_kind: seat.seat_kind, x: seat.x, y: seat.y, status: "available",
+          })));
+        }
+
+        await fromTransaction("showtimes").where({ id: showtimeId }).update({ status });
+        return true;
+      });
     },
 
     async deleteShowtimeRows(showtimeId) {
@@ -102,16 +129,5 @@ export function createShowtimesRepository(db) {
       await from("showtimes").where({ id: showtimeId }).del();
     },
 
-    async createSeatSnapshot(showtimeId, auditoriumId) {
-      const seats = await from("seats")
-        .where({ auditorium_id: auditoriumId, is_active: true })
-        .select("id as seat_id");
-      if (seats.length === 0) return;
-      await from("showtime_seats").insert(
-        seats.map((seat) => ({
-          showtime_id: showtimeId, seat_id: seat.seat_id, auditorium_id: auditoriumId, status: "available",
-        }))
-      );
-    },
   };
 }

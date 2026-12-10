@@ -99,18 +99,17 @@ export function createCatalogRepository(db) {
     },
     async showtimeSeats(showtime) {
       const rows = await from("showtime_seats as stock")
-        .join("seats as seat", "seat.id", "stock.seat_id")
         .leftJoin("price_rules as price", function () {
-          this.on("price.seat_kind", "=", "seat.kind")
+          this.on("price.seat_kind", "=", "stock.seat_kind")
             .andOn("price.cinema_id", "=", db.raw("?", [showtime.cinemaId]))
             .andOn("price.format", "=", db.raw("?", [showtime.format]))
             .andOn("price.active", "=", db.raw("?", [true]));
         })
         .where("stock.showtime_id", showtime.id)
-        .orderBy(["seat.row_label", "seat.seat_number"])
+        .orderBy(["stock.row_label", "stock.segment_no", "stock.seat_number"])
         .select({
-          id: "seat.id", kind: "seat.kind", x: "seat.x", y: "seat.y", priceVnd: "price.amount_vnd",
-          label: db.raw("concat(??, ??)", ["seat.row_label", "seat.seat_number"]),
+          id: "stock.seat_id", kind: "stock.seat_kind", x: "stock.x", y: "stock.y", priceVnd: "price.amount_vnd",
+          label: db.raw("concat(??, ??)", ["stock.row_label", "stock.seat_number"]),
           status: db.raw("case when ?? = ? and ?? <= now() then ? else ?? end",
             ["stock.status", "held", "stock.hold_expires_at", "available", "stock.status"]),
         });

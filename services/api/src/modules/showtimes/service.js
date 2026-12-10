@@ -7,6 +7,13 @@ const ALLOWED_TRANSITIONS = {
   started: ["completed"],
 };
 
+function throwShowtimeConflict(error) {
+  if (error.code === "23P01") {
+    throw new AppError(409, "SHOWTIME_OVERLAP", "Lịch trùng với suất khác trong phòng (khoản 15 phút dọn)");
+  }
+  throw error;
+}
+
 export function createShowtimesService(repository) {
   return {
     async listShowtimesAdmin(filters) {
@@ -42,7 +49,11 @@ export function createShowtimesService(repository) {
       }
 
       const id = randomUUID();
-      await repository.insertShowtime({ id, movieId, auditoriumId, startsAt: start, endsAt, format, status: "draft" });
+      try {
+        await repository.insertShowtime({ id, movieId, auditoriumId, startsAt: start, endsAt, format, status: "draft" });
+      } catch (error) {
+        throwShowtimeConflict(error);
+      }
       return { id, movieId, auditoriumId, startsAt: start, endsAt, format, status: "draft" };
     },
 
@@ -72,7 +83,11 @@ export function createShowtimesService(repository) {
         throw new AppError(409, "SHOWTIME_OVERLAP", "Lịch trùng với suất khác trong phòng (khoản 15 phút dọn)");
       }
 
-      await repository.updateShowtime(showtimeId, { movieId, auditoriumId, startsAt: start, endsAt, format });
+      try {
+        await repository.updateShowtime(showtimeId, { movieId, auditoriumId, startsAt: start, endsAt, format });
+      } catch (error) {
+        throwShowtimeConflict(error);
+      }
       return { id: showtimeId, movieId, auditoriumId, startsAt: start, endsAt, format, status: "draft" };
     },
 
@@ -103,7 +118,6 @@ export function createShowtimesService(repository) {
         if (now >= showtime.startsAt) {
           throw new AppError(409, "INVALID_SHOWTIME_TRANSITION", "Chỉ chuyển on_sale trước khi suất bắt đầu");
         }
-        await repository.createSeatSnapshot(showtimeId, showtime.auditoriumId);
       } else if (status === "started") {
         if (now < showtime.startsAt) {
           throw new AppError(409, "INVALID_SHOWTIME_TRANSITION", "Chưa đến giờ bắt đầu suất");
@@ -114,7 +128,9 @@ export function createShowtimesService(repository) {
         }
       }
 
-      await repository.changeStatus(showtimeId, status);
+      const changed = await repository.transitionShowtime(showtimeId, showtime.status, status);
+      if (changed === "no-seats") throw new AppError(409, "RESOURCE_INACTIVE", "Phòng chiếu chưa có ghế active");
+      if (!changed) throw new AppError(409, "INVALID_SHOWTIME_TRANSITION", "Trạng thái suất đã thay đổi");
       return { id: showtimeId, status };
     },
   };
