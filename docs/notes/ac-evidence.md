@@ -306,26 +306,46 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W2-N5-AC01](task-briefs/tuan-2.md#w2-n5-ac01) | Theo dõi tiến độ và evidence | REP-01 | — | — | Chưa xác minh |
-| [W2-N5-AC02](task-briefs/tuan-2.md#w2-n5-ac02) | OpenAPI mock/fixture | API-12, SEC-05 | — | — | Chưa xác minh |
-| [W2-N5-AC03](task-briefs/tuan-2.md#w2-n5-ac03) | Env, secret và mail sandbox | SEC-09 | — | — | Chưa xác minh |
-| [W2-N5-AC04](task-briefs/tuan-2.md#w2-n5-ac04) | CI đầy đủ và tích hợp tooling | TECH-01, QA-01, QA-02, TECH-09, API-12, TECH-11, QA-05 | — | — | Chưa xác minh |
-| [W2-N5-AC05](task-briefs/tuan-2.md#w2-n5-ac05) | OpenAPI generator, registry, Redocly và drift | TECH-09, API-12 | — | — | Chưa xác minh |
-| [W2-N5-AC06](task-briefs/tuan-2.md#w2-n5-ac06) | Stack FE và test framework | TECH-02, TECH-03, TECH-04, TECH-05, TECH-06, QA-06 | — | — | Chưa xác minh |
-| [W2-N5-AC07](task-briefs/tuan-2.md#w2-n5-ac07) | Stack FE và test framework | TECH-03, TECH-05 | — | — | Chưa xác minh |
-| [W2-N5-AC08](task-briefs/tuan-2.md#w2-n5-ac08) | Stack FE và test framework | QA-01, QA-02, QA-03, QA-04 | — | — | Chưa xác minh |
-| [W2-N5-AC09](task-briefs/tuan-2.md#w2-n5-ac09) | Dockerfile/Compose/DB test | TECH-11, DB-01, SEC-06, SEC-09, REP-07, TECH-07, TECH-08, QA-02 | — | — | Chưa xác minh |
-| [W2-N5-AC10](task-briefs/tuan-2.md#w2-n5-ac10) | Admin tạo Staff/Manager có password – mock | API-10, FR-ADMIN, QA-03 | — | — | Chưa xác minh |
-| [W2-N5-AC11](task-briefs/tuan-2.md#w2-n5-ac11) | Staff login trực tiếp, đổi/reset mật khẩu UI mock | API-10, DB-09, QA-03, SEC-02 | — | — | Chưa xác minh |
-| [W2-N5-AC12](task-briefs/tuan-2.md#w2-n5-ac12) | Form nhập/dán qrToken – mock | API-06, FR-STAFF, QA-03 | — | — | Chưa xác minh |
-| [W2-N5-AC13](task-briefs/tuan-2.md#w2-n5-ac13) | Mốc UI T2 (mock/fixture) | QA-03, QA-07 | — | — | Chưa xác minh |
-| [W2-N5-AC14](task-briefs/tuan-2.md#w2-n5-ac14) | E2E và responsive | API-02, QA-07 | — | — | Chưa xác minh |
-| [W2-N5-AC15](task-briefs/tuan-2.md#w2-n5-ac15) | Nghiệm thu UI theo nghiệp vụ | TECH-03, API-02 | — | — | Chưa xác minh |
-| [W2-N5-AC16](task-briefs/tuan-2.md#w2-n5-ac16) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
-| [W2-N5-AC17](task-briefs/tuan-2.md#w2-n5-ac17) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
-| [W2-N5-AC18](task-briefs/tuan-2.md#w2-n5-ac18) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
-| [W2-N5-AC19](task-briefs/tuan-2.md#w2-n5-ac19) | Nghiệm thu UI theo nghiệp vụ | API-02 | — | — | Chưa xác minh |
-| [W2-N5-AC20](task-briefs/tuan-2.md#w2-n5-ac20) | Review chéo GitHub | REP-07 | — | — | Chưa xác minh |
+| [W2-N5-AC01](task-briefs/tuan-2.md#w2-n5-ac01) | Theo dõi tiến độ và evidence | REP-01 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | Cập nhật bảng này, ma trận truy vết và blocker; PR/SHA/CI và evidence N1–N4 còn chờ. | Đang thực hiện |
+| [W2-N5-AC02](task-briefs/tuan-2.md#w2-n5-ac02) | OpenAPI mock/fixture | API-12, SEC-05 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | `npm run test:mock`: 703 response example + PATCH/CORS; [runner](../../scripts/smoke-mock.mjs). Chờ metadata/validation owner; mock không validate nghiệp vụ. | Một phần |
+| [W2-N5-AC03](task-briefs/tuan-2.md#w2-n5-ac03) | Env, secret và mail sandbox | SEC-09 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | `npm run check:secrets` pass kiểm file/bundle; Mailpit bind localhost. Chờ N1 placeholder Core/config và xác minh Supabase/secret cloud. | Một phần |
+| [W2-N5-AC04](task-briefs/tuan-2.md#w2-n5-ac04) | CI đầy đủ và tích hợp tooling | TECH-01, QA-01, QA-02, TECH-09, API-12, TECH-11, QA-05 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [Workflow](../../.github/workflows/verify.yml): contracts/unit/RTL/build/mock/Playwright/artifacts/audit. Chưa chạy CI remote; audit backend bị Nodemailer chặn; thiếu suite/DB/perf owner. | Một phần |
+| [W2-N5-AC05](task-briefs/tuan-2.md#w2-n5-ac05) | OpenAPI generator, registry, Redocly và drift | TECH-09, API-12 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [Tooling](../../packages/contracts/README.md): sinh 3 spec, Redocly pass (13 warning baseline), drift/invalid-ref fail được test. 0 module owner đăng ký, còn dùng baseline W1. | Một phần |
+| [W2-N5-AC06](task-briefs/tuan-2.md#w2-n5-ac06) | Stack FE và test framework | TECH-02, TECH-03, TECH-04, TECH-05, TECH-06, QA-06 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [FE package](../../apps/web/package.json), provider/reducer, shared button/input, Tailwind 4 và lazy routes; build/Data Router mock smoke pass. | Pass local |
+| [W2-N5-AC07](task-briefs/tuan-2.md#w2-n5-ac07) | Stack FE và test framework | TECH-03, TECH-05 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | Form RHF/Zod + Query tải rạp và tạo Staff; [RTL](../../apps/web/src/features/auth/forms.test.jsx) và Playwright mock pass. | Pass mock/local |
+| [W2-N5-AC08](task-briefs/tuan-2.md#w2-n5-ac08) | Stack FE và test framework | QA-01, QA-02, QA-03, QA-04 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [Playwright runner/helpers](../../tests/e2e/README.md), RTL, CI orchestration đã có; chờ DB test runtime và suite E2E N1/N2/N4. | Một phần |
+| [W2-N5-AC09](task-briefs/tuan-2.md#w2-n5-ac09) | Dockerfile/Compose/DB test | TECH-11, DB-01, SEC-06, SEC-09, REP-07, TECH-07, TECH-08, QA-02 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [Compose test](../../docker-compose.w2-test.yml), Dockerfiles và DB guard đã có; config --quiet pass. Chờ N2 runner/seed + env services; chưa build/run Docker/health/role. | Một phần |
+| [W2-N5-AC10](task-briefs/tuan-2.md#w2-n5-ac10) | Admin tạo Staff/Manager có password – mock | API-10, FR-ADMIN, QA-03 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | Staff/Manager form password masked, validation/409/422/loading; RTL + luồng Admin tạo Staff mock pass; password xóa sau thành công, không đưa vào DTO/UI. | Pass mock/local |
+| [W2-N5-AC11](task-briefs/tuan-2.md#w2-n5-ac11) | Staff login trực tiếp, đổi/reset mật khẩu UI mock | API-10, DB-09, QA-03, SEC-02 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | Mock Staff/Manager tạo→logout→login trực tiếp; login locked/invalid; mọi role self đổi password clear phiên, Admin reset giữ phiên; UTF-8/401/403/404/422/429 có RTL/mock. | Pass mock/local |
+| [W2-N5-AC12](task-briefs/tuan-2.md#w2-n5-ac12) | Form nhập/dán qrToken – mock | API-06, FR-STAFF, QA-03 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [Check-in form](../../apps/web/src/features/operations/check-in.jsx): raw canonical/lowercase/dash/whitespace, body chỉ qrToken, format/copy/loading/success/error 422/404/409/429; RTL/mock browser pass. | Pass mock/local |
+| [W2-N5-AC13](task-briefs/tuan-2.md#w2-n5-ac13) | Mốc UI T2 (mock/fixture) | QA-03, QA-07 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | Auth/Profile/Catalog/Admin/Operations/SeatMap UI; RTL validation/loading/error/409 và Playwright empty/error/mobile Auth/check-in, không chạy suite frontend N4. Chờ N4 exports để ghép toàn SPA. | Pass mock/local |
+| [W2-N5-AC14](task-briefs/tuan-2.md#w2-n5-ac14) | E2E và responsive | API-02, QA-07 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [Playwright SeatMap](../../tests/e2e/seatmap.spec.js): hold 409 hiển thị lỗi, không tạo hold đã xác nhận. | Pass mock/local |
+| [W2-N5-AC15](task-briefs/tuan-2.md#w2-n5-ac15) | Nghiệm thu UI theo nghiệp vụ | TECH-03, API-02 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [SeatMap RTL](../../apps/web/src/features/seatmap/page.test.jsx): polling mỗi 3 giây, dừng request và clear interval khi unmount. | Pass mock/local |
+| [W2-N5-AC16](task-briefs/tuan-2.md#w2-n5-ac16) | Nghiệm thu UI theo nghiệp vụ | API-02 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | SeatMap RTL chọn 8 ghế, ghế thứ 9 bị disable. | Pass mock/local |
+| [W2-N5-AC17](task-briefs/tuan-2.md#w2-n5-ac17) | Nghiệm thu UI theo nghiệp vụ | API-02 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | Mock 422 phản ánh lỗi ghế lẻ, thông báo ghế sát mép vẫn chọn được; ca A1 sát mép vẫn gửi request, không chặn bằng suy đoán client. Không chứng minh rule server. | Pass mock/local |
+| [W2-N5-AC18](task-briefs/tuan-2.md#w2-n5-ac18) | Nghiệm thu UI theo nghiệp vụ | API-02 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | SeatMap RTL: PATCH version mới, expiry fixture còn 4 phút không reset thành 5; giữ holdToken khi response không cấp lại. | Pass mock/local |
+| [W2-N5-AC19](task-briefs/tuan-2.md#w2-n5-ac19) | Nghiệm thu UI theo nghiệp vụ | API-02 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | SeatMap RTL: PATCH 409 phục hồi seatIds của hold đã được response xác nhận. | Pass mock/local |
+| [W2-N5-AC20](task-briefs/tuan-2.md#w2-n5-ac20) | Review chéo GitHub | REP-07 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | Chưa có GitHub Review N1/N4 theo phân công. Review local PR #10 của N2 không thay thế AC này. | Chờ review |
+
+**Cập nhật 10/12/2026:** 12 AC có kết quả local/mock, 7 AC một phần/đang thực hiện, 1 AC chờ review. Chưa chốt W2-N5. [Ảnh check-in mobile mock](../evidence/w2-n5-checkin-mock-mobile.png); [audit backend](../evidence/w2-n5-audit-backend.json), [audit frontend](../evidence/w2-n5-audit-frontend.json). [Raw kiểm tra](../evidence/w2-n5-checks.json) ghi lệnh/output/Node/base SHA; đây là working tree local, không phải CI hoặc API/DB thật. Test mặc định dùng example tĩnh; fixture form RAM tùy chọn ở `scripts/mock-n5-forms.mjs` chỉ phục vụ UI.
+
+**Rà kỹ phần N5 — 10/12/2026:** Đã kiểm lại bằng Node 22.24.0 và Edge: 10 unit/tooling, 35 RTL, 21 Playwright, 703 response mock; build, Redocly/drift và secret check pass. Đây là local/mock, chưa CI/DB thật. [Raw lượt kiểm tra](../evidence/w2-n5-checks.json); [DB follow-up sau sửa log URL lỗi](../evidence/w2-n5-db-review.json).
+
+- Session được khôi phục một lần ở root, kể cả trang công khai; SeatMap chờ xác định role trước khi cho giữ ghế. Test StrictMode và Staff mở URL trực tiếp.
+- Request cũ không retry hoặc trả dữ liệu sau đổi phiên; login/refresh/logout được tuần tự để response Set-Cookie cũ không ghi đè phiên mới. Có test concurrency và response đến muộn.
+- SeatMap tách state theo suất, abort mutation khi rời trang và bỏ response sau logout/chuyển suất; PATCH vẫn giữ TTL/token và phục hồi lựa chọn cũ khi lỗi.
+- Profile lưu thành công cập nhật cache, quay lại trang vẫn thấy dữ liệu mới.
+- DB runner kiểm realpath/file Node, ép các DATABASE_URL theo dịch vụ về DB test và không in URL cấu hình sai. Test không kết nối DB.
+- Secret check so sánh giá trị backend trong RAM với bundle HTML/JS/CSS/map và phát hiện biến VITE_ chứa secret; không in giá trị. Registry giữ đúng body example false/0.
+- Compose config pass; Docker info không kết nối được daemon trong lượt rà này, nên không coi image/full-stack/health/role đã đạt. Audit Nodemailer và module/schema/runner bàn giao vẫn là blocker cũ.
+
+**Bàn giao còn chờ (không sửa thay owner):**
+
+- **N1:** Zod/metadata Auth/Users/Notification; placeholder/validation Core secrets; Auth/HTTP/HMAC/outbox/Notification tests và env bàn giao. Xử lý advisory Nodemailer hiện có (nâng major cần owner kiểm).
+- **N2:** baseline đích + Node migration/seed runner, seed entrypoint/role và xác minh schema; API perf runner/fixture; Zod/metadata Catalog/Operations. Compose test không tự chạy SQL starter.
+- **N3:** Zod/metadata Booking/Tickets, fixture hold/version/TTL/QR/outbox, business integration evidence.
+- **N4:** Zod/metadata Payment/Webhooks; exports Checkout/Payment/Bookings/Tickets, RTL/E2E Customer+Guest và env/tests webhook.
+- **Cloud/review:** Supabase/secret chưa kiểm; Docker runtime chưa được xác minh trong phiên; chờ review N1/N4 và N2 đúng phạm vi. Chưa deploy; phần W2 bàn giao trên nhánh `codex/w2-n5-foundation`, CI remote chưa xác minh.
 
 <a name="w3-n1-evidence"></a>
 

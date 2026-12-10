@@ -1,0 +1,89 @@
+# Separate from the existing demo Compose. No starter SQL, persistent volume, or cloud DB.
+name: cinema-w2-test
+x-backend: &backend
+  build: .
+  networks: [test]
+  depends_on:
+    initialize:
+      condition: service_completed_successfully
+  healthcheck:
+    test: [CMD, node, -e, "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: cinema_w2_test
+      POSTGRES_USER: cinema_test
+      POSTGRES_PASSWORD: local-test-only
+    tmpfs: [/var/lib/postgresql/data]
+    networks: [test]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U cinema_test -d cinema_w2_test']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  initialize:
+    build: .
+    command: [node, scripts/w2-db-handoff.mjs]
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
+      W2_MIGRATE_SCRIPT: ${W2_MIGRATE_SCRIPT:-}
+      W2_SEED_SCRIPT: ${W2_SEED_SCRIPT:-}
+    networks: [test]
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    <<: *backend
+    command: [node, services/api/src/server.js]
+    environment:
+      NODE_ENV: test
+      PORT: 3000
+      DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
+      WEB_ORIGIN: http://localhost:4180
+      CORE_CREDENTIAL_KEY: ${CORE_CREDENTIAL_KEY:-}
+      TICKET_SECRET: ${TICKET_SECRET:-}
+      CORE_OUTBOX_KEY: ${CORE_OUTBOX_KEY:-}
+  payment:
+    <<: *backend
+    command: [node, services/payment/src/server.js]
+    environment:
+      NODE_ENV: test
+      PORT: 3001
+      DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
+  notification:
+    <<: *backend
+    command: [node, services/notification/src/server.js]
+    environment:
+      NODE_ENV: test
+      PORT: 3002
+      DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
+      MAIL_TRANSPORT: smtp
+      MAIL_ACTION_ORIGIN: http://localhost:4180
+      MAIL_FROM: cinema@example.test
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      CORE_TO_NOTIFICATION_API_KEY: ${CORE_TO_NOTIFICATION_API_KEY:-}
+      CORE_SERVICE_PUBLIC_KEY: ${CORE_SERVICE_PUBLIC_KEY:-}
+  mailpit:
+    image: axllent/mailpit:v1
+    networks: [test]
+    ports: ['127.0.0.1:8026:8025']
+  web:
+    build: ./apps/web
+    networks: [test]
+    ports: ['127.0.0.1:4180:80']
+    depends_on:
+      api:
+        condition: service_healthy
+      payment:
+        condition: service_healthy
+      notification:
+        condition: service_healthy
+networks:
+  test:
+    internal: true

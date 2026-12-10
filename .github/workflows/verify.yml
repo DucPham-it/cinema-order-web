@@ -1,152 +1,99 @@
 name: verify
-
 on:
   push:
-    branches: [main]
+    branches: [main, 'codex/w2-n5-*']
   pull_request:
     branches: [main]
-
 permissions:
   contents: read
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
-  smoke:
-    name: CI Smoke Starter
+  foundation:
+    name: Contracts, unit, RTL and build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: '22'
           cache: npm
           cache-dependency-path: |
             package-lock.json
             apps/web/package-lock.json
-
-      - name: Install dependencies from lockfiles
+      - name: Install from lockfiles
         run: |
           npm ci
           npm --prefix apps/web ci
-
-      - name: Validate OpenAPI baseline JSON files
+      - name: Generate, lint and reject OpenAPI drift
         run: |
-          node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            for (const name of ["core", "payment", "notification"]) {
-              const file = `contracts/openapi.${name}.json`;
-              const spec = JSON.parse(readFileSync(file, "utf8"));
-              if (!spec.openapi || !spec.paths || Object.keys(spec.paths).length === 0) {
-                throw new Error(`Invalid OpenAPI spec: ${file}`);
-              }
-              console.log(`${file}: ${spec.openapi} (${Object.keys(spec.paths).length} paths)`);
-            }
-          '
-
-      - name: Run starter tests
+          npm run contracts:check
+          npm run contracts:generate
+          npm run contracts:lint
+          git diff --exit-code -- contracts/
+      - name: Backend and tooling unit tests
         run: npm test
-
-      - name: Build frontend SPA
+      - name: Frontend RTL
+        run: npm run test:web
+      - name: Build frontend
         run: npm --prefix apps/web run build
-
-      - name: Smoke OpenAPI mock server
-        run: |
-          node --input-type=module - <<'EOF'
-          import assert from "node:assert/strict";
-          import { spawn } from "node:child_process";
-
-          const child = spawn(process.execPath, ["scripts/mock.mjs"], {
-            stdio: ["ignore", "pipe", "pipe"],
-          });
-
-          let stdout = "";
-          try {
-            await new Promise((resolve, reject) => {
-              const timer = setTimeout(() => reject(new Error(`Mock startup timeout:\n${stdout}`)), 5000);
-              child.stdout.on("data", (chunk) => {
-                stdout += chunk.toString();
-                if (stdout.includes("4010") && stdout.includes("4011") && stdout.includes("4012")) {
-                  clearTimeout(timer);
-                  resolve();
-                }
-              });
-              child.stderr.on("data", (chunk) => {
-                stdout += chunk.toString();
-              });
-            });
-
-            const checks = [
-              {
-                name: "Core GET /movies",
-                url: "http://127.0.0.1:4010/api/v1/movies",
-                init: { method: "GET" },
-                expectedStatus: 200,
-              },
-              {
-                name: "Core CORS OPTIONS PATCH /holds/:id",
-                url: "http://127.0.0.1:4010/api/v1/holds/00000000-0000-4000-8000-000000000001",
-                init: {
-                  method: "OPTIONS",
-                  headers: {
-                    Origin: "http://localhost:5173",
-                    "Access-Control-Request-Method": "PATCH",
-                    "Access-Control-Request-Headers": "X-Guest-Session, X-Hold-Token",
-                  },
-                },
-                expectedStatus: 204,
-                checkHeaders: (headers) => {
-                  const methods = headers.get("access-control-allow-methods") ?? "";
-                  const allowHeaders = headers.get("access-control-allow-headers") ?? "";
-                  assert.match(methods, /\bPATCH\b/);
-                  assert.match(allowHeaders, /\bX-Guest-Session\b/);
-                },
-              },
-              {
-                name: "Core POST /holds?__status=409",
-                url: "http://127.0.0.1:4010/api/v1/showtimes/00000000-0000-4000-8000-000000000001/holds?__status=409",
-                init: { method: "POST" },
-                expectedStatus: 409,
-              },
-              {
-                name: "Core POST /cancellations?__status=202",
-                url: "http://127.0.0.1:4010/api/v1/bookings/00000000-0000-4000-8000-000000000001/cancellations?__status=202",
-                init: { method: "POST" },
-                expectedStatus: 202,
-              },
-              {
-                name: "Payment POST /internal/payments",
-                url: "http://127.0.0.1:4011/api/v1/internal/payments",
-                init: { method: "POST" },
-                expectedStatus: 201,
-              },
-              {
-                name: "Notification POST /internal/notifications",
-                url: "http://127.0.0.1:4012/api/v1/internal/notifications",
-                init: { method: "POST" },
-                expectedStatus: 200,
-              },
-              {
-                name: "Notification POST /internal/notifications?__status=202",
-                url: "http://127.0.0.1:4012/api/v1/internal/notifications?__status=202",
-                init: { method: "POST" },
-                expectedStatus: 202,
-              },
-            ];
-
-            for (const check of checks) {
-              const res = await fetch(check.url, check.init);
-              assert.equal(res.status, check.expectedStatus, `${check.name} returned ${res.status}`);
-              if (check.checkHeaders) check.checkHeaders(res.headers);
-              console.log(`PASS ${check.name} -> ${res.status}`);
-            }
-          } finally {
-            child.kill();
-          }
-          EOF
+      - name: Contract mock smoke (not business API acceptance)
+        run: npm run test:mock
+      - name: Secret hygiene
+        run: npm run check:secrets
+      - name: Upload RTL results and production build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foundation-results
+          path: |
+            apps/web/test-results/
+            apps/web/dist/
+          if-no-files-found: warn
+  browser:
+    name: Playwright mock smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/web/package-lock.json
+      - run: npm ci
+      - run: npm --prefix apps/web ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Upload browser results even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+  audit:
+    name: Dependency security gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm --prefix apps/web ci
+      - name: Backend audit (N1 owns existing Nodemailer major upgrade)
+        run: npm audit --audit-level=high
+      - name: Frontend audit
+        if: always()
+        run: npm --prefix apps/web audit --audit-level=high
+# DB integration/performance/HMAC/outbox/webhook/E2E owner suites will be added
+# after N1-N4 hand over runner, migration/seed and environment requirements.
+# Do not substitute the starter DB or mark W2-N5-AC04 complete.

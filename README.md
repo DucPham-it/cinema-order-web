@@ -14,6 +14,49 @@ React/Vite trên Vercel, ba dịch vụ Express trên Render và PostgreSQL Supa
 
 Bản này đủ để deploy hạ tầng và chạy luồng duyệt phim. Các module đăng nhập, quản trị, giữ ghế, thanh toán và soát vé vẫn cần phát triển. Core còn cần nối email vào các luồng nghiệp vụ. Swagger public chỉ liệt kê các endpoint đã có code. Contract đầy đủ và mock giữ ở `contracts/` và `scripts/mock.mjs`.
 
+## N5 Tuần 2: tooling và UI mock
+
+Nhánh triển khai `codex/w2-n5-foundation` bổ sung Query 5, RHF/resolver/Zod 4, Tailwind 4, shared UI theo mẫu shadcn, provider/reducer và lazy routes. Các màn mới được kiểm bằng mock/fixture, chưa phải nghiệm thu Auth/Booking/check-in API thật.
+
+```powershell
+npm ci
+npm --prefix apps/web ci
+npm run contracts:check
+npm run contracts:lint
+npm test
+npm run test:web
+npm run test:mock
+npm --prefix apps/web run build
+npm run check:secrets
+$env:PLAYWRIGHT_CHANNEL = 'msedge' # Windows có Edge; CI dùng Chromium
+npm run test:e2e
+```
+
+Chạy thủ công các form với fixture có trạng thái trong RAM:
+
+```powershell
+$env:MOCK_N5_FORMS = '1'
+npm run mock
+# Terminal khác:
+$env:CORE_DEV_ORIGIN = 'http://127.0.0.1:4010'
+$env:VITE_DATA_SOURCE = 'mock'
+npm --prefix apps/web run dev
+```
+
+Tài khoản fixture: `admin@example.test`, `staff@example.test`, `manager@example.test`, `customer@example.test`; mật khẩu demo công khai `demo-pass-123`. Dùng Admin tạo Staff/Manager rồi đăng xuất và đăng nhập trực tiếp; restart mock xóa mọi thay đổi. Fixture này không JWT/DB/email/bcrypt, không chứng minh phân quyền thật. Mock mặc định (không `MOCK_N5_FORMS`) vẫn trả example OpenAPI tĩnh; `__status` chọn response lỗi. Không nhập thông tin thật vào mock.
+
+Routes N5: `/login`, `/register`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password`, `/profile`, `/account/password`, `/admin/users/new`, `/admin/users/password`, `/operations/check-in`, `/showtimes/:showtimeId/seats`. Checkout/Payment/Bookings/Tickets chờ exports N4. Booking Context lưu hold đã được response xác nhận trong RAM (`id`, `showtimeId`, `seatIds`, `version`, `expiresAt`, `holdToken` nếu có); PATCH giữ token cũ khi response không cấp lại. Không lưu access/hold token trong localStorage.
+
+OpenAPI generator/registry và interface bàn giao: [packages/contracts](packages/contracts/README.md). Hiện các operation chưa được owner chuyển sang Zod vẫn lấy từ baseline W1, nên AC05 chưa hoàn tất. Playwright shared helpers/runner: [tests/e2e](tests/e2e/README.md).
+
+### Compose test riêng — chờ N2 bàn giao runner
+
+`docker-compose.w2-test.yml` dùng DB `cinema_w2_test` trong tmpfs, mạng riêng không truy cập Internet, không dùng volume demo và không nạp SQL starter. Chỉ mở SPA `127.0.0.1:4180` và Mailpit `127.0.0.1:8026`. Core chạy một process. `initialize` từ chối chạy khi thiếu `W2_MIGRATE_SCRIPT`/`W2_SEED_SCRIPT`, runner phải là file Node trong project do N2 bàn giao; chỉ cho DB host `db`, database `cinema_w2_test`.
+
+Hiện chỉ kiểm cú pháp bằng `docker compose -f docker-compose.w2-test.yml config --quiet`; **chưa xác minh image build/full-stack/ba health/role**. Sau bàn giao N2, cấu hình hai đường dẫn runner và env service do N1/N4 cung cấp trước khi chạy `docker compose -f docker-compose.w2-test.yml up --build --wait`. Không dùng compose này thay môi trường Supabase/production. Role SQL, migration/seed và fixture nghiệp vụ vẫn thuộc owner.
+
+CI có job contracts/unit/RTL/build/mock, Playwright và audit. Backend audit đang bị advisory Nodemailer 8 (dependency N1 sở hữu) chặn; không bỏ qua gate hoặc tự nâng major thay owner. DB integration, benchmark N2, HMAC/outbox/webhook và E2E owner sẽ nối sau khi bàn giao. Xem [tiến độ và blocker W2-N5](docs/notes/ac-evidence.md#w2-n5-evidence).
+
 ## Chạy local
 
 Cần Node.js 22.22+ trong dòng 22 (theo yêu cầu React Router 8 trong lockfile) và Docker Compose. Chạy từ thư mục gốc:

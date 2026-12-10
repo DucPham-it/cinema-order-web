@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createN5FormFixtures } from "./mock-n5-forms.mjs";
 
 const basePath = "/api/v1";
 const allowedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
 const services = { core: 4010, payment: 4011, notification: 4012 };
+const n5Fixtures = process.env.MOCK_N5_FORMS === "1" ? createN5FormFixtures() : null;
 
 function loadRoutes(service) {
   const contract = new URL(`../contracts/openapi.${service}.json`, import.meta.url);
@@ -29,7 +31,7 @@ function loadRoutes(service) {
 
 for (const [service, port] of Object.entries(services)) {
   const routes = loadRoutes(service);
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${port}`);
     if (req.headers.origin === allowedOrigin) {
       res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
@@ -42,11 +44,15 @@ for (const [service, port] of Object.entries(services)) {
       "X-Booking-Code", "X-API-Key", "X-Webhook-Timestamp", "X-Webhook-Signature",
     ].join(", "));
     res.setHeader("Cache-Control", "no-store");
-    req.resume();
     if (req.method === "OPTIONS") return res.writeHead(204).end();
 
     const route = routes.find(({ method, matcher }) => req.method === method && matcher.test(url.pathname));
     const mockStatus = url.searchParams.get("__status");
+    if (service === "core" && n5Fixtures && !mockStatus) {
+      try { if (await n5Fixtures(req, res, url.pathname.slice(basePath.length))) return; }
+      catch { res.writeHead(500, { "Content-Type": "application/json" }).end(JSON.stringify({ success: false, statusCode: 500, message: "Mock fixture failed" })); return; }
+    }
+    req.resume();
     const defaultStatus = route && Object.keys(route.responses).find((code) => code.startsWith("2"));
     const status = defaultStatus && route.responses[mockStatus] ? mockStatus : defaultStatus;
     const example = route?.responses[status]?.content["application/json"]?.example;
@@ -64,5 +70,5 @@ for (const [service, port] of Object.entries(services)) {
     if (cookieExample) res.setHeader("Set-Cookie", cookieExample);
     res.writeHead(Number(status)).end(JSON.stringify(example));
   });
-  server.listen(port, () => process.stdout.write(`Mock ${service}: http://localhost:${port}${basePath}\n`));
+  server.listen(port, "127.0.0.1", () => process.stdout.write(`Mock ${service}: http://localhost:${port}${basePath}\n`));
 }

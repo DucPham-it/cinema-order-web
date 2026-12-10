@@ -1,14 +1,41 @@
-import { createBrowserRouter, isRouteErrorResponse, Link, Outlet, useRouteError } from "react-router";
-import { loadMovies, loadMovie, MoviePage, MoviesPage } from "../features/catalog/pages.jsx";
+import { useState } from "react";
+import { createBrowserRouter, isRouteErrorResponse, Link, Navigate, Outlet, useRouteError } from "react-router";
+import { useSession } from "./providers.jsx";
+import { Button } from "../components/ui/button.jsx";
 
 function Layout() {
+  const session = useSession();
+  const [logoutError, setLogoutError] = useState(false);
   return (
     <>
-      <header><nav className="container"><Link to="/">Cinema</Link></nav></header>
-      <main className="container"><Outlet /></main>
+      <a className="skip-link" href="#main-content">Đến nội dung chính</a>
+      <header><nav className="container site-nav" aria-label="Điều hướng chính"><Link to="/">Cinema</Link>
+        <div className="nav-links">
+          {!session.ready ? <span className="session-loading" role="status">Đang kiểm tra phiên…</span> : session.user ? <>
+            <Link to="/profile">Hồ sơ</Link><Link to="/account/password">Đổi mật khẩu</Link>
+            {session.user.role === "admin" && <><Link to="/admin/users/new">Tạo nhân viên</Link><Link to="/admin/users/password">Reset nhân viên</Link></>}
+            {["admin", "staff", "manager"].includes(session.user.role) && <Link to="/operations/check-in">Soát vé</Link>}
+            <Button variant="outline" onClick={async () => { setLogoutError(false); try { await session.signOut(); } catch { setLogoutError(true); } }}>Đăng xuất</Button>
+          </> : <><Link to="/login">Đăng nhập</Link><Link to="/register">Đăng ký</Link></>}
+        </div>
+      </nav></header>
+      {import.meta.env.VITE_DATA_SOURCE === "mock" && <div className="mock-banner" role="note">Dữ liệu mô phỏng · Không dùng vé hoặc tài khoản thật</div>}
+      {logoutError && <p role="alert">Đã xóa phiên trên thiết bị, nhưng chưa xác nhận đăng xuất với máy chủ. Vui lòng thử lại khi có kết nối.</p>}
+      <main id="main-content" className="container"><Outlet /></main>
     </>
   );
 }
+
+function RequireSession({ roles }) {
+  const session = useSession();
+  if (!session.ready) return <p role="status">Đang kiểm tra phiên…</p>;
+  if (!session.user) return <Navigate to="/login" replace />;
+  if (roles && !roles.includes(session.user.role)) return <p role="alert">Bạn không có quyền truy cập màn hình này.</p>;
+  return <Outlet />;
+}
+
+const auth = name => async () => ({ Component: (await import("../features/auth/pages.jsx"))[name] });
+const admin = name => async () => ({ Component: (await import("../features/admin/pages.jsx"))[name] });
 
 function RouteError() {
   const error = useRouteError();
@@ -28,8 +55,26 @@ export const router = createBrowserRouter([{
   ErrorBoundary: RouteError,
   HydrateFallback: () => <main className="container" aria-busy="true">Đang tải phim…</main>,
   children: [
-    { index: true, loader: loadMovies, Component: MoviesPage },
-    { path: "movies/:movieId", loader: loadMovie, Component: MoviePage },
+    { index: true, lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovies, Component: module.MoviesPage }; } },
+    { path: "movies/:movieId", lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },
+    { path: "login", lazy: auth("LoginPage") },
+    { path: "register", lazy: auth("RegisterPage") },
+    { path: "verify-email", lazy: auth("VerifyPage") },
+    { path: "resend-verification", lazy: auth("ResendVerificationPage") },
+    { path: "forgot-password", lazy: auth("ForgotPasswordPage") },
+    { path: "reset-password", lazy: auth("ResetPasswordPage") },
+    { path: "showtimes/:showtimeId/seats", lazy: async () => ({ Component: (await import("../features/seatmap/page.jsx")).SeatMapPage }) },
+    { Component: RequireSession, children: [
+      { path: "profile", lazy: auth("ProfilePage") },
+      { path: "account/password", lazy: auth("PasswordPage") },
+    ] },
+    { Component: () => <RequireSession roles={["admin"]} />, children: [
+      { path: "admin/users/new", lazy: admin("StaffCreatePage") },
+      { path: "admin/users/password", lazy: admin("StaffPasswordPage") },
+    ] },
+    { Component: () => <RequireSession roles={["admin", "staff", "manager"]} />, children: [
+      { path: "operations/check-in", lazy: async () => ({ Component: (await import("../features/operations/check-in.jsx")).CheckInPage }) },
+    ] },
     { path: "*", loader: () => { throw new Response(null, { status: 404 }); } },
   ],
 }]);

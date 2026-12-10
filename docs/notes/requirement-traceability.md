@@ -25,7 +25,7 @@ Mỗi task có **Được review bởi** và **Chịu trách nhiệm review**, c
 | [W2-N2](task-briefs/tuan-2.md#w2-n2) | N2 | `feat/catalog-showtimes-admin` | [19 AC](ac-evidence.md#w2-n2-evidence) | — | — | Chưa xác minh |
 | [W2-N3](task-briefs/tuan-2.md#w2-n3) | N3 | `feat/booking-and-tickets` | [29 AC](ac-evidence.md#w2-n3-evidence) | — | — | Chưa xác minh |
 | [W2-N4](task-briefs/tuan-2.md#w2-n4) | N4 | `feat/payment-notification` | [16 AC](ac-evidence.md#w2-n4-evidence) | — | — | Chưa xác minh |
-| [W2-N5](task-briefs/tuan-2.md#w2-n5) | N5 | `chore/ci-and-e2e` | [20 AC](ac-evidence.md#w2-n5-evidence) | — | — | Chưa xác minh |
+| [W2-N5](task-briefs/tuan-2.md#w2-n5) | N5 | `codex/w2-n5-foundation` (thực tế) | [20 AC](ac-evidence.md#w2-n5-evidence) | Base kiểm `494c8ec`; commit W2 theo nhánh/PR, CI remote chưa xác minh | [Kiểm tra local/mock](../evidence/w2-n5-checks.json) | Đang thực hiện: 12 AC local/mock; chờ schema/DB/test/exports N1–N4 và cloud/review |
 | [W3-N1](task-briefs/tuan-3.md#w3-n1) | N1 | `feat/auth-integration` | [26 AC](ac-evidence.md#w3-n1-evidence) | — | — | Chưa xác minh |
 | [W3-N2](task-briefs/tuan-3.md#w3-n2) | N2 | `feat/sales-reporting` | [17 AC](ac-evidence.md#w3-n2-evidence) | — | — | Chưa xác minh |
 | [W3-N3](task-briefs/tuan-3.md#w3-n3) | N3 | `feat/checkout-integration` | [21 AC](ac-evidence.md#w3-n3-evidence) | — | — | Chưa xác minh |

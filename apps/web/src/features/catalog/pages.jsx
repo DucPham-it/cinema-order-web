@@ -108,7 +108,7 @@ export function MoviePage() {
       {showtimes.length ? (
         <ul className="showtimes">
           {showtimes.map(({ id, startsAt, format }) => (
-            <li key={id}><time dateTime={startsAt}>{showtimeFormat.format(new Date(startsAt))}</time> · {format}</li>
+            <li key={id}><Link to={`/showtimes/${id}/seats`}><time dateTime={startsAt}>{showtimeFormat.format(new Date(startsAt))}</time> · {format} · Chọn ghế</Link></li>
           ))}
         </ul>
       ) : <p>Chưa có suất chiếu mở bán.</p>}

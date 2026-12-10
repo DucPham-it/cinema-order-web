@@ -1,0 +1,39 @@
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { api } from "../../api/client.js";
+import { Field, requestMessage } from "../../components/form.jsx";
+import { Button } from "../../components/ui/button.jsx";
+
+export function normalizeQrToken(raw) { return raw.toUpperCase().replace(/[-\s]/g, ""); }
+const schema = z.object({ qrToken: z.string().min(8, "Mã cần ít nhất 8 ký tự.").max(64, "Mã tối đa 64 ký tự.")
+  .refine(raw => /^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/.test(normalizeQrToken(raw)), "Mã vé gồm 8 ký tự hợp lệ, có thể nhập dạng XXXX-XXXX.") });
+
+export function CheckInPage() {
+  const [ticket, setTicket] = useState(null);
+  const [copyMessage, setCopyMessage] = useState("");
+  const form = useForm({ resolver: zodResolver(schema), defaultValues: { qrToken: "" } });
+  const canonical = normalizeQrToken(form.watch("qrToken"));
+  async function submit(values) {
+    setTicket(null);
+    try { const { data } = await api.post("/ticket-check-ins", { qrToken: values.qrToken }); setTicket(data.data); }
+    catch (error) { form.setError("root", { message: requestMessage(error) }); }
+  }
+  return <section className="panel form-panel"><h1>Soát vé</h1><p>Nhập hoặc dán mã trên vé điện tử.</p>
+    <form onSubmit={form.handleSubmit(submit)} noValidate>
+      <fieldset disabled={form.formState.isSubmitting}>
+        <Field name="qrToken" label="Mã vé" register={form.register} errors={form.formState.errors} autoComplete="off" spellCheck={false} maxLength={64} />
+        {canonical.length === 8 && <p>Mã chuẩn: <strong>{canonical.slice(0, 4)}-{canonical.slice(4)}</strong></p>}
+        {/^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/.test(canonical) && <Button type="button" variant="outline" onClick={async () => {
+          try { await navigator.clipboard.writeText(`${canonical.slice(0, 4)}-${canonical.slice(4)}`); setCopyMessage("Đã sao chép mã vé."); }
+          catch { setCopyMessage("Chưa sao chép được. Bạn có thể chọn và sao chép mã ở trên."); }
+        }}>Sao chép mã</Button>}
+        <Button type="submit">{form.formState.isSubmitting ? "Đang kiểm tra…" : "Kiểm tra vé"}</Button>
+      </fieldset>
+      {form.formState.errors.root && <p role="alert" className="field-error">{form.formState.errors.root.message}</p>}
+      {ticket && <p role="status">Soát vé thành công · Ghế {ticket.seatLabel}</p>}
+      {copyMessage && <p role="status">{copyMessage}</p>}
+    </form>
+  </section>;
+}

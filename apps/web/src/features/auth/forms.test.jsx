@@ -1,0 +1,148 @@
+import { describe, it, expect, vi } from "vitest";
+import { useState } from "react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { AppProviders } from "../../app/providers.jsx";
+import { StaffCreatePage, StaffPasswordPage } from "../admin/pages.jsx";
+import { PasswordPage, ProfilePage } from "./pages.jsx";
+import { CheckInPage } from "../operations/check-in.jsx";
+import { api } from "../../api/client.js";
+import { password } from "./validation.js";
+
+function mount(element) { return render(<MemoryRouter><AppProviders>{element}</AppProviders></MemoryRouter>); }
+const cinemaId = "00000000-0000-4000-8000-000000000003";
+const failure = status => ({ response: { status, data: { error: { code: status === 401 ? "INVALID_CREDENTIALS" : "ERROR" } } } });
+
+describe("N5 mock forms", () => {
+  it("validates password in UTF-8 bytes", () => {
+    expect(password.safeParse("é".repeat(36)).success).toBe(true);
+    expect(password.safeParse("é".repeat(37)).success).toBe(false);
+    expect(password.safeParse("short").success).toBe(false);
+  });
+
+  it("saved profile stays current when leaving and returning within the query cache lifetime", async () => {
+    const original = { id: cinemaId, fullName: "Tên cũ", phone: "0900000000", role: "customer" };
+    const get = vi.spyOn(api, "get").mockResolvedValue({ data: { data: original } });
+    vi.spyOn(api, "put").mockResolvedValue({ data: { data: { ...original, fullName: "Tên mới" } } });
+    function ProfileNavigation() {
+      const [visible, setVisible] = useState(true);
+      return <><button onClick={() => setVisible(!visible)}>{visible ? "Rời hồ sơ" : "Quay lại hồ sơ"}</button>{visible && <ProfilePage />}</>;
+    }
+    mount(<ProfileNavigation />);
+    const user = userEvent.setup();
+    const name = await screen.findByLabelText("Họ tên");
+    await user.clear(name); await user.type(name, "Tên mới");
+    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+    await screen.findByRole("status");
+    await user.click(screen.getByRole("button", { name: "Rời hồ sơ" }));
+    await user.click(screen.getByRole("button", { name: "Quay lại hồ sơ" }));
+    expect(await screen.findByLabelText("Họ tên")).toHaveValue("Tên mới");
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("creates Staff with a masked password and clears it after success", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: { data: { items: [{ id: cinemaId, name: "Rạp test" }] } } });
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { data: { fullName: "Nhân viên", email: "staff@example.test", role: "staff" } } });
+    mount(<StaffCreatePage />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), "staff@example.test");
+    await user.type(screen.getByLabelText("Họ tên"), "Nhân viên");
+    await user.selectOptions(screen.getByLabelText("Rạp"), cinemaId);
+    const input = screen.getByLabelText("Mật khẩu ban đầu");
+    expect(input).toHaveAttribute("type", "password");
+    await user.type(input, "demo-pass-123");
+    await user.click(screen.getByRole("button", { name: "Tạo tài khoản" }));
+    await screen.findByRole("status");
+    expect(post).toHaveBeenCalledWith("/admin/users", expect.objectContaining({ role: "staff", cinemaId, password: "demo-pass-123" }));
+    expect(input).toHaveValue("");
+    expect(screen.queryByText("demo-pass-123")).not.toBeInTheDocument();
+  });
+
+  it("rejects an incomplete Staff form before sending a request", async () => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: { data: { items: [{ id: cinemaId, name: "Rạp test" }] } } });
+    const post = vi.spyOn(api, "post");
+    mount(<StaffCreatePage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Tạo tài khoản" }));
+    await screen.findByText("Mật khẩu cần ít nhất 8 ký tự.");
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it.each([409, 422])("Staff form displays HTTP %s and releases loading state", async status => {
+    vi.spyOn(api, "get").mockResolvedValue({ data: { data: { items: [{ id: cinemaId, name: "Rạp test" }] } } });
+    let reject;
+    vi.spyOn(api, "post").mockImplementation(() => new Promise((resolve, rejectPromise) => { reject = rejectPromise; }));
+    mount(<StaffCreatePage />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), "staff@example.test");
+    await user.type(screen.getByLabelText("Họ tên"), "Nhân viên");
+    await user.selectOptions(screen.getByLabelText("Rạp"), cinemaId);
+    await user.type(screen.getByLabelText("Mật khẩu ban đầu"), "demo-pass-123");
+    await user.click(screen.getByRole("button", { name: "Tạo tài khoản" }));
+    expect(screen.getByRole("button", { name: "Đang xử lý…" })).toBeDisabled();
+    reject(failure(status));
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: "Tạo tài khoản" })).toBeEnabled();
+  });
+
+  it.each([401, 403, 404, 422, 429])("self password change displays HTTP %s without navigating", async status => {
+    const put = vi.spyOn(api, "put").mockRejectedValue(failure(status));
+    mount(<PasswordPage />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Mật khẩu hiện tại"), "demo-old-pass");
+    await user.type(screen.getByLabelText("Mật khẩu mới"), "demo-new-pass");
+    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+    await screen.findByRole("alert");
+    expect(put).toHaveBeenCalledWith("/me/password", { currentPassword: "demo-old-pass", newPassword: "demo-new-pass" }, { skipRefresh: true });
+    expect(screen.getByRole("heading", { name: "Đổi mật khẩu" })).toBeVisible();
+  });
+
+  it("admin reset sends only newPassword", async () => {
+    const put = vi.spyOn(api, "put").mockResolvedValue({ data: { data: { updated: true } } });
+    mount(<StaffPasswordPage />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("ID nhân viên"), cinemaId);
+    await user.type(screen.getByLabelText("Mật khẩu mới"), "demo-new-pass");
+    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+    await screen.findByRole("status");
+    expect(put).toHaveBeenCalledWith(`/admin/users/${cinemaId}/password`, { newPassword: "demo-new-pass" }, { skipRefresh: true });
+  });
+
+  it.each(["K7M9Q3XA", "k7m9q3xa", "k7m9-q3xa", " k7m9 - q3xa "])("check-in accepts raw input %s and sends only qrToken", async raw => {
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { data: { seatLabel: "A1" } } });
+    mount(<CheckInPage />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Mã vé"), raw);
+    await user.click(screen.getByRole("button", { name: "Kiểm tra vé" }));
+    await screen.findByRole("status");
+    expect(post).toHaveBeenCalledWith("/ticket-check-ins", { qrToken: raw });
+  });
+
+  it.each([404, 409, 422, 429])("check-in renders HTTP %s and allows retry", async status => {
+    vi.spyOn(api, "post").mockRejectedValue(failure(status));
+    mount(<CheckInPage />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Mã vé"), "K7M9-Q3XA");
+    await user.click(screen.getByRole("button", { name: "Kiểm tra vé" }));
+    await screen.findByRole("alert");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Kiểm tra vé" })).toBeEnabled());
+    expect(screen.queryByText(/Soát vé thành công/)).not.toBeInTheDocument();
+  });
+
+  it("invalid ticket input is rejected without sending; pending check-in disables submission", async () => {
+    let resolve;
+    const post = vi.spyOn(api, "post").mockImplementation(() => new Promise(done => { resolve = done; }));
+    mount(<CheckInPage />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Mã vé"), "INVALID0");
+    await user.click(screen.getByRole("button", { name: "Kiểm tra vé" }));
+    await screen.findByText(/Mã vé gồm 8 ký tự hợp lệ/);
+    expect(post).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText("Mã vé"));
+    await user.type(screen.getByLabelText("Mã vé"), "K7M9-Q3XA");
+    await user.click(screen.getByRole("button", { name: "Kiểm tra vé" }));
+    expect(screen.getByRole("button", { name: "Đang kiểm tra…" })).toBeDisabled();
+    resolve({ data: { data: { seatLabel: "A1" } } });
+    await screen.findByRole("status");
+  });
+});
