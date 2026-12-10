@@ -35,7 +35,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Thành công",
+            "description": "Đã gửi. Cùng key và payload trả lại kết quả đã lưu.",
             "content": {
               "application/json": {
                 "schema": {
@@ -101,7 +101,7 @@
             }
           },
           "202": {
-            "description": "Thành công",
+            "description": "Cùng yêu cầu đang được xử lý. Dùng lại key và payload khi kiểm tra trạng thái.",
             "content": {
               "application/json": {
                 "schema": {
@@ -237,7 +237,7 @@
             }
           },
           "409": {
-            "description": "IDEMPOTENCY_MISMATCH, DELIVERY_RETRY_EXHAUSTED",
+            "description": "IDEMPOTENCY_MISMATCH khi cùng key có payload khác. DELIVERY_RETRY_EXHAUSTED khi đã hết lượt hoặc hết thời hạn retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -337,7 +337,7 @@
             }
           },
           "503": {
-            "description": "Gửi email thất bại; retry cùng key/payload",
+            "description": "Nhà cung cấp email báo lỗi gửi (MAIL_DELIVERY_FAILED). Thử lại với cùng Idempotency-Key và payload theo chính sách retry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -450,7 +450,7 @@
                                   "minLength": 8,
                                   "maxLength": 8,
                                   "pattern": "^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$",
-                                  "description": "Canonical 8 ký tự; UI/email hiển thị nhóm 4-4, QR chứa canonical."
+                                  "description": "Canonical 8 ký tự; UI/email hiển thị nhóm 4-4, QR chứa canonical. Ví dụ K7M9Q3XA (K7M9-Q3XA) chỉ minh họa định dạng hoặc fixture mock, không đảm bảo chữ ký HMAC hợp lệ."
                                 }
                               },
                               "required": [
@@ -482,7 +482,7 @@
                 "recipient": "linh@example.test",
                 "data": {
                   "bookingId": "00000000-0000-4000-8000-000000000012",
-                  "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789",
+                  "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
                   "tickets": [
                     {
                       "seatLabel": "A1",

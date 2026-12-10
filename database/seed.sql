@@ -128,7 +128,12 @@ INSERT INTO bookings (id, showtime_id, hold_id, user_id, booking_code_hash, cont
   (md5('cinema-demo:booking:10')::uuid, md5('cinema-demo:show:2')::uuid, md5('cinema-demo:hold:10')::uuid, md5('cinema-demo:user:5')::uuid, encode(digest('cinema-demo-booking-10','sha256'),'hex'), 'Người đặt 10', 'customer02@cinema.example', 'cancelled', 255000, now() - interval '2 hours 55 minutes', now() - interval '3 hours', now() - interval '2 hours', now() - interval '3 hours')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO showtime_seats (showtime_id, seat_id, auditorium_id, status, booking_id) VALUES
+INSERT INTO showtime_seats (
+  showtime_id, seat_id, auditorium_id, row_label, seat_number, segment_no, seat_kind, x, y, status, booking_id
+)
+SELECT v.showtime_id, v.seat_id, v.auditorium_id, s.row_label, s.seat_number, s.segment_no, s.kind, s.x, s.y,
+  v.status, v.booking_id
+FROM (VALUES
   (md5('cinema-demo:show:1')::uuid, md5('cinema-demo:seat:1')::uuid, md5('cinema-demo:room:1')::uuid, 'sold', md5('cinema-demo:booking:1')::uuid),
   (md5('cinema-demo:show:1')::uuid, md5('cinema-demo:seat:2')::uuid, md5('cinema-demo:room:1')::uuid, 'sold', md5('cinema-demo:booking:2')::uuid),
   (md5('cinema-demo:show:1')::uuid, md5('cinema-demo:seat:3')::uuid, md5('cinema-demo:room:1')::uuid, 'sold', md5('cinema-demo:booking:3')::uuid),
@@ -139,6 +144,8 @@ INSERT INTO showtime_seats (showtime_id, seat_id, auditorium_id, status, booking
   (md5('cinema-demo:show:2')::uuid, md5('cinema-demo:seat:3')::uuid, md5('cinema-demo:room:1')::uuid, 'available', NULL),
   (md5('cinema-demo:show:2')::uuid, md5('cinema-demo:seat:4')::uuid, md5('cinema-demo:room:1')::uuid, 'available', NULL),
   (md5('cinema-demo:show:2')::uuid, md5('cinema-demo:seat:5')::uuid, md5('cinema-demo:room:1')::uuid, 'available', NULL)
+) AS v(showtime_id, seat_id, auditorium_id, status, booking_id)
+JOIN seats s ON s.id = v.seat_id
 ON CONFLICT DO NOTHING;
 
 INSERT INTO booking_seats (booking_id, showtime_id, seat_id, seat_label, seat_kind, price_vnd) VALUES
@@ -277,3 +284,44 @@ INSERT INTO notification_jobs (id, idempotency_key, template, recipient, data, s
 ON CONFLICT DO NOTHING;
 COMMIT;
 -- NOTIFICATION END
+
+-- TEST BEGIN. Chỉ dùng cho kiểm thử Tuần 2 (admin CRUD / showtimes), ID riêng biệt, không chạm dữ liệu demo.
+BEGIN;
+SET LOCAL search_path = cinema_core, extensions, public, pg_catalog;
+
+INSERT INTO cinemas (id, name, address, status) VALUES
+  (md5('cinema-test:cinema:1')::uuid, 'Cinema Test 1', 'Địa chỉ test 1', 'active')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO auditoriums (id, cinema_id, name, status) VALUES
+  (md5('cinema-test:room:1')::uuid, md5('cinema-test:cinema:1')::uuid, 'Phòng Test 1', 'active')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO seats (id, auditorium_id, row_label, seat_number, kind, x, y, is_active) VALUES
+  (md5('cinema-test:seat:1')::uuid, md5('cinema-test:room:1')::uuid, 'A', 1, 'standard', 1, 1, true),
+  (md5('cinema-test:seat:2')::uuid, md5('cinema-test:room:1')::uuid, 'A', 2, 'vip', 2, 1, true)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO movies (id, title, slug, synopsis, poster_url, trailer_url, duration_minutes, age_rating, release_date, status) VALUES
+  (md5('cinema-test:movie:1')::uuid, 'Phim Test 1', 'phim-test-1', 'Synopsis test', NULL, NULL, 100, 'P', current_date + 1, 'now_showing')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO genres (id, name) VALUES
+  (md5('cinema-test:genre:1')::uuid, 'Thể loại test')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO price_rules (id, cinema_id, format, seat_kind, amount_vnd, active) VALUES
+  (md5('cinema-test:price:1')::uuid, md5('cinema-test:cinema:1')::uuid, '2D', 'standard', 95000, true)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO combos (id, cinema_id, name, price_vnd, active) VALUES
+  (md5('cinema-test:combo:1')::uuid, md5('cinema-test:cinema:1')::uuid, 'Combo Test 1', 65000, true)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO showtimes (id, movie_id, auditorium_id, format, starts_at, ends_at, status) VALUES
+  (md5('cinema-test:show:1')::uuid, md5('cinema-test:movie:1')::uuid, md5('cinema-test:room:1')::uuid, '2D',
+   now() + interval '3 days', now() + interval '3 days 100 minutes', 'draft')
+ON CONFLICT DO NOTHING;
+
+COMMIT;
+-- TEST END

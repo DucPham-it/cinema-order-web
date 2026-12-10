@@ -1,74 +1,73 @@
-
 import { readFileSync } from "node:fs";
 import { Router } from "express";
 import swaggerUi from "swagger-ui-express";
 import cookieParser from "cookie-parser";
 
 import { createCatalogRepository } from "./modules/catalog/repository.js";
-
 import {
   catalogPaths,
+  adminCatalogPaths,
   createCatalogRouter,
+  createCatalogAdminRouter,
   createShareRouter,
 } from "./modules/catalog/routes.js";
 
+import { createShowtimesRepository } from "./modules/showtimes/repository.js";
+import { createShowtimesService } from "./modules/showtimes/service.js";
+import {
+  operationsShowtimesPaths,
+  createShowtimesRouter,
+} from "./modules/showtimes/routes.js";
+
 import {
   readAccessConfig,
+  createAuthMiddleware,
+  authorize,
   requireOrigin,
 } from "./modules/auth/middleware.js";
 
-import {
-  validateCoreSecrets,
-} from "./modules/credentials/crypto.js";
-
-import {
-  createHttpSecurity,
-} from "./middleware/http-security.js";
+import { validateCoreSecrets } from "./modules/credentials/crypto.js";
+import { createHttpSecurity } from "./middleware/http-security.js";
 
 const contract = JSON.parse(
   readFileSync(
-    new URL(
-      "../../../contracts/openapi.core.json",
-      import.meta.url,
-    ),
+    new URL("../../../contracts/openapi.core.json", import.meta.url),
     "utf8",
   ),
 );
+
+const implementedPaths = [
+  ...catalogPaths,
+  ...adminCatalogPaths,
+  ...operationsShowtimesPaths,
+];
 
 const liveSpec = {
   ...contract,
   info: {
     ...contract.info,
-    description: "Các API danh mục và lịch chiếu có trong starter.",
+    description: "Core API: Catalog, Admin và Showtimes.",
   },
   servers: [{ url: "/api/v1" }],
   paths: Object.fromEntries(
-    catalogPaths.map((path) => [
-      path,
-      contract.paths[path],
-    ]),
+    implementedPaths.map((path) => [path, contract.paths[path]]),
   ),
 };
 
 export function createCoreRoutes({ db, config }) {
-  // Validate the JWT configuration and three Core keys at startup.
+  // Kiểm tra cấu hình bảo mật
   readAccessConfig();
   validateCoreSecrets();
 
   const apiRouter = Router();
   const security = createHttpSecurity();
+  const auth = createAuthMiddleware({ db });
 
-  // Rate limit authentication requests.
-  apiRouter.post(
-    "/auth/login",
-    security.loginLimiter,
-  );
+  // Rate limiting
+  apiRouter.post("/auth/login", security.loginLimiter);
 
   apiRouter.post(
-    [
-      "/auth/password-reset-requests",
-      "/auth/password-resets",
-    ],
+    ["/auth/password-reset-requests", "/auth/password-resets"],
     security.passwordResetLimiter,
   );
 
@@ -82,54 +81,54 @@ export function createCoreRoutes({ db, config }) {
   );
 
   apiRouter.put(
-    [
-      "/me/password",
-      "/admin/users/:userId/password",
-    ],
+    ["/me/password", "/admin/users/:userId/password"],
     security.passwordChangeLimiter,
   );
 
-  // Check the Origin header for cookie-based API requests.
+  // N1: Origin validation
   apiRouter.post(
     ["/auth/refresh", "/auth/logout"],
     requireOrigin(config.webOrigin),
   );
 
-  // Rate limit business API requests.
-  apiRouter.post(
-    "/bookings/lookup",
-    security.lookupLimiter,
-  );
+  apiRouter.post("/bookings/lookup", security.lookupLimiter);
+  apiRouter.post("/showtimes/:showtimeId/holds", security.holdLimiter);
+  apiRouter.patch("/holds/:holdId", security.holdLimiter);
+  apiRouter.post("/ticket-check-ins", security.checkInIpLimiter);
 
-  apiRouter.post(
-    "/showtimes/:showtimeId/holds",
-    security.holdLimiter,
-  );
-
-  apiRouter.patch(
-    "/holds/:holdId",
-    security.holdLimiter,
-  );
-
-  apiRouter.post(
-    "/ticket-check-ins",
-    security.checkInIpLimiter,
-  );
-
-  // Catalog starter
+  // Catalog
   const catalog = createCatalogRepository(db);
 
+  // Showtime operations
+  const showtimesRepository = createShowtimesRepository(db);
+  const showtimes = createShowtimesService(showtimesRepository);
+
+  // Public catalog
   apiRouter.use(createCatalogRouter(catalog));
 
-  const pageRouter = createShareRouter(
-    catalog,
-    config.webOrigin,
+  // Admin catalog
+  apiRouter.use(
+    "/admin",
+    auth.authenticate,
+    authorize("admin"),
   );
+  apiRouter.use(createCatalogAdminRouter(catalog));
 
-  pageRouter.get(
-    "/openapi.json",
-    (_req, res) => res.json(liveSpec),
-  );
+  // Showtime operations
+apiRouter.use(
+  createShowtimesRouter(
+    showtimes,
+    showtimesRepository,
+    auth.authenticate,
+  ),
+);
+
+  // Swagger and share pages
+  const pageRouter = createShareRouter(catalog, config.webOrigin);
+
+  pageRouter.get("/openapi.json", (_req, res) => {
+    res.json(liveSpec);
+  });
 
   pageRouter.use(
     "/docs",

@@ -147,4 +147,9 @@ Giữ ID suất `on_sale` và lệnh gọi trong PR để N3 chạy lại (W1-N2
 
 Phân trang mặc định `page=1`, `pageSize=20` (tối đa 100). Xóa chỉ được áp dụng đối tượng chưa bị tham chiếu; không hard-delete dữ liệu tham chiếu.
 
+## 6. Lưu ý tích hợp (merge sang main)
+
+- `services/api/src/app.js` đã gắn `/admin/*` (catalog admin) và `/operations/showtimes/*` vào `apiRouter`, nhưng **chưa có bearerAuth/middleware phân quyền** — đây là trách nhiệm của N1 trên nhánh song song. Nếu merge lên main trước khi N1 ghép auth, các endpoint admin và operations sẽ không bảo vệ.
+- `GET|POST|PUT|DELETE /admin/*` và `GET|POST|PUT|DELETE /operations/showtimes/*` cần bearerAuth từ N1 trước khi expose production.
+
 **shortcut:** Chỉ ghi sai lệch contract vào task T2; Tuần 2 chỉ triển khai theo contract, auth sẽ được N1 bổ sung ở nhánh song song.
