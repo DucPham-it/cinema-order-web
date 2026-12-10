@@ -1,0 +1,140 @@
+{
+  "createPayment": {
+    "body": {
+      "attemptRef": "00000000-0000-4000-8000-000000000013",
+      "bookingRef": "00000000-0000-4000-8000-000000000012",
+      "amountVnd": 160000,
+      "currency": "VND",
+      "expiresAt": "2026-12-20T10:05:00Z"
+    },
+    "response": {
+      "success": true,
+      "statusCode": 201,
+      "message": "OK",
+      "data": {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "attemptRef": "00000000-0000-4000-8000-000000000013",
+        "bookingRef": "00000000-0000-4000-8000-000000000012",
+        "amountVnd": 160000,
+        "currency": "VND",
+        "status": "pending",
+        "expiresAt": "2026-12-20T10:05:00Z"
+      }
+    }
+  },
+  "createRefund": {
+    "pathParams": {
+      "paymentId": "00000000-0000-4000-8000-000000000014"
+    },
+    "body": {
+      "refundRef": "00000000-0000-4000-8000-000000000016",
+      "amountVnd": 160000,
+      "reason": "booking_cancellation"
+    },
+    "response": {
+      "success": true,
+      "statusCode": 202,
+      "message": "OK",
+      "data": {
+        "refundId": "00000000-0000-4000-8000-000000000015",
+        "refundRef": "00000000-0000-4000-8000-000000000016",
+        "status": "pending"
+      }
+    }
+  },
+  "webhooks": {
+    "payment.succeeded": {
+      "body": {
+        "eventId": "00000000-0000-4000-8000-000000000017",
+        "paymentId": "00000000-0000-4000-8000-000000000014",
+        "attemptRef": "00000000-0000-4000-8000-000000000013",
+        "bookingRef": "00000000-0000-4000-8000-000000000012",
+        "amountVnd": 160000,
+        "currency": "VND",
+        "occurredAt": "2026-12-20T10:02:00Z",
+        "type": "payment.succeeded"
+      }
+    },
+    "payment.failed": {
+      "body": {
+        "eventId": "00000000-0000-4000-8000-000000000031",
+        "paymentId": "00000000-0000-4000-8000-000000000014",
+        "attemptRef": "00000000-0000-4000-8000-000000000013",
+        "bookingRef": "00000000-0000-4000-8000-000000000012",
+        "amountVnd": 160000,
+        "currency": "VND",
+        "occurredAt": "2026-12-20T10:02:00Z",
+        "type": "payment.failed"
+      },
+      "fixtureReason": "Nhánh mô phỏng chọn outcome failed trước khi giao dịch hết hạn."
+    },
+    "refund.succeeded": {
+      "body": {
+        "eventId": "00000000-0000-4000-8000-000000000019",
+        "paymentId": "00000000-0000-4000-8000-000000000014",
+        "attemptRef": "00000000-0000-4000-8000-000000000013",
+        "bookingRef": "00000000-0000-4000-8000-000000000012",
+        "amountVnd": 160000,
+        "currency": "VND",
+        "occurredAt": "2026-12-20T10:04:00Z",
+        "type": "refund.succeeded",
+        "refundId": "00000000-0000-4000-8000-000000000015",
+        "refundRef": "00000000-0000-4000-8000-000000000016",
+        "reason": "booking_cancellation"
+      }
+    },
+    "refund.failed": {
+      "body": {
+        "eventId": "00000000-0000-4000-8000-000000000032",
+        "paymentId": "00000000-0000-4000-8000-000000000014",
+        "attemptRef": "00000000-0000-4000-8000-000000000013",
+        "bookingRef": "00000000-0000-4000-8000-000000000012",
+        "amountVnd": 160000,
+        "currency": "VND",
+        "occurredAt": "2026-12-20T10:07:00Z",
+        "type": "refund.failed",
+        "refundId": "00000000-0000-4000-8000-000000000015",
+        "refundRef": "00000000-0000-4000-8000-000000000016",
+        "reason": "booking_cancellation"
+      },
+      "fixtureReason": "Bộ mô phỏng hoàn tiền vẫn báo lỗi sau lượt đầu và ba lượt thử lại."
+    }
+  },
+  "notifications": {
+    "verify_email": {
+      "template": "verify_email",
+      "recipient": "linh@example.test",
+      "data": {
+        "actionUrl": "https://example.test/verify_email?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
+      }
+    },
+    "reset_password": {
+      "template": "reset_password",
+      "recipient": "linh@example.test",
+      "data": {
+        "actionUrl": "https://example.test/reset_password?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
+      }
+    },
+    "staff_activation": {
+      "template": "staff_activation",
+      "recipient": "linh@example.test",
+      "data": {
+        "actionUrl": "https://example.test/staff_activation?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
+      }
+    },
+    "ticket_issued": {
+      "template": "ticket_issued",
+      "recipient": "linh@example.test",
+      "data": {
+        "bookingId": "00000000-0000-4000-8000-000000000012",
+        "bookingCode": "booking_abcdefghijklmnopqrstuvwxyz0123456789",
+        "tickets": [
+          {
+            "seatLabel": "A1",
+            "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+          }
+        ]
+      }
+    }
+  }
+}

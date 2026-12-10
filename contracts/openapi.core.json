@@ -21894,12 +21894,13 @@
             "schema": {
               "type": "integer"
             },
-            "example": 1797764400
+            "example": 1797764400,
+            "description": "Thời điểm gửi theo Unix epoch (giây), chấp nhận độ lệch tối đa 300 giây. Mỗi lần retry ký lại với timestamp mới."
           }
         ],
         "responses": {
           "200": {
-            "description": "Thành công",
+            "description": "Đã tiếp nhận sự kiện. Cùng eventId và body trả lại 200 mà không phát sinh vé, email hoặc thay đổi nghiệp vụ lần nữa.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22029,7 +22030,7 @@
             }
           },
           "409": {
-            "description": "EVENT_PAYLOAD_MISMATCH, PAYMENT_RECONCILIATION_REQUIRED, REFUND_RECONCILIATION_REQUIRED",
+            "description": "EVENT_PAYLOAD_MISMATCH khi eventId đã dùng với body khác. PAYMENT_RECONCILIATION_REQUIRED hoặc REFUND_RECONCILIATION_REQUIRED khi các tham chiếu, amountVnd, currency, lý do hoàn tiền hoặc trạng thái đơn/giao dịch mâu thuẫn với dữ liệu cần đối soát. Core giữ trạng thái nghiệp vụ để đối soát.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22264,15 +22265,67 @@
                   }
                 ]
               },
-              "example": {
-                "eventId": "00000000-0000-4000-8000-000000000017",
-                "paymentId": "00000000-0000-4000-8000-000000000014",
-                "attemptRef": "00000000-0000-4000-8000-000000000013",
-                "bookingRef": "00000000-0000-4000-8000-000000000012",
-                "amountVnd": 160000,
-                "currency": "VND",
-                "occurredAt": "2026-12-20T10:02:00Z",
-                "type": "payment.succeeded"
+              "examples": {
+                "payment.succeeded": {
+                  "summary": "Thanh toán thành công",
+                  "value": {
+                    "eventId": "00000000-0000-4000-8000-000000000017",
+                    "paymentId": "00000000-0000-4000-8000-000000000014",
+                    "attemptRef": "00000000-0000-4000-8000-000000000013",
+                    "bookingRef": "00000000-0000-4000-8000-000000000012",
+                    "amountVnd": 160000,
+                    "currency": "VND",
+                    "occurredAt": "2026-12-20T10:02:00Z",
+                    "type": "payment.succeeded"
+                  }
+                },
+                "payment.failed": {
+                  "summary": "Kết quả thay thế nếu thanh toán thất bại",
+                  "value": {
+                    "eventId": "00000000-0000-4000-8000-000000000031",
+                    "paymentId": "00000000-0000-4000-8000-000000000014",
+                    "attemptRef": "00000000-0000-4000-8000-000000000013",
+                    "bookingRef": "00000000-0000-4000-8000-000000000012",
+                    "amountVnd": 160000,
+                    "currency": "VND",
+                    "occurredAt": "2026-12-20T10:02:00Z",
+                    "type": "payment.failed"
+                  },
+                  "description": "Nhánh mô phỏng chọn outcome failed trước khi giao dịch hết hạn."
+                },
+                "refund.succeeded": {
+                  "summary": "Hoàn tiền thành công khi hủy đơn",
+                  "value": {
+                    "eventId": "00000000-0000-4000-8000-000000000019",
+                    "paymentId": "00000000-0000-4000-8000-000000000014",
+                    "attemptRef": "00000000-0000-4000-8000-000000000013",
+                    "bookingRef": "00000000-0000-4000-8000-000000000012",
+                    "amountVnd": 160000,
+                    "currency": "VND",
+                    "occurredAt": "2026-12-20T10:04:00Z",
+                    "type": "refund.succeeded",
+                    "refundId": "00000000-0000-4000-8000-000000000015",
+                    "refundRef": "00000000-0000-4000-8000-000000000016",
+                    "reason": "booking_cancellation"
+                  }
+                },
+                "refund.failed": {
+                  "summary": "Hoàn tiền thất bại sau khi hết lượt tự động",
+                  "value": {
+                    "eventId": "00000000-0000-4000-8000-000000000032",
+                    "paymentId": "00000000-0000-4000-8000-000000000014",
+                    "attemptRef": "00000000-0000-4000-8000-000000000013",
+                    "bookingRef": "00000000-0000-4000-8000-000000000012",
+                    "amountVnd": 160000,
+                    "currency": "VND",
+                    "occurredAt": "2026-12-20T10:07:00Z",
+                    "type": "refund.failed",
+                    "refundId": "00000000-0000-4000-8000-000000000015",
+                    "refundRef": "00000000-0000-4000-8000-000000000016",
+                    "reason": "booking_cancellation"
+                  },
+                  "description": "Bộ mô phỏng hoàn tiền vẫn báo lỗi sau lượt đầu và ba lượt thử lại."
+                }
               }
             }
           }
@@ -22285,7 +22338,7 @@
             "REFUND_RECONCILIATION_REQUIRED"
           ]
         },
-        "x-service-auth": "X-API-Key timing-safe + Ed25519 JWT EdDSA, iss cinema-core/cinema-payment, aud receiver, iat/exp<=60s, scope operation."
+        "x-service-auth": "Payment gửi X-API-Key và Authorization: Bearer <service_jwt>. Core so sánh API key theo thời gian cố định và xác minh chữ ký JWT Ed25519 (EdDSA), issuer của Payment, audience của Core, hạn tối đa 60 giây và scope payment-events:write. X-Webhook-Signature là HMAC-SHA256 dạng hex dùng secret webhook, tính trên chuỗi ASCII của X-Webhook-Timestamp, dấu chấm và nguyên bytes của HTTP body."
       }
     },
     "/operations/bookings/{bookingId}/cancellations": {

@@ -381,7 +381,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Thành công",
+            "description": "Đã tiếp nhận kết quả giả lập. Core xác nhận trạng thái đơn qua webhook.",
             "content": {
               "application/json": {
                 "schema": {
@@ -627,9 +627,6 @@
           "required": true,
           "content": {
             "application/json": {
-              "example": {
-                "outcome": "succeeded"
-              },
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
@@ -647,6 +644,20 @@
                 "required": [
                   "outcome"
                 ]
+              },
+              "examples": {
+                "succeeded": {
+                  "summary": "Giao dịch giả lập thành công",
+                  "value": {
+                    "outcome": "succeeded"
+                  }
+                },
+                "failed": {
+                  "summary": "Giao dịch giả lập thất bại",
+                  "value": {
+                    "outcome": "failed"
+                  }
+                }
               }
             }
           }
