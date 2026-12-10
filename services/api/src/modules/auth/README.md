@@ -463,7 +463,7 @@ N1 backend/test/E2E, N5 form mock T2 và API thật T3.
 
 ### 3.9. Tích hợp Notification Service
 
-Auth chỉ sử dụng Notification Service cho **Customer** verification `verify_email` và password reset `reset_password`. Auth/Core tạo token ngẫu nhiên, lưu hash, bảo vệ actionUrl trong outbox và quản lý expiry/replay; Notification nhận qua REST xác thực để gửi thư. Không gửi email kích hoạt Staff/Manager. Notification còn template `ticket_issued` do Booking/Tickets Core phát hành, không phải Auth.
+Auth chỉ sử dụng Notification Service cho **Customer** verification `verify_email` và password reset `reset_password`. Auth/Core tạo token ngẫu nhiên, lưu hash, bảo vệ actionUrl trong outbox bằng AES-256-GCM với CORE_OUTBOX_KEY ngẫu nhiên (base64 decode đúng 32 byte, Core-only, độc lập với các khóa khác), envelope `{iv,ciphertext,tag}` base64, IV mới 12 byte mỗi lần mã hóa, tag 16 byte, AAD `cinema:email-action:v1:<outboxId>:<template>`, không keyring/version/rotation. Validate khóa lúc startup, giữ cố định qua restart/deploy khi còn job cần retry, giải mã xác minh tag/AAD, lỗi không gửi email; retry cùng link, xóa envelope khi sent/expired, không log secret/token/plaintext. Auth/Core quản lý expiry/replay; Notification nhận qua REST xác thực để gửi thư. Không gửi email kích hoạt Staff/Manager. Notification còn template `ticket_issued` do Booking/Tickets Core phát hành, không phải Auth.
 
 Đối chiếu request/response và payload ở [Notification OpenAPI](../../../../../contracts/openapi.notification.json).
 

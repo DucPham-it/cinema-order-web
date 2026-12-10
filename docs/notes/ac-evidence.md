@@ -4,7 +4,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 ## Quy tắc nghiệm thu
 
-- **Cập nhật scope Tuần 2–3:** AC credential, migration, issuance/collision, lookup/check-in, Notification requestHash, email retry và frontend mock/API thật được mở rộng ngay trong AC sẵn có ở task brief, không tạo AC riêng cho từng assertion. Không có nhiệm vụ camera. Ticket canonical 8 ký tự gồm 5 ký tự `ticket_public_code` UNIQUE toàn hệ thống + 3 ký tự chữ ký HMAC; check-in/lookup tra `ticket_public_code` rồi xác minh HMAC signature 3 ký tự bằng `TICKET_SECRET` (không lưu/tra ticket lookup hash); QR canonical, UI/email chữ 4-4; Notification requestHash HMAC độc lập; giữ nguyên W1. Mỗi owner tự nộp test/evidence cho assertion mới theo mã AC hiện hữu.
+- **Cập nhật scope Tuần 2–3:** AC credential, migration, issuance/collision, lookup/check-in, Notification dedup, email retry và frontend mock/API thật được mở rộng ngay trong AC sẵn có ở task brief, không tạo AC riêng cho từng assertion. Không có nhiệm vụ camera. Ticket canonical 8 ký tự gồm 5 ký tự `ticket_public_code` UNIQUE toàn hệ thống + 3 ký tự chữ ký HMAC; check-in/lookup tra `ticket_public_code` rồi xác minh HMAC signature 3 ký tự bằng `TICKET_SECRET` (không lưu/tra ticket lookup hash); QR canonical, UI/email chữ 4-4; Notification dedup theo ID Core outbox ổn định; giữ nguyên W1. Mỗi owner tự nộp test/evidence cho assertion mới theo mã AC hiện hữu.
 
 - AC liên tục từ `AC01` trong từng task. Một AC có thể bao gồm nhiều assertion/test case của **cùng một đầu ra**, phải kiểm đầy đủ trước khi đánh Pass.
 - Tuần 2: DB test/mock/fixture. Tuần 3: API thật/Playwright và hồi quy sau tích hợp; **mock không thay bằng chứng API thật**. Soát vé bằng nhập/dán `qrToken` vào biểu mẫu, không yêu cầu đọc mã bằng thiết bị. Vé QR/email/HMAC giữ nguyên; UI có quyền xem vé `valid`/booking `confirmed` hiển thị `qrToken` dạng văn bản sao chép được, không sinh credential mới.
@@ -80,39 +80,39 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W1-N3-AC01](task-briefs/tuan-1.md#w1-n3-ac01) | Fixture ghế và README | DB-07, QA-06 | — | — | Chưa xác minh |
-| [W1-N3-AC02](task-briefs/tuan-1.md#w1-n3-ac02) | Fixture ghế và README | REP-07 | — | — | Chưa xác minh |
-| [W1-N3-AC03](task-briefs/tuan-1.md#w1-n3-ac03) | Contract và credential | API-02, API-03, API-06, REP-03 | — | — | Chưa xác minh |
-| [W1-N3-AC04](task-briefs/tuan-1.md#w1-n3-ac04) | Contract và credential | DB-02, SEC-09, REP-07 | — | — | Chưa xác minh |
-| [W1-N3-AC05](task-briefs/tuan-1.md#w1-n3-ac05) | Chuỗi ví dụ nghiệp vụ | API-02, API-03, API-06, REP-03 | — | — | Chưa xác minh |
-| [W1-N3-AC06](task-briefs/tuan-1.md#w1-n3-ac06) | Chuỗi ví dụ nghiệp vụ | API-03, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC07](task-briefs/tuan-1.md#w1-n3-ac07) | Chuỗi ví dụ nghiệp vụ | API-02, API-05, SEC-03 | — | — | Chưa xác minh |
-| [W1-N3-AC08](task-briefs/tuan-1.md#w1-n3-ac08) | Tình huống bắt buộc | API-02, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC09](task-briefs/tuan-1.md#w1-n3-ac09) | Tình huống bắt buộc | API-02, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC10](task-briefs/tuan-1.md#w1-n3-ac10) | Tình huống bắt buộc | API-03, API-04, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC11](task-briefs/tuan-1.md#w1-n3-ac11) | Tình huống bắt buộc | API-06 | — | — | Chưa xác minh |
-| [W1-N3-AC12](task-briefs/tuan-1.md#w1-n3-ac12) | Smoke mock | API-02, API-12 | — | — | Chưa xác minh |
-| [W1-N3-AC13](task-briefs/tuan-1.md#w1-n3-ac13) | Smoke mock | API-05, API-06, API-12 | — | — | Chưa xác minh |
-| [W1-N3-AC14](task-briefs/tuan-1.md#w1-n3-ac14) | Smoke mock | DB-05, QA-02 | — | — | Chưa xác minh |
-| [W1-N3-AC15](task-briefs/tuan-1.md#w1-n3-ac15) | Giữ và đổi ghế | DB-02, REP-03 | — | — | Chưa xác minh |
-| [W1-N3-AC16](task-briefs/tuan-1.md#w1-n3-ac16) | Giữ và đổi ghế | API-02, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC17](task-briefs/tuan-1.md#w1-n3-ac17) | Giữ và đổi ghế | API-02, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC18](task-briefs/tuan-1.md#w1-n3-ac18) | Giữ và đổi ghế | API-02, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC19](task-briefs/tuan-1.md#w1-n3-ac19) | Giữ và đổi ghế | API-02, API-03, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC20](task-briefs/tuan-1.md#w1-n3-ac20) | Giữ và đổi ghế | API-02, API-12 | — | — | Chưa xác minh |
-| [W1-N3-AC21](task-briefs/tuan-1.md#w1-n3-ac21) | Giữ và đổi ghế | API-02, API-03, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC22](task-briefs/tuan-1.md#w1-n3-ac22) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC23](task-briefs/tuan-1.md#w1-n3-ac23) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC24](task-briefs/tuan-1.md#w1-n3-ac24) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC25](task-briefs/tuan-1.md#w1-n3-ac25) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC26](task-briefs/tuan-1.md#w1-n3-ac26) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC27](task-briefs/tuan-1.md#w1-n3-ac27) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC28](task-briefs/tuan-1.md#w1-n3-ac28) | Giá, thanh toán, hủy và soát vé | API-03 | — | — | Chưa xác minh |
-| [W1-N3-AC29](task-briefs/tuan-1.md#w1-n3-ac29) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | — | — | Chưa xác minh |
-| [W1-N3-AC30](task-briefs/tuan-1.md#w1-n3-ac30) | Giá, thanh toán, hủy và soát vé | API-03 | — | — | Chưa xác minh |
-| [W1-N3-AC31](task-briefs/tuan-1.md#w1-n3-ac31) | Giá, thanh toán, hủy và soát vé | API-07 | — | — | Chưa xác minh |
-| [W1-N3-AC32](task-briefs/tuan-1.md#w1-n3-ac32) | Giá, thanh toán, hủy và soát vé | API-06 | — | — | Chưa xác minh |
-| [W1-N3-AC33](task-briefs/tuan-1.md#w1-n3-ac33) | Giá, thanh toán, hủy và soát vé | REP-01 | — | — | Chưa xác minh |
+| [W1-N3-AC01](task-briefs/tuan-1.md#w1-n3-ac01) | Fixture ghế và README | DB-07, QA-06 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §4.1`: chốt `PERF-SEAT-01`, manifest `showtimeId`, fixture 60 ghế và cách đo warm/cold theo `runbooks/performance.md`. | Pass |
+| [W1-N3-AC02](task-briefs/tuan-1.md#w1-n3-ac02) | Fixture ghế và README | REP-07 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md` và `tickets/README.md` đủ 4 mục (chức năng, API, DB, kiểm thử); T1 chưa yêu cầu số đo. | Pass |
+| [W1-N3-AC03](task-briefs/tuan-1.md#w1-n3-ac03) | Contract và credential | API-02, API-03, API-06, REP-03 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `contracts/openapi.core.json` v0.2.0 (`JSON.parse` pass) mô tả đủ `X-Guest-Session`, `Idempotency-Key` (tạo hold), `expectedVersion`/`holdVersion`, `paymentRequired`, Ticket QR DTO; tổng hợp tại `booking/README.md §2.1`, `tickets/README.md §2.1`. | Pass |
+| [W1-N3-AC04](task-briefs/tuan-1.md#w1-n3-ac04) | Contract và credential | DB-02, SEC-09, REP-07 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §3.6, §4.3` & `tickets/README.md §3.2, §4.2`: `CORE_CREDENTIAL_KEY` cố định + `issueCredential(purpose, UUID)` (không keyring/rotation), `hold.version` riêng, Hold/Booking 43 ký tự `base64url` (decode 32B pass), QR 5+3 & disclaimer, kế hoạch test T2–T3. | Pass |
+| [W1-N3-AC05](task-briefs/tuan-1.md#w1-n3-ac05) | Chuỗi ví dụ nghiệp vụ | API-02, API-03, API-06, REP-03 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §2.2–2.3`, `tickets/README.md §2.2`: chuỗi ví dụ ghế → hold → PATCH → booking → payment → lookup/detail → check-in đồng bộ OpenAPI; smoke `node scripts/mock.mjs` (34/34 PASS). | Pass |
+| [W1-N3-AC06](task-briefs/tuan-1.md#w1-n3-ac06) | Chuỗi ví dụ nghiệp vụ | API-03, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.4, §2.3`: Core chốt giá từ server (`95.000 + 65.000 = 160.000 VND`), bỏ qua giá client. | Pass |
+| [W1-N3-AC07](task-briefs/tuan-1.md#w1-n3-ac07) | Chuỗi ví dụ nghiệp vụ | API-02, API-05, SEC-03 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.2, §2.3`: đối chiếu Customer (JWT) và Guest (`X-Guest-Session`, `X-Hold-Token`, `X-Booking-Code`, lookup body), ranh giới `401/403/404`. | Pass |
+| [W1-N3-AC08](task-briefs/tuan-1.md#w1-n3-ac08) | Tình huống bắt buộc | API-02, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.6 #1, §3.4 #1`: tranh chấp cùng ghế dưới lock `showtime → showtime_seats` trả 1 thành công, 1 `409 SEAT_UNAVAILABLE`. | Pass |
+| [W1-N3-AC09](task-briefs/tuan-1.md#w1-n3-ac09) | Tình huống bắt buộc | API-02, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.6 #2, §3.4 #3`: quá hạn theo `clock_timestamp()` chuyển `expired` và giải phóng đúng ghế thuộc hold/booking. | Pass |
+| [W1-N3-AC10](task-briefs/tuan-1.md#w1-n3-ac10) | Tình huống bắt buộc | API-03, API-04, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.5 #2, §1.6 #3`: payment đến muộn sau mất ghế ghi thu và đẩy `outbox_events` hoàn tiền (`late_payment`, bỏ `duplicate_payment`), không phát vé. | Pass |
+| [W1-N3-AC11](task-briefs/tuan-1.md#w1-n3-ac11) | Tình huống bắt buộc | API-06 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.6 #4`, `tickets/README.md §1.4`: QR soát 1 lần qua `UNIQUE(ticket_id)` trên `ticket_check_ins`, lần 2 trả `409 TICKET_ALREADY_USED`. | Pass |
+| [W1-N3-AC12](task-briefs/tuan-1.md#w1-n3-ac12) | Smoke mock | API-02, API-12 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | Smoke `node scripts/mock.mjs`: `POST /showtimes/.../holds` → `201` (`holdToken` 43-char), `?__status=409` → `409 SEAT_UNAVAILABLE` PASS. | Pass |
+| [W1-N3-AC13](task-briefs/tuan-1.md#w1-n3-ac13) | Smoke mock | API-05, API-06, API-12 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §2.3`, `tickets/README.md §2.2, §4.1`: ví dụ & smoke mock `POST /bookings/lookup?__status=404` (`404`) và `POST /ticket-check-ins` (`201/404/409`) PASS. | Pass |
+| [W1-N3-AC14](task-briefs/tuan-1.md#w1-n3-ac14) | Smoke mock | DB-05, QA-02 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §3.4–3.5, §4.3`, `tickets/README.md §4.2`: 6 ca đua (gồm webhook trước response tạo Payment), worker tuần tự & startup recovery DB-06, `refund.failed` terminal và kế hoạch T2–T3. | Pass |
+| [W1-N3-AC15](task-briefs/tuan-1.md#w1-n3-ac15) | Giữ và đổi ghế | DB-02, REP-03 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §3.5`: chống trùng DB-02 (chỉ Hold & Notification dùng `Idempotency-Key`; Booking `UNIQUE(hold_id)` + snapshot; Payment `UNIQUE(booking_id)`; Cancel theo state; không snapshot `*_result`/7 ngày). | Pass |
+| [W1-N3-AC16](task-briefs/tuan-1.md#w1-n3-ac16) | Giữ và đổi ghế | API-02, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.3 #3, §2.3` & OpenAPI `maxItems: 8`: tối đa 8 vị trí (ghế đôi = 1), ví dụ 9 ghế `422` & smoke `?__status=422` PASS. | Pass |
+| [W1-N3-AC17](task-briefs/tuan-1.md#w1-n3-ac17) | Giữ và đổi ghế | API-02, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.3 #4`: chặn ghế lẻ mới giữa 2 ghế không khả dụng cùng `segment_no`, không chặn mép/xuyên lối đi. | Pass |
+| [W1-N3-AC18](task-briefs/tuan-1.md#w1-n3-ac18) | Giữ và đổi ghế | API-02, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.3 #5`: TTL 5 phút `min(now+5m, starts_at)`, không gia hạn khi `PATCH` hoặc tạo booking. | Pass |
+| [W1-N3-AC19](task-briefs/tuan-1.md#w1-n3-ac19) | Giữ và đổi ghế | API-02, API-03, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.3 #6, §2.3`: `PATCH` `expectedVersion`, `POST /bookings` `holdVersion`, atomic trước booking, giữ TTL, rollback giữ ghế cũ. | Pass |
+| [W1-N3-AC20](task-briefs/tuan-1.md#w1-n3-ac20) | Giữ và đổi ghế | API-02, API-12 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | Smoke `node scripts/mock.mjs`: `PATCH /holds/{id}` → `200`, `?__status=409` → `409`, `?__status=404` → `404`, `?__status=422` → `422` PASS. | Pass |
+| [W1-N3-AC21](task-briefs/tuan-1.md#w1-n3-ac21) | Giữ và đổi ghế | API-02, API-03, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §3.4 #2`: phân tích race `PATCH` với `POST /holds`, `DELETE`, `POST /bookings` dưới lock `showtime`. | Pass |
+| [W1-N3-AC22](task-briefs/tuan-1.md#w1-n3-ac22) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.4 #2`: chốt giá server tại booking, giá `0 VND` hợp lệ (tách biệt thiếu rule `409`). | Pass |
+| [W1-N3-AC23](task-briefs/tuan-1.md#w1-n3-ac23) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.4 #3, §2.3`: đơn tổng `0` confirm atomic, phát vé/outbox không gọi Payment (`paymentRequired: false`). | Pass |
+| [W1-N3-AC24](task-briefs/tuan-1.md#w1-n3-ac24) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.4 #1`: bắt buộc `contact` (`name`, `email`, `phone`), thiếu/sai `422`. | Pass |
+| [W1-N3-AC25](task-briefs/tuan-1.md#w1-n3-ac25) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.4 #1`: combo đúng rạp active, quantity nguyên dương `int32`, không quản tồn kho/không cap nghiệp vụ. | Pass |
+| [W1-N3-AC26](task-briefs/tuan-1.md#w1-n3-ac26) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.5 #2`: `payment.failed` hợp lệ chuyển `payment_failed` và nhả ghế về `available` ngay. | Pass |
+| [W1-N3-AC27](task-briefs/tuan-1.md#w1-n3-ac27) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.5 #3` & smoke mock `POST /bookings/{id}/cancellations` (`200 cancelled`): hủy pending nhả ghế ngay. | Pass |
+| [W1-N3-AC28](task-briefs/tuan-1.md#w1-n3-ac28) | Giá, thanh toán, hủy và soát vé | API-03 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.5 #3`: hủy `confirmed` toàn đơn chỉ khi `now <= starts_at - 120 phút` và chưa có vé `checked_in`. | Pass |
+| [W1-N3-AC29](task-briefs/tuan-1.md#w1-n3-ac29) | Giá, thanh toán, hủy và soát vé | API-03, DB-05 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.5 #3`: hủy đơn free `confirmed` (`totalVnd = 0`) void vé, đổi `cancelled` và nhả ghế ngay (`200`). | Pass |
+| [W1-N3-AC30](task-briefs/tuan-1.md#w1-n3-ac30) | Giá, thanh toán, hủy và soát vé | API-03 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.5 #3` & smoke mock `?__status=202`: hủy paid chuyển `cancellation_pending` (`202`), refund 100% gồm combo; `refund.failed` terminal giữ `cancellation_pending`/`sold`, chỉ `refund.succeeded` (`booking_cancellation`) mới nhả ghế. | Pass |
+| [W1-N3-AC31](task-briefs/tuan-1.md#w1-n3-ac31) | Giá, thanh toán, hủy và soát vé | API-07 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.2, §1.5 #3` & smoke mock `POST /operations/bookings/{id}/cancellations` (`200/202/403`): Admin hủy cùng policy, không override. | Pass |
+| [W1-N3-AC32](task-briefs/tuan-1.md#w1-n3-ac32) | Giá, thanh toán, hủy và soát vé | API-06 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `tickets/README.md §1.4 #2–3`: cửa sổ `starts_at ± 30 phút` và `< ends_at`; biểu mẫu nhập/dán `qrToken` gọi `POST /ticket-check-ins` (scope cập nhật bỏ camera). | Pass |
+| [W1-N3-AC33](task-briefs/tuan-1.md#w1-n3-ac33) | Giá, thanh toán, hủy và soát vé | REP-01 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | `booking/README.md §1.2, §2.3, §4.3` & `tickets/README.md §1.4, §4.2`: bảng mapping FR/BR → test (gồm `DB-02`, `DB-06`, `refund.failed`), success/error và quyền. | Pass |
 
 <a name="w1-n4-evidence"></a>
 
@@ -193,14 +193,14 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N1-AC10](task-briefs/tuan-2.md#w2-n1-ac10) | Cấm chuyển Customer thành Staff/Manager | API-10, DB-09 | — | — | Chưa xác minh |
 | [W2-N1-AC11](task-briefs/tuan-2.md#w2-n1-ac11) | User response DTO và bảo mật dữ liệu | API-10, SEC-08 | — | — | Chưa xác minh |
 | [W2-N1-AC12](task-briefs/tuan-2.md#w2-n1-ac12) | Shared Zod/route metadata Auth/Users | TECH-09, API-10, API-12 | — | — | Chưa xác minh |
-| [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13) | Auth Customer verify/reset outbox | DB-09, SEC-09, API-11 | — | — | Chưa xác minh |
-| [W2-N1-AC14](task-briefs/tuan-2.md#w2-n1-ac14) | Credential Hold/Booking keyring + ticket 5+3 HMAC helper | DB-02, SEC-09, QA-01 | — | — | Chưa xác minh |
-| [W2-N1-AC15](task-briefs/tuan-2.md#w2-n1-ac15) | Rotation, keyring config và replay | DB-02, SEC-09, API-05 | — | — | Chưa xác minh |
+| [W2-N1-AC13](task-briefs/tuan-2.md#w2-n1-ac13) | Auth Customer verify/reset outbox, AES-GCM khóa cố định | DB-09, SEC-09, API-11 | — | — | Chưa xác minh |
+| [W2-N1-AC14](task-briefs/tuan-2.md#w2-n1-ac14) | Credential Hold/Booking HMAC khóa cố định + ticket 5+3 HMAC helper | DB-02, SEC-09, QA-01 | — | — | Chưa xác minh |
+| [W2-N1-AC15](task-briefs/tuan-2.md#w2-n1-ac15) | Cấu hình ba khóa Core cố định, placeholder .env.example và replay | DB-02, SEC-09, API-05 | — | — | Chưa xác minh |
 | [W2-N1-AC16](task-briefs/tuan-2.md#w2-n1-ac16) | Core rate limit lookup/hold/check-in, Map single process | SEC-06 | — | — | Chưa xác minh |
 | [W2-N1-AC17](task-briefs/tuan-2.md#w2-n1-ac17) | Lighthouse/CSR/SSR/bundle measurement setup | QA-06, REP-02 | — | — | Chưa xác minh |
 | [W2-N1-AC18](task-briefs/tuan-2.md#w2-n1-ac18) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
 
-| [W2-N1-AC19](task-briefs/tuan-2.md#w2-n1-ac19) | Notification REST/Zod/route metadata, ba template, HMAC requestHash và API tests | API-11 | — | — | Chưa xác minh |
+| [W2-N1-AC19](task-briefs/tuan-2.md#w2-n1-ac19) | Notification REST/Zod/route metadata, ba template, bỏ requestHash starter, dedup theo ID outbox và API tests | API-11 | — | — | Chưa xác minh |
 | [W2-N1-AC20](task-briefs/tuan-2.md#w2-n1-ac20) | Demo mailbox Customer verify/reset và ticket QR | API-11, TECH-11, DB-09, DB-06 | — | — | Chưa xác minh |
 | [W2-N1-AC21](task-briefs/tuan-2.md#w2-n1-ac21) | N1 Notification repository/job/delivery, README, idempotency/retry/recovery/evidence; seed Notification | DB-06, API-04, API-11, SEC-09, DB-01 | — | — | Chưa xác minh |
 
@@ -244,7 +244,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N3-AC02](task-briefs/tuan-2.md#w2-n3-ac02) | Shared Zod, OpenAPI, DTO Hold/Booking/Ticket | API-02, TECH-09, API-03, API-06, API-12 | — | — | Chưa xác minh |
 | [W2-N3-AC03](task-briefs/tuan-2.md#w2-n3-ac03) | Ticket public-code HMAC helper integration/replay | DB-02, API-02, API-06, SEC-09 | — | — | Chưa xác minh |
 | [W2-N3-AC04](task-briefs/tuan-2.md#w2-n3-ac04) | Review baseline Booking/idempotency và seed module | DB-01, DB-02, TECH-08, DB-05 | — | — | Chưa xác minh |
-| [W2-N3-AC05](task-briefs/tuan-2.md#w2-n3-ac05) | Idempotency scope, replay và concurrent | API-02, DB-02, QA-02 | — | — | Chưa xác minh |
+| [W2-N3-AC05](task-briefs/tuan-2.md#w2-n3-ac05) | Chống trùng theo ID nghiệp vụ, retry/concurrent | API-02, DB-02, QA-02 | — | — | Chưa xác minh |
 | [W2-N3-AC06](task-briefs/tuan-2.md#w2-n3-ac06) | X-Guest-Session khi tạo hold | API-02, SEC-06 | — | — | Chưa xác minh |
 | [W2-N3-AC07](task-briefs/tuan-2.md#w2-n3-ac07) | Giới hạn 8 vị trí hold | API-02, DB-05 | — | — | Chưa xác minh |
 | [W2-N3-AC08](task-briefs/tuan-2.md#w2-n3-ac08) | Quy tắc ghế lẻ: unit/API | API-02, DB-05, QA-01 | — | — | Chưa xác minh |
@@ -261,7 +261,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N3-AC19](task-briefs/tuan-2.md#w2-n3-ac19) | PATCH owner và input invalid | API-02, SEC-03, QA-02 | — | — | Chưa xác minh |
 | [W2-N3-AC20](task-briefs/tuan-2.md#w2-n3-ac20) | Race PATCH/hold/release/booking | API-02, API-03, DB-05 | — | — | Chưa xác minh |
 | [W2-N3-AC21](task-briefs/tuan-2.md#w2-n3-ac21) | Payment fail terminal: nhả ghế, không vé | API-03, DB-05, API-04 | — | — | Chưa xác minh |
-| [W2-N3-AC22](task-briefs/tuan-2.md#w2-n3-ac22) | Event thanh toán lặp: không phát lại vé | API-04, DB-03 | — | — | Chưa xác minh |
+| [W2-N3-AC22](task-briefs/tuan-2.md#w2-n3-ac22) | Payment webhook đến sớm, identity và replay | API-04, DB-03 | `bc12d3063854cb08d1c52844cf8766f8ba1c4e28` | Kế hoạch W2 bổ sung webhook trước response, bind khi refs/amount khớp, mismatch và event replay. Integration test chưa chạy. | Chưa xác minh |
 | [W2-N3-AC23](task-briefs/tuan-2.md#w2-n3-ac23) | Ticket lookup valid/used/void | API-05 | — | — | Chưa xác minh |
 | [W2-N3-AC24](task-briefs/tuan-2.md#w2-n3-ac24) | Ticket collision UNIQUE(public_code), 10 tries/rollback | API-06, DB-05, QA-02 | — | — | Chưa xác minh |
 | [W2-N3-AC25](task-briefs/tuan-2.md#w2-n3-ac25) | Booking free và outbox ticket_issued | API-03, DB-05, DB-02, SEC-09, API-11 | — | — | Chưa xác minh |
@@ -280,7 +280,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 |---|---|---|---|---|---|
 
 | [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment | REP-07 | — | — | Chưa xác minh |
-| [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker retry tối đa 4 lượt, lease > timeout | DB-06 | — | — | Chưa xác minh |
+| [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker tuần tự, retry tối đa 4 lượt, recovery | DB-06 | — | — | Chưa xác minh |
 | [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03) | Payment event schema/identity/idempotency | API-04, DB-02, API-03 | — | — | Chưa xác minh |
 | [W2-N4-AC04](task-briefs/tuan-2.md#w2-n4-ac04) | Caller service JWT/API key/HMAC auth | SEC-07 | — | — | Chưa xác minh |
 | [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05) | Payment Core mock 200/409 và delivery evidence | API-04, DB-06 | — | — | Chưa xác minh |
@@ -348,7 +348,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N1-AC13](task-briefs/tuan-3.md#w3-n1-ac13) | E2E Customer đăng ký/verify/login | API-10, DB-09, QA-04, FR-CUSTOMER | — | — | Chưa xác minh |
 | [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14) | E2E Admin create, Staff login/refresh/đổi/reset mật khẩu | API-10, SEC-03, QA-04, FR-ADMIN, FR-STAFF, SEC-02 | — | — | Chưa xác minh |
 | [W3-N1-AC15](task-briefs/tuan-3.md#w3-n1-ac15) | Hold/Booking HMAC và Ticket public-code integration | DB-02, SEC-09 | — | — | Chưa xác minh |
-| [W3-N1-AC16](task-briefs/tuan-3.md#w3-n1-ac16) | Key rotation, restart và fail-closed | DB-02, SEC-09 | — | — | Chưa xác minh |
+| [W3-N1-AC16](task-briefs/tuan-3.md#w3-n1-ac16) | Khóa credential/outbox cố định, restart và fail-closed | DB-02, SEC-09 | — | — | Chưa xác minh |
 | [W3-N1-AC17](task-briefs/tuan-3.md#w3-n1-ac17) | HTTP body limit và 413 | SEC-06 | — | — | Chưa xác minh |
 | [W3-N1-AC18](task-briefs/tuan-3.md#w3-n1-ac18) | Rate limit 429, Map/mutex/restart regression | SEC-06 | — | — | Chưa xác minh |
 | [W3-N1-AC19](task-briefs/tuan-3.md#w3-n1-ac19) | Compression, security/cache headers | QA-06, TECH-03 | — | — | Chưa xác minh |
@@ -358,7 +358,7 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N1-AC23](task-briefs/tuan-3.md#w3-n1-ac23) | Tổng hợp REP-02/06 web SOA performance | REP-02, REP-06 | — | — | Chưa xác minh |
 | [W3-N1-AC24](task-briefs/tuan-3.md#w3-n1-ac24) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
 
-| [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25) | N1 Notification Core integration, ba email template, HMAC/replay, mail demo và deploy handoff | API-11, DB-09, TECH-11 | — | — | Chưa xác minh |
+| [W3-N1-AC25](task-briefs/tuan-3.md#w3-n1-ac25) | N1 Notification Core integration, ba email template, dedup/replay, mail demo và deploy handoff | API-11, DB-09, TECH-11 | — | — | Chưa xác minh |
 | [W3-N1-AC26](task-briefs/tuan-3.md#w3-n1-ac26) | Email delivery fail: N1 Notification job evidence, N3 Booking outbox evidence | DB-06, API-11 | — | — | Chưa xác minh |
 
 <a name="w3-n2-evidence"></a>
@@ -396,13 +396,13 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
 | [W3-N3-AC01](task-briefs/tuan-3.md#w3-n3-ac01) | Đối chiếu Core OpenAPI/shared schema | API-02, API-03, API-06, TECH-09 | — | — | Chưa xác minh |
-| [W3-N3-AC02](task-briefs/tuan-3.md#w3-n3-ac02) | Reconciliation: amount/reference mismatch | API-04, DB-03, DB-05 | — | — | Chưa xác minh |
+| [W3-N3-AC02](task-briefs/tuan-3.md#w3-n3-ac02) | Amount/reference mismatch | API-04, DB-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC03](task-briefs/tuan-3.md#w3-n3-ac03) | Payment event hợp lệ và DB transaction | API-04, QA-02, DB-03 | — | — | Chưa xác minh |
 | [W3-N3-AC04](task-briefs/tuan-3.md#w3-n3-ac04) | Payment fail terminal, booking mới và 409 | API-03, DB-05 | — | — | Chưa xác minh |
-| [W3-N3-AC05](task-briefs/tuan-3.md#w3-n3-ac05) | Idempotency replay, concurrency và retention | DB-02 | — | — | Chưa xác minh |
+| [W3-N3-AC05](task-briefs/tuan-3.md#w3-n3-ac05) | Chống trùng theo nghiệp vụ và concurrency | DB-02 | — | — | Chưa xác minh |
 | [W3-N3-AC06](task-briefs/tuan-3.md#w3-n3-ac06) | Payment success trùng | API-04, DB-03 | — | — | Chưa xác minh |
-| [W3-N3-AC07](task-briefs/tuan-3.md#w3-n3-ac07) | Payment success muộn/thừa và refund | API-03, API-04, DB-03, DB-05 | — | — | Chưa xác minh |
-| [W3-N3-AC08](task-briefs/tuan-3.md#w3-n3-ac08) | Cancellation confirmed/refund fail/success | API-03, DB-05 | — | — | Chưa xác minh |
+| [W3-N3-AC07](task-briefs/tuan-3.md#w3-n3-ac07) | Payment success muộn và refund | API-03, API-04, DB-03, DB-05 | — | — | Chưa xác minh |
+| [W3-N3-AC08](task-briefs/tuan-3.md#w3-n3-ac08) | Cancellation confirmed/refund failed giữ cancellation_pending/ghế sold; success đúng identity mới nhả | API-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC09](task-briefs/tuan-3.md#w3-n3-ac09) | PATCH API thật: atomic/rollback/replay/converted | DB-02, API-02, DB-05 | — | — | Chưa xác minh |
 | [W3-N3-AC10](task-briefs/tuan-3.md#w3-n3-ac10) | Ticket issuance/public-code collision/restart | API-05, DB-02 | — | — | Chưa xác minh |
 | [W3-N3-AC11](task-briefs/tuan-3.md#w3-n3-ac11) | Ticket lookup theo quyền và trạng thái | API-05 | — | — | Chưa xác minh |
@@ -430,10 +430,10 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W3-N4-AC02](task-briefs/tuan-3.md#w3-n4-ac02) | Webhook auth: JWT, key, raw HMAC, freshness/dedup | API-04, DB-03, SEC-07 | — | — | Chưa xác minh |
 | [W3-N4-AC03](task-briefs/tuan-3.md#w3-n4-ac03) | Signed mismatch 409: transport N4, DB N3, report N2 | API-04, DB-03, DB-05, API-09, DB-06 | — | — | Chưa xác minh |
 | [W3-N4-AC04](task-briefs/tuan-3.md#w3-n4-ac04) | Retry timeout/5xx, 409 terminal, tối đa 4 attempts | API-04, DB-06, DB-02, SEC-06 | — | — | Chưa xác minh |
-| [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05) | Stale/invalid event và lease/restart recovery | API-04, SEC-07, DB-06 | — | — | Chưa xác minh |
+| [W3-N4-AC05](task-briefs/tuan-3.md#w3-n4-ac05) | Stale/invalid event và restart recovery | API-04, SEC-07, DB-06 | — | — | Chưa xác minh |
 | [W3-N4-AC06](task-briefs/tuan-3.md#w3-n4-ac06) | X-Request-Id và không log credential | TECH-11, SEC-04, SEC-09 | — | — | Chưa xác minh |
 | [W3-N4-AC07](task-briefs/tuan-3.md#w3-n4-ac07) | Payment UI states/202, lỗi payment_failed | API-03, QA-03, QA-04 | — | — | Chưa xác minh |
-| [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08) | Refund retry/refundRef không đổi | API-03, DB-06 | — | — | Chưa xác minh |
+| [W3-N4-AC08](task-briefs/tuan-3.md#w3-n4-ac08) | Refund retry/refundRef không đổi; hết retry failed terminal, payment vẫn succeeded | API-03, DB-06 | — | — | Chưa xác minh |
 | [W3-N4-AC09](task-briefs/tuan-3.md#w3-n4-ac09) | Payment fail/late/refund: N4 transport, N3 Core state | API-04, DB-03, API-03, DB-05 | — | — | Chưa xác minh |
 | [W3-N4-AC10](task-briefs/tuan-3.md#w3-n4-ac10) | SOA authentication architecture evidence | REP-06 | — | — | Chưa xác minh |
 | [W3-N4-AC11](task-briefs/tuan-3.md#w3-n4-ac11) | Playwright Guest paid/lookup/QR/cancel journey | API-02, API-03, API-05, QA-04, FR-GUEST | — | — | Chưa xác minh |
