@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { Router } from "express";
 import request from "supertest";
 import { SignJWT } from "jose";
-
+import { readConfig } from "../packages/server/config.js";
 import { createApp, send } from "../packages/server/http.js";
 import { createCoreRoutes } from "../services/api/src/app.js";
 import { createIpLimiter } from "../services/api/src/middleware/http-security.js";
@@ -363,6 +363,73 @@ test("IP limiter produces 429 without losing security headers or request ID", as
     limited.headers["x-content-type-options"],
     "nosniff",
   );
+});
+test("validates trust proxy hop configuration", () => {
+  const settings = {
+    portKey: "API_PORT",
+    defaultPort: 3000,
+    databaseKey: "CORE_DATABASE_URL",
+  };
+
+  const env = {
+    CORE_DATABASE_URL: "postgresql://user:pass@localhost:5432/test",
+  };
+
+  assert.equal(readConfig(settings, env).trustProxyHops, 0);
+
+  assert.equal(
+    readConfig(settings, {
+      ...env,
+      TRUST_PROXY_HOPS: "1",
+    }).trustProxyHops,
+    1,
+  );
+
+  for (const value of ["-1", "abc", "1.5", "true", "6"]) {
+    assert.throws(
+      () => readConfig(settings, {
+        ...env,
+        TRUST_PROXY_HOPS: value,
+      }),
+      /Invalid environment variables: TRUST_PROXY_HOPS/,
+    );
+  }
+});
+
+test("IP limiter isolates client IPs behind a trusted proxy", async () => {
+  const router = Router();
+
+  router.get("/ping", (_req, res) =>
+    send(res, 200, { ok: true }),
+  );
+
+  const app = createApp({
+    serviceName: "proxy-security-test",
+    probe: async () => {},
+    logLevel: "silent",
+    trustProxyHops: 1,
+    apiRouter: router,
+    beforeApi: [createIpLimiter(60_000, 2)],
+  });
+
+  const hit = (ip) =>
+    request(app)
+      .get("/api/v1/ping")
+      .set("X-Forwarded-For", ip);
+
+  assert.equal((await hit("198.51.100.10")).status, 200);
+  assert.equal((await hit("198.51.100.11")).status, 200);
+  assert.equal((await hit("198.51.100.12")).status, 200);
+
+  assert.equal((await hit("198.51.100.10")).status, 200);
+
+  const blocked = await hit("198.51.100.10");
+
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.body.error.code, "RATE_LIMITED");
+
+  // IP khác vẫn còn quota.
+  assert.equal((await hit("198.51.100.11")).status, 200);
 });
 
 test("Core rejects oversized JSON with 413", async () => {
