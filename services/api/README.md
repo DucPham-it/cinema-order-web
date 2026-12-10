@@ -45,6 +45,18 @@ Các API nghiệp vụ sử dụng prefix `/api/v1`.
 | Tickets | Vé điện tử và soát vé QR. |
 | Reporting | Báo cáo doanh thu và tỷ lệ lấp đầy. |
 
+
+### Trạng thái triển khai hiện tại
+
+- **Đã triển khai:** JWT access middleware, phân quyền role/cinema scope, Core HTTP security, credential HMAC helpers và tích hợp bảo vệ Catalog Admin/Showtime Operations.
+- **Đã triển khai nhưng chưa tích hợp endpoint nghiệp vụ:** Check-in account limiter `createCheckInLimiter()`.
+- **Chưa triển khai trong PR hiện tại:** Register, Email Verification, Login, Refresh, Logout, Password Reset, `/me`, quản lý Admin Users và đổi mật khẩu.
+
+Các endpoint Auth/Users được liệt kê trong OpenAPI Contract là đặc tả mục tiêu, không đồng nghĩa đã có implementation trong Core.
+
+Các API nghiệp vụ Auth/Users sẽ được triển khai trong PR tiếp theo.
+
+
 Request, response, validation, quyền truy cập, HTTP status và error code được định nghĩa trong:
 
 - [Core OpenAPI](../../contracts/openapi.core.json).
@@ -108,6 +120,31 @@ Chạy từ thư mục gốc repository:
 
 ```bash
 cp .env.example .env
+```
+
+
+**Cấu hình bảo mật bắt buộc:**
+
+Trước khi khởi động Core, điền các biến sau trong `.env`:
+
+| Biến | Yêu cầu |
+|---|---|
+| `JWT_ACCESS_SECRET` | Chuỗi bí mật tối thiểu 32 byte UTF-8 |
+| `CORE_CREDENTIAL_KEY` | Base64 giải mã ra đúng 32 byte |
+| `CORE_OUTBOX_KEY` | Base64 giải mã ra đúng 32 byte |
+| `TICKET_SECRET` | Base64 giải mã ra tối thiểu 32 byte |
+
+Có thể tạo từng giá trị ngẫu nhiên bằng:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+Chạy lệnh riêng cho mỗi biến. Các khóa phải độc lập, không lưu trong Git và phải được giữ ổn định qua các lần khởi động hoặc triển khai.
+
+Core kiểm tra cấu hình JWT và credential khi khởi động; thiếu hoặc sai khóa sẽ khiến dịch vụ từ chối khởi động.
+
+```bash
 docker compose up -d --wait
 npm ci
 npm run dev:api
@@ -157,15 +194,56 @@ curl -i -X POST "http://localhost:4010/api/v1/auth/login?__status=401"
 
 Mock trả response mẫu từ OpenAPI, không thực hiện nghiệp vụ, xác thực, phân quyền hoặc truy vấn database thực tế.
 
-### 4.3. Kiểm thử starter
 
-Lệnh kiểm thử hiện có:
+### 4.3. Kiểm thử tự động hiện tại
+
+Chạy toàn bộ test từ thư mục gốc repository:
 
 ```bash
 npm test
 ```
 
-CI được cấu hình tại [verify.yml](../../.github/workflows/verify.yml).
+Script `npm test` thực thi Node.js Test Runner cho các file `test/*.test.js`, sau đó chạy Vitest cho `services/api/test`.
+
+Có thể kiểm thử riêng từng thành phần:
+
+```bash
+# JWT thực qua Core Router, Origin, HTTP security và IP limiter
+node --test test/core-security.test.js
+
+# Giới hạn 5 lần check-in sai/5 phút theo tài khoản
+node --test test/check-in-limiter.test.js
+
+# Phân quyền Showtime với mock actor và repository
+node --test test/showtimes.scope.test.js
+
+# Cấu hình Core và HTTP health/error handling
+node --test test/server.test.js
+
+# Credential HMAC và kiểm tra khóa bí mật
+npx vitest run services/api/test/credentials.test.js
+```
+
+**Phạm vi kiểm thử:**
+
+- Xác thực JWT HS256 qua `createCoreRoutes()` với JWT được ký thật.
+- Kiểm tra issuer, audience, expiration và `auth_version`.
+- Từ chối tài khoản disabled và Customer chưa xác thực email.
+- Kiểm tra role và cinema scope của Showtime Operations.
+- Kiểm tra Origin, HTTP 413/429 và IP rate limiting.
+- Kiểm tra Check-in account limiter, bao gồm concurrent requests.
+- Kiểm tra credential HMAC, Ticket signature và secret configuration.
+
+**Giới hạn hiện tại:**
+
+- Các test bảo mật sử dụng mock database, chưa phải PostgreSQL integration test.
+- Test Check-in account limiter dùng operation giả lập; endpoint Check-in nghiệp vụ chưa được tích hợp.
+- Cấu hình reverse proxy cần được xác nhận với môi trường deploy.
+- Chưa kiểm thử đầy đủ transaction/race condition bằng PostgreSQL thật.
+
+Kết quả chạy gần nhất trên môi trường phát triển: 47/47 tests PASS.
+
+
 
 ### 4.4. Kiểm thử nghiệp vụ (dự kiến)
 
@@ -175,6 +253,3 @@ CI được cấu hình tại [verify.yml](../../.github/workflows/verify.yml).
 
 Các trường hợp kiểm thử chi tiết được mô tả trong README của từng module.
 
-Lệnh kiểm thử nghiệp vụ thực tế sẽ được cập nhật sau khi các module được triển khai.
-
-Kết quả kiểm thử và minh chứng được theo dõi tại [Bảng nghiệm thu AC](../../docs/notes/ac-evidence.md).

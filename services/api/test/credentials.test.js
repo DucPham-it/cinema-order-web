@@ -180,4 +180,18 @@ describe("Ticket credentials", () => {
       expect.objectContaining({ status: 422 }),
     );
   });
+
+  it("rejects an incorrect public code with the original signature", () => {
+  const token = crypto.deriveTicketQrToken("ABCDE");
+
+  const originalSignature = token.slice(5);
+  const wrongPublicCode = "ABCDF";
+
+  expect(
+    crypto.verifyTicketSignature(
+      wrongPublicCode,
+      originalSignature,
+    ),
+  ).toBe(false);
+});
 });
