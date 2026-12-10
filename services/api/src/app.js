@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import swaggerUi from "swagger-ui-express";
+import { Router } from "express";
 import { createCatalogRepository } from "./modules/catalog/repository.js";
-import { catalogPaths, createCatalogRouter, createShareRouter } from "./modules/catalog/routes.js";
+import { catalogPaths, createCatalogRouter, createCatalogAdminRouter, createShareRouter } from "./modules/catalog/routes.js";
+import { createShowtimesRepository } from "./modules/showtimes/repository.js";
+import { createShowtimesService } from "./modules/showtimes/service.js";
+import { createShowtimesRouter } from "./modules/showtimes/routes.js";
 
 const contract = JSON.parse(readFileSync(new URL("../../../contracts/openapi.core.json", import.meta.url), "utf8"));
 
@@ -14,11 +18,18 @@ const liveSpec = {
 
 export function createCoreRoutes({ db, config }) {
   const catalog = createCatalogRepository(db);
+  const showtimesRepository = createShowtimesRepository(db);
+  const showtimes = createShowtimesService(showtimesRepository);
   const pageRouter = createShareRouter(catalog, config.webOrigin);
   pageRouter.get("/openapi.json", (_req, res) => res.json(liveSpec));
   pageRouter.use("/docs", swaggerUi.serve, swaggerUi.setup(liveSpec, {
     swaggerOptions: { validatorUrl: null, supportedSubmitMethods: ["get"] },
   }));
 
-  return { apiRouter: createCatalogRouter(catalog), pageRouter };
+  const apiRouter = Router();
+  apiRouter.use(createCatalogRouter(catalog));
+  apiRouter.use(createCatalogAdminRouter(catalog));
+  apiRouter.use(createShowtimesRouter(showtimes));
+
+  return { apiRouter, pageRouter };
 }

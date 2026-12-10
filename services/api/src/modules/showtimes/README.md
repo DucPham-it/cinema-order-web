@@ -59,4 +59,8 @@ Quy tắc vận hành:
 - `on_sale → started` khi `now >= startsAt`; `started → completed` khi `now >= endsAt`.
 - Chỉ suất draft được sửa/xóa; không xóa suất đã có giao dịch.
 
+## 6. Lưu ý tích hợp (merge sang main)
+
+- Các endpoint `/operations/showtimes/*` đã được gắn vào `services/api/src/app.js`, nhưng **chưa có bearerAuth/middleware phân quyền** — đây là trách nhiệm của N1 trên nhánh song song. Nếu merge lên main trước khi N1 ghép auth, các endpoint operations sẽ không bảo vệ.
+
 **shortcut:** Tuần 2 triển khai theo contract + gateway mock, auth được N1 bổ sung ở nhánh song song; tích hợp thật thuộc Tuần 3.

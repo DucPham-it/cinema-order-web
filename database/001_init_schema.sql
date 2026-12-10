@@ -28,6 +28,7 @@ CREATE TABLE seats (
   auditorium_id uuid NOT NULL REFERENCES auditoriums,
   row_label text NOT NULL,
   seat_number integer NOT NULL CHECK (seat_number > 0),
+  segment_no integer NOT NULL DEFAULT 1 CHECK (segment_no > 0),
   kind text NOT NULL CHECK (kind IN ('standard','vip','couple')),
   x integer NOT NULL,
   y integer NOT NULL,
@@ -94,12 +95,13 @@ CREATE TABLE showtimes (
   format text NOT NULL CHECK (format IN ('2D','3D','IMAX')),
   starts_at timestamptz NOT NULL,
   ends_at timestamptz NOT NULL,
+  occupied_until timestamptz GENERATED ALWAYS AS (ends_at + INTERVAL '15 minutes') STORED,
   status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','on_sale','started','completed','cancelled')),
   CHECK (ends_at > starts_at),
   UNIQUE (id,auditorium_id),
   EXCLUDE USING gist (
     auditorium_id WITH =,
-    tstzrange(starts_at,ends_at,'[)') WITH &&
+    tstzrange(starts_at,occupied_until,'[)') WITH &&
   ) WHERE (status <> 'cancelled')
 );
 CREATE INDEX showtimes_movie_starts ON showtimes (movie_id,starts_at);
@@ -156,6 +158,12 @@ CREATE TABLE showtime_seats (
   showtime_id uuid,
   seat_id uuid,
   auditorium_id uuid NOT NULL,
+  row_label text NOT NULL,
+  seat_number integer NOT NULL,
+  segment_no integer NOT NULL,
+  seat_kind text NOT NULL CHECK (seat_kind IN ('standard','vip','couple')),
+  x integer NOT NULL,
+  y integer NOT NULL,
   status text NOT NULL DEFAULT 'available' CHECK (status IN ('available','held','sold')),
   hold_id uuid,
   hold_expires_at timestamptz,
