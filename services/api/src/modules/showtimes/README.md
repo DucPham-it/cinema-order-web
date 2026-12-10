@@ -63,3 +63,7 @@ Quy tắc vận hành:
 - Chỉ suất draft được sửa/xóa; không xóa suất đã có giao dịch.
 
 **Phạm vi:** W1 chốt contract/mock. W2 triển khai Operations và tích hợp Auth theo kế hoạch; W3 kiểm thử hồi quy trên API thật. Vòng đời và constraint đích chưa được chứng minh bằng smoke đọc W1.
+
+## 6. Lưu ý tích hợp (merge sang main)
+
+- Các endpoint `/operations/showtimes/*` đã được gắn vào `services/api/src/app.js`, nhưng **chưa có bearerAuth/middleware phân quyền** — đây là trách nhiệm của N1 trên nhánh song song. Nếu merge lên main trước khi N1 ghép auth, các endpoint operations sẽ không bảo vệ.

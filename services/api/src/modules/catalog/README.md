@@ -1,6 +1,6 @@
 # Module Catalog — Phim, thể loại, rạp, combo
 
-**Owner:** N2 | **Nhánh W1:** `feat/catalog-fixture` | **Mốc:** Tuần 1 (contract/mock, không cài module mới)
+**Owner:** N2 | **Nhánh:** `feat/catalog-showtimes-admin` | **Mốc:** Tuần 1 (contract/mock, không cài module mới)
 
 ## 1. Chức năng
 
@@ -208,3 +208,8 @@ Giữ ID suất `on_sale` và lệnh gọi trong PR để N3 chạy lại (W1-N2
 Phân trang mặc định `page=1`, `pageSize=20` (tối đa 100). Xóa chỉ được áp dụng đối tượng chưa bị tham chiếu; không hard-delete dữ liệu tham chiếu.
 
 **Phạm vi:** W1 chốt contract/mock và smoke API đọc starter; các API quản trị triển khai theo kế hoạch W2, không suy kết quả nghiệp vụ từ mock.
+
+## 6. Lưu ý tích hợp (merge sang main)
+
+- `services/api/src/app.js` đã gắn `/admin/*` (catalog admin) và `/operations/showtimes/*` vào `apiRouter`, nhưng **chưa có bearerAuth/middleware phân quyền** — đây là trách nhiệm của N1 trên nhánh song song. Nếu merge lên main trước khi N1 ghép auth, các endpoint admin và operations sẽ không bảo vệ.
+- `GET|POST|PUT|DELETE /admin/*` và `GET|POST|PUT|DELETE /operations/showtimes/*` cần bearerAuth từ N1 trước khi expose production.
