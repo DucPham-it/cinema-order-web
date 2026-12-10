@@ -1,0 +1,637 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Cinema Notification API",
+    "version": "0.2.0",
+    "description": "Hold/Booking dùng HMAC với CORE_CREDENTIAL_KEY cố định và SHA-256 hash; Ticket dùng ticket_public_code 5 ký tự + HMAC 3 ký tự qua TICKET_SECRET, không QR hash/nonce/version. Staff được Admin tạo trực tiếp với password, không activation."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:4012/api/v1",
+      "description": "Mock local"
+    }
+  ],
+  "paths": {
+    "/internal/notifications": {
+      "post": {
+        "operationId": "post_internal_notifications",
+        "summary": "Đưa email vào hàng gửi theo mẫu",
+        "tags": [
+          "internal"
+        ],
+        "x-permissions": "Core service · notifications:send",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            },
+            "description": "UUID Core outbox event ổn định qua retry/restart; email mới có ID mới.",
+            "example": "00000000-0000-4000-8000-000000000018"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã gửi. Cùng key và payload trả lại kết quả đã lưu.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "statusCode": {
+                      "const": 200
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "const": "sent"
+                        },
+                        "providerMessageId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "minLength": 1,
+                          "maxLength": 255
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "providerMessageId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "statusCode": 200,
+                  "message": "OK",
+                  "data": {
+                    "id": "00000000-0000-4000-8000-000000000018",
+                    "status": "sent",
+                    "providerMessageId": "demo-provider-message-id"
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Cùng yêu cầu đang được xử lý. Dùng lại key và payload khi kiểm tra trạng thái.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "statusCode": {
+                      "const": 202
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "status": {
+                          "const": "processing"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "statusCode": 202,
+                  "message": "OK",
+                  "data": {
+                    "id": "00000000-0000-4000-8000-000000000018",
+                    "status": "processing"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 400,
+                  "message": "JSON không hợp lệ",
+                  "error": {
+                    "code": "INVALID_JSON",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần thông tin xác thực hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 401,
+                  "message": "Cần thông tin xác thực hợp lệ",
+                  "error": {
+                    "code": "UNAUTHENTICATED",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 403,
+                  "message": "Không có quyền thực hiện thao tác",
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "Không tìm thấy tài nguyên",
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_MISMATCH khi cùng key có payload khác. DELIVERY_RETRY_EXHAUSTED khi đã hết lượt hoặc hết thời hạn retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 409,
+                  "message": "Xung đột trạng thái",
+                  "error": {
+                    "code": "IDEMPOTENCY_MISMATCH",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Nội dung gửi quá lớn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 413,
+                  "message": "Nội dung gửi quá lớn",
+                  "error": {
+                    "code": "BODY_TOO_LARGE",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dữ liệu không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 422,
+                  "message": "Dữ liệu không hợp lệ",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quá nhiều yêu cầu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 429,
+                  "message": "Quá nhiều yêu cầu",
+                  "error": {
+                    "code": "RATE_LIMITED",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 500,
+                  "message": "Lỗi hệ thống",
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Nhà cung cấp email báo lỗi gửi (MAIL_DELIVERY_FAILED). Thử lại với cùng Idempotency-Key và payload theo chính sách retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 503,
+                  "message": "Gửi email thất bại; retry cùng key/payload",
+                  "error": {
+                    "code": "MAIL_DELIVERY_FAILED",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "serviceKey": [],
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "template": {
+                        "type": "string",
+                        "enum": [
+                          "verify_email",
+                          "reset_password"
+                        ]
+                      },
+                      "recipient": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                      },
+                      "data": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "actionUrl": {
+                            "type": "string",
+                            "format": "uri",
+                            "maxLength": 2048
+                          }
+                        },
+                        "required": [
+                          "actionUrl"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "template",
+                      "recipient",
+                      "data"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "template": {
+                        "const": "ticket_issued"
+                      },
+                      "recipient": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 254
+                      },
+                      "data": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "bookingId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "bookingCode": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 32,
+                            "maxLength": 512
+                          },
+                          "tickets": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "seatLabel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "qrToken": {
+                                  "type": "string",
+                                  "minLength": 8,
+                                  "maxLength": 8,
+                                  "pattern": "^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$",
+                                  "description": "Canonical 8 ký tự; UI/email hiển thị nhóm 4-4, QR chứa canonical. Ví dụ K7M9Q3XA (K7M9-Q3XA) chỉ minh họa định dạng hoặc fixture mock, không đảm bảo chữ ký HMAC hợp lệ."
+                                }
+                              },
+                              "required": [
+                                "seatLabel",
+                                "qrToken"
+                              ]
+                            },
+                            "minItems": 1,
+                            "maxItems": 8
+                          }
+                        },
+                        "required": [
+                          "bookingId",
+                          "bookingCode",
+                          "tickets"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "template",
+                      "recipient",
+                      "data"
+                    ]
+                  }
+                ]
+              },
+              "example": {
+                "template": "ticket_issued",
+                "recipient": "linh@example.test",
+                "data": {
+                  "bookingId": "00000000-0000-4000-8000-000000000012",
+                  "bookingCode": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
+                  "tickets": [
+                    {
+                      "seatLabel": "A1",
+                      "qrToken": "K7M9Q3XA"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Notification nhận 3 template verify_email/reset_password/ticket_issued; QR canonical 8 ký tự, email chữ 4-4. Core dùng UUID outbox event làm Idempotency-Key, giữ payload bất biến qua retry/restart. Notification xác thực và validate schema trước dedup, UNIQUE key + transaction/lock; so sánh template, recipient đã normalize, bookingId và seatLabels theo thứ tự (ticket_issued). Metadata khác 409 IDEMPOTENCY_MISMATCH; cùng metadata replay 200 sent/202 processing, retry hợp lệ dùng cùng provider key; provider fail 503. Không hash toàn payload, không lưu raw QR/bookingCode/actionUrl; không phát hiện thay đổi chỉ ở credential, Core producer chịu trách nhiệm bất biến payload. Core retry đầu + 3 cùng ID/payload; Notification claim job bằng UNIQUE + transaction khóa hàng ngắn, processing trả 202; startup reset processing → pending giữ attempts/identity trước listen, một process thực sự hoạt động, không lease/fencing/advisory lock; provider replay window23h, không đảm bảo exactly-once SMTP. Notification không giữ Core secrets, không tự ký mã.",
+        "x-error-codes": {
+          "409": [
+            "IDEMPOTENCY_MISMATCH",
+            "DELIVERY_RETRY_EXHAUSTED"
+          ]
+        },
+        "x-service-auth": "X-API-Key timing-safe + Ed25519 JWT EdDSA, iss cinema-core/cinema-payment, aud receiver, iat/exp<=60s, scope operation."
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "refreshCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "refresh_token"
+      },
+      "serviceKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      },
+      "holdToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Hold-Token"
+      },
+      "bookingCode": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Booking-Code"
+      },
+      "webhookSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Webhook-Signature"
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "const": false
+          },
+          "statusCode": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "required": []
+                },
+                "minItems": 0
+              }
+            },
+            "required": [
+              "code",
+              "details"
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "error",
+          "requestId"
+        ]
+      },
+      "Pagination": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "total"
+        ]
+      }
+    }
+  }
+}

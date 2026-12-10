@@ -1,4 +1,13 @@
-:root { font-family: system-ui, sans-serif; color: #202a37; background: #f9fafb; line-height: 1.55; }
+@import "tailwindcss";
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+}
+:root { --background: #fff; --foreground: #202a37; --primary: #145787; --primary-foreground: #fff; --border: #9aa9b8; --muted: #edf2f7; font-family: system-ui, sans-serif; color: var(--foreground); background: #f9fafb; line-height: 1.55; }
 body { margin: 0; }
 header { background: #172e42; }
 header a { display: inline-block; padding: 0.9rem 0; color: white; font-weight: 700; text-decoration: none; }
@@ -18,3 +27,23 @@ button { background: #145787; color: white; cursor: pointer; }
 .pager { display: flex; flex-wrap: wrap; gap: 1rem; }
 .trailer { display: block; width: min(100%, 50rem); margin-top: 1rem; aspect-ratio: 16 / 9; border: 0; }
 .showtimes { padding-left: 1.25rem; }
+.site-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.nav-links { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.mock-banner { padding: 0.5rem 1rem; text-align: center; background: #fff2cc; color: #594200; }
+.panel { background: white; border: 1px solid #d3dbe3; border-radius: 0.75rem; padding: clamp(1rem, 3vw, 2rem); }
+.form-panel { max-width: 32rem; margin: 0 auto; }
+.panel h1 { margin-block: 0 1.5rem; font-size: 1.75rem; font-weight: 700; }
+.field { margin-bottom: 1rem; }
+.field label { display: block; font-weight: 600; margin-bottom: 0.35rem; }
+.field select { width: 100%; min-height: 44px; padding: 0.6rem; border: 1px solid var(--border); border-radius: 0.35rem; background: white; }
+.field-error { color: #a32020; margin-block: 0.5rem; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+button:disabled { cursor: default; opacity: 0.5; }
+.screen { text-align: center; background: #e8eef4; padding: 0.5rem; margin-block: 1rem 2rem; border-radius: 50% 50% 0 0; }
+.seat-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); gap: 0.5rem; max-width: 42rem; margin: 0 auto; }
+.seat-map-scroll { overflow-x: auto; padding: 0.25rem; }
+.seat { min-width: 44px; }
+.seat.selected { background: #145787; color: white; }
+.skip-link { position: absolute; top: -100px; left: 1rem; background: white; padding: 0.75rem; z-index: 10; }
+.skip-link:focus { top: 0; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }

@@ -1,0 +1,9 @@
+export function bundleContainsSecret(content, knownValues = []) {
+  return /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|postgres(?:ql)?:\/\/[^\s"']+:[^\s"']+@/.test(content)
+    || /\b(?:ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}|sk_live_[A-Za-z0-9]{20,})\b/.test(content)
+    || knownValues.some(value => typeof value === "string" && value.length >= 12 && content.includes(value));
+}
+
+export function hasPrivateFrontendVariable(values) {
+  return Object.keys(values).some(name => /^VITE_.*(?:SECRET|PASSWORD|PRIVATE_KEY|DATABASE_URL|ACCESS_TOKEN|REFRESH_TOKEN|API_KEY)/i.test(name));
+}

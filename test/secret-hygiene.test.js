@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { bundleContainsSecret, hasPrivateFrontendVariable } from "../scripts/lib/secret-hygiene.mjs";
+
+test("bundle checks catch known backend values and private VITE names without relying only on token prefixes", () => {
+  const synthetic = "synthetic-backend-value-123";
+  assert.equal(bundleContainsSecret(`const leaked = '${synthetic}'`, [synthetic]), true);
+  assert.equal(bundleContainsSecret("const publicOrigin = '/api/v1'", [synthetic]), false);
+  assert.equal(bundleContainsSecret("postgresql://fixture:fixture@db/test"), true);
+  assert.equal(hasPrivateFrontendVariable({ VITE_API_BASE_URL: "/api/v1", VITE_DATA_SOURCE: "mock" }), false);
+  assert.equal(hasPrivateFrontendVariable({ VITE_CORE_CREDENTIAL_SECRET: "fixture" }), true);
+  assert.equal(hasPrivateFrontendVariable({ VITE_RESEND_API_KEY: "fixture" }), true);
+});
