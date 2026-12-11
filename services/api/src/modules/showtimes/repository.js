@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 const FIFTEEN_MIN_MS = 15 * 60 * 1000;
 
 export function createShowtimesRepository(db) {
@@ -12,7 +10,17 @@ export function createShowtimesRepository(db) {
   }
 
   return {
-    async listShowtimesAdmin({ page = 1, pageSize = 20, movieId, cinemaId, auditoriumId, status, format, q } = {}) {
+    withLockedShowtime(showtimeId, operation) {
+      return db.transaction(async (trx) => {
+        const showtime = await trx.withSchema("cinema_core").from("showtimes")
+          .where({ id: showtimeId })
+          .forUpdate()
+          .first({ auditoriumId: "auditorium_id", status: "status", startsAt: "starts_at", endsAt: "ends_at" });
+        return operation(showtime, createShowtimesRepository(trx));
+      });
+    },
+
+    async listShowtimesAdmin({ page = 1, pageSize = 20, movieId, cinemaId, auditoriumId, date, status, format, q } = {}) {
       let query = from("showtimes as s")
         .join("auditoriums as a", "a.id", "s.auditorium_id")
         .join("cinemas as c", "c.id", "a.cinema_id")
@@ -20,6 +28,12 @@ export function createShowtimesRepository(db) {
       if (movieId) query.where("s.movie_id", movieId);
       if (cinemaId) query.where("c.id", cinemaId);
       if (auditoriumId) query.where("a.id", auditoriumId);
+      if (date) {
+        query.whereRaw(
+          "s.starts_at >= (?::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') AND s.starts_at < ((?::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')",
+          [date, date],
+        );
+      }
       if (status) query.where("s.status", status);
       if (format) query.where("s.format", format);
       if (q) {
@@ -52,14 +66,15 @@ export function createShowtimesRepository(db) {
       ]);
     },
 
-    async getAuditorium(auditoriumId) {
-      return from("auditoriums as a")
+    async getAuditorium(auditoriumId, lock = false) {
+      const query = from("auditoriums as a")
         .join("cinemas as c", "c.id", "a.cinema_id")
-        .where("a.id", auditoriumId)
-        .first({
-          id: "a.id", cinemaId: "c.id", cinemaStatus: "c.status",
-          auditoriumStatus: "a.status",
-        });
+        .where("a.id", auditoriumId);
+      if (lock) query.forShare();
+      return query.first({
+        id: "a.id", cinemaId: "c.id", cinemaStatus: "c.status",
+        auditoriumStatus: "a.status",
+      });
     },
 
     /* Same-auditorium overlap, respecting the 15-minute room turnover buffer. */
@@ -93,37 +108,24 @@ export function createShowtimesRepository(db) {
       });
     },
 
-    async transitionShowtime(showtimeId, expectedStatus, status) {
-      return db.transaction(async (trx) => {
-        const fromTransaction = (table) => trx.withSchema("cinema_core").from(table);
-        const showtime = await fromTransaction("showtimes")
-          .where({ id: showtimeId })
-          .forUpdate()
-          .first(["status", "auditorium_id"]);
-        if (!showtime || showtime.status !== expectedStatus) return false;
+    async transitionShowtime(showtimeId, auditoriumId, status) {
+      if (status === "on_sale") {
+        const seats = await from("seats")
+          .where({ auditorium_id: auditoriumId, is_active: true })
+          .select({
+            seat_id: "id", row_label: "row_label", seat_number: "seat_number",
+            segment_no: "segment_no", seat_kind: "kind", x: "x", y: "y",
+          });
+        if (seats.length === 0) return "no-seats";
+        await from("showtime_seats").insert(seats.map((seat) => ({
+          showtime_id: showtimeId, seat_id: seat.seat_id, auditorium_id: auditoriumId,
+          row_label: seat.row_label, seat_number: seat.seat_number, segment_no: seat.segment_no,
+          seat_kind: seat.seat_kind, x: seat.x, y: seat.y, status: "available",
+        })));
+      }
 
-        if (status === "on_sale") {
-          const seats = await fromTransaction("seats")
-            .where({ auditorium_id: showtime.auditorium_id, is_active: true })
-            .select({
-              seat_id: "id", row_label: "row_label", seat_number: "seat_number",
-              segment_no: "segment_no", seat_kind: "kind", x: "x", y: "y",
-            });
-          if (seats.length === 0) {
-            return "no-seats";
-          }
-          await fromTransaction("showtime_seats").insert(seats.map((seat) => ({
-            showtime_id: showtimeId, seat_id: seat.seat_id, auditorium_id: showtime.auditorium_id,
-            row_label: seat.row_label, seat_number: seat.seat_number, segment_no: seat.segment_no,
-            seat_kind: seat.seat_kind, x: seat.x, y: seat.y, status: "available",
-          })));
-        }
-
-        await fromTransaction("showtimes").where({ id: showtimeId }).update({ status });
-        return true;
-      });
+      await from("showtimes").where({ id: showtimeId }).update({ status });
     },
-
     async deleteShowtimeRows(showtimeId) {
       await from("showtime_seats").where({ showtime_id: showtimeId }).del();
       await from("showtimes").where({ id: showtimeId }).del();
