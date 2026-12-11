@@ -1,4 +1,3 @@
-
 import { describe, it, expect } from "vitest";
 import { z } from "zod";
 
@@ -7,9 +6,11 @@ import * as users from "../../../packages/contracts/schemas/users.js";
 
 import {
   authModule,
-  errorResponseSchema,
 } from "../../../packages/contracts/schemas/auth.metadata.js";
 
+import {
+  errorResponseSchema,
+} from "../../../packages/contracts/schemas/responses.js";
 import {
   usersModule,
 } from "../../../packages/contracts/schemas/users.metadata.js";

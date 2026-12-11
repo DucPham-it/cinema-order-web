@@ -4,7 +4,7 @@ import * as schemas from "./users.js";
 import {
   successResponse,
   errorResponses,
-} from "./auth.metadata.js";
+} from "./responses.js";
 
 // ======================================================
 // 1. Shared metadata constants
