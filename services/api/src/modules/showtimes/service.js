@@ -58,7 +58,7 @@ export function createShowtimesService(repository) {
     },
 
     async updateShowtime(showtimeId, { movieId, auditoriumId, startsAt, format }) {
-      const showtime = await repository.getShowtime(showtimeId);
+      const showtime = await repository.getShowtimeAdmin(showtimeId);
       if (!showtime) throw new AppError(404, "NOT_FOUND", "Không tìm thấy suất");
       if (showtime.status !== "draft") throw new AppError(409, "SHOWTIME_NOT_DRAFT", "Chỉ suất draft được sửa");
 
@@ -92,7 +92,7 @@ export function createShowtimesService(repository) {
     },
 
     async deleteShowtime(showtimeId) {
-      const showtime = await repository.getShowtime(showtimeId);
+      const showtime = await repository.getShowtimeAdmin(showtimeId);
       if (!showtime) throw new AppError(404, "NOT_FOUND", "Không tìm thấy suất");
       if (showtime.status !== "draft") throw new AppError(409, "SHOWTIME_NOT_DRAFT", "Chỉ suất draft được xóa");
 
@@ -105,7 +105,7 @@ export function createShowtimesService(repository) {
     },
 
     async changeStatus(showtimeId, status) {
-      const showtime = await repository.getShowtime(showtimeId);
+      const showtime = await repository.getShowtimeAdmin(showtimeId);
       if (!showtime) throw new AppError(404, "NOT_FOUND", "Không tìm thấy suất");
 
       const now = new Date();

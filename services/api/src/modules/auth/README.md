@@ -16,6 +16,28 @@ Module hỗ trợ:
 - Admin tạo trực tiếp tài khoản Staff/Manager active với mật khẩu ban đầu được hash bằng bcrypt.
 - Xác thực JWT và kiểm tra quyền theo vai trò, rạp và chủ sở hữu tài nguyên.
 
+### Trạng thái triển khai
+
+**Đã triển khai hiện tại:**
+
+- `readAccessConfig()` kiểm tra cấu hình JWT.
+- `createAuthMiddleware()` cung cấp `authenticate`, `optionalAuthenticate` và `issueAccessToken`.
+- Middleware `authorize()`, `cinemaScope()`, `assertCinemaScope()` và `scopeToCinema()`.
+- Middleware kiểm tra Origin cho Refresh/Logout.
+- Credential HMAC helpers cho Hold/Booking và Ticket.
+- Core HTTP rate limiting và Check-in account limiter.
+- Tích hợp JWT/role/cinema scope vào Showtime Operations.
+
+**Chưa triển khai hiện tại:**
+
+- Register, Email Verification, Login, Refresh và Logout.
+- Password Reset và Password Change.
+- GET/PUT `/me`.
+- Admin tạo, quản lý và reset mật khẩu Staff/Manager.
+- Refresh session rotation/revoke và Auth email outbox nghiệp vụ.
+
+Các luồng nghiệp vụ mô tả bên dưới là chính sách theo API/Database Contract, chưa phải tất cả đều đã được triển khai.
+
 ### 1.1. Các nhóm người dùng
 
 Hệ thống có năm nhóm truy cập:
@@ -517,3 +539,43 @@ Các kiểm thử nghiệp vụ, phân quyền và bảo mật sẽ được tri
 
 Kết quả nghiệm thu theo dõi tại [Bảng minh chứng AC](../../../../../docs/notes/ac-evidence.md)
 
+
+
+### 4.2. Kiểm thử Auth Middleware và Security
+
+Chạy từ thư mục gốc repository:
+
+```bash
+npm test
+```
+
+Chạy riêng từng bộ test:
+
+```bash
+node --test test/core-security.test.js
+node --test test/check-in-limiter.test.js
+node --test test/showtimes.scope.test.js
+npx vitest run services/api/test/credentials.test.js
+```
+
+**Các trường hợp đã kiểm thử:**
+
+- JWT thật được xác minh qua Core Router.
+- JWT sai issuer/audience, hết hạn hoặc sai `auth_version` bị từ chối.
+- Customer không có quyền gọi API vận hành.
+- Staff/Manager chỉ được truy cập Showtime theo cinema scope.
+- Staff chưa verify email vẫn được xác thực JWT nếu tài khoản active.
+- Tài khoản disabled và Customer chưa verify bị từ chối.
+- Origin không hợp lệ bị từ chối.
+- HTTP 413/429 và IP limiter hoạt động.
+- Check-in account limiter đếm lỗi 404/422, khóa sau 5 lần sai trong 5 phút.
+- Concurrent requests cùng tài khoản được xử lý tuần tự.
+- Credential HMAC và cấu hình các khóa bí mật được kiểm thử.
+
+**Giới hạn:**
+
+Các bài test hiện tại sử dụng mock database hoặc mock operation. Cần tiếp tục kiểm thử với PostgreSQL thật khi database baseline đáp ứng Database Contract.
+
+Check-in account limiter đã triển khai dưới dạng `createCheckInLimiter().wrap(operation)` nhưng chưa được kết nối vào endpoint Check-in nghiệp vụ.
+
+Khi N2 triển khai Check-in, cần bảo đảm thứ tự: xác thực JWT → kiểm tra role → IP limiter → account limiter → thao tác check-in.
