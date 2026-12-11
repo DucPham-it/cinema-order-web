@@ -239,10 +239,13 @@ export function createCatalogRepository(db) {
       return paginate(query, ["id", "title", "slug", "synopsis", "poster_url as posterUrl", "trailer_url as trailerUrl", "duration_minutes as durationMinutes", "age_rating as ageRating", "release_date as releaseDate", "status"], ["title", "id"], page, pageSize);
     },
     async getMovieAdmin(movieId) {
-      return from("movies").where({ id: movieId }).first([
+      const movie = await from("movies").where({ id: movieId }).first([
         "id", "title", "slug", "synopsis", "poster_url as posterUrl", "trailer_url as trailerUrl",
         "duration_minutes as durationMinutes", "age_rating as ageRating", "release_date as releaseDate", "status",
       ]);
+      if (!movie) return null;
+      const genreIds = await from("movie_genres").where({ movie_id: movieId }).orderBy("genre_id").pluck("genre_id");
+      return { ...movie, genreIds };
     },
     async createMovie({ title, slug, synopsis, posterUrl, durationMinutes, ageRating, releaseDate, genreIds = [], status, trailerUrl = null }) {
       const insertId = id();

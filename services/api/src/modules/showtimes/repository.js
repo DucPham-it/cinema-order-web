@@ -20,7 +20,7 @@ export function createShowtimesRepository(db) {
       });
     },
 
-    async listShowtimesAdmin({ page = 1, pageSize = 20, movieId, cinemaId, auditoriumId, status, format, q } = {}) {
+    async listShowtimesAdmin({ page = 1, pageSize = 20, movieId, cinemaId, auditoriumId, date, status, format, q } = {}) {
       let query = from("showtimes as s")
         .join("auditoriums as a", "a.id", "s.auditorium_id")
         .join("cinemas as c", "c.id", "a.cinema_id")
@@ -28,6 +28,12 @@ export function createShowtimesRepository(db) {
       if (movieId) query.where("s.movie_id", movieId);
       if (cinemaId) query.where("c.id", cinemaId);
       if (auditoriumId) query.where("a.id", auditoriumId);
+      if (date) {
+        query.whereRaw(
+          "s.starts_at >= (?::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh') AND s.starts_at < ((?::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')",
+          [date, date],
+        );
+      }
       if (status) query.where("s.status", status);
       if (format) query.where("s.format", format);
       if (q) {

@@ -11,6 +11,7 @@ const page = z.object({
 
 const showtimeListFilters = page.extend({
   cinemaId: uuid.optional(),
+  date: z.iso.date().optional(),
   status: z.enum(["draft", "on_sale", "started", "completed", "cancelled"]).optional(),
 });
 
