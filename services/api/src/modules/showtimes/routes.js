@@ -42,15 +42,15 @@ export function createShowtimesRouter(showtimes) {
   });
 
   router.put("/operations/showtimes/:showtimeId", async (req, res) => {
-    const data = await showtimes.updateShowtime(uuid.parse(req.params.showtimeId), showtimeBody.parse(req.body));
+    const data = await showtimes.updateShowtime(uuid.parse(req.params.showtimeId), showtimeBody.parse(req.body), req.user);
     return send(res, 200, data, "OK");
   });
 
   router.delete("/operations/showtimes/:showtimeId", async (req, res) =>
-    send(res, 200, await showtimes.deleteShowtime(uuid.parse(req.params.showtimeId)), "OK"));
+    send(res, 200, await showtimes.deleteShowtime(uuid.parse(req.params.showtimeId), req.user), "OK"));
 
   router.put("/operations/showtimes/:showtimeId/status", async (req, res) => {
-    const data = await showtimes.changeStatus(uuid.parse(req.params.showtimeId), showtimeStatusBody.parse(req.body).status);
+    const data = await showtimes.changeStatus(uuid.parse(req.params.showtimeId), showtimeStatusBody.parse(req.body).status, req.user);
     return send(res, 200, data, "OK");
   });
 
