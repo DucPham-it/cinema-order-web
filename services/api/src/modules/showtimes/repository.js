@@ -12,13 +12,19 @@ export function createShowtimesRepository(db) {
   }
 
   return {
-    async listShowtimesAdmin({ page = 1, pageSize = 20, movieId, cinemaId, auditoriumId, status, format, q } = {}) {
+    async listShowtimesAdmin({ page = 1, pageSize = 20, movieId, cinemaId, auditoriumId, date, status, format, q } = {}) {
       let query = from("showtimes as s")
         .join("auditoriums as a", "a.id", "s.auditorium_id")
         .join("cinemas as c", "c.id", "a.cinema_id")
         .join("movies as m", "m.id", "s.movie_id");
       if (movieId) query.where("s.movie_id", movieId);
       if (cinemaId) query.where("c.id", cinemaId);
+      if (date) {
+        query.whereRaw(
+          "(s.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = ?::date",
+          [date],
+        );
+      }
       if (auditoriumId) query.where("a.id", auditoriumId);
       if (status) query.where("s.status", status);
       if (format) query.where("s.format", format);

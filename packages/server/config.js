@@ -11,6 +11,7 @@ const settings = z.object({
   DB_POOL_MAX: z.coerce.number().int().min(1).max(30).default(3),
   DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0)
 });
 
 export function readConfig({ portKey, defaultPort, databaseKey, needsOrigin = false }, env = process.env) {
@@ -55,5 +56,6 @@ export function readConfig({ portKey, defaultPort, databaseKey, needsOrigin = fa
       poolMax: config.DB_POOL_MAX,
       statementTimeout: config.DB_STATEMENT_TIMEOUT_MS,
     },
+    trustProxyHops: config.TRUST_PROXY_HOPS,
   };
 }
