@@ -26,6 +26,31 @@ import {
   requireOrigin,
 } from "./modules/auth/middleware.js";
 
+
+import {
+  createAuthRepository,
+} from "./modules/auth/repository.js";
+
+import {
+  createAuthService,
+} from "./modules/auth/service.js";
+
+import {
+  createAuthRouter,
+} from "./modules/auth/routes.js";
+
+import {
+  createUsersRepository,
+} from "./modules/users/repository.js";
+
+import {
+  createUsersService,
+} from "./modules/users/service.js";
+
+import {
+  createUsersRouter,
+} from "./modules/users/routes.js";
+
 import { validateCoreSecrets } from "./modules/credentials/crypto.js";
 import { createHttpSecurity } from "./middleware/http-security.js";
 
@@ -49,9 +74,22 @@ const liveSpec = {
     description: "Core API: Catalog, Admin và Showtimes.",
   },
   servers: [{ url: "/api/v1" }],
-  paths: Object.fromEntries(
-    implementedPaths.map((path) => [path, contract.paths[path]]),
+  paths: {
+  ...Object.fromEntries(
+    implementedPaths.map((path) => [
+      path,
+      contract.paths[path],
+    ]),
   ),
+
+  "/auth/login": {
+    post: contract.paths["/auth/login"].post,
+  },
+
+  "/me": {
+    get: contract.paths["/me"].get,
+  },
+},
 };
 
 export function createCoreRoutes({ db, config }) {
@@ -95,6 +133,29 @@ export function createCoreRoutes({ db, config }) {
   apiRouter.post("/showtimes/:showtimeId/holds", security.holdLimiter);
   apiRouter.patch("/holds/:holdId", security.holdLimiter);
   apiRouter.post("/ticket-check-ins", security.checkInIpLimiter);
+
+
+  const authService = createAuthService({
+  repository: createAuthRepository(db),
+  issueAccessToken: auth.issueAccessToken,
+});
+
+const usersService = createUsersService({
+  repository: createUsersRepository(db),
+});
+
+apiRouter.use(
+  createAuthRouter({
+    service: authService,
+  }),
+);
+
+apiRouter.use(
+  createUsersRouter({
+    service: usersService,
+    auth,
+  }),
+);
 
   // Catalog
   const catalog = createCatalogRepository(db);

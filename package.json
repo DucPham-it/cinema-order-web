@@ -13,7 +13,7 @@
     "start": "node services/api/src/server.js",
     "start:payment": "node services/payment/src/server.js",
     "start:notification": "node services/notification/src/server.js",
-    "test": "node --test test/*.test.js && vitest run services/api/test",
+    "test": "node --test test/*.test.js && vitest run services/api/test packages/contracts/test services/notification/test",
     "demo:email": "node --env-file-if-exists=.env scripts/demo-email.mjs"
   },
   "dependencies": {

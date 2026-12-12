@@ -1,138 +1,367 @@
-import { createHash, createPublicKey, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  createPublicKey,
+  timingSafeEqual,
+} from "node:crypto";
+
 import { Router } from "express";
 import { jwtVerify } from "jose";
-import { z } from "zod";
-import { AppError, send } from "../../../../../packages/server/http.js";
+
+import {
+  notificationRequestSchema,
+  idempotencyKeySchema,
+} from "../../../../../packages/contracts/schemas/notification.js";
+
+import {
+  AppError,
+  send,
+} from "../../../../../packages/server/http.js";
+
 import { renderMail } from "./mail.js";
 
-const template = z.discriminatedUnion("template", [
-  z.object({
-    template: z.literal("verify_email"),
-    recipient: z.email(),
-    data: z.object({ actionUrl: z.url({ protocol: /^https?$/ }).max(2048) }),
-  }),
-  z.object({
-    template: z.literal("reset_password"),
-    recipient: z.email(),
-    data: z.object({ actionUrl: z.url({ protocol: /^https?$/ }).max(2048) }),
-  }),
-  z.object({
-    template: z.literal("ticket_issued"),
-    recipient: z.email(),
-    data: z.object({
-      bookingId: z.string().min(1).max(128),
-      bookingCode: z.string().min(1).max(128),
-      tickets: z.array(z.object({
-        seatLabel: z.string().min(1).max(40),
-        qrToken: z.string().min(1).max(512),
-      })).min(1).max(12),
-    }),
-  }),
-]);
-const deliveryKey = z.string().regex(/^[a-zA-Z0-9._:-]{1,128}$/);
-const hash = value => createHash("sha256").update(value).digest("hex");
-const claimSeconds = 120;
-const providerReplayHours = 23;
+import {
+  notificationMetadata,
+  sameNotification,
+  deliveryDecision,
+  deliveryFailurePatch,
+} from "./delivery-policy.js";
 
-export function createServiceGuard({ serviceKey, corePublicKey, issuer = "cinema-core" }) {
-  if (!serviceKey || serviceKey.length < 32) throw new Error("Set a random CORE_TO_NOTIFICATION_API_KEY of at least 32 characters");
-  if (!corePublicKey) throw new Error("Set CORE_SERVICE_PUBLIC_KEY");
-  const publicKey = createPublicKey(corePublicKey.replaceAll("\\n", "\n"));
-  if (publicKey.asymmetricKeyType !== "ed25519") throw new Error("Use an Ed25519 public key for Core");
+// Used for authentication and provider keys, NOT request payloads.
+const hash = (value) =>
+  createHash("sha256").update(value).digest("hex");
+
+const jobs = (db) =>
+  db
+    .withSchema("cinema_notification")
+    .table("notification_jobs");
+
+export function createServiceGuard({
+  serviceKey,
+  corePublicKey,
+  issuer = "cinema-core",
+}) {
+  if (!serviceKey || serviceKey.length < 32) {
+    throw new Error(
+      "Set a random CORE_TO_NOTIFICATION_API_KEY " +
+        "of at least 32 characters",
+    );
+  }
+
+  if (!corePublicKey) {
+    throw new Error("Set CORE_SERVICE_PUBLIC_KEY");
+  }
+
+  const publicKey = createPublicKey(
+    corePublicKey.replaceAll("\\n", "\n"),
+  );
+
+  if (publicKey.asymmetricKeyType !== "ed25519") {
+    throw new Error("Use an Ed25519 public key for Core");
+  }
+
   const expected = Buffer.from(hash(serviceKey));
 
   return async (req, _res, next) => {
-    const actual = Buffer.from(hash(req.get("X-API-Key") ?? ""));
-    const token = /^Bearer ([^ ]+)$/i.exec(req.get("Authorization") ?? "")?.[1];
+    const actual = Buffer.from(
+      hash(req.get("X-API-Key") ?? ""),
+    );
+
+    const token =
+      /^Bearer ([^ ]+)$/i.exec(
+        req.get("Authorization") ?? "",
+      )?.[1];
+
     if (!timingSafeEqual(actual, expected) || !token) {
-      throw new AppError(401, "SERVICE_AUTH_REQUIRED", "Thiếu xác thực dịch vụ");
+      throw new AppError(
+        401,
+        "SERVICE_AUTH_REQUIRED",
+        "Service authentication required",
+      );
     }
 
     let payload;
+
     try {
       ({ payload } = await jwtVerify(token, publicKey, {
-        algorithms: ["EdDSA"], issuer, audience: "cinema-notification",
-        requiredClaims: ["iat", "exp"], maxTokenAge: "60s", clockTolerance: 5,
+        algorithms: ["EdDSA"],
+        issuer,
+        audience: "cinema-notification",
+        requiredClaims: ["iat", "exp"],
+        maxTokenAge: "60s",
+        clockTolerance: 5,
       }));
-      if (payload.exp - payload.iat > 60 || payload.exp <= payload.iat) throw new Error("Invalid token lifetime");
+
+      if (
+        payload.exp - payload.iat > 60 ||
+        payload.exp <= payload.iat
+      ) {
+        throw new Error("Invalid token lifetime");
+      }
     } catch {
-      throw new AppError(401, "INVALID_SERVICE_TOKEN", "Token dịch vụ không hợp lệ");
+      throw new AppError(
+        401,
+        "INVALID_SERVICE_TOKEN",
+        "Invalid service token",
+      );
     }
-    if (typeof payload.scope !== "string" || !payload.scope.split(" ").includes("notifications:send")) {
-      throw new AppError(403, "SERVICE_SCOPE_REQUIRED", "Dịch vụ chưa có quyền gửi email");
+
+    if (
+      typeof payload.scope !== "string" ||
+      !payload.scope.split(" ").includes("notifications:send")
+    ) {
+      throw new AppError(
+        403,
+        "SERVICE_SCOPE_REQUIRED",
+        "Notification scope required",
+      );
     }
+
     next();
   };
 }
 
-export function createNotificationRouter({ db, authorize, sendMail, config }) {
+// Call ONLY during startup, after the previous process has stopped.
+export async function recoverNotificationJobs(db) {
+  // Fail before listening if the required migration is missing.
+  await jobs(db).select("last_error_code").limit(0);
+
+  return jobs(db)
+    .where({ status: "processing" })
+    .update({ status: "pending" });
+}
+
+export function createNotificationRouter({
+  db,
+  authorize,
+  sendMail,
+  config,
+  now = Date.now,
+  render = renderMail,
+}) {
   const router = Router();
-  const jobs = client => client.withSchema("cinema_notification").table("notification_jobs");
 
-  router.post("/internal/notifications", authorize, async (req, res) => {
-    const idempotencyKey = deliveryKey.parse(req.get("Idempotency-Key"));
-    const input = template.parse(req.body);
-    input.recipient = input.recipient.toLowerCase();
-    if (config.MAIL_DEMO_RECIPIENT && input.recipient !== config.MAIL_DEMO_RECIPIENT.toLowerCase()) {
-      throw new AppError(403, "RECIPIENT_NOT_ALLOWED", "Chỉ gửi tới hộp thư demo đã cấu hình");
-    }
-    if ("actionUrl" in input.data) {
-      const action = new URL(input.data.actionUrl);
-      if (action.origin !== config.MAIL_ACTION_ORIGIN || action.username || action.password) {
-        throw new AppError(422, "ACTION_ORIGIN_MISMATCH", "Liên kết email phải thuộc frontend");
+  router.post(
+    "/internal/notifications",
+    authorize,
+    async (req, res) => {
+      const idempotencyKey = idempotencyKeySchema.parse(
+        req.get("Idempotency-Key"),
+      );
+
+      const input = notificationRequestSchema.parse(req.body);
+
+      const allowedRecipient =
+        config.MAIL_DEMO_RECIPIENT?.trim().toLowerCase();
+
+      if (
+        allowedRecipient &&
+        input.recipient !== allowedRecipient
+      ) {
+        throw new AppError(
+          403,
+          "RECIPIENT_NOT_ALLOWED",
+          "Recipient is not allowed",
+        );
       }
-    }
 
-    const requestHash = hash(JSON.stringify(input));
-    const claim = await db.transaction(async (trx) => {
-      await jobs(trx).insert({
-        idempotency_key: idempotencyKey,
-        template: input.template,
-        recipient: input.recipient,
-        data: { requestHash },
-        status: "pending",
-      }).onConflict("idempotency_key").ignore();
+      if ("actionUrl" in input.data) {
+        const action = new URL(input.data.actionUrl);
 
-      const row = await jobs(trx).where({ idempotency_key: idempotencyKey }).forUpdate().first();
-      if (row.data.requestHash !== requestHash) {
-        throw new AppError(409, "IDEMPOTENCY_MISMATCH", "Khóa đã được dùng với yêu cầu khác");
+        if (
+          action.origin !== config.MAIL_ACTION_ORIGIN ||
+          action.username ||
+          action.password
+        ) {
+          throw new AppError(
+            422,
+            "ACTION_ORIGIN_MISMATCH",
+            "Invalid email action origin",
+          );
+        }
       }
-      if (row.status === "sent") return { row, claimed: false };
-      if (row.status === "processing" && row.next_attempt_at > new Date()) return { row, claimed: false };
-      if (row.attempts >= 3 || Date.now() - row.created_at.getTime() > providerReplayHours * 3_600_000) {
-        throw new AppError(409, "DELIVERY_RETRY_EXHAUSTED", "Kiểm tra kết quả gửi trước khi tạo yêu cầu mới");
+
+      const claim = await db.transaction(async (trx) => {
+        const time = new Date(now());
+
+        await jobs(trx)
+          .insert({
+            idempotency_key: idempotencyKey,
+            template: input.template,
+            recipient: input.recipient,
+
+            // Never persist actionUrl, bookingCode or qrToken.
+            data: notificationMetadata(input),
+
+            status: "pending",
+            attempts: 0,
+            created_at: time,
+            next_attempt_at: time,
+          })
+          .onConflict("idempotency_key")
+          .ignore();
+
+        const row = await jobs(trx)
+          .where({ idempotency_key: idempotencyKey })
+          .forUpdate()
+          .first();
+
+        if (!row) {
+          throw new Error("Notification job is missing");
+        }
+
+        if (!sameNotification(row, input)) {
+          // Legacy requestHash rows also fail closed here.
+          // Do not silently overwrite or resend them.
+          throw new AppError(
+            409,
+            "IDEMPOTENCY_MISMATCH",
+            "Notification metadata mismatch",
+          );
+        }
+
+        const decision = deliveryDecision(row, now());
+
+        if (decision === "exhausted") {
+          if (row.status !== "failed") {
+            await jobs(trx)
+              .where({ id: row.id })
+              .update({
+                status: "failed",
+                last_error_code:
+                  row.last_error_code ??
+                  "DELIVERY_RETRY_EXHAUSTED",
+              });
+          }
+
+          // Commit the failed status before returning HTTP 409.
+          return { decision, row };
+        }
+
+        if (decision !== "send") {
+          return { decision, row };
+        }
+
+        const [claimed] = await jobs(trx)
+          .where({ id: row.id })
+          .update({
+            status: "processing",
+            attempts: row.attempts + 1,
+          })
+          .returning("*");
+
+        return {
+          decision,
+          row: claimed,
+        };
+      });
+
+      const { decision, row } = claim;
+
+      if (decision === "exhausted") {
+        req.log?.warn(
+          { code: "DELIVERY_RETRY_EXHAUSTED" },
+          "Notification delivery stopped",
+        );
+
+        throw new AppError(
+          409,
+          "DELIVERY_RETRY_EXHAUSTED",
+          "Delivery retries are exhausted",
+        );
       }
-      const [claimed] = await jobs(trx).where({ id: row.id }).update({
-        status: "processing",
-        attempts: row.attempts + 1,
-        next_attempt_at: trx.raw("now() + (? * interval '1 second')", [claimSeconds]),
-      }).returning("*");
-      return { row: claimed, claimed: true };
-    });
 
-    const { row, claimed } = claim;
-    if (!claimed && row.status === "sent") {
-      return send(res, 200, { id: row.id, status: "sent", providerMessageId: row.provider_message_id });
-    }
-    if (!claimed) return send(res, 202, { id: row.id, status: "processing" });
+      if (decision === "sent") {
+        return send(res, 200, {
+          id: row.id,
+          status: "sent",
+          providerMessageId: row.provider_message_id ?? null,
+        });
+      }
 
-    let providerMessageId;
-    try {
-      providerMessageId = await sendMail(await renderMail(input), hash(idempotencyKey));
-    } catch (error) {
-      await jobs(db).where({ id: row.id, status: "processing", attempts: row.attempts }).update({ status: "failed" });
-      req.log.warn({ providerStatus: error.providerStatus }, "Notification delivery failed");
-      throw new AppError(503, "MAIL_DELIVERY_FAILED", "Gửi email thất bại. Có thể thử lại với cùng yêu cầu và khóa");
-    }
+      if (decision !== "send") {
+        if (decision === "waiting") {
+          const seconds = Math.max(
+            1,
+            Math.ceil(
+              (
+                new Date(row.next_attempt_at).getTime() -
+                now()
+              ) / 1000,
+            ),
+          );
 
-    const updated = await jobs(db).where({ id: row.id, status: "processing", attempts: row.attempts }).update({
-      status: "sent",
-      sent_at: db.fn.now(),
-      provider_message_id: providerMessageId,
-    });
-    if (updated !== 1) return send(res, 202, { id: row.id, status: "processing" });
-    return send(res, 200, { id: row.id, status: "sent", providerMessageId }, "Nhà cung cấp đã nhận email");
-  });
+          res.set("Retry-After", String(seconds));
+        }
+
+        // A duplicate/poll does not increase attempts.
+        return send(res, 202, {
+          id: row.id,
+          status: "processing",
+        });
+      }
+
+      // The transaction has ended.
+      // Do not hold a DB connection while calling the provider.
+      let providerMessageId;
+
+      try {
+        providerMessageId = await sendMail(
+          await render(input),
+          hash(idempotencyKey),
+        );
+      } catch {
+        const updated = await jobs(db)
+          .where({
+            id: row.id,
+            status: "processing",
+            attempts: row.attempts,
+          })
+          .update(deliveryFailurePatch(row, now()));
+
+        if (updated !== 1) {
+          throw new Error(
+            "Notification failure could not be recorded",
+          );
+        }
+
+        req.log?.warn(
+          { code: "MAIL_DELIVERY_FAILED" },
+          "Notification provider failed",
+        );
+
+        throw new AppError(
+          503,
+          "MAIL_DELIVERY_FAILED",
+          "Email delivery failed; retry with the same key and payload",
+        );
+      }
+
+      const updated = await jobs(db)
+        .where({
+          id: row.id,
+          status: "processing",
+          attempts: row.attempts,
+        })
+        .update({
+          status: "sent",
+          sent_at: new Date(now()),
+          provider_message_id: providerMessageId ?? null,
+          last_error_code: null,
+        });
+
+      if (updated !== 1) {
+        throw new Error(
+          "Notification success could not be recorded",
+        );
+      }
+
+      return send(res, 200, {
+        id: row.id,
+        status: "sent",
+        providerMessageId: providerMessageId ?? null,
+      });
+    },
+  );
 
   return router;
 }
