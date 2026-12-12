@@ -148,30 +148,32 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 [W1-N5](task-briefs/tuan-1.md#w1-n5) · Owner N5
 
+**W1-N5 hoàn tất theo xác nhận N5 ngày 08/12/2026.** Nguồn nghiệm thu gồm kết quả chạy, rà thiết kế/cấu hình và xác nhận nhóm qua N5; xem từng dòng bên dưới. AC21 được đánh giá trong phạm vi README/workflow; phần 160 giờ không yêu cầu theo dõi. SHA là commit nền; bộ evidence và script bổ sung được bàn giao trong nhánh `chore/w1-n5-closeout`.
+
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W1-N5-AC01](task-briefs/tuan-1.md#w1-n5-ac01) | Kế hoạch đo và truy vết | QA-06, REP-02, REP-01 | — | — | Chưa xác minh |
-| [W1-N5-AC02](task-briefs/tuan-1.md#w1-n5-ac02) | Kế hoạch đo và truy vết | REP-07 | — | — | Chưa xác minh |
-| [W1-N5-AC03](task-briefs/tuan-1.md#w1-n5-ac03) | Mock và thiết kế nền tảng | API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC04](task-briefs/tuan-1.md#w1-n5-ac04) | Mock và thiết kế nền tảng | API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC05](task-briefs/tuan-1.md#w1-n5-ac05) | Mock và thiết kế nền tảng | API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC06](task-briefs/tuan-1.md#w1-n5-ac06) | Mock và thiết kế nền tảng | TECH-09, SEC-09, DB-01 | — | — | Chưa xác minh |
-| [W1-N5-AC07](task-briefs/tuan-1.md#w1-n5-ac07) | Mock và thiết kế nền tảng | SEC-09 | — | — | Chưa xác minh |
-| [W1-N5-AC08](task-briefs/tuan-1.md#w1-n5-ac08) | Clone sạch và health | TECH-11, API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC09](task-briefs/tuan-1.md#w1-n5-ac09) | Clone sạch và health | TECH-08, DB-01, TECH-11 | — | — | Chưa xác minh |
-| [W1-N5-AC10](task-briefs/tuan-1.md#w1-n5-ac10) | Clone sạch và health | TECH-07, TECH-11 | — | — | Chưa xác minh |
-| [W1-N5-AC11](task-briefs/tuan-1.md#w1-n5-ac11) | CI smoke | TECH-01 | — | — | Chưa xác minh |
-| [W1-N5-AC12](task-briefs/tuan-1.md#w1-n5-ac12) | CI smoke | REP-07 | — | — | Chưa xác minh |
-| [W1-N5-AC13](task-briefs/tuan-1.md#w1-n5-ac13) | CI smoke | API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC14](task-briefs/tuan-1.md#w1-n5-ac14) | CI smoke | API-12 | — | — | Chưa xác minh |
-| [W1-N5-AC15](task-briefs/tuan-1.md#w1-n5-ac15) | Màn hình mẫu | TECH-02, REP-05 | — | — | Chưa xác minh |
-| [W1-N5-AC16](task-briefs/tuan-1.md#w1-n5-ac16) | Màn hình mẫu | QA-07 | — | — | Chưa xác minh |
-| [W1-N5-AC17](task-briefs/tuan-1.md#w1-n5-ac17) | Màn hình mẫu | SEC-09 | — | — | Chưa xác minh |
-| [W1-N5-AC18](task-briefs/tuan-1.md#w1-n5-ac18) | Stack và kiến trúc FE | TECH-01, TECH-02, TECH-03, TECH-04, TECH-05, TECH-06, TECH-07, TECH-08, TECH-09, TECH-10, TECH-11, REP-04 | — | — | Chưa xác minh |
-| [W1-N5-AC19](task-briefs/tuan-1.md#w1-n5-ac19) | Stack và kiến trúc FE | TECH-02, TECH-07, TECH-08, TECH-09, DB-01 | — | — | Chưa xác minh |
-| [W1-N5-AC20](task-briefs/tuan-1.md#w1-n5-ac20) | Bàn giao thiết kế | REP-01 | — | — | Chưa xác minh |
-| [W1-N5-AC21](task-briefs/tuan-1.md#w1-n5-ac21) | Bàn giao thiết kế | REP-07 | — | — | Chưa xác minh |
-| [W1-N5-AC22](task-briefs/tuan-1.md#w1-n5-ac22) | Bàn giao thiết kế | REP-01, REP-02 | — | — | Chưa xác minh |
+| [W1-N5-AC01](task-briefs/tuan-1.md#w1-n5-ac01) | Kế hoạch đo và truy vết | QA-06, REP-02, REP-01 | `825e94c` (commit nền) | N5 xác nhận đã hoàn tất ngày 08/12/2026 trong hội thoại; nguồn là xác nhận của N5, không phải kết quả runner. [Ghi nhận](../evidence/w1-n5-verification.md) | Pass |
+| [W1-N5-AC02](task-briefs/tuan-1.md#w1-n5-ac02) | Kế hoạch đo và truy vết | REP-07 | `825e94c` (commit nền) | Minh chứng ghi SHA/lệnh/kết quả và giới hạn mock; không đánh Done T2–3. [Minh chứng](../evidence/w1-n5-verification.md) | Pass |
+| [W1-N5-AC03](task-briefs/tuan-1.md#w1-n5-ac03) | Mock và thiết kế nền tảng | API-12 | `825e94c` (commit nền) | [Smoke JSON](../evidence/w1-n5-smoke.json): tổng 703 example trên ba mock; chỉ nghiệm thu cơ chế mock. | Pass |
+| [W1-N5-AC04](task-briefs/tuan-1.md#w1-n5-ac04) | Mock và thiết kế nền tảng | API-12 | `825e94c` (commit nền) | [Smoke JSON](../evidence/w1-n5-smoke.json), cors/fixture: OPTIONS 204, PATCH được cho phép, ID example liên kết đúng; response cancellation 202. | Pass |
+| [W1-N5-AC05](task-briefs/tuan-1.md#w1-n5-ac05) | Mock và thiết kế nền tảng | API-12 | `825e94c` (commit nền) | [Smoke JSON](../evidence/w1-n5-smoke.json), [runner](../../scripts/smoke-w1.mjs): status/body khớp example; kiểm Set-Cookie khi có. | Pass |
+| [W1-N5-AC06](task-briefs/tuan-1.md#w1-n5-ac06) | Mock và thiết kế nền tảng | TECH-09, SEC-09, DB-01 | `825e94c` (commit nền) | [Thiết kế N5 §3](../design/kien-truc-nen-tang-n5.md): kế hoạch contracts/tooling, interface HMAC/AES outbox và seed; rà tài liệu W1. | Pass |
+| [W1-N5-AC07](task-briefs/tuan-1.md#w1-n5-ac07) | Mock và thiết kế nền tảng | SEC-09 | `825e94c` (commit nền) | Hai env example đã rà: DB demo local, khóa/password backend để trống. [Minh chứng](../evidence/w1-n5-verification.md) | Pass |
+| [W1-N5-AC08](task-briefs/tuan-1.md#w1-n5-ac08) | Clone sạch và health | TECH-11, API-12 | `825e94c` (commit nền) | N5 xác nhận đã hoàn tất ngày 08/12/2026 trong hội thoại; nguồn là xác nhận của N5, không phải kết quả runner. [Ghi nhận](../evidence/w1-n5-verification.md) | Pass |
+| [W1-N5-AC09](task-briefs/tuan-1.md#w1-n5-ac09) | Clone sạch và health | TECH-08, DB-01, TECH-11 | `825e94c` (commit nền) | [Smoke JSON](../evidence/w1-n5-smoke.json), database: PG17.12 localhost:15433, ba schema, suất on_sale được API trả. Tạo volume mới quan sát qua terminal, không có log Docker riêng. | Pass |
+| [W1-N5-AC10](task-briefs/tuan-1.md#w1-n5-ac10) | Clone sạch và health | TECH-07, TECH-11 | `825e94c` (commit nền) | [Smoke JSON](../evidence/w1-n5-smoke.json), local: ba Express :3300/:3301/:3302 đều /health 200, database ready. | Pass |
+| [W1-N5-AC11](task-briefs/tuan-1.md#w1-n5-ac11) | CI smoke | TECH-01 | `825e94c` (commit nền) | [CI trên SHA tích hợp](https://github.com/DucPham-it/cinema-order-web/actions/runs/48061470393/job/147460348293) success: Node 22, hai lockfile/npm ci, test/build. Local 3 test/build Pass trên Node 24. [Minh chứng](../evidence/w1-n5-verification.md) | Pass |
+| [W1-N5-AC12](task-briefs/tuan-1.md#w1-n5-ac12) | CI smoke | REP-07 | `825e94c` (commit nền) | [PR N5 #2](https://github.com/DucPham-it/cinema-order-web/pull/2); [CI sau merge #12](https://github.com/DucPham-it/cinema-order-web/actions/runs/48061470393/job/147460348293) success, xác minh API GitHub 08/12/2026. [Minh chứng](../evidence/w1-n5-verification.md) | Pass |
+| [W1-N5-AC13](task-briefs/tuan-1.md#w1-n5-ac13) | CI smoke | API-12 | `825e94c` (commit nền) | [Smoke JSON](../evidence/w1-n5-smoke.json), mock: movies 200, hold 409, Payment 201, Notification 200/202; không phải nghiệp vụ thật. | Pass |
+| [W1-N5-AC14](task-briefs/tuan-1.md#w1-n5-ac14) | CI smoke | API-12 | `825e94c` (commit nền) | [Smoke JSON](../evidence/w1-n5-smoke.json) lưu tổng 703 example khớp và response tiêu biểu; [runner](../../scripts/smoke-w1.mjs) so sánh từng example. | Pass |
+| [W1-N5-AC15](task-briefs/tuan-1.md#w1-n5-ac15) | Màn hình mẫu | TECH-02, REP-05 | `825e94c` (commit nền) | [Home](../evidence/w1-n5-home.png), [detail sau reload](../evidence/w1-n5-detail-reloaded.png): URL trực tiếp 200 trên Core + seed. [Minh chứng](../evidence/w1-n5-verification.md) | Pass |
+| [W1-N5-AC16](task-briefs/tuan-1.md#w1-n5-ac16) | Màn hình mẫu | QA-07 | `825e94c` (commit nền) | [Trống](../evidence/w1-n5-empty.png), [404](../evidence/w1-n5-not-found.png) từ Core thật; [503](../evidence/w1-n5-error.png) là fixture Playwright. [Minh chứng](../evidence/w1-n5-verification.md) | Pass |
+| [W1-N5-AC17](task-briefs/tuan-1.md#w1-n5-ac17) | Màn hình mẫu | SEC-09 | `825e94c` (commit nền) | Đã rà env/client/Vercel/Render: frontend chỉ base URL public; DB/key ở backend; Render secret sync:false. [Minh chứng](../evidence/w1-n5-verification.md) | Pass |
+| [W1-N5-AC18](task-briefs/tuan-1.md#w1-n5-ac18) | Stack và kiến trúc FE | TECH-01, TECH-02, TECH-03, TECH-04, TECH-05, TECH-06, TECH-07, TECH-08, TECH-09, TECH-10, TECH-11, REP-04 | `825e94c` (commit nền) | [Thiết kế N5 §1–2](../design/kien-truc-nen-tang-n5.md): TECH-01..11, route/Flux/state, polling 3s, giữ TTL khi đổi hold; rà thiết kế. | Pass |
+| [W1-N5-AC19](task-briefs/tuan-1.md#w1-n5-ac19) | Stack và kiến trúc FE | TECH-02, TECH-07, TECH-08, TECH-09, DB-01 | `825e94c` (commit nền) | [Thiết kế N5 §3](../design/kien-truc-nen-tang-n5.md): kế hoạch Router/Node/React, tooling, migration/service, CI/test; README khớp yêu cầu Node trong lockfile. | Pass |
+| [W1-N5-AC20](task-briefs/tuan-1.md#w1-n5-ac20) | Bàn giao thiết kế | REP-01 | `825e94c` (commit nền) | N5 xác nhận đã hoàn tất ngày 08/12/2026 trong hội thoại; nguồn là xác nhận của N5, không phải kết quả runner. [Ghi nhận](../evidence/w1-n5-verification.md) | Pass |
+| [W1-N5-AC21](task-briefs/tuan-1.md#w1-n5-ac21) | Bàn giao thiết kế | REP-07 | `825e94c` (commit nền) | README/workflow đã rà; phạm vi chốt W1-N5 không yêu cầu theo dõi phân bổ 160 giờ theo xác nhận N5. | Pass |
+| [W1-N5-AC22](task-briefs/tuan-1.md#w1-n5-ac22) | Bàn giao thiết kế | REP-01, REP-02 | `825e94c` (commit nền) | [Thiết kế N5 §1/2/4](../design/kien-truc-nen-tang-n5.md): sơ đồ kiến trúc/Flux và FR/BR/user story; rà tài liệu. | Pass |
 
 <a name="w2-n1-evidence"></a>
 
