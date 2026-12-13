@@ -90,6 +90,80 @@ export function createAuthRepository(db) {
                .where({family_id: familyId})
                .whereNull("revoked_at")
                .update({revoked_at: revokedAt});
-    }
+    },
+
+    async insertCustomer(trx, user) {
+      const [created] = await table("users", trx)
+        .insert(user)
+        .onConflict("email")
+        .ignore()
+        .returning("id");
+      return created;
+    },
+
+    lockUserByEmail(trx, email) {
+      return table("users", trx)
+        .where({ email })
+        .forUpdate()
+        .first("id", "email", "role", "disabled_at", "email_verified_at");
+    },
+
+    findEmailTokenByHash(tokenHash) {
+      return table("email_tokens")
+        .where({ token_hash: tokenHash })
+        .first("id", "user_id", "purpose", "used_at");
+    },
+
+    lockEmailTokenById(trx, id) {
+      return table("email_tokens", trx)
+        .where({ id })
+        .forUpdate()
+        .first("user_id", "purpose", "token_hash", "expires_at", "used_at");
+    },
+
+    insertEmailToken(trx, row) {
+      return table("email_tokens", trx).insert(row);
+    },
+
+    markEmailTokenUsed(trx, id, now) {
+      return table("email_tokens", trx)
+        .where({ id })
+        .whereNull("used_at")
+        .where("expires_at", ">", now)
+        .update({ used_at: now });
+    },
+
+    invalidateOpenEmailTokens(trx, userId, purpose, now) {
+      return table("email_tokens", trx)
+        .where({ user_id: userId, purpose })
+        .whereNull("used_at")
+        .update({ used_at: now });
+    },
+
+    setEmailVerified(trx, userId, now) {
+      return table("users", trx)
+        .where({ id: userId })
+        .update({ email_verified_at: now });
+    },
+
+    updatePassword(trx, userId, passwordHash) {
+      return table("users", trx)
+        .where({ id: userId })
+        .update({
+          password_hash: passwordHash,
+          auth_version: trx.raw("auth_version + 1"),
+        });
+    },
+
+    revokeAllRefreshSessions(trx, userId, now) {
+      return table("refresh_sessions", trx)
+        .where({ user_id: userId })
+        .whereNull("revoked_at")
+        .update({ revoked_at: now });
+    },
+
+    insertOutboxEvent(trx, event) {
+      return table("outbox_events", trx).insert(event);
+    },
   };
 }

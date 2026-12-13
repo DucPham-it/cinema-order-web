@@ -299,6 +299,23 @@ test("Core denies disabled accounts and unverified Customers", async () => {
   }
 });
 
+test("Core exposes all five customer email operations and validates their strict bodies", async () => {
+  const { app } = coreApp(actor());
+  const { body } = await request(app).get("/openapi.json").expect(200);
+  for (const path of [
+    "/auth/register",
+    "/auth/email-verifications",
+    "/auth/email-verification-requests",
+    "/auth/password-reset-requests",
+    "/auth/password-resets",
+  ]) {
+    assert.ok(body.paths[path]?.post?.requestBody);
+    const response = await request(app).post("/api/v1" + path)
+      .send({ role: "admin" }).expect(422);
+    assert.equal(response.body.error.code, "VALIDATION_ERROR");
+  }
+});
+
 test("Refresh rejects a mismatched Origin before reaching its endpoint", async () => {
   const { app } = coreApp(actor());
 

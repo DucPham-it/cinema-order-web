@@ -52,6 +52,7 @@ import {
 } from "./modules/users/routes.js";
 
 import { validateCoreSecrets } from "./modules/credentials/crypto.js";
+import { createEmailActions } from "./modules/auth/email-actions.js";
 import { createHttpSecurity } from "./middleware/http-security.js";
 
 const contract = JSON.parse(
@@ -67,37 +68,33 @@ const implementedPaths = [
   ...operationsShowtimesPaths,
 ];
 
+const authPaths = [
+  "/auth/register",
+  "/auth/email-verifications",
+  "/auth/email-verification-requests",
+  "/auth/password-reset-requests",
+  "/auth/password-resets",
+  "/auth/login",
+  "/auth/refresh",
+  "/auth/logout",
+];
+
 const liveSpec = {
   ...contract,
   info: {
     ...contract.info,
-    description: "Core API: Catalog, Admin và Showtimes.",
+    description: "Core API: Auth, Users, Catalog, Admin và Showtimes.",
   },
   servers: [{ url: "/api/v1" }],
   paths: {
-  ...Object.fromEntries(
-    implementedPaths.map((path) => [
-      path,
-      contract.paths[path],
-    ]),
-  ),
-
-  "/auth/login": {
-    post: contract.paths["/auth/login"].post,
+    ...Object.fromEntries(
+      implementedPaths.map((path) => [path, contract.paths[path]]),
+    ),
+    ...Object.fromEntries(
+      authPaths.map((path) => [path, { post: contract.paths[path].post }]),
+    ),
+    "/me": { get: contract.paths["/me"].get },
   },
-
-  "/auth/refresh": {
-    post: contract.paths["/auth/refresh"].post,
-  },
-
-  "/auth/logout": {
-    post: contract.paths["/auth/logout"].post,
-  },
-
-  "/me": {
-    get: contract.paths["/me"].get,
-  },
-},
 };
 
 export function createCoreRoutes({ db, config }) {
@@ -144,26 +141,17 @@ export function createCoreRoutes({ db, config }) {
 
 
   const authService = createAuthService({
-  repository: createAuthRepository(db),
-  issueAccessToken: auth.issueAccessToken,
-});
+    repository: createAuthRepository(db),
+    issueAccessToken: auth.issueAccessToken,
+    emailActions: createEmailActions({ webOrigin: config.webOrigin }),
+  });
 
-const usersService = createUsersService({
-  repository: createUsersRepository(db),
-});
+  const usersService = createUsersService({
+    repository: createUsersRepository(db),
+  });
 
-apiRouter.use(
-  createAuthRouter({
-    service: authService,
-  }),
-);
-
-apiRouter.use(
-  createUsersRouter({
-    service: usersService,
-    auth,
-  }),
-);
+  apiRouter.use(createAuthRouter({ service: authService }));
+  apiRouter.use(createUsersRouter({ service: usersService, auth }));
 
   // Catalog
   const catalog = createCatalogRepository(db);
