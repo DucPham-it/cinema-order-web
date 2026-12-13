@@ -18,10 +18,12 @@ import {
 } from "./modules/jobs/mail.js";
 
 import {
-  createNotificationRouter,
-  createServiceGuard,
+  createNotificationRepository,
   recoverNotificationJobs,
-} from "./modules/jobs/routes.js";
+} from "./modules/jobs/repository.js";
+import { createNotificationRouter } from "./modules/jobs/routes.js";
+import { createNotificationService } from "./modules/jobs/service.js";
+import { createServiceGuard } from "./modules/jobs/service-guard.js";
 
 const settings = {
   name: "notification",
@@ -64,6 +66,11 @@ try {
 
   // The previous process MUST have stopped before this startup.
   await recoverNotificationJobs(db);
+  const service = createNotificationService({
+    repository: createNotificationRepository(db),
+    config: mailConfig,
+    sendMail,
+  });
 
   const app = createApp({
     serviceName: settings.name,
@@ -77,12 +84,7 @@ try {
     logLevel: config.logLevel,
     trustProxyHops: config.trustProxyHops,
 
-    apiRouter: createNotificationRouter({
-      db,
-      authorize,
-      config: mailConfig,
-      sendMail,
-    }),
+    apiRouter: createNotificationRouter({ authorize, service }),
   });
 
   listen(app, db, config.port);

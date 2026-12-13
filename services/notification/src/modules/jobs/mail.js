@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
-import QRCode from "qrcode";
 import { z } from "zod";
+export { renderMail } from "./templates.js";
 
 const emailSettings = z.object({
   MAIL_TRANSPORT: z.enum(["smtp", "resend"]),
@@ -36,32 +36,14 @@ export function readMailConfig(env = process.env) {
   return config;
 }
 
-export async function renderMail({ template, recipient, data }) {
-  if (template === "verify_email" || template === "reset_password") {
-    const subject = template === "verify_email" ? "Xác thực email Cinema" : "Đặt lại mật khẩu Cinema";
-    return { to: recipient, subject, text: `${subject}\n\nMở liên kết sau để tiếp tục:\n${data.actionUrl}` };
-  }
-
-  const attachments = await Promise.all(data.tickets.map(async ({ qrToken }, index) => ({
-    filename: `ve-${index + 1}.png`,
-    content: await QRCode.toBuffer(qrToken, { width: 320, errorCorrectionLevel: "M" }),
-  })));
-  const seats = data.tickets.map(({ seatLabel }) => seatLabel).join(", ");
-  return {
-    to: recipient,
-    subject: "Vé điện tử Cinema",
-    text: `Mã đặt vé: ${data.bookingCode}\nGhế: ${seats}\nMỗi file PNG đính kèm chứa mã QR cho một ghế.`,
-    attachments,
-  };
-}
-
-export function createMailSender(config, fetchImpl = fetch) {
+export function createMailSender(config, fetchImpl = fetch, timeoutMs = 8_000) {
   if (config.MAIL_TRANSPORT === "resend") {
     return async (message, idempotencyKey) => {
       const { attachments, ...envelope } = message;
       const response = await fetchImpl("https://api.resend.com/emails", {
         method: "POST",
-        signal: AbortSignal.timeout(8_000),
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: "error",
         headers: {
           Authorization: `Bearer ${config.RESEND_API_KEY}`,
           "Content-Type": "application/json",
@@ -72,7 +54,12 @@ export function createMailSender(config, fetchImpl = fetch) {
           from: config.MAIL_FROM,
           to: [message.to],
           ...(attachments && {
-            attachments: attachments.map(({ filename, content }) => ({ filename, content: content.toString("base64") })),
+            attachments: attachments.map(({ filename, content, cid, contentType }) => ({
+              filename,
+              content: content.toString("base64"),
+              content_id: cid,
+              content_type: contentType,
+            })),
           }),
         }),
       });
@@ -83,7 +70,7 @@ export function createMailSender(config, fetchImpl = fetch) {
         throw error;
       }
       const { id } = await response.json();
-      if (typeof id !== "string" || id.length === 0) throw new Error("Email provider did not return a message ID");
+      if (typeof id !== "string" || !id || id.length > 255) throw new Error("Invalid email provider message ID");
       return id;
     };
   }
@@ -92,9 +79,9 @@ export function createMailSender(config, fetchImpl = fetch) {
     host: config.SMTP_HOST,
     port: config.SMTP_PORT,
     secure: config.SMTP_SECURE === "true",
-    connectionTimeout: 5_000,
-    greetingTimeout: 5_000,
-    socketTimeout: 8_000,
+    connectionTimeout: Math.min(timeoutMs, 5_000),
+    greetingTimeout: Math.min(timeoutMs, 5_000),
+    socketTimeout: timeoutMs,
   });
   return async (message) => {
     const result = await transport.sendMail({ ...message, from: config.MAIL_FROM });
