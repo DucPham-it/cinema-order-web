@@ -86,6 +86,14 @@ const liveSpec = {
     post: contract.paths["/auth/login"].post,
   },
 
+  "/auth/refresh": {
+    post: contract.paths["/auth/refresh"].post,
+  },
+
+  "/auth/logout": {
+    post: contract.paths["/auth/logout"].post,
+  },
+
   "/me": {
     get: contract.paths["/me"].get,
   },
