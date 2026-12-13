@@ -306,10 +306,10 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W2-N5-AC01](task-briefs/tuan-2.md#w2-n5-ac01) | Theo dõi tiến độ và evidence | REP-01 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | Cập nhật bảng này, ma trận truy vết và blocker; PR/SHA/CI và evidence N1–N4 còn chờ. | Đang thực hiện |
+| [W2-N5-AC01](task-briefs/tuan-2.md#w2-n5-ac01) | Theo dõi tiến độ và evidence | REP-01 | `codex/w2-n5-foundation` (đồng bộ `main` tại `bb0604d`) | Cập nhật bảng này, ma trận truy vết và blocker; PR/SHA/CI và evidence N1–N4 còn chờ. | Đang thực hiện |
 | [W2-N5-AC02](task-briefs/tuan-2.md#w2-n5-ac02) | OpenAPI mock/fixture | API-12, SEC-05 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | `npm run test:mock`: 703 response example + PATCH/CORS; [runner](../../scripts/smoke-mock.mjs). Chờ metadata/validation owner; mock không validate nghiệp vụ. | Một phần |
 | [W2-N5-AC03](task-briefs/tuan-2.md#w2-n5-ac03) | Env, secret và mail sandbox | SEC-09 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | `npm run check:secrets` pass kiểm file/bundle; Mailpit bind localhost. Chờ N1 placeholder Core/config và xác minh Supabase/secret cloud. | Một phần |
-| [W2-N5-AC04](task-briefs/tuan-2.md#w2-n5-ac04) | CI đầy đủ và tích hợp tooling | TECH-01, QA-01, QA-02, TECH-09, API-12, TECH-11, QA-05 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [Workflow](../../.github/workflows/verify.yml): contracts/unit/RTL/build/mock/Playwright/artifacts/audit. Chưa chạy CI remote; audit backend bị Nodemailer chặn; thiếu suite/DB/perf owner. | Một phần |
+| [W2-N5-AC04](task-briefs/tuan-2.md#w2-n5-ac04) | CI đầy đủ và tích hợp tooling | TECH-01, QA-01, QA-02, TECH-09, API-12, TECH-11, QA-05 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [Workflow](../../.github/workflows/verify.yml): contracts/unit/RTL/build/mock/Playwright/artifacts/audit. Ngày 13/12/2026, npm audit local báo 0 lỗ hổng ở cả backend và frontend sau khi nhận Nodemailer 10.6.6 từ main. Còn chờ tích hợp DB, benchmark và các bộ test theo module. | Một phần |
 | [W2-N5-AC05](task-briefs/tuan-2.md#w2-n5-ac05) | OpenAPI generator, registry, Redocly và drift | TECH-09, API-12 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [Tooling](../../packages/contracts/README.md): sinh 3 spec, Redocly pass (13 warning baseline), drift/invalid-ref fail được test. 0 module owner đăng ký, còn dùng baseline W1. | Một phần |
 | [W2-N5-AC06](task-briefs/tuan-2.md#w2-n5-ac06) | Stack FE và test framework | TECH-02, TECH-03, TECH-04, TECH-05, TECH-06, QA-06 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | [FE package](../../apps/web/package.json), provider/reducer, shared button/input, Tailwind 4 và lazy routes; build/Data Router mock smoke pass. | Pass local |
 | [W2-N5-AC07](task-briefs/tuan-2.md#w2-n5-ac07) | Stack FE và test framework | TECH-03, TECH-05 | `codex/w2-n5-foundation` (base kiểm `494c8ec`; CI remote chưa xác minh) | Form RHF/Zod + Query tải rạp và tạo Staff; [RTL](../../apps/web/src/features/auth/forms.test.jsx) và Playwright mock pass. | Pass mock/local |
@@ -337,11 +337,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 - Profile lưu thành công cập nhật cache, quay lại trang vẫn thấy dữ liệu mới.
 - DB runner kiểm realpath/file Node, ép các DATABASE_URL theo dịch vụ về DB test và không in URL cấu hình sai. Test không kết nối DB.
 - Secret check so sánh giá trị backend trong RAM với bundle HTML/JS/CSS/map và phát hiện biến VITE_ chứa secret; không in giá trị. Registry giữ đúng body example false/0.
-- Compose config pass; Docker info không kết nối được daemon trong lượt rà này, nên không coi image/full-stack/health/role đã đạt. Audit Nodemailer và module/schema/runner bàn giao vẫn là blocker cũ.
+- Compose config pass; Docker info không kết nối được daemon trong lượt rà này, nên không coi image/full-stack/health/role đã đạt. Kết quả audit ngày 10/12 được giữ để đối chiếu với lần kiểm tra ngày 13/12 ở AC04.
 
 **Bàn giao còn chờ (không sửa thay owner):**
 
-- **N1:** Zod/metadata Auth/Users/Notification; placeholder/validation Core secrets; Auth/HTTP/HMAC/outbox/Notification tests và env bàn giao. Xử lý advisory Nodemailer hiện có (nâng major cần owner kiểm).
+- **N1:** Zod/metadata Auth/Users/Notification; placeholder/validation Core secrets; Auth/HTTP/HMAC/outbox/Notification tests và env bàn giao.
 - **N2:** baseline đích + Node migration/seed runner, seed entrypoint/role và xác minh schema; API perf runner/fixture; Zod/metadata Catalog/Operations. Compose test không tự chạy SQL starter.
 - **N3:** Zod/metadata Booking/Tickets, fixture hold/version/TTL/QR/outbox, business integration evidence.
 - **N4:** Zod/metadata Payment/Webhooks; exports Checkout/Payment/Bookings/Tickets, RTL/E2E Customer+Guest và env/tests webhook.

@@ -89,7 +89,7 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm --prefix apps/web ci
-      - name: Backend audit (N1 owns existing Nodemailer major upgrade)
+      - name: Backend audit
         run: npm audit --audit-level=high
       - name: Frontend audit
         if: always()

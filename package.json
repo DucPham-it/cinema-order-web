@@ -13,7 +13,7 @@
     "start": "node services/api/src/server.js",
     "start:payment": "node services/payment/src/server.js",
     "start:notification": "node services/notification/src/server.js",
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/*.test.js && vitest run services/api/test",
     "demo:email": "node --env-file-if-exists=.env scripts/demo-email.mjs",
     "contracts:generate": "node packages/contracts/scripts/generate-openapi.mjs",
     "contracts:check": "node packages/contracts/scripts/generate-openapi.mjs --check",
@@ -25,12 +25,16 @@
     "verify:w2": "node scripts/verify-w2.mjs"
   },
   "dependencies": {
+    "bcrypt": "^6.0.0",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
     "helmet": "^8.0.0",
     "jose": "^6.2.18",
     "knex": "^3.1.0",
-    "nodemailer": "^8.0.11",
+    "nodemailer": "^10.6.6",
     "pg": "^8.13.0",
     "pino-http": "^10.0.0",
     "qrcode": "^1.5.4",
@@ -40,6 +44,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@redocly/cli": "^2.90.0",
-    "supertest": "^7.3.2"
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
   }
 }

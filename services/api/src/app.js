@@ -1,35 +1,157 @@
 import { readFileSync } from "node:fs";
-import swaggerUi from "swagger-ui-express";
 import { Router } from "express";
+import swaggerUi from "swagger-ui-express";
+import cookieParser from "cookie-parser";
+
 import { createCatalogRepository } from "./modules/catalog/repository.js";
-import { catalogPaths, createCatalogRouter, createCatalogAdminRouter, createShareRouter } from "./modules/catalog/routes.js";
+import {
+  catalogPaths,
+  adminCatalogPaths,
+  createCatalogRouter,
+  createCatalogAdminRouter,
+  createShareRouter,
+} from "./modules/catalog/routes.js";
+
 import { createShowtimesRepository } from "./modules/showtimes/repository.js";
 import { createShowtimesService } from "./modules/showtimes/service.js";
-import { createShowtimesRouter } from "./modules/showtimes/routes.js";
+import {
+  operationsShowtimesPaths,
+  createShowtimesRouter,
+} from "./modules/showtimes/routes.js";
 
-const contract = JSON.parse(readFileSync(new URL("../../../contracts/openapi.core.json", import.meta.url), "utf8"));
+import {
+  readAccessConfig,
+  createAuthMiddleware,
+  authorize,
+  requireOrigin,
+} from "./modules/auth/middleware.js";
+
+import { validateCoreSecrets } from "./modules/credentials/crypto.js";
+import { createHttpSecurity } from "./middleware/http-security.js";
+
+const contract = JSON.parse(
+  readFileSync(
+    new URL("../../../contracts/openapi.core.json", import.meta.url),
+    "utf8",
+  ),
+);
+
+const implementedPaths = [
+  ...catalogPaths,
+  ...adminCatalogPaths,
+  ...operationsShowtimesPaths,
+];
 
 const liveSpec = {
   ...contract,
-  info: { ...contract.info, description: "Các API danh mục và lịch chiếu có trong starter." },
+  info: {
+    ...contract.info,
+    description: "Core API: Catalog, Admin và Showtimes.",
+  },
   servers: [{ url: "/api/v1" }],
-  paths: Object.fromEntries(catalogPaths.map((path) => [path, contract.paths[path]])),
+  paths: Object.fromEntries(
+    implementedPaths.map((path) => [path, contract.paths[path]]),
+  ),
 };
 
 export function createCoreRoutes({ db, config }) {
-  const catalog = createCatalogRepository(db);
-  const showtimesRepository = createShowtimesRepository(db);
-  const showtimes = createShowtimesService(showtimesRepository);
-  const pageRouter = createShareRouter(catalog, config.webOrigin);
-  pageRouter.get("/openapi.json", (_req, res) => res.json(liveSpec));
-  pageRouter.use("/docs", swaggerUi.serve, swaggerUi.setup(liveSpec, {
-    swaggerOptions: { validatorUrl: null, supportedSubmitMethods: ["get"] },
-  }));
+  // Kiểm tra cấu hình bảo mật
+  readAccessConfig();
+  validateCoreSecrets();
 
   const apiRouter = Router();
-  apiRouter.use(createCatalogRouter(catalog));
-  apiRouter.use(createCatalogAdminRouter(catalog));
-  apiRouter.use(createShowtimesRouter(showtimes));
+  const security = createHttpSecurity();
+  const auth = createAuthMiddleware({ db });
 
-  return { apiRouter, pageRouter };
+  // Rate limiting
+  apiRouter.post("/auth/login", security.loginLimiter);
+
+  apiRouter.post(
+    ["/auth/password-reset-requests", "/auth/password-resets"],
+    security.passwordResetLimiter,
+  );
+
+  apiRouter.post(
+    [
+      "/auth/register",
+      "/auth/email-verifications",
+      "/auth/email-verification-requests",
+    ],
+    security.emailVerificationLimiter,
+  );
+
+  apiRouter.put(
+    ["/me/password", "/admin/users/:userId/password"],
+    security.passwordChangeLimiter,
+  );
+
+  // N1: Origin validation
+  apiRouter.post(
+    ["/auth/refresh", "/auth/logout"],
+    requireOrigin(config.webOrigin),
+  );
+
+  apiRouter.post("/bookings/lookup", security.lookupLimiter);
+  apiRouter.post("/showtimes/:showtimeId/holds", security.holdLimiter);
+  apiRouter.patch("/holds/:holdId", security.holdLimiter);
+  apiRouter.post("/ticket-check-ins", security.checkInIpLimiter);
+
+  // Catalog
+  const catalog = createCatalogRepository(db);
+
+  // Showtime operations
+  const showtimesRepository = createShowtimesRepository(db);
+  const showtimes = createShowtimesService(showtimesRepository);
+
+  // Public catalog
+  apiRouter.use(createCatalogRouter(catalog));
+
+  // Admin catalog
+  apiRouter.use(
+    "/admin",
+    auth.authenticate,
+    authorize("admin"),
+  );
+  apiRouter.use(createCatalogAdminRouter(catalog));
+
+// Showtime operations
+apiRouter.use(
+  "/operations/showtimes",
+  auth.authenticate,
+);
+
+apiRouter.use(
+  createShowtimesRouter(
+    showtimes,
+    showtimesRepository,
+  ),
+);
+
+  // Swagger and share pages
+  const pageRouter = createShareRouter(catalog, config.webOrigin);
+
+  pageRouter.get("/openapi.json", (_req, res) => {
+    res.json(liveSpec);
+  });
+
+  pageRouter.use(
+    "/docs",
+    swaggerUi.serve,
+    swaggerUi.setup(liveSpec, {
+      swaggerOptions: {
+        validatorUrl: null,
+        supportedSubmitMethods: ["get"],
+      },
+    }),
+  );
+
+  return {
+    apiRouter,
+    pageRouter,
+    beforeApi: [
+      security.globalLimiter,
+      security.compress,
+      cookieParser(),
+    ],
+  };
 }

@@ -55,7 +55,7 @@ OpenAPI generator/registry và interface bàn giao: [packages/contracts](package
 
 Hiện chỉ kiểm cú pháp bằng `docker compose -f docker-compose.w2-test.yml config --quiet`; **chưa xác minh image build/full-stack/ba health/role**. Sau bàn giao N2, cấu hình hai đường dẫn runner và env service do N1/N4 cung cấp trước khi chạy `docker compose -f docker-compose.w2-test.yml up --build --wait`. Không dùng compose này thay môi trường Supabase/production. Role SQL, migration/seed và fixture nghiệp vụ vẫn thuộc owner.
 
-CI có job contracts/unit/RTL/build/mock, Playwright và audit. Backend audit đang bị advisory Nodemailer 8 (dependency N1 sở hữu) chặn; không bỏ qua gate hoặc tự nâng major thay owner. DB integration, benchmark N2, HMAC/outbox/webhook và E2E owner sẽ nối sau khi bàn giao. Xem [tiến độ và blocker W2-N5](docs/notes/ac-evidence.md#w2-n5-evidence).
+CI có job contracts/unit/RTL/build/mock, Playwright và audit. CI chạy npm audit cho cả backend và frontend, chặn từ mức high. DB integration, benchmark N2, HMAC/outbox/webhook và E2E owner sẽ nối sau khi bàn giao. Xem [tiến độ và blocker W2-N5](docs/notes/ac-evidence.md#w2-n5-evidence).
 
 ## Chạy local
 
