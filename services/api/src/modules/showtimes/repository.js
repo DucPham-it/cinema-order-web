@@ -10,14 +10,23 @@ export function createShowtimesRepository(db) {
   }
 
   return {
+    withTransaction(operation) {
+      return db.transaction((trx) => operation(createShowtimesRepository(trx)));
+    },
+
     withLockedShowtime(showtimeId, operation) {
       return db.transaction(async (trx) => {
         const showtime = await trx.withSchema("cinema_core").from("showtimes")
           .where({ id: showtimeId })
           .forUpdate()
-          .first({ auditoriumId: "auditorium_id", status: "status", startsAt: "starts_at", endsAt: "ends_at" });
+          .first({ auditoriumId: "auditorium_id", format: "format", status: "status", startsAt: "starts_at", endsAt: "ends_at" });
         return operation(showtime, createShowtimesRepository(trx));
       });
+    },
+
+    async getCurrentTime() {
+      const { rows: [{ now }] } = await db.raw("SELECT clock_timestamp() AS now");
+      return now;
     },
 
     async listShowtimesAdmin({ page = 1, pageSize = 20, movieId, cinemaId, auditoriumId, date, status, format, q } = {}) {
@@ -108,15 +117,27 @@ export function createShowtimesRepository(db) {
       });
     },
 
-    async transitionShowtime(showtimeId, auditoriumId, status) {
+    async transitionShowtime(showtimeId, { auditoriumId, format }, cinemaId, status) {
       if (status === "on_sale") {
         const seats = await from("seats")
           .where({ auditorium_id: auditoriumId, is_active: true })
+          .orderBy("id")
+          .forShare()
           .select({
             seat_id: "id", row_label: "row_label", seat_number: "seat_number",
             segment_no: "segment_no", seat_kind: "kind", x: "x", y: "y",
           });
         if (seats.length === 0) return "no-seats";
+        const seatKinds = [...new Set(seats.map((seat) => seat.seat_kind))];
+        const prices = await from("price_rules")
+          .where({ cinema_id: cinemaId, format, active: true })
+          .whereIn("seat_kind", seatKinds)
+          .where("amount_vnd", ">=", 0)
+          .orderBy("seat_kind")
+          .forShare()
+          .pluck("seat_kind");
+        if (prices.length !== seatKinds.length) return "no-prices";
+
         await from("showtime_seats").insert(seats.map((seat) => ({
           showtime_id: showtimeId, seat_id: seat.seat_id, auditorium_id: auditoriumId,
           row_label: seat.row_label, seat_number: seat.seat_number, segment_no: seat.segment_no,

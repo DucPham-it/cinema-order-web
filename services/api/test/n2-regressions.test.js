@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { test } from "node:test";
+import { test } from "vitest";
 import knex from "knex";
+import request from "supertest";
 import { createApp } from "../../../packages/server/http.js";
 import { createCatalogRepository } from "../src/modules/catalog/repository.js";
 import { createCatalogAdminRouter } from "../src/modules/catalog/routes.js";
@@ -42,9 +42,42 @@ test("showtime writes recheck the locked cinema and prevent cross-cinema moves",
   assert.equal(transactions, 4);
 });
 
+test("showtime status uses the database clock after locking the showtime", async () => {
+  const startsAt = new Date("2035-01-01T12:00:00Z");
+  const endsAt = new Date("2035-01-01T13:30:00Z");
+  const showtime = { auditoriumId: "room", format: "2D", status: "on_sale", startsAt, endsAt };
+  const actor = { role: "manager", cinemaId };
+  let now = new Date(startsAt.getTime() - 1);
+  const calls = [];
+  const service = createShowtimesService({
+    async withLockedShowtime(id, operation) {
+      calls.push("lock");
+      return operation(showtime, {
+        getAuditorium: () => ({ cinemaId, cinemaStatus: "active", auditoriumStatus: "active" }),
+        getCurrentTime() {
+          calls.push("clock");
+          return now;
+        },
+        transitionShowtime(id, lockedShowtime, lockedCinemaId, status) {
+          assert.equal(lockedShowtime, showtime);
+          assert.equal(lockedCinemaId, cinemaId);
+          calls.push(status);
+        },
+      });
+    },
+  });
+
+  await assert.rejects(service.changeStatus("showtime", "started", actor), {
+    status: 409, code: "INVALID_SHOWTIME_TRANSITION",
+  });
+  now = startsAt;
+  assert.deepEqual(await service.changeStatus("showtime", "started", actor), { id: "showtime", status: "started" });
+  assert.deepEqual(calls, ["lock", "clock", "lock", "clock", "started"]);
+});
+
 test("admin movie PUT persists genres for GET and rolls back on an insert failure", async (t) => {
   const db = knex({ client: "pg" });
-  t.after(() => db.destroy());
+  t.onTestFinished(() => db.destroy());
   const statements = [];
   const insertError = new Error("genre foreign key violation");
   let failInsert = false;
@@ -67,25 +100,20 @@ test("admin movie PUT persists genres for GET and rolls back on an insert failur
   const catalog = createCatalogRepository(db);
 
   const app = createApp({ serviceName: "test", logLevel: "silent", apiRouter: createCatalogAdminRouter(catalog) });
-  const server = app.listen(0, "127.0.0.1");
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  await once(server, "listening");
-  const url = `http://127.0.0.1:${server.address().port}/api/v1/admin/movies/${movieId}`;
+  const path = `/api/v1/admin/movies/${movieId}`;
   const update = {
     title: "New title", slug: "new-title", synopsis: "", posterUrl: null, durationMinutes: 90,
     ageRating: "P", releaseDate: "2026-01-01", status: "now_showing", genreIds: [genreId],
   };
-  const updated = await fetch(url, {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(update),
-  });
+  const updated = await request(app).put(path).send(update);
   assert.equal(updated.status, 200);
-  assert.deepEqual((await updated.json()).data.genreIds, [genreId]);
+  assert.deepEqual(updated.body.data.genreIds, [genreId]);
   assert.deepEqual(statements.map(({ command }) => command), ["BEGIN", "UPDATE", "DELETE", "INSERT", "SELECT", "COMMIT"]);
   assert.deepEqual(statements[3].values, [genreId, movieId]);
 
-  const detail = await fetch(url);
+  const detail = await request(app).get(path);
   assert.equal(detail.status, 200);
-  assert.deepEqual((await detail.json()).data.genreIds, [genreId]);
+  assert.deepEqual(detail.body.data.genreIds, [genreId]);
 
   statements.length = 0;
   failInsert = true;
@@ -93,11 +121,15 @@ test("admin movie PUT persists genres for GET and rolls back on an insert failur
   assert.deepEqual(statements.map(({ command }) => command), ["BEGIN", "UPDATE", "DELETE", "INSERT", "ROLLBACK"]);
 });
 
-test("operations showtime list forwards cinema, status and date filters and rejects invalid values", async (t) => {
+test("operations showtime list forwards cinema, status and date filters and rejects invalid values", async () => {
   const calls = [];
   const app = createApp({
     serviceName: "test",
     logLevel: "silent",
+    beforeApi: [(req, _res, next) => {
+      req.user = { role: "admin" };
+      next();
+    }],
     apiRouter: createShowtimesRouter({
       listShowtimesAdmin(filters) {
         calls.push(filters);
@@ -105,20 +137,16 @@ test("operations showtime list forwards cinema, status and date filters and reje
       },
     }),
   });
-  const server = app.listen(0, "127.0.0.1");
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  await once(server, "listening");
-  const url = `http://127.0.0.1:${server.address().port}/api/v1/operations/showtimes`;
+  const path = "/api/v1/operations/showtimes";
 
-  const ok = await fetch(`${url}?cinemaId=${cinemaId}&status=cancelled&date=2026-12-11&page=2&pageSize=10`);
+  const ok = await request(app).get(`${path}?cinemaId=${cinemaId}&status=cancelled&date=2026-12-11&page=2&pageSize=10`);
   assert.equal(ok.status, 200);
-  await ok.json();
   assert.deepEqual(calls, [{ cinemaId, status: "cancelled", date: "2026-12-11", page: 2, pageSize: 10 }]);
 
   for (const query of ["cinemaId=invalid", "status=invalid", "date=2026-02-30"]) {
-    const response = await fetch(`${url}?${query}`);
+    const response = await request(app).get(`${path}?${query}`);
     assert.equal(response.status, 422);
-    assert.equal((await response.json()).error.code, "VALIDATION_ERROR");
+    assert.equal(response.body.error.code, "VALIDATION_ERROR");
   }
   assert.equal(calls.length, 1);
 });

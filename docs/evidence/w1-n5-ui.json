@@ -1,0 +1,62 @@
+{
+  "sha": "825e94c7eaf4c56054c730e2224d8d27fc39eb2b",
+  "startedAt": "2026-12-08T13:18:18.496Z",
+  "node": "v24.21.0",
+  "databasePort": "15433",
+  "scope": "W1 catalog browser smoke; Core + seed, injected 503 fixture only for generic error",
+  "checks": [
+    {
+      "name": "home",
+      "url": "http://127.0.0.1:5175/",
+      "source": "Core + fresh seed",
+      "result": "Pass",
+      "screenshot": "w1-n5-home.png"
+    },
+    {
+      "name": "search",
+      "result": "Pass",
+      "query": "Mặt",
+      "count": 1,
+      "source": "Core + fresh seed"
+    },
+    {
+      "name": "detail-reloaded",
+      "url": "http://127.0.0.1:5175/movies/08ffbd7d-a662-457e-41ae-366c6b2dda0b",
+      "source": "Core + fresh seed; direct detail URL reloaded, movie1 started",
+      "result": "Pass",
+      "screenshot": "w1-n5-detail-reloaded.png"
+    },
+    {
+      "name": "on-sale",
+      "url": "http://127.0.0.1:5175/movies/2f2e7bac-fcbe-f21c-4594-61d7e4450b28",
+      "source": "Core + fresh seed; movie2 on_sale, trailerUrl null",
+      "result": "Pass",
+      "screenshot": "w1-n5-on-sale.png"
+    },
+    {
+      "name": "empty",
+      "url": "http://127.0.0.1:5175/?q=khong-co-phim-w1-xyz",
+      "source": "Core real empty search",
+      "result": "Pass",
+      "screenshot": "w1-n5-empty.png"
+    },
+    {
+      "name": "not-found",
+      "url": "http://127.0.0.1:5175/movies/00000000-0000-4000-8000-000000000000",
+      "source": "Core real API 404",
+      "result": "Pass",
+      "screenshot": "w1-n5-not-found.png"
+    },
+    {
+      "name": "error",
+      "url": "http://127.0.0.1:5175/",
+      "source": "Playwright injected 503 fixture; no DB outage induced",
+      "result": "Pass",
+      "screenshot": "w1-n5-error.png"
+    }
+  ],
+  "browser": "158.0.4370.61",
+  "pageErrors": [],
+  "result": "Pass",
+  "finishedAt": "2026-12-08T13:18:23.356Z"
+}
