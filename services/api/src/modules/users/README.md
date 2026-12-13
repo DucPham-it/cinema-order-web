@@ -10,6 +10,7 @@ Module hỗ trợ:
 
 - Xem thông tin hồ sơ của người dùng đã đăng nhập.
 - Cập nhật họ tên và số điện thoại cá nhân.
+- Tự đổi mật khẩu và đăng xuất khỏi mọi phiên của tài khoản.
 - Cho phép Admin xem danh sách tài khoản trong hệ thống.
 - Cho phép Admin tạo tài khoản Staff/Manager.
 - Cho phép Admin quản lý vai trò, rạp được phân công và trạng thái tài khoản.
@@ -335,4 +336,19 @@ Mock chỉ trả response mẫu từ OpenAPI, không thực hiện
 xác thực JWT, kiểm tra phân quyền, validation hoặc cập nhật dữ liệu thực tế trong database.
 
 
-Các kiểm thử nghiệp vụ và phân quyền sẽ được thực hiện trong các tuần triển khai tiếp theo.
+### 5.2. Kiểm thử PUT `/me` và PUT `/me/password`
+
+Từ thư mục gốc, chạy kiểm thử xác thực, phân quyền, giới hạn yêu cầu và xử lý dữ liệu hồ sơ.
+
+```bash
+node --test test/core-security.test.js
+npx vitest run services/api/test/auth-login-profile.test.js
+```
+
+Để chạy kiểm thử tích hợp, đặt `TEST_DATABASE_URL` trỏ đến PostgreSQL local riêng có tên DB kết thúc bằng `_test` và schema Core theo [Database Contract](../../../../../docs/design/database-contract.md). Các test tự tạo và dọn dữ liệu, không cần seed. Nếu thiếu biến này, Vitest bỏ qua các test PostgreSQL.
+
+```bash
+npx vitest run services/api/test/auth-postgres.integration.test.js
+```
+
+Các test kiểm tra cập nhật hồ sơ vẫn giữ phiên, đổi mật khẩu thu hồi mọi phiên và link reset cũ, rollback khi giao dịch lỗi và xử lý đồng thời với refresh hoặc reset qua email.

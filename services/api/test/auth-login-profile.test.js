@@ -79,12 +79,18 @@ function fixture(overrides = {}) {
     ),
 
     insertRefreshSession: vi.fn(async () => {}),
+    updatePassword: vi.fn(),
+    invalidateOpenEmailTokens: vi.fn(),
+    revokeAllRefreshSessions: vi.fn(),
   };
 
   const usersRepository = {
     findById: vi.fn(
       async () => structuredClone(user),
     ),
+    updateProfile: vi.fn(async (_trx, _id, { fullName, phone }) => ({
+      ...user, full_name: fullName, phone,
+    })),
   };
 
   const actor = {
@@ -112,6 +118,7 @@ function fixture(overrides = {}) {
 
     usersService: createUsersService({
       repository: usersRepository,
+      authRepository: repository,
     }),
   };
 }
@@ -283,6 +290,7 @@ describe("Login business logic with a mocked repository", () => {
       status: 401,
     });
 
+    expect(f.repository.findUserByEmail).not.toHaveBeenCalled();
     expect(
       f.repository.insertRefreshSession,
     ).not.toHaveBeenCalled();
@@ -327,6 +335,86 @@ describe("Login business logic with a mocked repository", () => {
 });
 
 describe("Profile logic and HTTP wiring with mocks", () => {
+  it.each(["customer", "staff", "manager", "admin"])(
+    "allows an active %s to update their own profile and password",
+    async (role) => {
+      const f = fixture({
+        role,
+        email_verified_at: role === "customer" ? new Date() : null,
+        cinema_id: ["staff", "manager"].includes(role) ? CINEMA_ID : null,
+      });
+      const app = testApp(f);
+      const profile = await request(app).put("/api/v1/me")
+        .send({ fullName: "  Nguyễn Linh  ", phone: null }).expect(200);
+      expect(profile.body.data).toMatchObject({
+        id: f.actor.id, role, cinemaId: f.actor.cinemaId, fullName: "Nguyễn Linh", phone: null,
+      });
+      expect(f.usersRepository.updateProfile).toHaveBeenCalledWith(
+        f.trx, f.actor.id, { fullName: "Nguyễn Linh", phone: null },
+      );
+      expect(profile.headers["set-cookie"]).toBeUndefined();
+
+      const newPassword = "á".repeat(36);
+      const response = await request(app).put("/api/v1/me/password")
+        .send({ currentPassword: PASSWORD, newPassword }).expect(200);
+      expect(response.body.data).toEqual({ updated: true });
+      const [trx, id, hash] = f.repository.updatePassword.mock.calls[0];
+      expect(trx).toBe(f.trx);
+      expect(id).toBe(f.actor.id);
+      expect(await bcrypt.compare(newPassword, hash)).toBe(true);
+      expect(f.repository.invalidateOpenEmailTokens).toHaveBeenCalledWith(
+        f.trx, id, "reset_password", new Date(f.time),
+      );
+      expect(f.repository.revokeAllRefreshSessions).toHaveBeenCalledWith(
+        f.trx, id, new Date(f.time),
+      );
+    },
+  );
+
+  it.each([
+    { auth_version: 2 },
+    { disabled_at: new Date() },
+    { email_verified_at: null },
+    { role: "admin" },
+    { cinema_id: CINEMA_ID },
+  ])("rechecks the locked account before either PUT (%o)", async (changes) => {
+    const f = fixture();
+    f.repository.lockUserById.mockResolvedValue({ ...f.user, ...changes });
+    const app = testApp(f);
+    for (const [path, body] of [
+      ["/me", { fullName: "User", phone: null }],
+      ["/me/password", { currentPassword: PASSWORD, newPassword: "Updated-123!" }],
+    ]) {
+      const response = await request(app).put("/api/v1" + path).send(body).expect(401);
+      expect(response.body.error.code).toBe("UNAUTHENTICATED");
+      expect(response.headers["set-cookie"]).toBeUndefined();
+    }
+    expect(f.usersRepository.updateProfile).not.toHaveBeenCalled();
+    expect(f.repository.updatePassword).not.toHaveBeenCalled();
+  });
+
+  it("rejects a current password that only matches after bcrypt truncation", async () => {
+    const prefix = "a".repeat(72);
+    const f = fixture({ password_hash: await bcrypt.hash(prefix, 4) });
+    const response = await request(testApp(f)).put("/api/v1/me/password")
+      .send({ currentPassword: prefix + "x", newPassword: "Updated-123!" }).expect(401);
+    expect(response.body.error.code).toBe("INVALID_CREDENTIALS");
+    expect(response.headers["set-cookie"]).toBeUndefined();
+    expect(f.repository.updatePassword).not.toHaveBeenCalled();
+  });
+
+  it("limits password attempts per authenticated user", async () => {
+    const f = fixture();
+    const app = testApp(f);
+    const attempt = () => request(app).put("/api/v1/me/password").send({});
+    for (let i = 0; i < 10; i++) await attempt().expect(422);
+    const blocked = await attempt().expect(429);
+    expect(blocked.body.error.code).toBe("RATE_LIMITED");
+    f.actor = { ...f.actor, id: "00000000-0000-4000-8000-000000000002" };
+    await attempt().expect(422);
+    expect(f.repository.transaction).not.toHaveBeenCalled();
+  });
+
   it("returns only the current user's public DTO", async () => {
     const f = fixture();
 

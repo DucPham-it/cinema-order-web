@@ -93,7 +93,11 @@ const liveSpec = {
     ...Object.fromEntries(
       authPaths.map((path) => [path, { post: contract.paths[path].post }]),
     ),
-    "/me": { get: contract.paths["/me"].get },
+    "/me": {
+      get: contract.paths["/me"].get,
+      put: contract.paths["/me"].put,
+    },
+    "/me/password": { put: contract.paths["/me/password"].put },
   },
 };
 
@@ -140,14 +144,16 @@ export function createCoreRoutes({ db, config }) {
   apiRouter.post("/ticket-check-ins", security.checkInIpLimiter);
 
 
+  const authRepository = createAuthRepository(db);
   const authService = createAuthService({
-    repository: createAuthRepository(db),
+    repository: authRepository,
     issueAccessToken: auth.issueAccessToken,
     emailActions: createEmailActions({ webOrigin: config.webOrigin }),
   });
 
   const usersService = createUsersService({
     repository: createUsersRepository(db),
+    authRepository,
   });
 
   apiRouter.use(createAuthRouter({ service: authService }));

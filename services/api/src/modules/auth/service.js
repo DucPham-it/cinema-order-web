@@ -1,5 +1,3 @@
-import bcrypt from "bcrypt";
-
 import {
   createHash,
   randomBytes,
@@ -29,29 +27,25 @@ import { toUserDto } from "../users/dto.js";
 import { remainingRefreshMs } from "./refresh-expiry.js";
 import { createEmailToken, hashEmailToken } from "./email-token.js";
 import { canReceiveEmail } from "./email-actions.js";
+import {
+  assertPasswordLength,
+  checkPassword,
+  hashPassword,
+  invalidCredentials,
+  replacePassword,
+} from "./password.js";
 
 const FAMILY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const PASSWORD_COST = 12;
 
 let dummyHashPromise;
 
 function dummyPasswordHash() {
   // Generated once; never a real account password.
   // Unknown email still performs a bcrypt comparison.
-  dummyHashPromise ??= bcrypt.hash(
-    randomBytes(32).toString("hex"),
-    PASSWORD_COST,
-  );
+  dummyHashPromise ??= hashPassword(randomBytes(32).toString("hex"));
 
   return dummyHashPromise;
 }
-
-const invalidCredentials = () =>
-  new AppError(
-    401,
-    "INVALID_CREDENTIALS",
-    "Invalid credentials",
-  );
 
 const invalidEmailToken = () =>
   new AppError(409, "TOKEN_INVALID_OR_EXPIRED", "Invalid or expired token");
@@ -89,7 +83,7 @@ export function createAuthService({
 
     // Keep bcrypt outside the transaction. Recheck the token after acquiring both locks.
     const passwordHash = purpose === "reset_password"
-      ? await bcrypt.hash(newPassword, PASSWORD_COST)
+      ? await hashPassword(newPassword)
       : null;
 
     await repository.transaction(async (trx) => {
@@ -107,13 +101,12 @@ export function createAuthService({
 
       const used = await repository.markEmailTokenUsed(trx, found.id, now);
       if (used !== 1) throw invalidEmailToken();
-      await repository.invalidateOpenEmailTokens(trx, user.id, purpose, now);
 
       if (purpose === "verify_email") {
+        await repository.invalidateOpenEmailTokens(trx, user.id, purpose, now);
         await repository.setEmailVerified(trx, user.id, now);
       } else {
-        await repository.updatePassword(trx, user.id, passwordHash);
-        await repository.revokeAllRefreshSessions(trx, user.id, now);
+        await replacePassword(repository, trx, user.id, passwordHash, now);
       }
     });
   }
@@ -121,25 +114,14 @@ export function createAuthService({
   return {
     async login(rawInput) {
       const input = loginSchema.parse(rawInput);
-
-      // The HTTP schema allows 1-1024 characters for login.
-      // Do not authenticate a silently truncated bcrypt input.
-      if (
-        Buffer.byteLength(input.password, "utf8") > 72
-      ) {
-        throw invalidCredentials();
-      }
+      assertPasswordLength(input.password);
 
       const fallbackHash = await dummyPasswordHash();
 
       const snapshot = await repository.findUserByEmail(input.email);
 
-      const passwordMatches = await bcrypt.compare(
-        input.password,
-        snapshot?.password_hash ?? fallbackHash,
-      );
-
-      if (!snapshot || !passwordMatches) {
+      await checkPassword(input.password, snapshot?.password_hash ?? fallbackHash);
+      if (!snapshot) {
         throw invalidCredentials();
       }
 
@@ -389,7 +371,7 @@ export function createAuthService({
 
     async register(rawInput) {
       const input = registerSchema.parse(rawInput);
-      const passwordHash = await bcrypt.hash(input.password, PASSWORD_COST);
+      const passwordHash = await hashPassword(input.password);
 
       await repository.transaction(async (trx) => {
         const created = await repository.insertCustomer(trx, {

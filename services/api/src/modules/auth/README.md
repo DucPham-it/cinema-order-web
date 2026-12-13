@@ -27,14 +27,14 @@ Module hỗ trợ:
 - Credential HMAC helpers cho Hold/Booking và Ticket.
 - Core HTTP rate limiting và Check-in account limiter.
 - Tích hợp JWT/role/cinema scope vào Showtime Operations.
+- Đăng ký, xác thực email và đặt lại mật khẩu cho Customer. Core ghi yêu cầu gửi email vào outbox.
+- Đăng nhập, xoay vòng refresh token, thu hồi phiên và đăng xuất.
+- Xác thực cho [GET/PUT `/me` và PUT `/me/password`](../users/README.md) trong module Users.
 
 **Chưa triển khai hiện tại:**
 
-- Register, Email Verification, Login, Refresh và Logout.
-- Password Reset và Password Change.
-- GET/PUT `/me`.
 - Admin tạo, quản lý và reset mật khẩu Staff/Manager.
-- Refresh session rotation/revoke và Auth email outbox nghiệp vụ.
+- Worker chuyển email từ outbox của Auth đến Notification Service.
 
 Các luồng nghiệp vụ mô tả bên dưới là chính sách theo API/Database Contract, chưa phải tất cả đều đã được triển khai.
 

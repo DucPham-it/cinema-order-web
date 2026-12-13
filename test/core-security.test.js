@@ -316,6 +316,35 @@ test("Core exposes all five customer email operations and validates their strict
   }
 });
 
+test("Core exposes authenticated profile updates and rejects extra fields", async () => {
+  const user = actor();
+  const { app } = coreApp(user);
+  const { body } = await request(app).get("/openapi.json").expect(200);
+  assert.ok(body.paths["/me"].get);
+  const token = await jwt(user);
+  for (const [path, input] of [
+    ["/me", { fullName: "Linh", phone: null, role: "admin" }],
+    ["/me/password", { currentPassword: "previous", newPassword: "replacement", userId: USER_ID }],
+  ]) {
+    assert.ok(body.paths[path].put.requestBody);
+    const url = "/api/v1" + path;
+    const guest = await request(app).put(url).send(input).expect(401);
+    assert.equal(guest.body.error.code, "UNAUTHENTICATED");
+    const rejected = await request(app).put(url)
+      .set("Authorization", "Bearer " + token).send(input).expect(422);
+    assert.equal(rejected.body.error.code, "VALIDATION_ERROR");
+    assert.equal(rejected.headers["set-cookie"], undefined);
+  }
+});
+
+test("Core limits password changes by IP before authentication", async () => {
+  const { app } = coreApp(actor());
+  const attempt = () => request(app).put("/api/v1/me/password").send({});
+  for (let i = 0; i < 10; i++) await attempt().expect(401);
+  const blocked = await attempt().expect(429);
+  assert.equal(blocked.body.error.code, "RATE_LIMITED");
+});
+
 test("Refresh rejects a mismatched Origin before reaching its endpoint", async () => {
   const { app } = coreApp(actor());
 

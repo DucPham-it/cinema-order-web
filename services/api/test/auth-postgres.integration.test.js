@@ -81,6 +81,20 @@ function getMe(app, token) {
   return request(app).get("/api/v1/me").set("Authorization", `Bearer ${token}`);
 }
 
+function putMe(app, token, path, body) {
+  return request(app).put("/api/v1/me" + path).set("Authorization", `Bearer ${token}`).send(body);
+}
+
+function expectRefreshCookieCleared(response) {
+  const clearCookie = response.headers["set-cookie"]?.[0];
+  expect(clearCookie).toContain(`${REFRESH_COOKIE_NAME}=;`);
+  for (const flag of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/api/v1/auth"]) {
+    expect(clearCookie).toContain(flag);
+  }
+  const expiry = clearCookie.match(/(?:^|;\s*)Expires=([^;]+)/i)?.[1];
+  expect(Date.parse(expiry)).toBeLessThan(Date.now());
+}
+
 function expectAuthError(response, status, code) {
   expect(response.status).toBe(status);
   expect(response.body).toMatchObject({ success: false, error: { code } });
@@ -157,7 +171,7 @@ async function withRealDatabase(run, { precreate = true } = {}) {
     apiRouter.use(createAuthRouter({ service }));
     apiRouter.use(createUsersRouter({
       auth,
-      service: createUsersService({ repository: createUsersRepository(db) }),
+      service: createUsersService({ repository: createUsersRepository(db), authRepository: repository }),
     }));
     const app = createApp({
       serviceName: "auth-postgres-integration",
@@ -421,6 +435,153 @@ describePg("Auth: real PostgreSQL integration", () => {
     });
   }, 20_000);
 
+  it("PUT /me persists only name and phone, accepts null and keeps the session", async () => {
+    await withRealDatabase(async ({ app, login, users, userId, email }) => {
+      const { response, cookie } = await login();
+      const accessToken = response.body.data.accessToken;
+      const before = await users().where({ id: userId }).first();
+      const profile = { fullName: "  Nguyễn Linh  ", phone: "+84912345678" };
+      const update = (data) => putMe(app, accessToken, "", data);
+      for (const input of [
+        { fullName: "Missing phone" },
+        { ...profile, phone: "123" },
+        { ...profile, email: "other@example.test" },
+        { ...profile, userId: randomUUID() },
+        { ...profile, role: "admin" },
+      ]) {
+        expectAuthError(await update(input), 422, "VALIDATION_ERROR");
+      }
+      expect(await users().where({ id: userId }).first()).toEqual(before);
+
+      const updated = await update(profile).expect(200);
+      expect(updated.body.data).toEqual({
+        id: userId, email, fullName: "Nguyễn Linh", phone: profile.phone,
+        role: "customer", cinemaId: null, emailVerified: true, disabled: false,
+      });
+      expect(updated.headers["set-cookie"]).toBeUndefined();
+      expect(await users().where({ id: userId }).first()).toEqual({
+        ...before, full_name: "Nguyễn Linh", phone: profile.phone,
+      });
+      const cleared = await update({ ...profile, phone: null }).expect(200);
+      expect(cleared.body.data.phone).toBeNull();
+      expect((await getMe(app, accessToken)).body.data).toEqual(cleared.body.data);
+      await refresh(app, cookie).expect(200);
+    });
+  }, 20_000);
+
+  it("PUT /me/password rejects wrong credentials and invalid input without side effects", async () => {
+    await withRealDatabase(async ({ app, login, users, userId, sessions, events }) => {
+      const { response, cookie } = await login();
+      const change = (body) => putMe(app, response.body.data.accessToken, "/password", body);
+      const before = await users().where({ id: userId }).first();
+      const invalid = await change({ currentPassword: "wrong", newPassword: "Updated-123!" });
+      expectAuthError(invalid, 401, "INVALID_CREDENTIALS");
+      expect(invalid.text).not.toContain("Updated-123!");
+      for (const newPassword of ["short", "á".repeat(37)]) {
+        const rejected = await change({ currentPassword: PASSWORD, newPassword });
+        expectAuthError(rejected, 422, "VALIDATION_ERROR");
+        expect(rejected.text).not.toContain(PASSWORD);
+      }
+      expect(await users().where({ id: userId }).first()).toEqual(before);
+      expect(await events()).toHaveLength(0);
+      expect(await sessions().where({ user_id: userId }).whereNull("revoked_at")).toHaveLength(1);
+      await refresh(app, cookie).expect(200);
+    });
+  }, 20_000);
+
+  it("PUT /me/password invalidates JWTs, all refresh families and old reset links", async () => {
+    await withRealDatabase(async ({
+      app, login, users, userId, email, post, events, readAction, tokens, sessions,
+    }) => {
+      const first = await login();
+      const second = await login();
+      const before = await users().where({ id: userId }).first();
+      await post("password-reset-requests", { email }).expect(202);
+      const token = await readAction("reset_password");
+      const newPassword = "Updated-123!";
+      const changed = await putMe(app, first.response.body.data.accessToken, "/password", {
+        currentPassword: PASSWORD, newPassword,
+      }).expect(200);
+      expect(changed.body.data).toEqual({ updated: true });
+      expectRefreshCookieCleared(changed);
+      const after = await users().where({ id: userId }).first();
+      expect(after).toEqual({ ...before, password_hash: expect.any(String), auth_version: 2 });
+      expect(await bcrypt.compare(newPassword, after.password_hash)).toBe(true);
+      for (const secret of [PASSWORD, newPassword, after.password_hash]) {
+        expect(changed.text).not.toContain(secret);
+      }
+      expect(await events()).toHaveLength(1);
+      expect(await tokens().whereNull("used_at")).toHaveLength(0);
+      expect(await sessions().where({ user_id: userId }).whereNotNull("revoked_at")).toHaveLength(2);
+      for (const session of [first, second]) {
+        await getMe(app, session.response.body.data.accessToken).expect(401);
+        await refresh(app, session.cookie).expect(401);
+      }
+      expectAuthError(await post("password-resets", { token, newPassword: PASSWORD }),
+        409, "TOKEN_INVALID_OR_EXPIRED");
+      await post("login", { email, password: PASSWORD }).expect(401);
+      await post("login", { email, password: newPassword }).expect(200);
+    });
+  }, 20_000);
+
+  it("rolls back the entire password change if session revocation fails", async () => {
+    await withRealDatabase(async ({ app, login, users, userId, email, post, tokens, repository }) => {
+      const { response, cookie } = await login();
+      const before = await users().where({ id: userId }).first();
+      await post("password-reset-requests", { email }).expect(202);
+      const revoke = repository.revokeAllRefreshSessions;
+      repository.revokeAllRefreshSessions = async (...args) => {
+        await revoke(...args);
+        throw new Error("Simulated revocation failure");
+      };
+      const failed = await putMe(app, response.body.data.accessToken, "/password", {
+        currentPassword: PASSWORD, newPassword: "Updated-123!",
+      });
+      expectAuthError(failed, 500, "INTERNAL_ERROR");
+      expect(await users().where({ id: userId }).first()).toEqual(before);
+      expect(await tokens().whereNull("used_at")).toHaveLength(1);
+      await refresh(app, cookie).expect(200);
+    });
+  }, 20_000);
+
+  it("keeps all old sessions revoked when a password change races refresh", async () => {
+    await withRealDatabase(async ({ app, login, sessions, userId }) => {
+      const { response, cookie } = await login();
+      const [changed, rotated] = await Promise.all([
+        putMe(app, response.body.data.accessToken, "/password", {
+          currentPassword: PASSWORD, newPassword: "Updated-123!",
+        }),
+        refresh(app, cookie),
+      ]);
+      expect(changed.status).toBe(200);
+      expect([200, 401]).toContain(rotated.status);
+      expect(await sessions().where({ user_id: userId }).whereNull("revoked_at")).toHaveLength(0);
+      if (rotated.status === 200) {
+        await getMe(app, rotated.body.data.accessToken).expect(401);
+        await refresh(app, cookiePair(rotated)).expect(401);
+      }
+    });
+  }, 20_000);
+
+  it("allows exactly one of a password change and an email reset to commit", async () => {
+    await withRealDatabase(async ({ app, login, users, userId, email, post, readAction }) => {
+      const { response } = await login();
+      await post("password-reset-requests", { email }).expect(202);
+      const token = await readAction("reset_password");
+      const [changed, reset] = await Promise.all([
+        putMe(app, response.body.data.accessToken, "/password", {
+          currentPassword: PASSWORD, newPassword: "Updated-123!",
+        }),
+        post("password-resets", { token, newPassword: "Reset-123!" }),
+      ]);
+      expect([[200, 409], [401, 200]]).toContainEqual([changed.status, reset.status]);
+      const after = await users().where({ id: userId }).first();
+      expect(after.auth_version).toBe(2);
+      const winner = changed.status === 200 ? "Updated-123!" : "Reset-123!";
+      expect(await bcrypt.compare(winner, after.password_hash)).toBe(true);
+    });
+  }, 20_000);
+
   it("login stores a SHA-256 token hash with a seven-day expiry", async () => {
     await withRealDatabase(async ({ login, sessions, userId }) => {
       const { response, cookie } = await login();
@@ -548,13 +709,7 @@ describePg("Auth: real PostgreSQL integration", () => {
       const response = await logout(app, currentCookie);
       expect(response.status).toBe(200);
       expect(response.body.data).toEqual({ loggedOut: true });
-      const clearCookie = response.headers["set-cookie"]?.[0];
-      expect(clearCookie).toContain(`${REFRESH_COOKIE_NAME}=;`);
-      for (const flag of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/api/v1/auth"]) {
-        expect(clearCookie).toContain(flag);
-      }
-      const expiry = clearCookie.match(/(?:^|;\s*)Expires=([^;]+)/i)?.[1];
-      expect(Date.parse(expiry)).toBeLessThan(Date.now());
+      expectRefreshCookieCleared(response);
 
       const rows = await sessions().where({ user_id: userId });
       expect(rows).toHaveLength(2);
