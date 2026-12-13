@@ -21,7 +21,7 @@ function Layout() {
       </nav></header>
       {import.meta.env.VITE_DATA_SOURCE === "mock" && <div className="mock-banner" role="note">Dữ liệu mô phỏng · Không dùng vé hoặc tài khoản thật</div>}
       {logoutError && <p role="alert">Đã xóa phiên trên thiết bị, nhưng chưa xác nhận đăng xuất với máy chủ. Vui lòng thử lại khi có kết nối.</p>}
-      <main id="main-content" className="container"><Outlet /></main>
+      <main id="main-content" tabIndex={-1} className="container"><Outlet /></main>
     </>
   );
 }

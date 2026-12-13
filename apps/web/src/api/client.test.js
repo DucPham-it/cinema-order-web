@@ -14,27 +14,42 @@ const response = (config, data = {}) => ({ status: 200, statusText: "OK", header
 const unauthorized = config => new axios.AxiosError("Unauthorized", "ERR_BAD_REQUEST", config, null, { status: 401, data: { error: { code: "UNAUTHENTICATED" } }, config });
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 
+async function signedInClient(adapter) {
+  const client = createApiClient({ adapter: async config => {
+    if (config.url === "/auth/login") return response(config, { data: { accessToken: "expired", user: { id: "A" } } });
+    return adapter(config);
+  } });
+  await client.login({});
+  return client;
+}
+
 it.each(passwordPaths)("expired access token refreshes and retries %s once", async path => {
   const calls = [];
-  const { api } = createApiClient({ adapter: async config => {
+  const { api } = await signedInClient(async config => {
     calls.push(config.url);
     if (config.url === "/auth/refresh") return response(config, { data: { accessToken: "new" } });
+    if (config.url === "/me") {
+      expect(config.headers.get("Authorization")).toBe("Bearer new");
+      return response(config, { data: { id: "A" } });
+    }
     if (!config.retried) throw unauthorized(config);
     expect(config.headers.get("Authorization")).toBe("Bearer new");
     expect(JSON.parse(config.data)).toEqual({ newPassword: "demo-next-pass" });
     return response(config);
-  } });
+  });
   await api.put(path, { newPassword: "demo-next-pass" });
-  expect(calls).toEqual([path, "/auth/refresh", path]);
+  expect(calls).toEqual([path, "/auth/refresh", "/me", path]);
 });
 
 it("a second 401 on the retried password request stops the loop", async () => {
   const adapter = vi.fn(async config => {
     if (config.url === "/auth/refresh") return response(config, { data: { accessToken: "fresh" } });
+    if (config.url === "/me") return response(config, { data: { id: "A" } });
     throw unauthorized(config);
   });
-  await expect(createApiClient({ adapter }).api.put("/me/password", {})).rejects.toMatchObject({ response: { status: 401 } });
-  expect(adapter).toHaveBeenCalledTimes(3);
+  const client = await signedInClient(adapter);
+  await expect(client.api.put("/me/password", {})).rejects.toMatchObject({ response: { status: 401 } });
+  expect(adapter).toHaveBeenCalledTimes(4);
 });
 
 it("guest refresh and a stale refresh 401 never expire the next account", async () => {
@@ -46,7 +61,7 @@ it("guest refresh and a stale refresh 401 never expire the next account", async 
       if (++refreshes === 2) await delayed.promise;
       throw unauthorized(config);
     }
-    if (config.url === "/auth/login") return response(config, { data: { accessToken: JSON.parse(config.data).token, user: {} } });
+    if (config.url === "/auth/login") return response(config, { data: { accessToken: JSON.parse(config.data).token, user: { id: "A" } } });
     return response(config);
   } });
   client.onSessionExpired(expired);
@@ -65,12 +80,13 @@ it("guest refresh and a stale refresh 401 never expire the next account", async 
 it("concurrent expired-token requests share one refresh", async () => {
   let refreshes = 0;
   const refresh = deferred();
-  const client = createApiClient({ adapter: async config => {
+  const client = await signedInClient(async config => {
     if (config.url === "/auth/refresh") { refreshes++; await refresh.promise; return response(config, { data: { accessToken: "fresh" } }); }
+    if (config.url === "/me") return response(config, { data: { id: "A" } });
     if (!config.retried) throw unauthorized(config);
     expect(config.headers.get("Authorization")).toBe("Bearer fresh");
     return response(config);
-  } });
+  });
   const first = client.api.get("/first");
   const second = client.api.get("/second");
   await vi.waitFor(() => expect(refreshes).toBe(1));
@@ -82,7 +98,7 @@ it("concurrent expired-token requests share one refresh", async () => {
 it("a rejected shared refresh expires the active session once and clears its token", async () => {
   const expired = vi.fn();
   const client = createApiClient({ adapter: async config => {
-    if (config.url === "/auth/login") return response(config, { data: { accessToken: "expired", user: {} } });
+    if (config.url === "/auth/login") return response(config, { data: { accessToken: "expired", user: { id: "A" } } });
     if (config.url === "/probe") return response(config);
     throw unauthorized(config);
   } });
@@ -124,7 +140,7 @@ it("an old successful response is discarded after logout", async () => {
 it("late login cannot restore a session explicitly cleared while it was pending", async () => {
   const delayed = deferred();
   const client = createApiClient({ adapter: async config => {
-    if (config.url === "/auth/login") { await delayed.promise; return response(config, { data: { accessToken: "stale", user: {} } }); }
+    if (config.url === "/auth/login") { await delayed.promise; return response(config, { data: { accessToken: "stale", user: { id: "A" } } }); }
     expect(config.headers.get("Authorization")).toBeUndefined();
     return response(config);
   } });
@@ -158,7 +174,7 @@ it("logout revokes the cookie after an already-dispatched login finishes", async
   const calls = [];
   const client = createApiClient({ adapter: async config => {
     calls.push(config.url);
-    if (config.url === "/auth/login") { await delayed.promise; return response(config, { data: { accessToken: "stale", user: {} } }); }
+    if (config.url === "/auth/login") { await delayed.promise; return response(config, { data: { accessToken: "stale", user: { id: "A" } } }); }
     return response(config);
   } });
   const login = client.login({}).catch(error => error);
@@ -170,4 +186,70 @@ it("logout revokes the cookie after an already-dispatched login finishes", async
   expect(axios.isCancel(await login)).toBe(true);
   await logout;
   expect(calls).toEqual(["/auth/login", "/auth/logout"]);
+});
+
+it.each(["different account", "missing ID", "profile rejected"])("blocks both pending writes when refresh returns %s", async scenario => {
+  const expired = vi.fn();
+  const writes = [];
+  const client = await signedInClient(async config => {
+    if (config.url === "/auth/refresh") return response(config, { data: { accessToken: "candidate" } });
+    if (config.url === "/me" && config.method === "get") {
+      expect(config.headers.get("Authorization")).toBe("Bearer candidate");
+      if (scenario === "profile rejected") throw unauthorized(config);
+      return response(config, { data: scenario === "missing ID" ? {} : { id: "B" } });
+    }
+    if (config.url === "/probe") return response(config);
+    writes.push(config.headers.get("Authorization"));
+    throw unauthorized(config);
+  });
+  client.onSessionExpired(expired);
+  const results = await Promise.allSettled([client.api.put("/me", {}), client.api.put("/me/password", {})]);
+  expect(results.map(r => r.status)).toEqual(["rejected", "rejected"]);
+  expect(writes).toEqual(["Bearer expired", "Bearer expired"]);
+  expect(expired).toHaveBeenCalledTimes(1);
+  expect((await client.api.get("/probe")).config.headers.get("Authorization")).toBeUndefined();
+});
+
+it("pins the account restored at startup before allowing later retries", async () => {
+  let refreshes = 0;
+  let writes = 0;
+  const client = createApiClient({ adapter: async config => {
+    if (config.url === "/auth/refresh") return response(config, { data: { accessToken: ++refreshes === 1 ? "A" : "B" } });
+    if (config.url === "/me") return response(config, { data: { id: config.headers.get("Authorization").slice(7) } });
+    writes++;
+    throw unauthorized(config);
+  } });
+  expect(await client.restoreSession()).toEqual({ id: "A" });
+  await expect(client.api.post("/admin/users", {})).rejects.toMatchObject({ code: "ERR_CANCELED" });
+  expect(writes).toBe(1);
+});
+
+it("a late identity check cannot overwrite or clear a newer login", async () => {
+  const delayed = deferred();
+  const checking = deferred();
+  const expired = vi.fn();
+  const client = createApiClient({ adapter: async config => {
+    if (config.url === "/auth/login") {
+      const { id } = JSON.parse(config.data);
+      return response(config, { data: { accessToken: id, user: { id } } });
+    }
+    if (config.url === "/auth/refresh") return response(config, { data: { accessToken: "B" } });
+    if (config.url === "/me") { checking.resolve(); await delayed.promise; return response(config, { data: { id: "B" } }); }
+    return response(config);
+  } });
+  client.onSessionExpired(expired);
+  await client.login({ id: "A" });
+  const stale = client.restoreSession();
+  await checking.promise;
+  await client.login({ id: "C" });
+  delayed.resolve();
+  expect(await stale).toBeNull();
+  expect(expired).not.toHaveBeenCalled();
+  expect((await client.api.get("/probe")).config.headers.get("Authorization")).toBe("Bearer C");
+});
+
+it("does not replay a guest write using another tab's cookie", async () => {
+  const adapter = vi.fn(async config => { throw unauthorized(config); });
+  await expect(createApiClient({ adapter }).api.post("/private", {})).rejects.toMatchObject({ response: { status: 401 } });
+  expect(adapter).toHaveBeenCalledTimes(1);
 });

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { example } from "./helpers.js";
+import { example, signIn } from "./helpers.js";
 
 async function checkViewport(page, control) {
   await expect(control).toBeVisible();
@@ -25,4 +25,35 @@ for (const width of [360, 768, 1280]) {
     await expect(hold).toBeEnabled();
     await checkViewport(page, hold);
   });
+
+  test("N5 mock account and operations navigation at " + width + "px", async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await signIn(page, "admin");
+    await checkViewport(page, page.getByLabel("Vai trò", { exact: true }));
+    for (const [link, label] of [
+      ["Reset nhân viên", "ID nhân viên"],
+      ["Hồ sơ", "Họ tên"],
+      ["Đổi mật khẩu", "Mật khẩu hiện tại"],
+      ["Soát vé", "Mã vé"],
+    ]) {
+      const target = page.getByRole("link", { name: link, exact: true });
+      await checkViewport(page, target);
+      await target.press("Enter");
+      await checkViewport(page, page.getByLabel(label, { exact: true }));
+    }
+  });
 }
+
+test("keyboard skip link moves focus past navigation into the login form", async ({ page }) => {
+  await page.goto("/login");
+  const email = page.getByLabel("Email", { exact: true });
+  await expect(email).toBeVisible();
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Đến nội dung chính" });
+  await expect(skip).toBeFocused();
+  await checkViewport(page, skip);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(email).toBeFocused();
+});

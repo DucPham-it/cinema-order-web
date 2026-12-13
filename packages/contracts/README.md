@@ -19,6 +19,8 @@ export const exampleModule = {
 };
 ```
 
+Each service has its own @asteasolutions/zod-to-openapi registry. OpenApiGeneratorV31 builds the registered paths. Zod 4 converts individual parameters and bodies in input mode and responses in output mode to preserve defaults and required fields. Untouched methods on the same path stay in the baseline.
+
 Schemas must be representable by Zod 4 JSON Schema conversion (input and output modes); unsupported transforms fail rather than silently weakening a contract. Supply descriptions/examples/security/headers from the module contract. Include validation tests in the owner's module. N5 does not supply business schemas for N1–N4.
 
 Pending: Auth/Users/Notification (N1), Catalog/Operations (N2), Booking/Tickets (N3), Payment/Webhooks (N4), including raw check-in vs canonical ticket rules. AC05 stays partial until these handoffs and lint/drift evidence are complete.

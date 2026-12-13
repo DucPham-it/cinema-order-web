@@ -1,17 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { example, respond } from "./helpers.js";
-
-async function signIn(page, role) {
-  await respond(page, "**/api/v1/auth/login", "/auth/login", "post", 200, body => {
-    body.data.user.role = role;
-    body.data.user.cinemaId = role === "customer" ? null : "00000000-0000-4000-8000-000000000003";
-    return body;
-  });
-  await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill(`${role}@example.test`);
-  await page.getByLabel("Mật khẩu", { exact: true }).fill("demo-pass-123");
-  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-}
+import { example, respond, signIn } from "./helpers.js";
 
 for (const role of ["staff", "manager"]) test(`mock Admin creates ${role}, logs out and new account logs in directly`, async ({ page }) => {
   let created;

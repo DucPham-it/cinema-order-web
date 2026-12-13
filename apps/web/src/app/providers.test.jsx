@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { AppProviders, useBooking, useSession } from "./providers.jsx";
 import * as client from "../api/client.js";
-import { api, restoreSession } from "../api/client.js";
+import { restoreSession } from "../api/client.js";
 
 beforeEach(() => { vi.mocked(restoreSession).mockClear(); });
 
@@ -21,8 +21,7 @@ it("session expiry removes the user, active hold and private cache under StrictM
     expire = listener;
     return unsubscribe;
   });
-  vi.mocked(restoreSession).mockResolvedValue("fixture-token");
-  vi.spyOn(api, "get").mockResolvedValue({ data: { data: { role: "admin" } } });
+  vi.mocked(restoreSession).mockResolvedValue({ role: "admin" });
   function PrivateState() {
     const cache = useQueryClient();
     const { hold, dispatch } = useBooking();
@@ -43,22 +42,19 @@ it("session expiry removes the user, active hold and private cache under StrictM
 });
 
 it("bootstraps the session once under StrictMode even on public pages", async () => {
-  vi.mocked(restoreSession).mockResolvedValue("fixture-token");
-  const get = vi.spyOn(api, "get").mockResolvedValue({ data: { data: { role: "staff" } } });
+  vi.mocked(restoreSession).mockResolvedValue({ role: "staff" });
   render(<StrictMode><AppProviders><Probe /></AppProviders></StrictMode>);
   await screen.findByText("staff");
   expect(restoreSession).toHaveBeenCalledTimes(1);
-  expect(get).toHaveBeenCalledWith("/me", { skipRefresh: true });
 });
 
 it("late restored profile cannot resurrect a cleared session", async () => {
-  vi.mocked(restoreSession).mockResolvedValue("fixture-token");
   let finish;
-  const get = vi.spyOn(api, "get").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  const get = vi.mocked(restoreSession).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   render(<AppProviders><Probe /></AppProviders>);
   await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
   await userEvent.click(screen.getByRole("button", { name: "Forget" }));
-  finish({ data: { data: { role: "admin" } } });
+  finish({ role: "admin" });
   await screen.findByText("guest");
   expect(screen.queryByText("admin")).not.toBeInTheDocument();
 });

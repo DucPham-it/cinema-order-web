@@ -25,6 +25,23 @@ test("registry converts Zod metadata and rejects duplicate operations", () => {
   assert.equal(buildSpecs(baseline, [booleanModule]).core.paths["/boolean-fixture"].post.requestBody.content["application/json"].example, false);
 });
 
+test("service registries isolate paths and preserve input/output defaults and sibling methods", () => {
+  const dto = z.object({ count: z.number().default(1) });
+  const baseline = { openapi: "3.1.0", paths: { "/items": { get: { operationId: "list" } } } };
+  const modules = ["core", "payment"].map(service => ({ service, routes: [{
+    method: "post", path: "/items", operation: { operationId: service + "Create" },
+    body: dto, responses: { 201: { description: "Created", schema: dto } },
+  }] }));
+  const specs = buildSpecs({ core: baseline, payment: structuredClone(baseline) }, modules);
+  for (const service of ["core", "payment"]) {
+    const { get, post } = specs[service].paths["/items"];
+    assert.equal(get.operationId, "list");
+    assert.equal(post.operationId, service + "Create");
+    assert.deepEqual(post.requestBody.content["application/json"].schema.required ?? [], []);
+    assert.deepEqual(post.responses[201].content["application/json"].schema.required, ["count"]);
+  }
+});
+
 test("only unused shared defaults are removed from internal service specs", () => {
   const baseline = Object.fromEntries(["core", "payment", "notification"].map(service => [
     service, JSON.parse(readFileSync(`packages/contracts/baseline/openapi.${service}.json`, "utf8")),

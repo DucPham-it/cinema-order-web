@@ -1,5 +1,5 @@
 {
-  "base": "d6eb134",
+  "base": "5d9acaa",
   "scope": "Local N5 working tree, services/api/src/**/*.js",
   "command": "npm run coverage:api && npm run coverage:check",
   "lineThreshold": 60,

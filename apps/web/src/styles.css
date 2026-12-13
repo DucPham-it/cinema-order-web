@@ -15,7 +15,7 @@ header a { display: inline-block; padding: 0.9rem 0; color: white; font-weight: 
 main { padding-block: 2rem 3rem; }
 h1, h2 { line-height: 1.2; }
 a { color: #145787; }
-a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #b35b00; outline-offset: 3px; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #b35b00; outline-offset: 3px; }
 button, input { padding: 0.5rem 0.75rem; font: inherit; border: 1px solid #69707c; border-radius: 0.35rem; }
 button { background: #145787; color: white; cursor: pointer; }
 .search { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }

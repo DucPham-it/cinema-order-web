@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { clearSession, login, logout, restoreSession, onSessionExpired, api } from "../api/client.js";
+import { clearSession, login, logout, restoreSession, onSessionExpired } from "../api/client.js";
 
 const SessionContext = createContext(null);
 const BookingContext = createContext(null);
@@ -29,11 +29,10 @@ export function AppProviders({ children }) {
     if (!restoreFlight.current) {
       const epoch = sessionEpoch.current;
       restoreFlight.current = (async () => {
-        const token = await restoreSession();
-        if (!token || epoch !== sessionEpoch.current) return null;
-        const { data } = await api.get("/me", { skipRefresh: true });
-        if (epoch === sessionEpoch.current) setUser(data.data);
-        return data.data;
+        const profile = await restoreSession();
+        if (!profile || epoch !== sessionEpoch.current) return null;
+        setUser(profile);
+        return profile;
       })().finally(() => { restoreFlight.current = null; });
     }
     return restoreFlight.current;

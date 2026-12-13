@@ -1,3 +1,4 @@
+import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
 
 export const services = ["core", "payment", "notification"];
@@ -38,9 +39,12 @@ function trimSharedDefaults(spec) {
 // Baseline operations are a temporary bridge, replaced one at a time by owner metadata.
 export function buildSpecs(baselines, modules) {
   const result = structuredClone(baselines);
+  const registries = new Map();
   const registered = new Set();
   for (const module of modules) {
     if (!services.includes(module.service)) throw new Error(`Unknown service: ${module.service}`);
+    if (!registries.has(module.service)) registries.set(module.service, new OpenAPIRegistry());
+    const registry = registries.get(module.service);
     for (const route of module.routes) {
       const method = route.method.toLowerCase();
       if (!methods.has(method) || !route.path.startsWith("/")) throw new Error("Invalid route metadata");
@@ -56,9 +60,9 @@ export function buildSpecs(baselines, modules) {
         }
       }
       if (!operation.parameters.length) delete operation.parameters;
-      if (route.body) operation.requestBody = {
+      if (route.body) operation.request = { body: {
         required: true, content: { "application/json": { schema: jsonSchema(route.body, "input"), ...(route.bodyExample !== undefined ? { example: route.bodyExample } : {}) } },
-      };
+      } };
       operation.responses = route.retainBaselineErrors
         ? Object.fromEntries(Object.entries(result[module.service].paths[route.path][method].responses)
           .filter(([code]) => /^[45]/.test(code)))
@@ -71,8 +75,15 @@ export function buildSpecs(baselines, modules) {
         };
       }
       if (!Object.keys(operation.responses).length) throw new Error(`Missing responses: ${key}`);
-      result[module.service].paths[route.path] ??= {};
-      result[module.service].paths[route.path][method] = operation;
+      registry.registerPath({ ...operation, method, path: route.path });
+    }
+  }
+  for (const [service, registry] of registries) {
+    const spec = result[service];
+    const generator = new OpenApiGeneratorV31(registry.definitions);
+    const { paths } = generator.generateDocument({ openapi: spec.openapi, info: spec.info });
+    for (const [path, item] of Object.entries(paths)) {
+      spec.paths[path] = { ...spec.paths[path], ...item };
     }
   }
   trimSharedDefaults(result.payment);
