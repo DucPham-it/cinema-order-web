@@ -87,7 +87,7 @@ export function PasswordPage() {
   return <AccountForm title="Đổi mật khẩu" schema={z.object({ currentPassword: z.string().min(1, "Nhập mật khẩu hiện tại."), newPassword: password })}
     defaults={{ currentPassword: "", newPassword: "" }}
     fields={[{ name: "currentPassword", label: "Mật khẩu hiện tại", type: "password", autoComplete: "current-password" }, { name: "newPassword", label: "Mật khẩu mới", type: "password", autoComplete: "new-password" }]}
-    submit={async values => { await api.put("/me/password", values, { skipRefresh: true }); session.forgetSession(); navigate("/login", { replace: true }); }} />;
+    submit={async values => { await api.put("/me/password", values); session.forgetSession(); navigate("/login", { replace: true }); }} />;
 }
 
 export function ProfilePage() {

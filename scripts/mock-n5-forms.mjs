@@ -15,6 +15,7 @@ export function createN5FormFixtures() {
     users.set(dto.email, { dto, digest: hash("demo-pass-123") });
   }
   const staff = users.get("staff@example.test");
+  users.set("unverified@example.test", { dto: { ...customer, id: randomUUID(), email: "unverified@example.test", role: "customer", emailVerified: false }, digest: staff.digest });
   users.set("locked@example.test", { dto: { ...staff.dto, id: randomUUID(), email: "locked@example.test", disabled: true }, digest: staff.digest });
   function send(res, status, data) {
     res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify({ success: true, statusCode: status, message: "Mock fixture", data }));
@@ -41,7 +42,9 @@ export function createN5FormFixtures() {
     if (path === "/auth/login") {
       const user = users.get(body.email);
       if (!user || typeof body.password !== "string" || user.digest !== hash(body.password)) { fail(res, 401, "INVALID_CREDENTIALS"); return true; }
-      if (user.dto.disabled) { fail(res, 403, "ACCOUNT_DISABLED"); return true; }
+      if (user.dto.disabled || (user.dto.role === "customer" && !user.dto.emailVerified)) {
+        fail(res, 403, "ACCOUNT_NOT_ACTIVE"); return true;
+      }
       const id = randomUUID(); sessions.set(id, user.dto.email);
       res.setHeader("Set-Cookie", `mock_session=${id}; Path=/api/v1; HttpOnly; SameSite=Lax`);
       send(res, 200, { accessToken: "mock_access_token", expiresIn: 900, user: user.dto });

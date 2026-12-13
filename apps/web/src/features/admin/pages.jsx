@@ -29,9 +29,9 @@ export function StaffCreatePage() {
 
 export function StaffPasswordPage() {
   return <AccountForm title="Đặt lại mật khẩu Staff / Manager"
-    schema={z.object({ userId: z.uuid("ID nhân viên không hợp lệ."), newPassword: password })}
+    schema={z.object({ userId: z.guid("ID nhân viên không hợp lệ."), newPassword: password })}
     defaults={{ userId: "", newPassword: "" }}
     fields={[{ name: "userId", label: "ID nhân viên" }, { name: "newPassword", label: "Mật khẩu mới", type: "password", autoComplete: "new-password" }]}
-    submit={({ userId, newPassword }) => api.put(`/admin/users/${userId}/password`, { newPassword }, { skipRefresh: true })}
+    submit={({ userId, newPassword }) => api.put(`/admin/users/${userId}/password`, { newPassword })}
     success="Đã đặt lại mật khẩu nhân viên. Phiên Admin được giữ nguyên." />;
 }

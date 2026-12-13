@@ -76,7 +76,21 @@ test("mock Admin reset keeps the Admin session and current page", async ({ page 
   await expect(page.getByRole("link", { name: "Tạo nhân viên" })).toBeVisible();
 });
 
-for (const [status, code, message] of [[401, "INVALID_CREDENTIALS", "không đúng"], [403, "ACCOUNT_DISABLED", "đã bị khóa"]]) test(`mock login error ${status} stays on login`, async ({ page }) => {
+test("expired Admin refresh clears protected navigation and returns to login", async ({ page }) => {
+  await signIn(page, "admin");
+  await page.getByRole("link", { name: "Reset nhân viên" }).click();
+  await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 401);
+  await respond(page, "**/api/v1/admin/users/*/password", "/admin/users/{userId}/password", "put", 401,
+    body => { body.error.code = "UNAUTHENTICATED"; return body; });
+  await page.getByLabel("ID nhân viên").fill("74ee9029-f5c3-84f1-213f-c09add4bf262");
+  await page.getByLabel("Mật khẩu mới").fill("demo-next-123");
+  await page.getByRole("button", { name: "Xác nhận" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("link", { name: "Tạo nhân viên" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Đăng nhập" })).toBeVisible();
+});
+
+for (const [status, code, message] of [[401, "INVALID_CREDENTIALS", "không đúng"], [403, "ACCOUNT_NOT_ACTIVE", "chưa xác minh email hoặc đã bị khóa"]]) test(`mock login error ${status} stays on login`, async ({ page }) => {
   await respond(page, "**/api/v1/auth/login", "/auth/login", "post", status, body => { body.error.code = code; return body; });
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill("staff@example.test");

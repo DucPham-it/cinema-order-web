@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { clearSession, login, logout, restoreSession, api } from "../api/client.js";
+import { clearSession, login, logout, restoreSession, onSessionExpired, api } from "../api/client.js";
 
 const SessionContext = createContext(null);
 const BookingContext = createContext(null);
@@ -20,10 +20,11 @@ export function AppProviders({ children }) {
   const restoreFlight = useRef(null);
   const [booking, dispatch] = useReducer(bookingReducer, { hold: null });
   function advanceSession() { sessionEpoch.current += 1; setSessionVersion(sessionEpoch.current); }
-  function forgetSession() {
+  function resetSessionState() {
     advanceSession();
-    clearSession(); setUser(null); setReady(true); dispatch({ type: "clear" }); queryClient.clear();
+    setUser(null); setReady(true); dispatch({ type: "clear" }); queryClient.clear();
   }
+  function forgetSession() { clearSession(); resetSessionState(); }
   function restore() {
     if (!restoreFlight.current) {
       const epoch = sessionEpoch.current;
@@ -38,11 +39,12 @@ export function AppProviders({ children }) {
     return restoreFlight.current;
   }
   useEffect(() => {
+    const unsubscribe = onSessionExpired(resetSessionState);
     let active = true;
     const epoch = sessionEpoch.current;
     restore().catch(() => { if (active && epoch === sessionEpoch.current) { clearSession(); setUser(null); } })
       .finally(() => { if (active && epoch === sessionEpoch.current) setReady(true); });
-    return () => { active = false; };
+    return () => { active = false; unsubscribe(); };
   }, []);
   const session = useMemo(() => ({
     user, ready, version: sessionVersion,

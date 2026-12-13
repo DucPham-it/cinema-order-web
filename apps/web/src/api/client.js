@@ -9,6 +9,12 @@ export function createApiClient({ adapter } = {}) {
   let revision = 0;
   let generation = 0;
   let sessionWrites = Promise.resolve();
+  const expiryListeners = new Set();
+
+  function onSessionExpired(listener) {
+    expiryListeners.add(listener);
+    return () => expiryListeners.delete(listener);
+  }
 
   // Browser Set-Cookie applies independently of our RAM guards. Serialize these
   // requests so an older refresh/login cannot overwrite the next session cookie.
@@ -48,7 +54,11 @@ export function createApiClient({ adapter } = {}) {
           return accessToken;
         })
         .catch(error => {
-          if (started === revision) setAccessToken(null);
+          // A guest's initial refresh or a stale response must not clear a newer session.
+          if (started === revision && accessToken && error.response?.status === 401) {
+            clearSession();
+            for (const notify of expiryListeners) notify();
+          }
           throw error;
         })
         .finally(() => { refreshInFlight = null; });
@@ -75,7 +85,7 @@ export function createApiClient({ adapter } = {}) {
     config.headers.set("Authorization", `Bearer ${token}`);
     return api.request(config);
   });
-  return { api, login, logout, restoreSession, clearSession };
+  return { api, login, logout, restoreSession, clearSession, onSessionExpired };
 }
 
-export const { api, login, logout, restoreSession, clearSession } = createApiClient();
+export const { api, login, logout, restoreSession, clearSession, onSessionExpired } = createApiClient();

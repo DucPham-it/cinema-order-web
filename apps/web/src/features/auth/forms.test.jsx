@@ -11,7 +11,9 @@ import { api } from "../../api/client.js";
 import { password } from "./validation.js";
 
 function mount(element) { return render(<MemoryRouter><AppProviders>{element}</AppProviders></MemoryRouter>); }
-const cinemaId = "00000000-0000-4000-8000-000000000003";
+// PostgreSQL md5('cinema-demo:cinema:1')::uuid and md5('cinema-demo:user:3')::uuid.
+const cinemaId = "47edf11c-8622-b2ec-4eb2-09eae32c29ec";
+const staffId = "74ee9029-f5c3-84f1-213f-c09add4bf262";
 const failure = status => ({ response: { status, data: { error: { code: status === 401 ? "INVALID_CREDENTIALS" : "ERROR" } } } });
 
 describe("N5 mock forms", () => {
@@ -93,7 +95,7 @@ describe("N5 mock forms", () => {
     await user.type(screen.getByLabelText("Mật khẩu mới"), "demo-new-pass");
     await user.click(screen.getByRole("button", { name: "Xác nhận" }));
     await screen.findByRole("alert");
-    expect(put).toHaveBeenCalledWith("/me/password", { currentPassword: "demo-old-pass", newPassword: "demo-new-pass" }, { skipRefresh: true });
+    expect(put).toHaveBeenCalledWith("/me/password", { currentPassword: "demo-old-pass", newPassword: "demo-new-pass" });
     expect(screen.getByRole("heading", { name: "Đổi mật khẩu" })).toBeVisible();
   });
 
@@ -101,11 +103,22 @@ describe("N5 mock forms", () => {
     const put = vi.spyOn(api, "put").mockResolvedValue({ data: { data: { updated: true } } });
     mount(<StaffPasswordPage />);
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("ID nhân viên"), cinemaId);
+    await user.type(screen.getByLabelText("ID nhân viên"), staffId);
     await user.type(screen.getByLabelText("Mật khẩu mới"), "demo-new-pass");
     await user.click(screen.getByRole("button", { name: "Xác nhận" }));
     await screen.findByRole("status");
-    expect(put).toHaveBeenCalledWith(`/admin/users/${cinemaId}/password`, { newPassword: "demo-new-pass" }, { skipRefresh: true });
+    expect(put).toHaveBeenCalledWith(`/admin/users/${staffId}/password`, { newPassword: "demo-new-pass" });
+  });
+
+  it("still rejects malformed staff IDs before sending", async () => {
+    const put = vi.spyOn(api, "put");
+    mount(<StaffPasswordPage />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("ID nhân viên"), "invalid-id");
+    await user.type(screen.getByLabelText("Mật khẩu mới"), "demo-new-pass");
+    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+    await screen.findByText("ID nhân viên không hợp lệ.");
+    expect(put).not.toHaveBeenCalled();
   });
 
   it.each(["K7M9Q3XA", "k7m9q3xa", "k7m9-q3xa", " k7m9 - q3xa "])("check-in accepts raw input %s and sends only qrToken", async raw => {

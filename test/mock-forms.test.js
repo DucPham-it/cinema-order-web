@@ -10,7 +10,12 @@ test("optional N5 UI fixture supports create Staff, login and password reset wit
     handler(req, res, req.url.replace(/^\/api\/v1/, "")).then(handled => { if (!handled) res.writeHead(404).end(); }).catch(() => res.writeHead(500).end());
   });
   const admin = request.agent(app);
-  await admin.post("/api/v1/auth/login").send({ email: "locked@example.test", password: "demo-pass-123" }).expect(403);
+  for (const email of ["locked@example.test", "unverified@example.test"]) {
+    const result = await admin.post("/api/v1/auth/login").send({ email, password: "demo-pass-123" }).expect(403);
+    assert.equal(result.body.error.code, "ACCOUNT_NOT_ACTIVE");
+    assert.equal(result.headers["set-cookie"], undefined);
+  }
+  await admin.post("/api/v1/auth/login").send({ email: "customer@example.test", password: "demo-pass-123" }).expect(200);
   await admin.post("/api/v1/auth/login").send({ email: "admin@example.test", password: "demo-pass-123" }).expect(200);
   const created = await admin.post("/api/v1/admin/users").send({ email: "new@example.test", fullName: "Mock staff", role: "staff", cinemaId: "00000000-0000-4000-8000-000000000003", password: "demo-staff-123" }).expect(201);
   assert.equal(created.body.data.role, "staff");
