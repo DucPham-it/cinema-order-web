@@ -75,7 +75,7 @@ export function createShowtimesService(repository) {
         } catch (error) {
           throwShowtimeConflict(error);
         }
-        return { id, movieId, auditoriumId, startsAt: start, endsAt, format, status: "draft" };
+        return { id, movieId, cinemaId: auditorium.cinemaId, auditoriumId, startsAt: start, endsAt, format, status: "draft" };
       });
     },
 
@@ -109,7 +109,7 @@ export function createShowtimesService(repository) {
         } catch (error) {
           throwShowtimeConflict(error);
         }
-        return { id: showtimeId, movieId, auditoriumId, startsAt: start, endsAt, format, status: "draft" };
+        return { id: showtimeId, movieId, cinemaId: auditorium.cinemaId, auditoriumId, startsAt: start, endsAt, format, status: "draft" };
       });
     },
 
@@ -128,7 +128,8 @@ export function createShowtimesService(repository) {
 
     async changeStatus(showtimeId, status, actor) {
       return withScopedShowtime(showtimeId, actor, async (showtime, repository, auditorium) => {
-        if (status === showtime.status) return { id: showtimeId, status };
+        const result = { ...showtime, cinemaId: auditorium.cinemaId, status };
+        if (status === showtime.status) return result;
 
         const allowed = ALLOWED_TRANSITIONS[showtime.status] || [];
         if (!allowed.includes(status)) {
@@ -143,6 +144,8 @@ export function createShowtimesService(repository) {
           if (auditorium.cinemaStatus !== "active" || auditorium.auditoriumStatus !== "active") {
             throw new AppError(409, "RESOURCE_INACTIVE", "Rạp hoặc phòng chưa active");
           }
+          const movie = await repository.getMovie(showtime.movieId);
+          if (movie.status === "archived") throw new AppError(409, "RESOURCE_INACTIVE", "Phim đã lưu trữ");
         } else if (status === "started") {
           if (now < showtime.startsAt) {
             throw new AppError(409, "INVALID_SHOWTIME_TRANSITION", "Chưa đến giờ bắt đầu suất");
@@ -156,7 +159,7 @@ export function createShowtimesService(repository) {
         const changed = await repository.transitionShowtime(showtimeId, showtime, auditorium.cinemaId, status);
         if (changed === "no-seats") throw new AppError(409, "RESOURCE_INACTIVE", "Phòng chiếu chưa có ghế active");
         if (changed === "no-prices") throw new AppError(409, "PRICE_UNAVAILABLE", "Thiếu quy tắc giá cho loại ghế của suất");
-        return { id: showtimeId, status };
+        return result;
       });
     },
   };

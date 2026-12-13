@@ -9,7 +9,7 @@ import {
   scopeToCinema,
 } from "../auth/middleware.js";
 
-const uuid = z.string().uuid();
+const uuid = z.guid().toLowerCase();
 
 const page = z.object({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),

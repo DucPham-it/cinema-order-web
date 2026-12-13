@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "vitest";
 import knex from "knex";
 import request from "supertest";
@@ -8,9 +9,15 @@ import { createCatalogAdminRouter } from "../src/modules/catalog/routes.js";
 import { createShowtimesRouter } from "../src/modules/showtimes/routes.js";
 import { createShowtimesService } from "../src/modules/showtimes/service.js";
 
-const movieId = "00000000-0000-4000-8000-000000000001";
-const genreId = "00000000-0000-4000-8000-000000000002";
-const cinemaId = "00000000-0000-4000-8000-000000000003";
+function demoId(resource) {
+  // Match the deterministic PostgreSQL UUIDs in database/seed.sql.
+  const hex = createHash("md5").update(`cinema-demo:${resource}:1`).digest("hex");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
+
+const movieId = demoId("movie");
+const genreId = demoId("genre");
+const cinemaId = demoId("cinema");
 
 test("showtime writes recheck the locked cinema and prevent cross-cinema moves", async () => {
   const otherCinemaId = "00000000-0000-4000-8000-000000000004";
@@ -42,10 +49,34 @@ test("showtime writes recheck the locked cinema and prevent cross-cinema moves",
   assert.equal(transactions, 4);
 });
 
+test("showtime writes return the full DTO with seeded movie and auditorium IDs", async () => {
+  const actor = { role: "manager", cinemaId };
+  const auditoriumId = demoId("room");
+  const startsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const endsAt = new Date(startsAt.getTime() + 90 * 60 * 1000);
+  const draft = { movieId, auditoriumId, startsAt, endsAt, format: "2D", status: "draft" };
+  const locked = {
+    getAuditorium: () => ({ cinemaId, cinemaStatus: "active", auditoriumStatus: "active" }),
+    getMovie: () => ({ status: "now_showing", durationMinutes: 90 }),
+    findOverlappingShowtime: () => null,
+    insertShowtime: () => {},
+    updateShowtime: () => {},
+  };
+  const service = createShowtimesService({
+    withTransaction: (operation) => operation(locked),
+    withLockedShowtime: (id, operation) => operation({ id, ...draft }, locked),
+  });
+  const body = { movieId, auditoriumId, startsAt: startsAt.toISOString(), format: "2D" };
+  const created = await service.createShowtime(body, actor);
+  assert.deepEqual(created, { id: created.id, ...draft, cinemaId });
+  const saved = await service.updateShowtime(demoId("show"), body, actor);
+  assert.deepEqual(saved, { id: demoId("show"), ...draft, cinemaId });
+});
+
 test("showtime status uses the database clock after locking the showtime", async () => {
   const startsAt = new Date("2035-01-01T12:00:00Z");
   const endsAt = new Date("2035-01-01T13:30:00Z");
-  const showtime = { auditoriumId: "room", format: "2D", status: "on_sale", startsAt, endsAt };
+  const showtime = { id: demoId("show"), movieId, auditoriumId: demoId("room"), format: "2D", status: "on_sale", startsAt, endsAt };
   const actor = { role: "manager", cinemaId };
   let now = new Date(startsAt.getTime() - 1);
   const calls = [];
@@ -71,27 +102,30 @@ test("showtime status uses the database clock after locking the showtime", async
     status: 409, code: "INVALID_SHOWTIME_TRANSITION",
   });
   now = startsAt;
-  assert.deepEqual(await service.changeStatus("showtime", "started", actor), { id: "showtime", status: "started" });
-  assert.deepEqual(calls, ["lock", "clock", "lock", "clock", "started"]);
+  assert.deepEqual(await service.changeStatus(showtime.id, "started", actor), { ...showtime, cinemaId, status: "started" });
+  assert.deepEqual(await service.changeStatus(showtime.id, "on_sale", actor), { ...showtime, cinemaId });
+  assert.deepEqual(calls, ["lock", "clock", "lock", "clock", "started", "lock"]);
 });
 
 test("admin movie PUT persists genres for GET and rolls back on an insert failure", async (t) => {
   const db = knex({ client: "pg" });
   t.onTestFinished(() => db.destroy());
   const statements = [];
-  const insertError = new Error("genre foreign key violation");
-  let failInsert = false;
+  let insertError;
+  let updateError;
+  let unfinished = false;
   let genreIds = [];
   const connection = {
     query({ text, values }, callback) {
       const command = text.split(/\s/, 1)[0].replace(";", "").toUpperCase();
       statements.push({ command, values });
-      if (command === "INSERT" && failInsert) return callback(insertError);
+      if (command === "INSERT" && insertError) return callback(insertError);
+      if (command === "UPDATE" && updateError) return callback(updateError);
       if (command === "DELETE") genreIds = [];
       if (command === "INSERT") genreIds = [values[0]];
-      const rows = command === "UPDATE" ? [{ id: movieId, title: "New title" }]
+      const rows = command === "SELECT" && text.includes('"showtimes"') ? (unfinished ? [{ id: demoId("show") }] : [])
         : command === "SELECT" && text.includes('"movie_genres"') ? genreIds.map((id) => ({ genre_id: id }))
-        : command === "SELECT" ? [{ id: movieId, title: "New title" }] : [];
+        : ["SELECT", "UPDATE"].includes(command) ? [{ id: movieId, releaseDate: "2026-01-01" }] : [];
       callback(null, { command, rows, rowCount: rows.length });
     },
   };
@@ -108,17 +142,50 @@ test("admin movie PUT persists genres for GET and rolls back on an insert failur
   const updated = await request(app).put(path).send(update);
   assert.equal(updated.status, 200);
   assert.deepEqual(updated.body.data.genreIds, [genreId]);
+  assert.equal(updated.body.data.releaseDate, "2026-01-01");
   assert.deepEqual(statements.map(({ command }) => command), ["BEGIN", "UPDATE", "DELETE", "INSERT", "SELECT", "COMMIT"]);
   assert.deepEqual(statements[3].values, [genreId, movieId]);
 
   const detail = await request(app).get(path);
   assert.equal(detail.status, 200);
   assert.deepEqual(detail.body.data.genreIds, [genreId]);
+  assert.equal(detail.body.data.releaseDate, "2026-01-01");
 
   statements.length = 0;
-  failInsert = true;
-  await assert.rejects(catalog.updateMovie(movieId, update), (error) => error === insertError);
+  const { genreIds: _genreIds, ...missingGenres } = update;
+  for (const response of [
+    await request(app).put(path).send(missingGenres),
+    await request(app).post("/api/v1/admin/movies").send(missingGenres),
+  ]) {
+    assert.equal(response.status, 422);
+    assert.equal(response.body.error.details[0].field, "genreIds");
+  }
+  assert.deepEqual(statements, []);
+  assert.deepEqual(genreIds, [genreId]);
+
+  insertError = Object.assign(new Error(), { code: "23503", constraint: "movie_genres_genre_id_fkey" });
+  const unknownGenre = await request(app).put(path).send(update);
+  assert.equal(unknownGenre.status, 404);
+  assert.equal(unknownGenre.body.error.code, "NOT_FOUND");
   assert.deepEqual(statements.map(({ command }) => command), ["BEGIN", "UPDATE", "DELETE", "INSERT", "ROLLBACK"]);
+
+  insertError = Object.assign(new Error(), { code: "23505", constraint: "movie_genres_pkey" });
+  const duplicateGenre = await request(app).put(path).send({ ...update, genreIds: [genreId, genreId] });
+  assert.equal(duplicateGenre.status, 409);
+  assert.equal(duplicateGenre.body.error.code, "RESOURCE_CONFLICT");
+
+  updateError = Object.assign(new Error(), { code: "23505", constraint: "movies_slug_key" });
+  const slugConflict = await request(app).put(path).send(update);
+  assert.equal(slugConflict.status, 409);
+  assert.equal(slugConflict.body.error.code, "RESOURCE_CONFLICT");
+
+  statements.length = 0;
+  updateError = undefined;
+  unfinished = true;
+  const archived = await request(app).put(path).send({ ...update, status: "archived" });
+  assert.equal(archived.status, 409);
+  assert.equal(archived.body.error.code, "RESOURCE_REFERENCED");
+  assert.deepEqual(statements.map(({ command }) => command), ["BEGIN", "UPDATE", "SELECT", "ROLLBACK"]);
 });
 
 test("operations showtime list forwards cinema, status and date filters and rejects invalid values", async () => {

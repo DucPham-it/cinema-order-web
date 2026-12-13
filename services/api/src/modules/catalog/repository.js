@@ -1,9 +1,32 @@
 import { randomUUID } from "node:crypto";
+import { AppError } from "../../../../../packages/server/http.js";
 
 const id = (value) => (typeof value === "string" && value.length > 0 ? value : randomUUID());
 
 export function createCatalogRepository(db) {
   const from = (table) => db.withSchema("cinema_core").from(table);
+  const movieColumns = () => [
+    "id", "title", "slug", "synopsis", "poster_url as posterUrl", "trailer_url as trailerUrl",
+    "duration_minutes as durationMinutes", "age_rating as ageRating", "status",
+    db.raw("to_char(??, 'YYYY-MM-DD') as ??", ["release_date", "releaseDate"]),
+  ];
+
+  async function writeMovie(operation) {
+    try {
+      return await db.transaction((trx) => operation((table) => trx.withSchema("cinema_core").from(table)));
+    } catch (error) {
+      if (error.code === "23503" && error.constraint === "movie_genres_genre_id_fkey") {
+        throw new AppError(404, "NOT_FOUND", "Thể loại không tồn tại");
+      }
+      if (error.code === "23505" && error.constraint === "movie_genres_pkey") {
+        throw new AppError(409, "RESOURCE_CONFLICT", "Danh sách thể loại bị trùng");
+      }
+      if (error.code === "23505" && error.constraint === "movies_slug_key") {
+        throw new AppError(409, "RESOURCE_CONFLICT", "Slug phim đã tồn tại");
+      }
+      throw error;
+    }
+  }
 
   function moviesQuery({ q, genreId, status } = {}) {
     const query = from("movies").whereNot("movies.status", "archived");
@@ -236,39 +259,41 @@ export function createCatalogRepository(db) {
     async listMoviesAdmin({ page = 1, pageSize = 20, status } = {}) {
       let query = from("movies");
       if (status) query.where("status", status);
-      return paginate(query, ["id", "title", "slug", "synopsis", "poster_url as posterUrl", "trailer_url as trailerUrl", "duration_minutes as durationMinutes", "age_rating as ageRating", "release_date as releaseDate", "status"], ["title", "id"], page, pageSize);
+      const genres = from("movie_genres").select("genre_id").whereColumn("movie_id", "movies.id").orderBy("genre_id");
+      return paginate(query, [...movieColumns(), db.raw("array(?) as ??", [genres, "genreIds"])],
+        ["title", "id"], page, pageSize);
     },
     async getMovieAdmin(movieId) {
-      const movie = await from("movies").where({ id: movieId }).first([
-        "id", "title", "slug", "synopsis", "poster_url as posterUrl", "trailer_url as trailerUrl",
-        "duration_minutes as durationMinutes", "age_rating as ageRating", "release_date as releaseDate", "status",
-      ]);
+      const movie = await from("movies").where({ id: movieId }).first(movieColumns());
       if (!movie) return null;
       const genreIds = await from("movie_genres").where({ movie_id: movieId }).orderBy("genre_id").pluck("genre_id");
       return { ...movie, genreIds };
     },
-    async createMovie({ title, slug, synopsis, posterUrl, durationMinutes, ageRating, releaseDate, genreIds = [], status, trailerUrl = null }) {
+    async createMovie({ title, slug, synopsis, posterUrl, durationMinutes, ageRating, releaseDate, genreIds, status, trailerUrl = null }) {
       const insertId = id();
-      await from("movies").insert({
-        id: insertId, title, slug, synopsis, poster_url: posterUrl, trailer_url: trailerUrl,
-        duration_minutes: durationMinutes, age_rating: ageRating, release_date: releaseDate, status,
+      return writeMovie(async (table) => {
+        await table("movies").insert({
+          id: insertId, title, slug, synopsis, poster_url: posterUrl, trailer_url: trailerUrl,
+          duration_minutes: durationMinutes, age_rating: ageRating, release_date: releaseDate, status,
+        });
+        if (genreIds.length) {
+          await table("movie_genres").insert(genreIds.map((genreId) => ({ movie_id: insertId, genre_id: genreId })));
+        }
+        return { id: insertId, title, slug, synopsis, posterUrl, trailerUrl, durationMinutes, ageRating, releaseDate, genreIds, status };
       });
-      if (genreIds.length) {
-        await from("movie_genres").insert(genreIds.map((genreId) => ({ movie_id: insertId, genre_id: genreId })));
-      }
-      return { id: insertId, title, slug, synopsis, posterUrl, trailerUrl, durationMinutes, ageRating, releaseDate, genreIds, status };
     },
     async updateMovie(movieId, { title, slug, synopsis, posterUrl, durationMinutes, ageRating, releaseDate, genreIds, status, trailerUrl }) {
-      return db.transaction(async (trx) => {
-        const table = (name) => trx.withSchema("cinema_core").from(name);
+      return writeMovie(async (table) => {
         const [movie] = await table("movies").where({ id: movieId }).update({
           title, slug, synopsis, poster_url: posterUrl, trailer_url: trailerUrl,
           duration_minutes: durationMinutes, age_rating: ageRating, release_date: releaseDate, status,
-        }).returning([
-          "id", "title", "slug", "synopsis", "poster_url as posterUrl", "trailer_url as trailerUrl",
-          "duration_minutes as durationMinutes", "age_rating as ageRating", "release_date as releaseDate", "status",
-        ]);
+        }).returning(movieColumns());
         if (!movie) return null;
+        if (status === "archived") {
+          const unfinished = await table("showtimes").where({ movie_id: movieId })
+            .whereIn("status", ["draft", "on_sale", "started"]).first("id");
+          if (unfinished) throw new AppError(409, "RESOURCE_REFERENCED", "Phim còn suất chiếu chưa hoàn tất");
+        }
         if (genreIds !== undefined) {
           await table("movie_genres").where({ movie_id: movieId }).del();
           if (genreIds.length) {

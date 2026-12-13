@@ -19,7 +19,10 @@ export function createShowtimesRepository(db) {
         const showtime = await trx.withSchema("cinema_core").from("showtimes")
           .where({ id: showtimeId })
           .forUpdate()
-          .first({ auditoriumId: "auditorium_id", format: "format", status: "status", startsAt: "starts_at", endsAt: "ends_at" });
+          .first({
+            id: "id", movieId: "movie_id", auditoriumId: "auditorium_id",
+            format: "format", status: "status", startsAt: "starts_at", endsAt: "ends_at",
+          });
         return operation(showtime, createShowtimesRepository(trx));
       });
     },
@@ -52,7 +55,6 @@ export function createShowtimesRepository(db) {
       return paginate(query, {
         id: "s.id", movieId: "s.movie_id", cinemaId: "c.id", auditoriumId: "a.id",
         startsAt: "s.starts_at", endsAt: "s.ends_at", format: "s.format", status: "s.status",
-        movieTitle: "m.title", cinemaName: "c.name", auditoriumName: "a.name",
       }, ["s.starts_at", "s.id"], page, pageSize);
     },
 
@@ -70,7 +72,8 @@ export function createShowtimesRepository(db) {
     },
 
     async getMovie(movieId) {
-      return from("movies").where({ id: movieId }).first([
+      // Serialize eligibility checks with a concurrent movie archive.
+      return from("movies").where({ id: movieId }).forShare().first([
         "id", "duration_minutes as durationMinutes", "status",
       ]);
     },
