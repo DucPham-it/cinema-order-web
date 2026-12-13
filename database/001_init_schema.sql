@@ -95,7 +95,9 @@ CREATE TABLE showtimes (
   format text NOT NULL CHECK (format IN ('2D','3D','IMAX')),
   starts_at timestamptz NOT NULL,
   ends_at timestamptz NOT NULL,
-  occupied_until timestamptz GENERATED ALWAYS AS (ends_at + INTERVAL '15 minutes') STORED,
+  occupied_until timestamptz GENERATED ALWAYS AS (
+    ((ends_at AT TIME ZONE 'UTC') + INTERVAL '15 minutes') AT TIME ZONE 'UTC'
+  ) STORED,
   status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','on_sale','started','completed','cancelled')),
   CHECK (ends_at > starts_at),
   UNIQUE (id,auditorium_id),

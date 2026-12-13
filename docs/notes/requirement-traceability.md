@@ -20,7 +20,7 @@ Mỗi task có **Được review bởi** và **Chịu trách nhiệm review**, c
 | [W1-N2](task-briefs/tuan-1.md#w1-n2) | N2 | `feat/catalog-fixture` | [14 AC](ac-evidence.md#w1-n2-evidence) | — | — | Chưa xác minh |
 | [W1-N3](task-briefs/tuan-1.md#w1-n3) | N3 | `docs/booking-contract` | [33 AC](ac-evidence.md#w1-n3-evidence) | — | — | Chưa xác minh |
 | [W1-N4](task-briefs/tuan-1.md#w1-n4) | N4 | `docs/internal-service-contracts` | [19 AC](ac-evidence.md#w1-n4-evidence) | — | — | Chưa xác minh |
-| [W1-N5](task-briefs/tuan-1.md#w1-n5) | N5 | `chore/week-1-integration` | [22 AC](ac-evidence.md#w1-n5-evidence) | — | — | Chưa xác minh |
+| [W1-N5](task-briefs/tuan-1.md#w1-n5) | N5 | `chore/week-1-integration` | [22 AC](ac-evidence.md#w1-n5-evidence) | [PR #2](https://github.com/DucPham-it/cinema-order-web/pull/2); commit nền `825e94c` | [Minh chứng](../evidence/w1-n5-verification.md): 703 mock example, 14 local checks, 7 UI checks, CI xanh; W1-N5 Pass theo từng AC: chạy kiểm tra, rà tài liệu/cấu hình và xác nhận N5; AC21 không theo dõi 160 giờ | Hoàn tất W1-N5 theo xác nhận người dùng; bàn giao trên nhánh `chore/w1-n5-closeout` |
 | [W2-N1](task-briefs/tuan-2.md#w2-n1) | N1 | `feat/auth-users` | [21 AC](ac-evidence.md#w2-n1-evidence) | — | — | Chưa xác minh |
 | [W2-N2](task-briefs/tuan-2.md#w2-n2) | N2 | `feat/catalog-showtimes-admin` | [19 AC](ac-evidence.md#w2-n2-evidence) | — | — | Chưa xác minh |
 | [W2-N3](task-briefs/tuan-2.md#w2-n3) | N3 | `feat/booking-and-tickets` | [29 AC](ac-evidence.md#w2-n3-evidence) | — | — | Chưa xác minh |

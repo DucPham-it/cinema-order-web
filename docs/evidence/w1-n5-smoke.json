@@ -1,0 +1,878 @@
+{
+  "sha": "825e94c7eaf4c56054c730e2224d8d27fc39eb2b",
+  "startedAt": "2026-12-08T13:20:06.938Z",
+  "node": "v24.21.0",
+  "scope": "W1 starter/mock; not W2 business acceptance or independent clean-clone review",
+  "mock": [
+    {
+      "service": "core",
+      "method": "get",
+      "path": "/movies",
+      "status": 200,
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000005",
+              "title": "Mặt Trời",
+              "posterUrl": "https://example.test/poster.jpg",
+              "status": "now_showing"
+            }
+          ],
+          "pagination": {
+            "page": 1,
+            "pageSize": 20,
+            "total": 1
+          }
+        }
+      }
+    },
+    {
+      "service": "core",
+      "method": "post",
+      "path": "/showtimes/{showtimeId}/holds",
+      "status": 409,
+      "body": {
+        "success": false,
+        "statusCode": 409,
+        "message": "Xung đột trạng thái",
+        "error": {
+          "code": "SEAT_UNAVAILABLE",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "core",
+      "method": "post",
+      "path": "/bookings/{bookingId}/cancellations",
+      "status": 202,
+      "body": {
+        "success": true,
+        "statusCode": 202,
+        "message": "OK",
+        "data": {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "status": "cancellation_pending"
+        }
+      }
+    },
+    {
+      "service": "core",
+      "method": "post",
+      "path": "/operations/bookings/{bookingId}/cancellations",
+      "status": 202,
+      "body": {
+        "success": true,
+        "statusCode": 202,
+        "message": "OK",
+        "data": {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "status": "cancellation_pending"
+        }
+      }
+    },
+    {
+      "service": "core",
+      "paths": 55,
+      "examplesMatched": 661
+    },
+    {
+      "service": "payment",
+      "method": "post",
+      "path": "/internal/payments",
+      "status": 201,
+      "body": {
+        "success": true,
+        "statusCode": 201,
+        "message": "OK",
+        "data": {
+          "id": "00000000-0000-4000-8000-000000000014",
+          "attemptRef": "00000000-0000-4000-8000-000000000013",
+          "bookingRef": "00000000-0000-4000-8000-000000000012",
+          "amountVnd": 160000,
+          "currency": "VND",
+          "status": "pending",
+          "expiresAt": "2026-12-20T10:05:00Z"
+        }
+      }
+    },
+    {
+      "service": "payment",
+      "method": "post",
+      "path": "/internal/payments",
+      "status": 400,
+      "body": {
+        "success": false,
+        "statusCode": 400,
+        "message": "JSON không hợp lệ",
+        "error": {
+          "code": "INVALID_JSON",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "payment",
+      "method": "post",
+      "path": "/internal/payments",
+      "status": 401,
+      "body": {
+        "success": false,
+        "statusCode": 401,
+        "message": "Cần thông tin xác thực hợp lệ",
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "payment",
+      "method": "post",
+      "path": "/internal/payments",
+      "status": 403,
+      "body": {
+        "success": false,
+        "statusCode": 403,
+        "message": "Không có quyền thực hiện thao tác",
+        "error": {
+          "code": "FORBIDDEN",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "payment",
+      "method": "post",
+      "path": "/internal/payments",
+      "status": 404,
+      "body": {
+        "success": false,
+        "statusCode": 404,
+        "message": "Không tìm thấy tài nguyên",
+        "error": {
+          "code": "NOT_FOUND",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "payment",
+      "method": "post",
+      "path": "/internal/payments",
+      "status": 409,
+      "body": {
+        "success": false,
+        "statusCode": 409,
+        "message": "Xung đột trạng thái",
+        "error": {
+          "code": "IDEMPOTENCY_MISMATCH",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "payment",
+      "method": "post",
+      "path": "/internal/payments",
+      "status": 413,
+      "body": {
+        "success": false,
+        "statusCode": 413,
+        "message": "Nội dung gửi quá lớn",
+        "error": {
+          "code": "BODY_TOO_LARGE",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "payment",
+      "method": "post",
+      "path": "/internal/payments",
+      "status": 422,
+      "body": {
+        "success": false,
+        "statusCode": 422,
+        "message": "Dữ liệu không hợp lệ",
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "payment",
+      "method": "post",
+      "path": "/internal/payments",
+      "status": 429,
+      "body": {
+        "success": false,
+        "statusCode": 429,
+        "message": "Quá nhiều yêu cầu",
+        "error": {
+          "code": "RATE_LIMITED",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "payment",
+      "method": "post",
+      "path": "/internal/payments",
+      "status": 500,
+      "body": {
+        "success": false,
+        "statusCode": 500,
+        "message": "Lỗi hệ thống",
+        "error": {
+          "code": "INTERNAL_ERROR",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "payment",
+      "paths": 3,
+      "examplesMatched": 30
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 200,
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "id": "00000000-0000-4000-8000-000000000018",
+          "status": "sent",
+          "providerMessageId": "demo-provider-message-id"
+        }
+      }
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 202,
+      "body": {
+        "success": true,
+        "statusCode": 202,
+        "message": "OK",
+        "data": {
+          "id": "00000000-0000-4000-8000-000000000018",
+          "status": "processing"
+        }
+      }
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 400,
+      "body": {
+        "success": false,
+        "statusCode": 400,
+        "message": "JSON không hợp lệ",
+        "error": {
+          "code": "INVALID_JSON",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 401,
+      "body": {
+        "success": false,
+        "statusCode": 401,
+        "message": "Cần thông tin xác thực hợp lệ",
+        "error": {
+          "code": "UNAUTHENTICATED",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 403,
+      "body": {
+        "success": false,
+        "statusCode": 403,
+        "message": "Không có quyền thực hiện thao tác",
+        "error": {
+          "code": "FORBIDDEN",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 404,
+      "body": {
+        "success": false,
+        "statusCode": 404,
+        "message": "Không tìm thấy tài nguyên",
+        "error": {
+          "code": "NOT_FOUND",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 409,
+      "body": {
+        "success": false,
+        "statusCode": 409,
+        "message": "Xung đột trạng thái",
+        "error": {
+          "code": "IDEMPOTENCY_MISMATCH",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 413,
+      "body": {
+        "success": false,
+        "statusCode": 413,
+        "message": "Nội dung gửi quá lớn",
+        "error": {
+          "code": "BODY_TOO_LARGE",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 422,
+      "body": {
+        "success": false,
+        "statusCode": 422,
+        "message": "Dữ liệu không hợp lệ",
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 429,
+      "body": {
+        "success": false,
+        "statusCode": 429,
+        "message": "Quá nhiều yêu cầu",
+        "error": {
+          "code": "RATE_LIMITED",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 500,
+      "body": {
+        "success": false,
+        "statusCode": 500,
+        "message": "Lỗi hệ thống",
+        "error": {
+          "code": "INTERNAL_ERROR",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "notification",
+      "method": "post",
+      "path": "/internal/notifications",
+      "status": 503,
+      "body": {
+        "success": false,
+        "statusCode": 503,
+        "message": "Gửi email thất bại; retry cùng key/payload",
+        "error": {
+          "code": "MAIL_DELIVERY_FAILED",
+          "details": []
+        },
+        "requestId": "req_demo"
+      }
+    },
+    {
+      "service": "notification",
+      "paths": 1,
+      "examplesMatched": 12
+    }
+  ],
+  "local": [
+    {
+      "service": "core",
+      "path": "/health",
+      "port": 3300,
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "service": "core",
+          "database": "ready"
+        }
+      }
+    },
+    {
+      "service": "payment",
+      "path": "/health",
+      "port": 3301,
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "service": "payment",
+          "database": "ready"
+        }
+      }
+    },
+    {
+      "service": "notification",
+      "path": "/health",
+      "port": 3302,
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "service": "notification",
+          "database": "ready"
+        }
+      }
+    },
+    {
+      "path": "/movies",
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "items": [
+            {
+              "id": "2f2e7bac-fcbe-f21c-4594-61d7e4450b28",
+              "title": "Đêm Mưa",
+              "posterUrl": null,
+              "status": "now_showing"
+            },
+            {
+              "id": "a9d88ca0-d908-e4da-3719-e030a397a812",
+              "title": "Đường Về",
+              "posterUrl": null,
+              "status": "now_showing"
+            },
+            {
+              "id": "07a29ff2-092d-db74-702f-dda518e9c128",
+              "title": "Ký Ức Mùa Hạ",
+              "posterUrl": null,
+              "status": "now_showing"
+            },
+            {
+              "id": "08ffbd7d-a662-457e-41ae-366c6b2dda0b",
+              "title": "Mặt Trời",
+              "posterUrl": null,
+              "status": "now_showing"
+            },
+            {
+              "id": "ac87430d-4b5b-7fc4-a7c7-fd559dc4fab0",
+              "title": "Phía Chân Trời",
+              "posterUrl": null,
+              "status": "now_showing"
+            }
+          ],
+          "pagination": {
+            "page": 1,
+            "pageSize": 20,
+            "total": 5
+          }
+        }
+      }
+    },
+    {
+      "path": "/movies/suggestions?q=M",
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "items": [
+            {
+              "id": "2f2e7bac-fcbe-f21c-4594-61d7e4450b28",
+              "title": "Đêm Mưa"
+            },
+            {
+              "id": "07a29ff2-092d-db74-702f-dda518e9c128",
+              "title": "Ký Ức Mùa Hạ"
+            },
+            {
+              "id": "08ffbd7d-a662-457e-41ae-366c6b2dda0b",
+              "title": "Mặt Trời"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/movies/2f2e7bac-fcbe-f21c-4594-61d7e4450b28",
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "id": "2f2e7bac-fcbe-f21c-4594-61d7e4450b28",
+          "title": "Đêm Mưa",
+          "slug": "phim-demo-2",
+          "synopsis": "Phim minh họa",
+          "posterUrl": null,
+          "trailerUrl": null,
+          "durationMinutes": 100,
+          "ageRating": "P",
+          "status": "now_showing",
+          "genreIds": [
+            "31784779-39f1-0776-72b9-c43ef5d19a27"
+          ]
+        }
+      }
+    },
+    {
+      "path": "/genres",
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "items": [
+            {
+              "id": "5b714e2a-549b-97fa-a8a6-eefa4f894a48",
+              "name": "Gia đình"
+            },
+            {
+              "id": "91f60ba4-cf08-f6ea-4f0c-5f4059467107",
+              "name": "Hài"
+            },
+            {
+              "id": "31784779-39f1-0776-72b9-c43ef5d19a27",
+              "name": "Hành động"
+            },
+            {
+              "id": "f082664b-22ad-810e-fcc9-5945304542cf",
+              "name": "Phiêu lưu"
+            },
+            {
+              "id": "df3afb33-907f-77e9-40f5-b3c8e4192821",
+              "name": "Tâm lý"
+            }
+          ],
+          "pagination": {
+            "page": 1,
+            "pageSize": 20,
+            "total": 5
+          }
+        }
+      }
+    },
+    {
+      "path": "/cinemas",
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "items": [
+            {
+              "id": "47edf11c-8622-b2ec-4eb2-09eae32c29ec",
+              "name": "Cinema Demo 1",
+              "address": "Địa chỉ mẫu 1, TP HCM"
+            },
+            {
+              "id": "2218a95b-5f33-4c0d-e078-e6d7e9bafa9b",
+              "name": "Cinema Demo 2",
+              "address": "Địa chỉ mẫu 2, TP HCM"
+            },
+            {
+              "id": "a8e3697a-a445-d375-400c-69018ecc340d",
+              "name": "Cinema Demo 3",
+              "address": "Địa chỉ mẫu 3, TP HCM"
+            },
+            {
+              "id": "3908fd33-6665-ae95-8b76-a08cc656b531",
+              "name": "Cinema Demo 4",
+              "address": "Địa chỉ mẫu 4, TP HCM"
+            },
+            {
+              "id": "6383191d-7578-e0ca-2523-39eb99a7feaa",
+              "name": "Cinema Demo 5",
+              "address": "Địa chỉ mẫu 5, TP HCM"
+            }
+          ],
+          "pagination": {
+            "page": 1,
+            "pageSize": 20,
+            "total": 5
+          }
+        }
+      }
+    },
+    {
+      "path": "/cinemas/47edf11c-8622-b2ec-4eb2-09eae32c29ec/combos",
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "items": [
+            {
+              "id": "510bc688-ad8b-7ef4-efe1-4119bb1b3afb",
+              "name": "Combo Bắp Nước 1",
+              "priceVnd": 65000
+            },
+            {
+              "id": "406909cb-f130-3874-504a-77ddd756b991",
+              "name": "Combo Bắp Nước 2",
+              "priceVnd": 70000
+            },
+            {
+              "id": "6671ffb9-537a-5b91-a1eb-edcb38307238",
+              "name": "Combo Bắp Nước 3",
+              "priceVnd": 75000
+            },
+            {
+              "id": "b6b73e40-325b-bc08-2b13-ffa8b4970f93",
+              "name": "Combo Bắp Nước 4",
+              "priceVnd": 80000
+            },
+            {
+              "id": "affe540e-61ce-d4a5-1b29-aca01aabacff",
+              "name": "Combo Bắp Nước 5",
+              "priceVnd": 85000
+            }
+          ],
+          "pagination": {
+            "page": 1,
+            "pageSize": 20,
+            "total": 5
+          }
+        }
+      }
+    },
+    {
+      "path": "/showtimes?movieId=2f2e7bac-fcbe-f21c-4594-61d7e4450b28",
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "items": [
+            {
+              "id": "2601583a-cb88-a39c-1845-19545537540f",
+              "movieId": "2f2e7bac-fcbe-f21c-4594-61d7e4450b28",
+              "cinemaId": "47edf11c-8622-b2ec-4eb2-09eae32c29ec",
+              "auditoriumId": "4034ee11-48a4-fe44-9153-8855bef51257",
+              "startsAt": "2026-12-10T13:17:00.628Z",
+              "endsAt": "2026-12-10T14:57:00.628Z",
+              "format": "2D",
+              "status": "on_sale"
+            }
+          ],
+          "pagination": {
+            "page": 1,
+            "pageSize": 20,
+            "total": 1
+          }
+        }
+      }
+    },
+    {
+      "path": "/showtimes/2601583a-cb88-a39c-1845-19545537540f",
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "id": "2601583a-cb88-a39c-1845-19545537540f",
+          "movieId": "2f2e7bac-fcbe-f21c-4594-61d7e4450b28",
+          "cinemaId": "47edf11c-8622-b2ec-4eb2-09eae32c29ec",
+          "auditoriumId": "4034ee11-48a4-fe44-9153-8855bef51257",
+          "startsAt": "2026-12-10T13:17:00.628Z",
+          "endsAt": "2026-12-10T14:57:00.628Z",
+          "format": "2D",
+          "status": "on_sale"
+        }
+      }
+    },
+    {
+      "path": "/showtimes/2601583a-cb88-a39c-1845-19545537540f/seats",
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "showtimeId": "2601583a-cb88-a39c-1845-19545537540f",
+          "seats": [
+            {
+              "id": "0458530c-c249-6175-be79-670b1d120dc0",
+              "kind": "standard",
+              "x": 1,
+              "y": 1,
+              "label": "A1",
+              "status": "available",
+              "priceVnd": 95000
+            },
+            {
+              "id": "d93c7229-69c8-250a-b255-b68475ea3fda",
+              "kind": "standard",
+              "x": 2,
+              "y": 1,
+              "label": "A2",
+              "status": "available",
+              "priceVnd": 95000
+            },
+            {
+              "id": "7146547a-bc87-436f-4b02-49f8693f9a5c",
+              "kind": "vip",
+              "x": 3,
+              "y": 1,
+              "label": "A3",
+              "status": "available",
+              "priceVnd": 130000
+            },
+            {
+              "id": "229db89f-6cde-e5a3-7e7d-c1fdd44b516d",
+              "kind": "vip",
+              "x": 4,
+              "y": 1,
+              "label": "A4",
+              "status": "available",
+              "priceVnd": 130000
+            },
+            {
+              "id": "cdf073f0-840e-7025-4b51-490ccf82a800",
+              "kind": "couple",
+              "x": 5,
+              "y": 1,
+              "label": "A5",
+              "status": "available",
+              "priceVnd": 170000
+            }
+          ]
+        }
+      }
+    },
+    {
+      "path": "/movies?q=khong-co-phim-w1-xyz",
+      "body": {
+        "success": true,
+        "statusCode": 200,
+        "message": "OK",
+        "data": {
+          "items": [],
+          "pagination": {
+            "page": 1,
+            "pageSize": 20,
+            "total": 0
+          }
+        }
+      }
+    },
+    {
+      "path": "/movies/00000000-0000-4000-8000-000000000000",
+      "body": {
+        "success": false,
+        "statusCode": 404,
+        "message": "Không tìm thấy tài nguyên",
+        "error": {
+          "code": "NOT_FOUND",
+          "details": []
+        },
+        "requestId": "3894cfe1-a356-4645-86bf-9eeed8766f3d"
+      }
+    }
+  ],
+  "cors": {
+    "status": 204,
+    "methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+  },
+  "fixture": {
+    "result": "Pass",
+    "movieId": "00000000-0000-4000-8000-000000000005",
+    "showtimeId": "00000000-0000-4000-8000-000000000009",
+    "holdId": "00000000-0000-4000-8000-000000000011",
+    "bookingId": "00000000-0000-4000-8000-000000000012",
+    "attemptRef": "00000000-0000-4000-8000-000000000013",
+    "externalPaymentId": "00000000-0000-4000-8000-000000000014"
+  },
+  "databasePort": "15433",
+  "database": {
+    "version": "17.12 (Debian 17.12-1.pgdg13+1)",
+    "schemas": [
+      "cinema_core",
+      "cinema_notification",
+      "cinema_payment"
+    ],
+    "showtimes": [
+      {
+        "status": "draft",
+        "count": 3
+      },
+      {
+        "status": "on_sale",
+        "count": 1
+      },
+      {
+        "status": "started",
+        "count": 1
+      }
+    ]
+  },
+  "result": "Pass",
+  "finishedAt": "2026-12-08T13:20:10.478Z"
+}
