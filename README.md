@@ -51,9 +51,15 @@ OpenAPI generator/registry và interface bàn giao: [packages/contracts](package
 
 ### Compose test riêng — chờ N2 bàn giao runner
 
-`docker-compose.w2-test.yml` dùng DB `cinema_w2_test` trong tmpfs, mạng riêng không truy cập Internet, không dùng volume demo và không nạp SQL starter. Chỉ mở SPA `127.0.0.1:4180` và Mailpit `127.0.0.1:8026`. Core chạy một process. `initialize` từ chối chạy khi thiếu `W2_MIGRATE_SCRIPT`/`W2_SEED_SCRIPT`, runner phải là file Node trong project do N2 bàn giao; chỉ cho DB host `db`, database `cinema_w2_test`.
+`docker-compose.w2-test.yml` dùng DB `cinema_w2_test` trong tmpfs, mạng nội bộ cho DB và backend, mạng bổ sung cho SPA và Mailpit, không dùng volume demo và không nạp SQL starter. Chỉ mở SPA `127.0.0.1:4180` và Mailpit `127.0.0.1:8026`. Core chạy một process. `initialize` từ chối chạy khi thiếu `W2_MIGRATE_SCRIPT`/`W2_SEED_SCRIPT`, runner phải là file Node trong project do N2 bàn giao; chỉ cho DB host `db`, database `cinema_w2_test`.
 
-Hiện chỉ kiểm cú pháp bằng `docker compose -f docker-compose.w2-test.yml config --quiet`; **chưa xác minh image build/full-stack/ba health/role**. Sau bàn giao N2, cấu hình hai đường dẫn runner và env service do N1/N4 cung cấp trước khi chạy `docker compose -f docker-compose.w2-test.yml up --build --wait`. Không dùng compose này thay môi trường Supabase/production. Role SQL, migration/seed và fixture nghiệp vụ vẫn thuộc owner.
+N5 đã build ảnh backend và web, kiểm tra PostgreSQL 17 và Mailpit riêng. Chưa xác minh ba health endpoint với schema đích hoặc quyền DB. Sau bàn giao N2, cấu hình hai đường dẫn runner và env service do N1/N4 cung cấp trước khi chạy `docker compose -f docker-compose.w2-test.yml up --build --wait`. Không dùng compose này thay môi trường Supabase/production. Role SQL, migration/seed và fixture nghiệp vụ vẫn thuộc owner.
+
+### CI và coverage của N5
+
+1. Chạy `npm run coverage:api` để chạy `npm test` và đo tất cả file JavaScript trong `services/api/src`, kể cả file chưa được import. Chạy tiếp `npm run coverage:check` để kiểm ngưỡng 60% theo dòng. Báo cáo nằm tại `coverage/api/lcov-report/index.html`. CI lưu artifact `api-coverage`.
+2. CI tạo PostgreSQL 17 tạm thời tại `127.0.0.1:55432/cinema_w2_test`. Khi chưa có hai biến repository `W2_MIGRATE_SCRIPT` và `W2_SEED_SCRIPT`, CI chỉ xác minh kết nối và báo chưa chạy tích hợp DB. Khi N2 bàn giao, đặt cả hai biến thành đường dẫn tương đối đến runner Node. Thiếu một biến hoặc runner lỗi sẽ làm job thất bại. CI chỉ cấp `TEST_DATABASE_URL` cho test sau khi migration và seed đều thành công.
+3. `npm run test:mock` kiểm schema các ví dụ, UUID liên kết phim, suất, ghế, hold và đơn. Playwright kiểm Catalog, Login và SeatMap ở 360, 768 và 1280 px.
 
 CI có job contracts/unit/RTL/build/mock, Playwright và audit. CI chạy npm audit cho cả backend và frontend, chặn từ mức high. DB integration, benchmark N2, HMAC/outbox/webhook và E2E owner sẽ nối sau khi bàn giao. Xem [tiến độ và blocker W2-N5](docs/notes/ac-evidence.md#w2-n5-evidence).
 

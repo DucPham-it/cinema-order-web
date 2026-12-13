@@ -14,11 +14,14 @@ const scripts = ["W2_MIGRATE_SCRIPT", "W2_SEED_SCRIPT"].map(key => {
   }
   return path;
 });
-// Dedicated Compose DB only; refuse accidental cloud/demo URLs even if passed manually.
+// Only the internal Compose service or CI's fixed loopback PostgreSQL port.
 let url;
 try { url = new URL(process.env.DATABASE_URL); }
 catch { throw new Error("DATABASE_URL: expected isolated test PostgreSQL URL"); }
-if (!["postgres:", "postgresql:"].includes(url.protocol) || url.hostname !== "db" || url.pathname !== "/cinema_w2_test") throw new Error("Refusing non-test database");
+const compose = url.hostname === "db" && (!url.port || url.port === "5432");
+const localCI = process.env.CI === "true" && url.hostname === "127.0.0.1" && url.port === "55432";
+if (!["postgres:", "postgresql:"].includes(url.protocol) || !(compose || localCI)
+    || url.search || url.hash || url.pathname !== "/cinema_w2_test") throw new Error("Refusing non-test database");
 const runnerEnv = { ...process.env };
 for (const key of ["DATABASE_URL", "CORE_DATABASE_URL", "PAYMENT_DATABASE_URL", "NOTIFICATION_DATABASE_URL", "TEST_DATABASE_URL"]) runnerEnv[key] = url.href;
 for (const path of scripts) {

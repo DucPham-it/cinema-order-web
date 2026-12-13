@@ -3,3 +3,11 @@ dist
 .env
 .env.*
 test-results
+
+**/.env
+**/.env.*
+**/.secrets
+**/*.pem
+**/*.key
+**/coverage
+**/.npmrc

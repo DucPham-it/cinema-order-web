@@ -22,7 +22,9 @@
     "test:web": "npm --prefix apps/web run test",
     "test:e2e": "playwright test",
     "check:secrets": "node scripts/check-secrets.mjs",
-    "verify:w2": "node scripts/verify-w2.mjs"
+    "verify:w2": "node scripts/verify-w2.mjs",
+    "coverage:api": "c8 --all --src services/api/src --include \"services/api/src/**/*.js\" --reporter=text --reporter=json-summary --reporter=lcov --reports-dir=coverage/api npm test",
+    "coverage:check": "c8 check-coverage --lines 60 --reports-dir=coverage/api --all --src services/api/src --include \"services/api/src/**/*.js\""
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -44,7 +46,18 @@
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@redocly/cli": "^2.90.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "c8": "^12.0.0",
     "supertest": "^7.3.2",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "c8": {
+      "test-exclude": {
+        "glob": "15.0.3",
+        "minimatch": "11.0.13"
+      }
+    }
   }
 }

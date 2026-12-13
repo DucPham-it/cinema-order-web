@@ -15,14 +15,18 @@ for (const path of files) {
   if (/\b(?:ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}|sk_live_[A-Za-z0-9]{20,})\b/.test(content)) findings.push(`${path}: credential pattern`);
 }
 const privateNames = ["CORE_CREDENTIAL_KEY", "TICKET_SECRET", "CORE_OUTBOX_KEY", "JWT_ACCESS_SECRET", "CORE_TO_PAYMENT_API_KEY", "CORE_TO_NOTIFICATION_API_KEY", "PAYMENT_TO_CORE_API_KEY", "PAYMENT_WEBHOOK_HMAC_SECRET", "RESEND_API_KEY", "SMTP_PASS", "CORE_SERVICE_PRIVATE_KEY"];
-const backendValues = { ...process.env };
+const placeholders = parseEnv(readFileSync(".env.example", "utf8"));
+for (const name of ["CORE_CREDENTIAL_KEY", "CORE_OUTBOX_KEY", "TICKET_SECRET", "JWT_ACCESS_SECRET"]) {
+  if (placeholders[name] !== "") findings.push(`.env.example: expected empty placeholder for ${name}`);
+}
+const sources = [process.env];
 // Read local config to compare values in memory only. Never log or save them.
-for (const file of readdirSync(".").filter(file => /^\.env(?:\..+)?$/.test(file) && !file.endsWith(".example"))) Object.assign(backendValues, parseEnv(readFileSync(file, "utf8")));
+for (const file of readdirSync(".").filter(file => /^\.env(?:\..+)?$/.test(file) && !file.endsWith(".example"))) sources.push(parseEnv(readFileSync(file, "utf8")));
 for (const file of readdirSync("apps/web").filter(file => /^\.env(?:\..+)?$/.test(file))) {
   if (hasPrivateFrontendVariable(parseEnv(readFileSync(join("apps/web", file), "utf8")))) findings.push(`apps/web/${file}: private variable exposed with VITE_ prefix`);
 }
 if (hasPrivateFrontendVariable(process.env)) findings.push("process environment: private variable exposed with VITE_ prefix");
-const knownValues = privateNames.map(name => backendValues[name]).filter(Boolean);
+const knownValues = sources.flatMap(source => privateNames.map(name => source[name])).filter(Boolean);
 function inspectBundle(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);

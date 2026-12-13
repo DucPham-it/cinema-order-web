@@ -14,6 +14,18 @@ jobs:
     name: Contracts, unit, RTL and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: cinema_test
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: cinema_w2_test
+        ports:
+          - '127.0.0.1:55432:5432'
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U cinema_test -d cinema_w2_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,8 +45,26 @@ jobs:
           npm run contracts:generate
           npm run contracts:lint
           git diff --exit-code -- contracts/
-      - name: Backend and tooling unit tests
-        run: npm test
+      - name: Verify isolated PostgreSQL and prepare owner suites
+        env:
+          W2_MIGRATE_SCRIPT: ${{ vars.W2_MIGRATE_SCRIPT }}
+          W2_SEED_SCRIPT: ${{ vars.W2_SEED_SCRIPT }}
+        run: |
+          node scripts/ci-postgres.mjs
+          docker compose -f docker-compose.w2-test.yml config --quiet
+      - name: Backend and tooling tests with API line coverage
+        run: |
+          npm run coverage:api
+          npm run coverage:check
+      - name: Upload API coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: |
+            coverage/api/coverage-summary.json
+            coverage/api/lcov.info
+            coverage/api/lcov-report/
       - name: Frontend RTL
         run: npm run test:web
       - name: Build frontend
@@ -94,6 +124,3 @@ jobs:
       - name: Frontend audit
         if: always()
         run: npm --prefix apps/web audit --audit-level=high
-# DB integration/performance/HMAC/outbox/webhook/E2E owner suites will be added
-# after N1-N4 hand over runner, migration/seed and environment requirements.
-# Do not substitute the starter DB or mark W2-N5-AC04 complete.

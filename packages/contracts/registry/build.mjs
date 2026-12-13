@@ -32,7 +32,10 @@ export function buildSpecs(baselines, modules) {
       if (route.body) operation.requestBody = {
         required: true, content: { "application/json": { schema: jsonSchema(route.body, "input"), ...(route.bodyExample !== undefined ? { example: route.bodyExample } : {}) } },
       };
-      operation.responses = {};
+      operation.responses = route.retainBaselineErrors
+        ? Object.fromEntries(Object.entries(result[module.service].paths[route.path][method].responses)
+          .filter(([code]) => /^[45]/.test(code)))
+        : {};
       for (const [status, response] of Object.entries(route.responses ?? {})) {
         operation.responses[status] = {
           description: response.description,

@@ -22,3 +22,9 @@ export const exampleModule = {
 Schemas must be representable by Zod 4 JSON Schema conversion (input and output modes); unsupported transforms fail rather than silently weakening a contract. Supply descriptions/examples/security/headers from the module contract. Include validation tests in the owner's module. N5 does not supply business schemas for N1–N4.
 
 Pending: Auth/Users/Notification (N1), Catalog/Operations (N2), Booking/Tickets (N3), Payment/Webhooks (N4), including raw check-in vs canonical ticket rules. AC05 stays partial until these handoffs and lint/drift evidence are complete.
+
+### Booking handoff
+
+After the N3 schema module lands, use `bookingModule(bookingTicketRoutes, baselines.core)` from `registry/booking.mjs` when constructing the registry. The second argument is the Core OpenAPI document. The adapter maps Zod request objects to path, query and header parameters, wraps success DTOs in the public response envelope and keeps baseline examples, security alternatives and error responses. It requires an existing method, path and success status. Review security schemes again when the owner changes guest headers.
+
+The adapter is tested separately until registration. Run `npm run contracts:generate`, `npm run contracts:lint`, `npm run contracts:check` and `npm run test:mock` after registering a module. Verify that the generated request and response examples still match the exported schemas.

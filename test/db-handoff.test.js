@@ -17,6 +17,10 @@ test("W2 DB orchestration refuses missing handoffs and cloud/demo URLs", () => {
   const cloud = run({ W2_MIGRATE_SCRIPT: "scripts/w2-db-handoff.mjs", W2_SEED_SCRIPT: "scripts/w2-db-handoff.mjs", DATABASE_URL: "postgresql://fixture:fixture@cloud.invalid/demo" });
   assert.notEqual(cloud.status, 0);
   assert.match(cloud.stderr, /Refusing non-test database/);
+  for (const target of ["127.0.0.1:5432/cinema_w2_test", "127.0.0.1:55432/production", "db/cinema_w2_test?host=other"]) {
+    const result = run({ CI: "true", W2_MIGRATE_SCRIPT: "scripts/w2-db-handoff.mjs", W2_SEED_SCRIPT: "scripts/w2-db-handoff.mjs", DATABASE_URL: "postgresql://" + target });
+    assert.match(result.stderr, /Refusing non-test database/);
+  }
   const malformed = run({ W2_MIGRATE_SCRIPT: "scripts/w2-db-handoff.mjs", W2_SEED_SCRIPT: "scripts/w2-db-handoff.mjs", DATABASE_URL: "malformed-private-fixture-value" });
   assert.notEqual(malformed.status, 0);
   assert.match(malformed.stderr, /expected isolated test PostgreSQL URL/);

@@ -21,7 +21,7 @@ services:
     tmpfs: [/var/lib/postgresql/data]
     networks: [test]
     healthcheck:
-      test: [CMD-SHELL, 'pg_isready -U cinema_test -d cinema_w2_test']
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U cinema_test -d cinema_w2_test']
       interval: 3s
       timeout: 3s
       retries: 20
@@ -45,6 +45,7 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
       WEB_ORIGIN: http://localhost:4180
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
       CORE_CREDENTIAL_KEY: ${CORE_CREDENTIAL_KEY:-}
       TICKET_SECRET: ${TICKET_SECRET:-}
       CORE_OUTBOX_KEY: ${CORE_OUTBOX_KEY:-}
@@ -71,11 +72,11 @@ services:
       CORE_SERVICE_PUBLIC_KEY: ${CORE_SERVICE_PUBLIC_KEY:-}
   mailpit:
     image: axllent/mailpit:v1
-    networks: [test]
+    networks: [test, local]
     ports: ['127.0.0.1:8026:8025']
   web:
     build: ./apps/web
-    networks: [test]
+    networks: [test, local]
     ports: ['127.0.0.1:4180:80']
     depends_on:
       api:
@@ -85,5 +86,6 @@ services:
       notification:
         condition: service_healthy
 networks:
+  local: {}
   test:
     internal: true

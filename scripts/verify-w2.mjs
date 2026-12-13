@@ -4,6 +4,7 @@ import { readdirSync, writeFileSync } from "node:fs";
 
 const checks = [
   ["unit-tooling", ["--test", ...readdirSync("test").filter(name => name.endsWith(".test.js")).sort().map(name => `test/${name}`)]],
+  ["api-vitest", ["node_modules/vitest/vitest.mjs", "run", "services/api/test"]],
   ["openapi-drift", ["packages/contracts/scripts/generate-openapi.mjs", "--check"]],
   ["openapi-lint", ["node_modules/@redocly/cli/bin/cli.js", "lint"]],
   ["rtl", ["apps/web/node_modules/vitest/vitest.mjs", "run", "--root", "apps/web"]],
