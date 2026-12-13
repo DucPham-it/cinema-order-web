@@ -30,10 +30,10 @@ Module hỗ trợ:
 - Đăng ký, xác thực email và đặt lại mật khẩu cho Customer. Core ghi yêu cầu gửi email vào outbox.
 - Đăng nhập, xoay vòng refresh token, thu hồi phiên và đăng xuất.
 - Xác thực cho [GET/PUT `/me` và PUT `/me/password`](../users/README.md) trong module Users.
+- Phân quyền Admin cho danh sách tài khoản, tạo Staff/Manager, cập nhật quyền và đặt lại mật khẩu nhân viên.
 
 **Chưa triển khai hiện tại:**
 
-- Admin tạo, quản lý và reset mật khẩu Staff/Manager.
 - Worker chuyển email từ outbox của Auth đến Notification Service.
 
 Các luồng nghiệp vụ mô tả bên dưới là chính sách theo API/Database Contract, chưa phải tất cả đều đã được triển khai.

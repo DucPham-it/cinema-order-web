@@ -48,6 +48,8 @@ import {
 } from "./modules/users/service.js";
 
 import {
+  adminUsersPaths,
+  createUsersAdminRouter,
   createUsersRouter,
 } from "./modules/users/routes.js";
 
@@ -65,6 +67,7 @@ const contract = JSON.parse(
 const implementedPaths = [
   ...catalogPaths,
   ...adminCatalogPaths,
+  ...adminUsersPaths,
   ...operationsShowtimesPaths,
 ];
 
@@ -169,12 +172,13 @@ export function createCoreRoutes({ db, config }) {
   // Public catalog
   apiRouter.use(createCatalogRouter(catalog));
 
-  // Admin catalog
+  // Shared Admin routes
   apiRouter.use(
     "/admin",
     auth.authenticate,
     authorize("admin"),
   );
+  apiRouter.use(createUsersAdminRouter({ service: usersService }));
   apiRouter.use(createCatalogAdminRouter(catalog));
 
 // Showtime operations

@@ -337,6 +337,37 @@ test("Core exposes authenticated profile updates and rejects extra fields", asyn
   }
 });
 
+test("Core exposes all four Admin user operations behind the Admin guard", async () => {
+  const routes = [
+    ["get", "/admin/users"],
+    ["post", "/admin/users"],
+    ["put", "/admin/users/{userId}/access"],
+    ["put", "/admin/users/{userId}/password"],
+  ];
+  const { app } = coreApp(actor("admin"));
+  const { body } = await request(app).get("/openapi.json").expect(200);
+  for (const [method, path] of routes) {
+    assert.ok(body.paths[path][method].operationId);
+    const url = "/api/v1" + path.replace("{userId}", USER_ID);
+    const guest = await request(app)[method](url).expect(401);
+    assert.equal(guest.body.error.code, "UNAUTHENTICATED");
+
+    for (const role of ["customer", "staff", "manager"]) {
+      const user = actor(role);
+      const denied = await request(coreApp(user).app)[method](url)
+        .set("Authorization", "Bearer " + await jwt(user)).expect(403);
+      assert.equal(denied.body.error.code, "FORBIDDEN");
+      assert.equal(denied.headers["set-cookie"], undefined);
+    }
+    const invalid = request(app)[method](url)
+      .set("Authorization", "Bearer " + await jwt(actor("admin")));
+    if (method === "get") invalid.query({ pageSize: 101 });
+    else invalid.send({ unexpected: true });
+    const response = await invalid.expect(422);
+    assert.equal(response.body.error.code, "VALIDATION_ERROR");
+  }
+});
+
 test("Core limits password changes by IP before authentication", async () => {
   const { app } = coreApp(actor());
   const attempt = () => request(app).put("/api/v1/me/password").send({});

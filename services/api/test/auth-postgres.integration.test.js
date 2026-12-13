@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import { createApp } from "../../../packages/server/http.js";
 import {
+  authorize,
   createAuthMiddleware,
   readAccessConfig,
   requireOrigin,
@@ -21,7 +22,7 @@ import { REFRESH_COOKIE_NAME } from "../src/modules/auth/cookies.js";
 import { createEmailActions } from "../src/modules/auth/email-actions.js";
 import { createOutboxCrypto } from "../src/modules/credentials/crypto.js";
 import { createUsersRepository } from "../src/modules/users/repository.js";
-import { createUsersRouter } from "../src/modules/users/routes.js";
+import { createUsersAdminRouter, createUsersRouter } from "../src/modules/users/routes.js";
 import { createUsersService } from "../src/modules/users/service.js";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL?.trim();
@@ -169,10 +170,12 @@ async function withRealDatabase(run, { precreate = true } = {}) {
       requireOrigin(WEB_ORIGIN),
     );
     apiRouter.use(createAuthRouter({ service }));
-    apiRouter.use(createUsersRouter({
-      auth,
-      service: createUsersService({ repository: createUsersRepository(db), authRepository: repository }),
-    }));
+    const usersService = createUsersService({
+      repository: createUsersRepository(db), authRepository: repository,
+    });
+    apiRouter.use(createUsersRouter({ auth, service: usersService }));
+    apiRouter.use("/admin", auth.authenticate, authorize("admin"));
+    apiRouter.use(createUsersAdminRouter({ service: usersService }));
     const app = createApp({
       serviceName: "auth-postgres-integration",
       logLevel: "silent",
@@ -209,6 +212,267 @@ async function withRealDatabase(run, { precreate = true } = {}) {
     }
   }
 }
+
+async function withAdmin(run) {
+  return withRealDatabase(async (fixture) => {
+    const { db, app, users, sessions, userId, login } = fixture;
+    const cinemas = () => db.withSchema("cinema_core").table("cinemas");
+    const [cinemaA, cinemaB, inactive] = [randomUUID(), randomUUID(), randomUUID()];
+    const emails = ["staff", "manager", "other"].map((name) => name + "-" + userId + "@example.test");
+    const [staffEmail, managerEmail, otherEmail] = emails;
+    const extraUsers = () => users().whereIn("email", emails);
+    try {
+      await cinemas().insert([cinemaA, cinemaB, inactive].map((id) => ({
+        id, name: "Test " + id, address: "Test", status: id === inactive ? "inactive" : "active",
+      })));
+      await users().where({ id: userId }).update({ role: "admin" });
+      const admin = await login();
+      const jwt = admin.response.body.data.accessToken;
+      const api = (method, path = "", token = jwt) =>
+        request(app)[method]("/api/v1/admin/users" + path).set("Authorization", "Bearer " + token);
+      const staff = {
+        email: staffEmail, fullName: "Staff", role: "staff", cinemaId: cinemaA, password: PASSWORD,
+      };
+      const create = (input = {}) => api("post").send({ ...staff, ...input });
+      const access = (id, body) => api("put", "/" + id + "/access").send(body);
+      const reset = (id, newPassword) => api("put", "/" + id + "/password").send({ newPassword });
+      await run({
+        ...fixture, admin, jwt, api, create, access, reset, staff, cinemaA, cinemaB, inactive,
+        staffEmail, managerEmail, otherEmail,
+      });
+    } finally {
+      const ids = extraUsers().select("id");
+      await db.withSchema("cinema_core").table("outbox_events")
+        .where({ kind: "notification.send" })
+        .whereIn(db.raw("payload->>'recipient'"), emails).del();
+      await db.withSchema("cinema_core").table("email_tokens").whereIn("user_id", ids).del();
+      await sessions().whereIn("user_id", ids).del();
+      await extraUsers().del();
+      await cinemas().whereIn("id", [cinemaA, cinemaB, inactive]).del();
+    }
+  });
+}
+
+describePg("Admin users: real PostgreSQL integration", () => {
+  it("serializes concurrent self-locks and never disables the last active Admin", async () => {
+    await withAdmin(async ({ app, users, userId, api, access, otherEmail, post }) => {
+      const [other] = await users().insert({
+        email: otherEmail, full_name: "Second Admin", password_hash: await bcrypt.hash(PASSWORD, 4),
+        role: "admin", auth_version: 1,
+      }).returning("id");
+      const second = await post("login", { email: otherEmail, password: PASSWORD }).expect(200);
+      const token = second.body.data.accessToken;
+      const activeAdmins = () => users().where({ role: "admin" }).whereNull("disabled_at");
+      const initial = await activeAdmins().select("id");
+      const body = { role: "admin", cinemaId: null, disabled: true };
+      const pair = await Promise.all([
+        access(userId, body),
+        api("put", "/" + other.id + "/access", token).send(body),
+      ]);
+      // Never change pre-existing Admins in a populated test database.
+      const remaining = await activeAdmins().select("id");
+      expect(remaining).toHaveLength(Math.max(1, initial.length - 2));
+      if (initial.length === 2) {
+        expect(pair.map((r) => r.status).sort()).toEqual([200, 409]);
+        expectAuthError(pair.find((r) => r.status === 409), 409, "LAST_ADMIN");
+      } else {
+        expect(pair.map((r) => r.status)).toEqual([200, 200]);
+      }
+      await getMe(app, token).expect(pair[1].status === 200 ? 401 : 200);
+    });
+  }, 20_000);
+
+  it("creates active Staff and Manager without verification mail, filters and paginates", async () => {
+    await withAdmin(async ({
+      app, db, users, api, create, post, cinemaA, staffEmail, managerEmail,
+    }) => {
+      const staff = await create({ email: "  " + staffEmail.toUpperCase() + "  " }).expect(201);
+      const manager = await create({
+        email: managerEmail, role: "manager", fullName: "  Manager  ", phone: "0900000000",
+      }).expect(201);
+      for (const [response, email, role] of [
+        [staff, staffEmail, "staff"], [manager, managerEmail, "manager"],
+      ]) {
+        const row = await users().where({ email }).first();
+        expect(response.body.data).toEqual({
+          id: row.id, email, role, cinemaId: cinemaA, disabled: false, emailVerified: false,
+          fullName: role === "staff" ? "Staff" : "Manager",
+          phone: role === "staff" ? null : "0900000000",
+        });
+        expect(response.headers["set-cookie"]).toBeUndefined();
+        expect(row.email_verified_at).toBeNull();
+        expect(await bcrypt.compare(PASSWORD, row.password_hash)).toBe(true);
+        expect(await db.withSchema("cinema_core").table("email_tokens")
+          .where({ user_id: row.id })).toHaveLength(0);
+        expect(await db.withSchema("cinema_core").table("outbox_events")
+          .whereRaw("payload->>'recipient' = ?", [email])).toHaveLength(0);
+        const login = await post("login", { email, password: PASSWORD }).expect(200);
+        const renewed = await refresh(app, cookiePair(login)).expect(200);
+        const me = await getMe(app, renewed.body.data.accessToken).expect(200);
+        expect(me.body.data).toEqual(response.body.data);
+      }
+
+      const list = (params = {}) => api("get").query({ cinemaId: cinemaA, ...params }).expect(200);
+      const result = (await list()).body.data;
+      expect(result.pagination).toEqual({ page: 1, pageSize: 20, total: 2 });
+      expect(result.items).toEqual([manager.body.data, staff.body.data]);
+      expect((await list({ role: "staff" })).body.data.items).toEqual([staff.body.data]);
+      expect((await list({ pageSize: 1, page: 2 })).body.data.items).toEqual([staff.body.data]);
+      expect((await list({ pageSize: 1, page: 3 })).body.data).toEqual({
+        items: [], pagination: { page: 3, pageSize: 1, total: 2 },
+      });
+    });
+  }, 20_000);
+
+  it("handles concurrent duplicate emails and rejects invalid accounts and cinemas", async () => {
+    await withAdmin(async ({ users, create, inactive, staffEmail }) => {
+      for (const input of [{ role: "admin" }, { password: "á".repeat(37) }, { cinemaId: null }]) {
+        expectAuthError(await create(input), 422, "VALIDATION_ERROR");
+      }
+      expectAuthError(await create({ cinemaId: inactive }), 409, "CINEMA_INACTIVE");
+      expectAuthError(await create({ cinemaId: randomUUID() }), 404, "NOT_FOUND");
+      const pair = await Promise.all([create(), create({ email: staffEmail.toUpperCase() })]);
+      expect(pair.map((r) => r.status).sort()).toEqual([201, 409]);
+      expectAuthError(pair.find((r) => r.status === 409), 409, "EMAIL_ALREADY_EXISTS");
+      expect(await users().where({ email: staffEmail })).toHaveLength(1);
+    });
+  }, 20_000);
+
+  it("changes only permitted access, invalidates old sessions and preserves a no-op", async () => {
+    await withAdmin(async ({
+      app, create, access, users, post, staffEmail, cinemaA, cinemaB, inactive, userId,
+    }) => {
+      const { id } = (await create().expect(201)).body.data;
+      const loginStaff = () => post("login", { email: staffEmail, password: PASSWORD });
+      const first = await loginStaff().expect(200);
+      const manager = { role: "manager", cinemaId: cinemaB, disabled: false };
+      const staff = { role: "staff", cinemaId: cinemaA, disabled: false };
+      expectAuthError(await access(id, { ...manager, cinemaId: inactive }), 409, "CINEMA_INACTIVE");
+      expectAuthError(await access(id, { ...manager, cinemaId: null }), 422, "VALIDATION_ERROR");
+      expectAuthError(await access(id, { ...staff, cinemaId: randomUUID() }), 404, "NOT_FOUND");
+      expectAuthError(await access(userId, staff), 409, "ROLE_TRANSITION_NOT_ALLOWED");
+      expectAuthError(await access(id, { ...staff, role: "customer", cinemaId: null }),
+        409, "ROLE_TRANSITION_NOT_ALLOWED");
+      expectAuthError(await access(randomUUID(), staff), 404, "NOT_FOUND");
+      expectAuthError(await access("invalid", staff), 422, "VALIDATION_ERROR");
+      await access(id, staff).expect(200);
+      expect((await users().where({ id }).first()).auth_version).toBe(1);
+      await getMe(app, first.body.data.accessToken).expect(200);
+      const rotated = await refresh(app, cookiePair(first)).expect(200);
+
+      const moved = await access(id.toUpperCase(), manager).expect(200);
+      expect(moved.body.data).toMatchObject({ id, ...manager, emailVerified: false });
+      expect((await users().where({ id }).first()).auth_version).toBe(2);
+      await getMe(app, rotated.body.data.accessToken).expect(401);
+      await refresh(app, cookiePair(rotated)).expect(401);
+      const second = await loginStaff().expect(200);
+      expect(second.body.data.user).toEqual(moved.body.data);
+
+      await access(id, { ...manager, disabled: true }).expect(200);
+      expectAuthError(await loginStaff(), 403, "ACCOUNT_NOT_ACTIVE");
+      await access(id, manager).expect(200);
+      await refresh(app, cookiePair(second)).expect(401);
+      await getMe(app, second.body.data.accessToken).expect(401);
+      expect((await users().where({ id }).first()).auth_version).toBe(4);
+      await loginStaff().expect(200);
+    });
+  }, 20_000);
+
+  it("rolls back access, password and sessions if revocation fails", async () => {
+    await withAdmin(async ({
+      app, users, create, post, staffEmail, repository, access, reset, cinemaB,
+    }) => {
+      const { id } = (await create().expect(201)).body.data;
+      const staff = await post("login", { email: staffEmail, password: PASSWORD }).expect(200);
+      const before = await users().where({ id }).first();
+      const revoke = repository.revokeAllRefreshSessions;
+      repository.revokeAllRefreshSessions = async (...args) => {
+        await revoke(...args);
+        throw new Error("Simulated revocation failure");
+      };
+      const move = { role: "manager", cinemaId: cinemaB, disabled: false };
+      expectAuthError(await access(id, move), 500, "INTERNAL_ERROR");
+      expectAuthError(await reset(id, "New-Staff-123!"), 500, "INTERNAL_ERROR");
+      expect(await users().where({ id }).first()).toEqual(before);
+      await getMe(app, staff.body.data.accessToken).expect(200);
+      await refresh(app, cookiePair(staff)).expect(200);
+    });
+  }, 20_000);
+
+  it("forbids Customer promotion and password reset for either Customer or Admin", async () => {
+    await withAdmin(async ({ userId, users, reset, access, otherEmail, cinemaA, post }) => {
+      await post("register", { email: otherEmail, fullName: "Customer", password: PASSWORD }).expect(202);
+      const customer = await users().where({ email: otherEmail }).first();
+      expectAuthError(await access(customer.id, { role: "staff", cinemaId: cinemaA, disabled: false }),
+        409, "ROLE_TRANSITION_NOT_ALLOWED");
+      expectAuthError(await reset(customer.id, PASSWORD), 403, "FORBIDDEN");
+      expectAuthError(await reset(userId, PASSWORD), 403, "FORBIDDEN");
+      expectAuthError(await reset(randomUUID(), PASSWORD), 404, "NOT_FOUND");
+      expectAuthError(await reset("invalid", PASSWORD), 422, "VALIDATION_ERROR");
+      expect(await users().where({ id: customer.id }).first()).toEqual(customer);
+      const lock = { role: "customer", cinemaId: null, disabled: true };
+      expect((await access(customer.id, lock).expect(200)).body.data.disabled).toBe(true);
+    });
+  }, 20_000);
+
+  it("keeps the Admin session and revokes only the target's credentials, even during refresh", async () => {
+    await withAdmin(async ({
+      app, admin, jwt, users, create, post, reset, staffEmail, sessions, api, db,
+    }) => {
+      const { id } = (await create().expect(201)).body.data;
+      const before = await users().where({ id }).first();
+      const loginStaff = (password) => post("login", { email: staffEmail, password });
+      const first = await loginStaff(PASSWORD).expect(200);
+      const second = await loginStaff(PASSWORD).expect(200);
+      const newPassword = "Staff-Updated-123!";
+      expectAuthError(await reset(id, "á".repeat(37)), 422, "VALIDATION_ERROR");
+      expectAuthError(await api("put", "/" + id + "/password").send({ newPassword, disabled: false }),
+        422, "VALIDATION_ERROR");
+      const [changed, rotated] = await Promise.all([
+        reset(id, newPassword), refresh(app, cookiePair(first)),
+      ]);
+      expect(changed.status).toBe(200);
+      expect(changed.body.data).toEqual({ updated: true });
+      expect(changed.headers["set-cookie"]).toBeUndefined();
+      const after = await users().where({ id }).first();
+      expect(after).toEqual({ ...before, password_hash: expect.any(String), auth_version: 2 });
+      expect(changed.text).not.toContain(newPassword);
+      expect(changed.text).not.toContain(after.password_hash);
+      expect(await sessions().where({ user_id: id }).whereNull("revoked_at")).toHaveLength(0);
+      expect([200, 401]).toContain(rotated.status);
+      if (rotated.status === 200) {
+        await getMe(app, rotated.body.data.accessToken).expect(401);
+        await refresh(app, cookiePair(rotated)).expect(401);
+      }
+      await getMe(app, first.body.data.accessToken).expect(401);
+      await refresh(app, cookiePair(second)).expect(401);
+      await loginStaff(PASSWORD).expect(401);
+      await loginStaff(newPassword).expect(200);
+      await getMe(app, jwt).expect(200);
+      await refresh(app, admin.cookie).expect(200);
+      expect(await db.withSchema("cinema_core").table("outbox_events")
+        .whereRaw("payload->>'recipient' = ?", [staffEmail])).toHaveLength(0);
+    });
+  }, 20_000);
+
+  it("resets a disabled Manager without unlocking the account or changing scope", async () => {
+    await withAdmin(async ({ create, users, access, reset, cinemaA, post, staffEmail }) => {
+      const { id } = (await create({ role: "manager" }).expect(201)).body.data;
+      const manager = { role: "manager", cinemaId: cinemaA, disabled: true };
+      await access(id, manager).expect(200);
+      const before = await users().where({ id }).first();
+      const password = "New-Manager-123!";
+      await reset(id, password).expect(200);
+      expect(await users().where({ id }).first()).toEqual({
+        ...before, password_hash: expect.any(String), auth_version: 3,
+      });
+      const login = () => post("login", { email: staffEmail, password });
+      expectAuthError(await login(), 403, "ACCOUNT_NOT_ACTIVE");
+      await access(id, { ...manager, disabled: false }).expect(200);
+      await login().expect(200);
+    });
+  }, 20_000);
+});
 
 describePg("Auth: real PostgreSQL integration", () => {
   it("registers once, supersedes the first link and verifies the replacement once", async () => {
