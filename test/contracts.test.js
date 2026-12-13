@@ -25,6 +25,34 @@ test("registry converts Zod metadata and rejects duplicate operations", () => {
   assert.equal(buildSpecs(baseline, [booleanModule]).core.paths["/boolean-fixture"].post.requestBody.content["application/json"].example, false);
 });
 
+test("only unused shared defaults are removed from internal service specs", () => {
+  const baseline = Object.fromEntries(["core", "payment", "notification"].map(service => [
+    service, JSON.parse(readFileSync(`packages/contracts/baseline/openapi.${service}.json`, "utf8")),
+  ]));
+  const expected = structuredClone(baseline);
+  for (const service of ["payment", "notification"]) {
+    const { schemas, securitySchemes } = expected[service].components;
+    delete schemas.Pagination;
+    for (const name of ["refreshCookie", "holdToken", "bookingCode", "webhookSignature"])
+      delete securitySchemes[name];
+  }
+  assert.deepEqual(buildSpecs(baseline, []), expected);
+  assert.ok(baseline.payment.components.schemas.Pagination);
+  assert.ok(baseline.notification.components.securitySchemes.holdToken);
+});
+
+test("shared defaults survive indirect references and registered security requirements", () => {
+  const payment = JSON.parse(readFileSync("packages/contracts/baseline/openapi.payment.json", "utf8"));
+  payment.security = [{ refreshCookie: [] }];
+  payment.components.schemas.Page = { properties: { page: { $ref: "#/components/schemas/Pagination" } } };
+  payment.components.securitySchemes.alias = { $ref: "#/components/securitySchemes/bookingCode" };
+  const route = { method: "get", path: "/test", operation: {
+    security: [{ holdToken: [], webhookSignature: [] }],
+  }, responses: { 204: { description: "Empty" } } };
+  const result = buildSpecs({ payment }, [{ service: "payment", routes: [route] }]);
+  assert.deepEqual(result.payment.components, payment.components);
+});
+
 test("generator is deterministic and drift check fails on an edited spec", () => {
   const directory = mkdtempSync(join(tmpdir(), "cinema-contracts-"));
   const run = (...args) => spawnSync(process.execPath, ["packages/contracts/scripts/generate-openapi.mjs", "--output", directory, ...args], { encoding: "utf8" });

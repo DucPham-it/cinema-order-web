@@ -8,6 +8,33 @@ function jsonSchema(schema, io) {
   return result;
 }
 
+// The W1 baselines share these definitions across services. Keep them whenever
+// an operation or another component references them, including new owner routes.
+function trimSharedDefaults(spec) {
+  if (!spec?.components) return;
+  const unused = new Set(["refreshCookie", "holdToken", "bookingCode", "webhookSignature"]);
+  let usesPagination = false;
+  function visit(value) {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value.security)) {
+      for (const requirement of value.security) {
+        for (const name of Object.keys(requirement)) unused.delete(name);
+      }
+    }
+    for (const child of Object.values(value)) {
+      if (typeof child === "string") {
+        // Includes local $refs and discriminator mappings.
+        const [, group, name] = /^#\/components\/(schemas|securitySchemes)\/([^/]+)/.exec(child) ?? [];
+        if (group === "schemas" && name === "Pagination") usesPagination = true;
+        if (group === "securitySchemes") unused.delete(name);
+      } else visit(child);
+    }
+  }
+  visit(spec);
+  if (!usesPagination) delete spec.components.schemas?.Pagination;
+  for (const name of unused) delete spec.components.securitySchemes?.[name];
+}
+
 // Baseline operations are a temporary bridge, replaced one at a time by owner metadata.
 export function buildSpecs(baselines, modules) {
   const result = structuredClone(baselines);
@@ -48,5 +75,7 @@ export function buildSpecs(baselines, modules) {
       result[module.service].paths[route.path][method] = operation;
     }
   }
+  trimSharedDefaults(result.payment);
+  trimSharedDefaults(result.notification);
   return result;
 }
