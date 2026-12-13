@@ -55,6 +55,13 @@ describe("Core secret configuration", () => {
       }),
     ).toThrow();
   });
+
+  it.each(["JWT_ACCESS_SECRET", "PAYMENT_WEBHOOK_HMAC_SECRET"])(
+    "keeps CORE_OUTBOX_KEY independent of %s",
+    (name) => {
+      expect(() => validateCoreSecrets({ ...env, [name]: env.CORE_OUTBOX_KEY })).toThrow();
+    },
+  );
 });
 
 describe("Hold and Booking credentials", () => {

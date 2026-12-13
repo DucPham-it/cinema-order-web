@@ -299,6 +299,83 @@ test("Core denies disabled accounts and unverified Customers", async () => {
   }
 });
 
+test("Core exposes all five customer email operations and validates their strict bodies", async () => {
+  const { app } = coreApp(actor());
+  const { body } = await request(app).get("/openapi.json").expect(200);
+  for (const path of [
+    "/auth/register",
+    "/auth/email-verifications",
+    "/auth/email-verification-requests",
+    "/auth/password-reset-requests",
+    "/auth/password-resets",
+  ]) {
+    assert.ok(body.paths[path]?.post?.requestBody);
+    const response = await request(app).post("/api/v1" + path)
+      .send({ role: "admin" }).expect(422);
+    assert.equal(response.body.error.code, "VALIDATION_ERROR");
+  }
+});
+
+test("Core exposes authenticated profile updates and rejects extra fields", async () => {
+  const user = actor();
+  const { app } = coreApp(user);
+  const { body } = await request(app).get("/openapi.json").expect(200);
+  assert.ok(body.paths["/me"].get);
+  const token = await jwt(user);
+  for (const [path, input] of [
+    ["/me", { fullName: "Linh", phone: null, role: "admin" }],
+    ["/me/password", { currentPassword: "previous", newPassword: "replacement", userId: USER_ID }],
+  ]) {
+    assert.ok(body.paths[path].put.requestBody);
+    const url = "/api/v1" + path;
+    const guest = await request(app).put(url).send(input).expect(401);
+    assert.equal(guest.body.error.code, "UNAUTHENTICATED");
+    const rejected = await request(app).put(url)
+      .set("Authorization", "Bearer " + token).send(input).expect(422);
+    assert.equal(rejected.body.error.code, "VALIDATION_ERROR");
+    assert.equal(rejected.headers["set-cookie"], undefined);
+  }
+});
+
+test("Core exposes all four Admin user operations behind the Admin guard", async () => {
+  const routes = [
+    ["get", "/admin/users"],
+    ["post", "/admin/users"],
+    ["put", "/admin/users/{userId}/access"],
+    ["put", "/admin/users/{userId}/password"],
+  ];
+  const { app } = coreApp(actor("admin"));
+  const { body } = await request(app).get("/openapi.json").expect(200);
+  for (const [method, path] of routes) {
+    assert.ok(body.paths[path][method].operationId);
+    const url = "/api/v1" + path.replace("{userId}", USER_ID);
+    const guest = await request(app)[method](url).expect(401);
+    assert.equal(guest.body.error.code, "UNAUTHENTICATED");
+
+    for (const role of ["customer", "staff", "manager"]) {
+      const user = actor(role);
+      const denied = await request(coreApp(user).app)[method](url)
+        .set("Authorization", "Bearer " + await jwt(user)).expect(403);
+      assert.equal(denied.body.error.code, "FORBIDDEN");
+      assert.equal(denied.headers["set-cookie"], undefined);
+    }
+    const invalid = request(app)[method](url)
+      .set("Authorization", "Bearer " + await jwt(actor("admin")));
+    if (method === "get") invalid.query({ pageSize: 101 });
+    else invalid.send({ unexpected: true });
+    const response = await invalid.expect(422);
+    assert.equal(response.body.error.code, "VALIDATION_ERROR");
+  }
+});
+
+test("Core limits password changes by IP before authentication", async () => {
+  const { app } = coreApp(actor());
+  const attempt = () => request(app).put("/api/v1/me/password").send({});
+  for (let i = 0; i < 10; i++) await attempt().expect(401);
+  const blocked = await attempt().expect(429);
+  assert.equal(blocked.body.error.code, "RATE_LIMITED");
+});
+
 test("Refresh rejects a mismatched Origin before reaching its endpoint", async () => {
   const { app } = coreApp(actor());
 
@@ -309,14 +386,21 @@ test("Refresh rejects a mismatched Origin before reaching its endpoint", async (
 
   assert.equal(denied.status, 403);
 
-  const acceptedOrigin = await request(app)
-    .post("/api/v1/auth/refresh")
-    .set("Origin", WEB_ORIGIN)
-    .send({});
+  
+const acceptedOrigin = await request(app)
+  .post("/api/v1/auth/refresh")
+  .set("Origin", WEB_ORIGIN)
+  .send({});
 
-  // Refresh chưa được triển khai trong PR này.
-  // Origin hợp lệ được đi tiếp đến route chưa tồn tại.
-  assert.equal(acceptedOrigin.status, 404);
+// Origin hợp lệ nên request được đi đến Refresh Route.
+// Tuy nhiên thiếu refresh cookie nên trả 401.
+assert.equal(acceptedOrigin.status, 401);
+
+assert.equal(
+  acceptedOrigin.body.error.code,
+  "UNAUTHENTICATED",
+);
+
 });
 
 test("IP limiter produces 429 without losing security headers or request ID", async () => {

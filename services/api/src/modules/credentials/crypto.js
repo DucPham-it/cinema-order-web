@@ -1,7 +1,10 @@
 
 import {
+  createCipheriv,
+  createDecipheriv,
   createHash,
   createHmac,
+  randomBytes,
   randomInt,
   timingSafeEqual,
 } from "node:crypto";
@@ -81,6 +84,56 @@ export function validateCoreSecrets(env = process.env) {
     outboxKey,
     ticketKey,
   ]);
+
+  for (const secret of [env.JWT_ACCESS_SECRET, env.PAYMENT_WEBHOOK_HMAC_SECRET]) {
+    if (!secret) continue;
+    if (outboxKey.equals(Buffer.from(secret)) || outboxKey.equals(Buffer.from(secret, "base64"))) {
+      throw new Error("Core secrets must be independent");
+    }
+  }
+}
+
+export function createOutboxCrypto(env = process.env) {
+  const key = decodeKey(env.CORE_OUTBOX_KEY, "CORE_OUTBOX_KEY");
+
+  function aad(outboxId, template) {
+    if (!UUID_REGEX.test(outboxId) || !["verify_email", "reset_password"].includes(template)) {
+      throw new TypeError("Invalid email action identity");
+    }
+    return Buffer.from(`cinema:email-action:v1:${outboxId}:${template}`, "utf8");
+  }
+
+  function encryptOutboxAction(outboxId, template, actionUrl) {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    cipher.setAAD(aad(outboxId, template));
+    const ciphertext = Buffer.concat([cipher.update(actionUrl, "utf8"), cipher.final()]);
+    return {
+      iv: iv.toString("base64"),
+      ciphertext: ciphertext.toString("base64"),
+      tag: cipher.getAuthTag().toString("base64"),
+    };
+  }
+
+  function decryptOutboxAction(outboxId, template, envelope) {
+    const iv = Buffer.from(envelope.iv, "base64");
+    const tag = Buffer.from(envelope.tag, "base64");
+    const ciphertext = Buffer.from(envelope.ciphertext, "base64");
+    if (
+      iv.length !== 12 || tag.length !== 16 ||
+      iv.toString("base64") !== envelope.iv ||
+      tag.toString("base64") !== envelope.tag ||
+      ciphertext.toString("base64") !== envelope.ciphertext
+    ) {
+      throw new Error("Invalid email action envelope");
+    }
+    const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
+    decipher.setAAD(aad(outboxId, template));
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+  }
+
+  return { encryptOutboxAction, decryptOutboxAction };
 }
 
 // Hash the credential before storing it in the database.

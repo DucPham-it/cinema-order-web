@@ -4,10 +4,14 @@ import compression from "compression";
 
 import { AppError } from "../../../../packages/server/http.js";
 
-export function createIpLimiter(windowMs, limit) {
+const PASSWORD_WINDOW_MS = 15 * 60 * 1000;
+const PASSWORD_LIMIT = 10;
+
+function createLimiter(windowMs, limit, keyGenerator) {
   return rateLimit({
     windowMs,
     limit,
+    ...(keyGenerator && { keyGenerator }),
 
     standardHeaders: "draft-7",
     legacyHeaders: false,
@@ -22,6 +26,15 @@ export function createIpLimiter(windowMs, limit) {
       );
     },
   });
+}
+
+export function createIpLimiter(windowMs, limit) {
+  return createLimiter(windowMs, limit);
+}
+
+// Runs after authentication, independently of the IP budget.
+export function createPasswordActorLimiter() {
+  return createLimiter(PASSWORD_WINDOW_MS, PASSWORD_LIMIT, (req) => req.user.id);
 }
 
 export function createHttpSecurity() {
@@ -48,8 +61,8 @@ export function createHttpSecurity() {
     ),
 
     passwordChangeLimiter: createIpLimiter(
-      15 * 60 * 1000,
-      10,
+      PASSWORD_WINDOW_MS,
+      PASSWORD_LIMIT,
     ),
 
     lookupLimiter: createIpLimiter(

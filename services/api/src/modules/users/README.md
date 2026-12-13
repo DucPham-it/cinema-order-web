@@ -10,6 +10,7 @@ Module hỗ trợ:
 
 - Xem thông tin hồ sơ của người dùng đã đăng nhập.
 - Cập nhật họ tên và số điện thoại cá nhân.
+- Tự đổi mật khẩu và đăng xuất khỏi mọi phiên của tài khoản.
 - Cho phép Admin xem danh sách tài khoản trong hệ thống.
 - Cho phép Admin tạo tài khoản Staff/Manager.
 - Cho phép Admin quản lý vai trò, rạp được phân công và trạng thái tài khoản.
@@ -229,8 +230,9 @@ Quy tắc:
 - Chỉ cho phép chuyển đổi giữa Manager và Staff
 - Customer và Admin phải có `cinemaId = null`.
 - Staff và Manager phải được gán vào rạp đang hoạt động.
-- Không được vô hiệu hóa Admin đang hoạt động cuối cùng; kiểm tra trong transaction
+- Khi Admin tự khóa, Core khóa các hàng Admin đang hoạt động theo thứ tự `id` trong cùng transaction. Nếu chỉ còn một Admin hoạt động, API trả `409 LAST_ADMIN`.
 - Khi thay đổi role, rạp hoặc trạng thái khóa, Core tăng `auth_version` và thu hồi refresh session liên quan.
+- Gửi lại đúng quyền, rạp và trạng thái hiện tại trả về User DTO và giữ nguyên các phiên.
 
 Các thay đổi quyền phải được kiểm tra tại server, không tin tưởng dữ liệu quyền do frontend tự khai báo.
 
@@ -335,4 +337,21 @@ Mock chỉ trả response mẫu từ OpenAPI, không thực hiện
 xác thực JWT, kiểm tra phân quyền, validation hoặc cập nhật dữ liệu thực tế trong database.
 
 
-Các kiểm thử nghiệp vụ và phân quyền sẽ được thực hiện trong các tuần triển khai tiếp theo.
+### 5.2. Kiểm thử hồ sơ và quản trị tài khoản
+
+Từ thư mục gốc, chạy kiểm thử xác thực, phân quyền, giới hạn yêu cầu và xử lý dữ liệu hồ sơ.
+
+```bash
+node --test test/core-security.test.js
+npx vitest run services/api/test/auth-login-profile.test.js services/api/test/users-admin.test.js
+```
+
+Để chạy kiểm thử tích hợp, đặt `TEST_DATABASE_URL` trỏ đến PostgreSQL local riêng có tên DB kết thúc bằng `_test` và schema Core theo [Database Contract](../../../../../docs/design/database-contract.md). Các test tự tạo và dọn dữ liệu, không cần seed. Nếu thiếu biến này, Vitest bỏ qua các test PostgreSQL.
+
+```bash
+npx vitest run services/api/test/auth-postgres.integration.test.js
+```
+
+Các test kiểm tra cập nhật hồ sơ vẫn giữ phiên, đổi mật khẩu thu hồi mọi phiên và link reset cũ, rollback khi giao dịch lỗi và xử lý đồng thời với refresh hoặc reset qua email.
+
+Nhóm `Admin users` kiểm tra phân trang, lọc theo vai trò và rạp, tạo nhân viên và đăng nhập ngay, email trùng, đổi quyền, khóa và mở khóa. Các ca chạy đồng thời kiểm tra bảo vệ Admin cuối cùng và thu hồi phiên khi reset mật khẩu trùng lúc refresh. Reset mật khẩu cho nhân viên đang bị khóa vẫn giữ trạng thái khóa và phiên của Admin.

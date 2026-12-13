@@ -26,7 +26,35 @@ import {
   requireOrigin,
 } from "./modules/auth/middleware.js";
 
+
+import {
+  createAuthRepository,
+} from "./modules/auth/repository.js";
+
+import {
+  createAuthService,
+} from "./modules/auth/service.js";
+
+import {
+  createAuthRouter,
+} from "./modules/auth/routes.js";
+
+import {
+  createUsersRepository,
+} from "./modules/users/repository.js";
+
+import {
+  createUsersService,
+} from "./modules/users/service.js";
+
+import {
+  adminUsersPaths,
+  createUsersAdminRouter,
+  createUsersRouter,
+} from "./modules/users/routes.js";
+
 import { validateCoreSecrets } from "./modules/credentials/crypto.js";
+import { createEmailActions } from "./modules/auth/email-actions.js";
 import { createHttpSecurity } from "./middleware/http-security.js";
 
 const contract = JSON.parse(
@@ -39,19 +67,41 @@ const contract = JSON.parse(
 const implementedPaths = [
   ...catalogPaths,
   ...adminCatalogPaths,
+  ...adminUsersPaths,
   ...operationsShowtimesPaths,
+];
+
+const authPaths = [
+  "/auth/register",
+  "/auth/email-verifications",
+  "/auth/email-verification-requests",
+  "/auth/password-reset-requests",
+  "/auth/password-resets",
+  "/auth/login",
+  "/auth/refresh",
+  "/auth/logout",
 ];
 
 const liveSpec = {
   ...contract,
   info: {
     ...contract.info,
-    description: "Core API: Catalog, Admin và Showtimes.",
+    description: "Core API: Auth, Users, Catalog, Admin và Showtimes.",
   },
   servers: [{ url: "/api/v1" }],
-  paths: Object.fromEntries(
-    implementedPaths.map((path) => [path, contract.paths[path]]),
-  ),
+  paths: {
+    ...Object.fromEntries(
+      implementedPaths.map((path) => [path, contract.paths[path]]),
+    ),
+    ...Object.fromEntries(
+      authPaths.map((path) => [path, { post: contract.paths[path].post }]),
+    ),
+    "/me": {
+      get: contract.paths["/me"].get,
+      put: contract.paths["/me"].put,
+    },
+    "/me/password": { put: contract.paths["/me/password"].put },
+  },
 };
 
 export function createCoreRoutes({ db, config }) {
@@ -96,6 +146,22 @@ export function createCoreRoutes({ db, config }) {
   apiRouter.patch("/holds/:holdId", security.holdLimiter);
   apiRouter.post("/ticket-check-ins", security.checkInIpLimiter);
 
+
+  const authRepository = createAuthRepository(db);
+  const authService = createAuthService({
+    repository: authRepository,
+    issueAccessToken: auth.issueAccessToken,
+    emailActions: createEmailActions({ webOrigin: config.webOrigin }),
+  });
+
+  const usersService = createUsersService({
+    repository: createUsersRepository(db),
+    authRepository,
+  });
+
+  apiRouter.use(createAuthRouter({ service: authService }));
+  apiRouter.use(createUsersRouter({ service: usersService, auth }));
+
   // Catalog
   const catalog = createCatalogRepository(db);
 
@@ -106,12 +172,13 @@ export function createCoreRoutes({ db, config }) {
   // Public catalog
   apiRouter.use(createCatalogRouter(catalog));
 
-  // Admin catalog
+  // Shared Admin routes
   apiRouter.use(
     "/admin",
     auth.authenticate,
     authorize("admin"),
   );
+  apiRouter.use(createUsersAdminRouter({ service: usersService }));
   apiRouter.use(createCatalogAdminRouter(catalog));
 
 // Showtime operations
