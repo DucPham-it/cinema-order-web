@@ -9,6 +9,8 @@ import {
 import {
   loginSchema,
   loginResponseSchema,
+  refreshResponseSchema,
+  logoutResponseSchema,
 } from "../../../../../packages/contracts/schemas/auth.js";
 
 import {
@@ -141,5 +143,174 @@ export function createAuthService({
         };
       });
     },
-  };
-}
+
+    async refresh(rawToken) {
+      if (typeof(rawToken) !== "string" ||
+          !/^[A-Za-z0-9_-]{43}$/.test(rawToken)) {
+        throw new AppError(
+            401,
+            "UNAUTHENTICATED",
+            "Invalid refresh token",
+          );
+      }
+
+      const tokenHash = createHash("sha256")
+        .update(rawToken, "utf8")
+        .digest("hex");
+
+      const found = await repository.findRefreshSessionByHash(tokenHash);
+
+      if (!found) {
+        throw new AppError(
+          401,
+          "UNAUTHENTICATED",
+          "Refresh token not found"
+        )
+      }
+
+
+      const result = await repository.transaction(async(trx) => {
+        const user = await repository.lockUserById(trx, found.user_id);
+        const session = await repository.lockRefreshSessionById(trx, found.id);
+
+        if (!user || !session ||
+            session.user_id !== user.id) {
+              throw new AppError(
+                401,
+                "UNAUTHENTICATED",
+                "Invalid refresh token"
+              )
+        }
+
+        const now = await repository.currentTime(trx);
+
+        if (session.revoked_at != null ||
+            new Date(session.expires_at).getTime() <= now.getTime() ||
+            user.disabled_at != null ||
+            (user.role === "customer" && user.email_verified_at == null)
+        ) {
+
+          throw new AppError(
+                401,
+                "UNAUTHENTICATED",
+                "Invalid refresh token"
+              )
+
+        }
+
+        if (session.used_at != null) {
+          await repository.revokeRefreshFamily(trx, session.family_id, now);
+          return {status: "replayed"}
+        }
+
+        const updatedCount = await repository.markRefreshSessionUsed(trx, session.id, now);
+
+        if (updatedCount !== 1) {
+          await repository.revokeRefreshFamily(
+            trx,
+            session.family_id,
+            now
+          )
+
+          return {status: "replayed"};
+        }
+        const newToken = randomBytes(32)
+          .toString("base64url");
+
+        const newTokenHash = createHash("sha256")
+          .update(newToken, "utf8")
+          .digest("hex");
+
+        await repository.insertRefreshSession(trx, {
+          "id": randomUUID(),
+          "user_id": user.id,
+          "family_id": session.family_id,
+          "token_hash": newTokenHash,
+          "expires_at": session.expires_at,
+          "used_at": null,
+          "revoked_at": null
+
+        });
+
+        const response = refreshResponseSchema.safeParse({
+          accessToken: await issueAccessToken(user),
+          expiresIn: 900,
+        });
+
+        if (!response.success) {
+          throw new Error("Invalid refresh response");
+        }
+
+        return ({
+          data: response.data,
+          refreshToken: newToken,
+          expiresAt: session.expires_at
+        })
+      });
+      
+      if (result?.status === "replayed") {
+        throw new AppError(
+                401,
+                "UNAUTHENTICATED",
+                "Invalid refresh token"
+              )
+      }
+      return result;
+  },
+
+  async logout(rawToken) {
+    if (typeof(rawToken) !== "string" ||
+          !/^[A-Za-z0-9_-]{43}$/.test(rawToken)) {
+        throw new AppError(
+            401,
+            "UNAUTHENTICATED",
+            "Invalid refresh token",
+          );
+    }
+
+    const tokenHash = createHash("sha256")
+      .update(rawToken, "utf8")
+      .digest("hex");
+
+    const found = await repository.findRefreshSessionByHash(tokenHash);
+
+    if (!found) {
+      throw new AppError(
+            401,
+            "UNAUTHENTICATED",
+            "Invalid refresh token",
+          );
+    }
+
+    return repository.transaction(async (trx) => {
+      const user = await repository.lockUserById(trx, found.user_id);
+      const session = await repository.lockRefreshSessionById(trx, found.id);
+
+      if (!user ||
+          !session ||
+          session.user_id !== user.id
+      ) {
+        throw new AppError(
+            401,
+            "UNAUTHENTICATED",
+            "Invalid refresh token",
+          );
+      }
+
+      const now = await repository.currentTime(trx);
+      await repository.revokeRefreshFamily(trx, session.family_id, now);
+
+      const response = logoutResponseSchema.safeParse({
+        loggedOut: true,
+      });
+
+      if (!response.success) {
+        throw new Error("Invalid logout response");
+      }
+      
+      return {
+        data: response.data,
+      }
+    });
+  }
+}}

@@ -309,14 +309,21 @@ test("Refresh rejects a mismatched Origin before reaching its endpoint", async (
 
   assert.equal(denied.status, 403);
 
-  const acceptedOrigin = await request(app)
-    .post("/api/v1/auth/refresh")
-    .set("Origin", WEB_ORIGIN)
-    .send({});
+  
+const acceptedOrigin = await request(app)
+  .post("/api/v1/auth/refresh")
+  .set("Origin", WEB_ORIGIN)
+  .send({});
 
-  // Refresh chưa được triển khai trong PR này.
-  // Origin hợp lệ được đi tiếp đến route chưa tồn tại.
-  assert.equal(acceptedOrigin.status, 404);
+// Origin hợp lệ nên request được đi đến Refresh Route.
+// Tuy nhiên thiếu refresh cookie nên trả 401.
+assert.equal(acceptedOrigin.status, 401);
+
+assert.equal(
+  acceptedOrigin.body.error.code,
+  "UNAUTHENTICATED",
+);
+
 });
 
 test("IP limiter produces 429 without losing security headers or request ID", async () => {
