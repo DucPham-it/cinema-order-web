@@ -16,7 +16,7 @@ Bản này đủ để deploy hạ tầng và chạy luồng duyệt phim. Các 
 
 ## Chạy local
 
-Cần Node.js 22.12+ trong dòng 22 và Docker Compose. Chạy từ thư mục gốc:
+Cần Node.js 22.22+ trong dòng 22 (theo yêu cầu React Router 8 trong lockfile) và Docker Compose. Chạy từ thư mục gốc:
 
 ```bash
 cp .env.example .env
@@ -36,6 +36,8 @@ npm run dev
 ```
 
 Vite chuyển tiếp `/api/v1` và `/share` tới Core local. Mở `http://localhost:5173`, hoặc mở Swagger tại `http://localhost:3000/docs/`. Để làm giao diện với fixture tĩnh, chạy `npm run mock` ở gốc và đặt `CORE_DEV_ORIGIN=http://localhost:4010` trong `apps/web/.env`. Trang chia sẻ SSR dùng Core thật. Trailer đầu tiên có URL fixture; đổi thành trailer được phép nhúng lúc chuẩn bị demo.
+
+Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã cũ, suất `on_sale` có thể đã qua giờ và API trả danh sách rỗng. Dùng một project/volume Compose mới khi nghiệm thu SQL từ đầu; xem [minh chứng và lệnh chạy lại W1-N5](docs/evidence/w1-n5-verification.md). Không chạy lại seed hoặc xóa volume đang có dữ liệu cần giữ.
 
 ## Triển khai
 
