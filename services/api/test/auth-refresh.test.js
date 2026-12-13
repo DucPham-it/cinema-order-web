@@ -242,6 +242,21 @@ describe("Auth refresh service: rotation and replay", () => {
     await expect401(f.service.refresh(first.refreshToken));
   });
 
+  it.each([-999, 0, 1])(
+    "replay revokes the whole family at expiry offset %i ms",
+    async (offsetMs) => {
+      const f = fixture();
+      await f.service.refresh(ORIGINAL_TOKEN);
+      const replayTime = new Date(f.expiresAt.getTime() + offsetMs);
+      f.repository.currentTime.mockResolvedValue(replayTime);
+
+      await expect401(f.service.refresh(ORIGINAL_TOKEN));
+
+      expect(f.rows().map((row) => row.revoked_at)).toEqual([replayTime, replayTime]);
+      expect(f.issueAccessToken).toHaveBeenCalledOnce();
+    },
+  );
+
   it("handles two simultaneous requests for the same token with serialized locks", async () => {
     const f = fixture();
     const outcomes = await Promise.allSettled([
@@ -359,6 +374,43 @@ describe("Auth refresh service: rotation and replay", () => {
 });
 
 describe("POST /api/v1/auth/refresh: HTTP wiring", () => {
+  it("rolls back rotation if the family expires during JWT signing", async () => {
+    const f = fixture();
+    f.issueAccessToken.mockImplementationOnce(async () => {
+      f.repository.currentTime.mockResolvedValue(f.expiresAt);
+      return "fixture-access-token";
+    });
+
+    const response = await withOriginalCookie(testApp(f));
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("UNAUTHENTICATED");
+    expect(response.headers["set-cookie"]).toBeUndefined();
+    expect(f.rows()).toHaveLength(1);
+    expect(f.original().used_at).toBeNull();
+  });
+
+  it.each([0, 999])(
+    "returns 401 when only %i ms remain at cookie write time",
+    async (remainingMs) => {
+      const f = fixture();
+      // The database clock was still valid when the rotation committed.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(f.expiresAt.getTime() - remainingMs);
+        const response = await withOriginalCookie(testApp(f));
+
+        expect(f.rows()).toHaveLength(2);
+        expect(response.status).toBe(401);
+        expect(response.body.error.code).toBe("UNAUTHENTICATED");
+        expect(response.headers["set-cookie"]).toBeUndefined();
+        expect(response.body).not.toHaveProperty("data");
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("rotates the secure cookie and returns only access token data", async () => {
     const f = fixture();
     const response = await withOriginalCookie(testApp(f));

@@ -18,6 +18,7 @@ import {
 } from "../../../../../packages/server/http.js";
 
 import { toUserDto } from "../users/dto.js";
+import { remainingRefreshMs } from "./refresh-expiry.js";
 
 const FAMILY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -184,24 +185,21 @@ export function createAuthService({
 
         const now = await repository.currentTime(trx);
 
-        if (session.revoked_at != null ||
-            new Date(session.expires_at).getTime() <= now.getTime() ||
-            user.disabled_at != null ||
-            (user.role === "customer" && user.email_verified_at == null)
+        if (
+          session.revoked_at != null ||
+          user.disabled_at != null ||
+          (user.role === "customer" && user.email_verified_at == null)
         ) {
-
-          throw new AppError(
-                401,
-                "UNAUTHENTICATED",
-                "Invalid refresh token"
-              )
-
+          throw new AppError(401, "UNAUTHENTICATED", "Invalid refresh token");
         }
 
+        // SEC-02: commit family revocation even if the replayed token has expired.
         if (session.used_at != null) {
           await repository.revokeRefreshFamily(trx, session.family_id, now);
-          return {status: "replayed"}
+          return { status: "replayed" };
         }
+
+        remainingRefreshMs(session.expires_at, now);
 
         const updatedCount = await repository.markRefreshSessionUsed(trx, session.id, now);
 
@@ -241,13 +239,16 @@ export function createAuthService({
           throw new Error("Invalid refresh response");
         }
 
-        return ({
+        // Roll back the rotation if the family expired while signing the JWT.
+        remainingRefreshMs(session.expires_at, await repository.currentTime(trx));
+
+        return {
           data: response.data,
           refreshToken: newToken,
-          expiresAt: session.expires_at
-        })
+          expiresAt: session.expires_at,
+        };
       });
-      
+
       if (result?.status === "replayed") {
         throw new AppError(
                 401,

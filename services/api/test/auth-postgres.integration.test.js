@@ -1,24 +1,37 @@
-
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
 import { Router } from "express";
+import { SignJWT } from "jose";
 import knex from "knex";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "../../../packages/server/http.js";
-import { createAuthMiddleware, requireOrigin } from "../src/modules/auth/middleware.js";
+import {
+  createAuthMiddleware,
+  readAccessConfig,
+  requireOrigin,
+} from "../src/modules/auth/middleware.js";
 import { createAuthRepository } from "../src/modules/auth/repository.js";
 import { createAuthRouter } from "../src/modules/auth/routes.js";
 import { createAuthService } from "../src/modules/auth/service.js";
 import { REFRESH_COOKIE_NAME } from "../src/modules/auth/cookies.js";
+import { createUsersRepository } from "../src/modules/users/repository.js";
+import { createUsersRouter } from "../src/modules/users/routes.js";
+import { createUsersService } from "../src/modules/users/service.js";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL?.trim();
 const WEB_ORIGIN = "https://cinema.example.test";
 const PASSWORD = "DemoPass-12345!";
 const FAMILY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const access = readAccessConfig({
+  JWT_ACCESS_SECRET: randomBytes(32).toString("hex"),
+  JWT_ISSUER: "cinema-core",
+  JWT_AUDIENCE: "cinema-web",
+  ACCESS_TOKEN_TTL_SECONDS: "900",
+});
 
 // An explicit, local, dedicated test DB is required. Never use the dev/prod DB.
 if (TEST_DATABASE_URL) {
@@ -54,10 +67,20 @@ function refresh(app, cookie, origin = WEB_ORIGIN) {
 }
 
 function logout(app, cookie, origin = WEB_ORIGIN) {
-  const req = request(app)
-    .post("/api/v1/auth/logout")
-    .set("Cookie", cookie);
+  const req = request(app).post("/api/v1/auth/logout");
+  if (cookie != null) req.set("Cookie", cookie);
   return origin === null ? req : req.set("Origin", origin);
+}
+
+function getMe(app, token) {
+  return request(app).get("/api/v1/me").set("Authorization", `Bearer ${token}`);
+}
+
+function expectAuthError(response, status, code) {
+  expect(response.status).toBe(status);
+  expect(response.body).toMatchObject({ success: false, error: { code } });
+  expect(response.body).not.toHaveProperty("data");
+  expect(response.headers["set-cookie"]).toBeUndefined();
 }
 
 async function withRealDatabase(run) {
@@ -94,15 +117,7 @@ async function withRealDatabase(run) {
     });
     inserted = true;
 
-    const auth = createAuthMiddleware({
-      db,
-      env: {
-        JWT_ACCESS_SECRET: "local-integration-only-" + "x".repeat(32),
-        JWT_ISSUER: "cinema-core",
-        JWT_AUDIENCE: "cinema-web",
-        ACCESS_TOKEN_TTL_SECONDS: "900",
-      },
-    });
+    const auth = createAuthMiddleware({ db, access });
     const repository = createAuthRepository(db);
     const service = createAuthService({
       repository,
@@ -114,6 +129,10 @@ async function withRealDatabase(run) {
       requireOrigin(WEB_ORIGIN),
     );
     apiRouter.use(createAuthRouter({ service }));
+    apiRouter.use(createUsersRouter({
+      auth,
+      service: createUsersService({ repository: createUsersRepository(db) }),
+    }));
     const app = createApp({
       serviceName: "auth-postgres-integration",
       logLevel: "silent",
@@ -145,6 +164,61 @@ async function withRealDatabase(run) {
 }
 
 describePg("Auth: real PostgreSQL integration", () => {
+  it.each([
+    ["wrong password", "wrong-password", false, 401, "INVALID_CREDENTIALS"],
+    ["disabled account", PASSWORD, true, 403, "ACCOUNT_NOT_ACTIVE"],
+  ])("login rejects %s without creating a session", async (_, password, disabled, status, code) => {
+    await withRealDatabase(async ({ app, users, sessions, email, userId }) => {
+      if (disabled) {
+        await users().where({ id: userId }).update({ disabled_at: new Date() });
+      }
+
+      const response = await request(app)
+        .post("/api/v1/auth/login")
+        .send({ email, password });
+
+      expectAuthError(response, status, code);
+      expect(await sessions().where({ user_id: userId })).toHaveLength(0);
+    });
+  }, 20_000);
+
+  it("GET /me accepts the login JWT and returns only the current public profile", async () => {
+    await withRealDatabase(async ({ app, login, users, userId, email }) => {
+      const { response } = await login();
+      await users().where({ id: userId }).update({ full_name: "Updated Profile" });
+
+      const me = await getMe(app, response.body.data.accessToken);
+      expect(me.status).toBe(200);
+      expect(me.body.data).toEqual({
+        id: userId,
+        email,
+        fullName: "Updated Profile",
+        phone: null,
+        role: "customer",
+        cinemaId: null,
+        emailVerified: true,
+        disabled: false,
+      });
+    });
+  }, 20_000);
+
+  it.each(["invalid signature", "expired"])("GET /me rejects a JWT (%s)", async (reason) => {
+    await withRealDatabase(async ({ app, userId }) => {
+      const now = Math.floor(Date.now() / 1000);
+      // Vary just the signature or expiry. All other claims match the test user.
+      const token = await new SignJWT({ auth_version: 1 })
+        .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+        .setSubject(userId)
+        .setIssuer(access.issuer)
+        .setAudience(access.audience)
+        .setIssuedAt(now - 120)
+        .setExpirationTime(reason === "expired" ? now - 60 : now + 60)
+        .sign(reason === "expired" ? access.key : randomBytes(32));
+
+      expectAuthError(await getMe(app, token), 401, "UNAUTHENTICATED");
+    });
+  }, 20_000);
+
   it("login stores a SHA-256 token hash with a seven-day expiry", async () => {
     await withRealDatabase(async ({ login, sessions, userId }) => {
       const { response, cookie } = await login();
@@ -165,6 +239,21 @@ describePg("Auth: real PostgreSQL integration", () => {
       for (const expected of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/api/v1/auth"]) {
         expect(flags).toContain(expected);
       }
+    });
+  }, 20_000);
+
+  it("refresh rejects an expired session without using or replacing it", async () => {
+    await withRealDatabase(async ({ app, login, sessions, userId, db }) => {
+      const { cookie } = await login();
+      await sessions().where({ user_id: userId }).update({
+        expires_at: db.raw("clock_timestamp() - interval '1 second'"),
+      });
+
+      expectAuthError(await refresh(app, cookie), 401, "UNAUTHENTICATED");
+      const rows = await sessions().where({ user_id: userId });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].used_at).toBeNull();
+      expect(rows[0].revoked_at).toBeNull();
     });
   }, 20_000);
 
@@ -191,12 +280,18 @@ describePg("Auth: real PostgreSQL integration", () => {
     });
   }, 20_000);
 
-  it("replay returns 401 and commits family-wide revocation", async () => {
-    await withRealDatabase(async ({ app, login, sessions, userId }) => {
+  it.each(["active", "expired"])("replay revokes the entire %s family before returning 401", async (state) => {
+    await withRealDatabase(async ({ app, login, sessions, userId, db }) => {
       const { cookie: oldCookie } = await login();
       const rotated = await refresh(app, oldCookie);
       expect(rotated.status).toBe(200);
       const newCookie = cookiePair(rotated);
+
+      if (state === "expired") {
+        await sessions().where({ user_id: userId }).update({
+          expires_at: db.raw("clock_timestamp() - interval '1 second'"),
+        });
+      }
 
       const replay = await refresh(app, oldCookie);
       expect(replay.status).toBe(401);
@@ -220,6 +315,24 @@ describePg("Auth: real PostgreSQL integration", () => {
       const rows = await sessions().where({ user_id: userId });
       expect(rows).toHaveLength(2);
       expect(rows.every((row) => row.revoked_at !== null)).toBe(true);
+    });
+  }, 20_000);
+
+  it.each([
+    ["missing cookie", false, WEB_ORIGIN, 401, "UNAUTHENTICATED"],
+    ["wrong Origin", true, "https://attacker.example.test", 403, "FORBIDDEN"],
+    ["missing Origin", true, null, 403, "FORBIDDEN"],
+  ])("logout rejects %s without revoking the session", async (_, sendCookie, origin, status, code) => {
+    await withRealDatabase(async ({ app, login, sessions, userId }) => {
+      const { cookie } = await login();
+      const response = await logout(app, sendCookie ? cookie : null, origin);
+      expectAuthError(response, status, code);
+
+      const rows = await sessions().where({ user_id: userId });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].used_at).toBeNull();
+      expect(rows[0].revoked_at).toBeNull();
+      expect((await refresh(app, cookie)).status).toBe(200);
     });
   }, 20_000);
 
