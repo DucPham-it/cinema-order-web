@@ -1,7 +1,0 @@
-// N5 can spread these children into the main Data Router.
-export const bookingRoutes = [
-  { path: "checkout", lazy: async () => ({ Component: (await import("./page.jsx")).CheckoutPage }) },
-  { path: "lookup", lazy: async () => ({ Component: (await import("../lookup/page.jsx")).LookupPage }) },
-  { path: "me/bookings", lazy: async () => ({ Component: (await import("../bookings/pages.jsx")).BookingHistoryPage }) },
-  { path: "me/bookings/:bookingId", lazy: async () => ({ Component: (await import("../bookings/pages.jsx")).BookingDetailPage }) },
-];

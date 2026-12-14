@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
-import { BookingDetails, bookingStatus, formatVnd, readBooking } from "./shared.jsx";
+import { BookingDetails } from "./booking-details.jsx";
+import { bookingStatus, formatVnd } from "./booking-summary.jsx";
+import { readBooking } from "./booking-api.js";
 
 function CustomerOnly({ children }) {
   const { ready, user, version } = useSession();

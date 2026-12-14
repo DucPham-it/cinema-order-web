@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { paymentCreate, paymentParams, simulationCreate } from "../../../../../packages/contracts/schemas/payment.js";
 import { AppError, send } from "../../../../../packages/server/http.js";
-import { createServiceGuard } from "../../../../../packages/server/payment-transport.js";
+import { createServiceGuard } from "../../../../../packages/server/service-auth.js";
 import { mountRefundRoute } from "../refunds/routes.js";
 
 export function createPaymentRouter({ payments, refunds, apiKey, publicKey, issuer, simulationEnabled = false }) {

@@ -4,14 +4,15 @@ import knex from "knex";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppError, createApp } from "../../../packages/server/http.js";
-import { serviceToken, webhookSignature } from "../../../packages/server/payment-transport.js";
+import { serviceToken } from "../../../packages/server/service-auth.js";
+import { webhookSignature } from "../../../packages/server/webhook-signature.js";
 import { createPaymentEventRouter } from "../../api/src/modules/payment-events/routes.js";
 import { createPaymentRouter } from "../src/modules/payments/routes.js";
 import { createPaymentService } from "../src/modules/payments/service.js";
 import { createRefundService } from "../src/modules/refunds/service.js";
 import { createWebhookQueue, createWebhookSender } from "../src/modules/webhooks/service.js";
 import { paymentTable, retryDelays } from "../src/modules/payments/repository.js";
-import { seedPaymentScenario } from "./fixtures/seed.js";
+import { seedPaymentScenario } from "./fixtures/payment-seed.js";
 
 const issuer = "cinema-services";
 const apiKey = randomBytes(32).toString("hex");
@@ -68,6 +69,7 @@ describe("Core webhook adapter", () => {
     expect((await post(JSON.stringify({ ...event, amountVnd: 1 }))).status).toBe(409);
     expect((await post(body + " ", body)).status).toBe(401);
     expect((await post(body, body, time - 301)).status).toBe(401);
+    expect((await post(body, body, time + 301)).status).toBe(401);
     expect((await post(body, body, time, "cinema-payment")).status).toBe(401);
     expect((await post(body, body, time, "cinema-core", "payments:create")).status).toBe(403);
     expect((await post(JSON.stringify({ ...event, amountVnd: 0 }))).status).toBe(422);
@@ -91,7 +93,7 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
       throw new Error("PAYMENT_TEST_DATABASE_URL must point to the dedicated loopback cinema_payment_test database");
     }
     db = knex({ client: "pg", connection: url.href, pool: { min: 0, max: 4 } });
-    await db.raw(await readFile(new URL("./fixtures/schema.sql", import.meta.url), "utf8"));
+    await db.raw(await readFile(new URL("./fixtures/payment-schema.sql", import.meta.url), "utf8"));
     ownsSchema = true;
     const mock = createPaymentService({ db, now });
     refunds = createRefundService({ db, now, shouldFail: refund => refund.reason === "late_payment", log: logger });
@@ -196,6 +198,40 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
     expect(await rows("webhook_deliveries").where({ payment_id: abandoned.id }).first())
       .toMatchObject({ status: "failed", attempts: 4, last_error_code: "ATTEMPTS_EXHAUSTED" });
     expect(calls.filter(call => call.body.paymentId === abandoned.id)).toHaveLength(0);
+  });
+
+  it("stops sending when Core returns 5xx on all four delivery attempts", async () => {
+    const paid = (await create(createInput(time))).body.data;
+    expect((await simulate(paid.id, "succeeded")).status).toBe(202);
+    const calls = [];
+    const queue = createWebhookQueue({
+      db, now, log: logger,
+      async deliver(bytes) {
+        calls.push(bytes.toString());
+        return 503;
+      },
+    });
+
+    for (const delay of retryDelays) {
+      expect(await queue.runNext()).toBe(true);
+      expect(await queue.runNext()).toBe(false);
+      time += delay;
+    }
+
+    expect(await queue.runNext()).toBe(true);
+    const delivery = await rows("webhook_deliveries").where({ payment_id: paid.id }).first();
+    expect(delivery).toMatchObject({ status: "failed", attempts: 4, last_error_code: "HTTP_503" });
+    expect(calls).toHaveLength(4);
+    expect(new Set(calls).size).toBe(1);
+    expect(JSON.parse(calls[0])).toMatchObject({
+      eventId: delivery.event_id, bookingRef: paid.bookingRef, paymentId: paid.id, amountVnd: paid.amountVnd,
+    });
+
+    await queue.recover();
+    time += retryDelays.at(-1);
+    expect(await queue.runNext()).toBe(false);
+    expect(calls).toHaveLength(4);
+    expect(await rows("payments").where({ id: paid.id })).toHaveLength(1);
   });
 
   it("keeps refund identity across four attempts, restarts and replay", async () => {

@@ -5,9 +5,13 @@ import { z } from "zod";
 import { useSession } from "../../app/providers.jsx";
 import { Field, requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { BookingDetails, readBooking } from "../bookings/shared.jsx";
+import { BookingDetails } from "../bookings/booking-details.jsx";
+import { readBooking } from "../bookings/booking-api.js";
 
-const schema = z.object({ bookingCode: z.string().trim().regex(/^[A-Za-z0-9_-]{43}$/, "Nhập mã đặt chỗ 43 ký tự.") });
+const schema = z.object({
+  bookingCode: z.string().trim().min(32, "Mã đặt chỗ phải có từ 32 đến 512 ký tự.")
+    .max(512, "Mã đặt chỗ phải có từ 32 đến 512 ký tự."),
+});
 
 export function LookupPage() {
   const session = useSession();
@@ -32,18 +36,18 @@ function Lookup({ session }) {
     }
   }
 
-  return <div className="space-y-4">
-    <section className="panel form-panel">
+  return <div className="mx-auto grid max-w-3xl gap-4">
+    <section className="panel">
       <h1>Tra cứu đặt chỗ</h1>
-      <form noValidate onSubmit={handleSubmit(lookup)}>
+      <form className="max-w-lg" noValidate onSubmit={handleSubmit(lookup)}>
         <Field name="bookingCode" label="Mã đặt chỗ" register={register} errors={errors}
-          autoComplete="off" spellCheck={false} maxLength={60} disabled={isSubmitting} />
+          autoComplete="off" spellCheck={false} maxLength={512} disabled={isSubmitting} />
         <Button disabled={isSubmitting}>{isSubmitting ? "Đang tra cứu…" : "Tra cứu"}</Button>
       </form>
       {error && <p role="alert" className="field-error">{error}</p>}
       {result && !result.booking && <p role="status">Chưa có thông tin đặt chỗ.</p>}
     </section>
     {result?.booking && <BookingDetails booking={result.booking} code={result.bookingCode}
-      onCancelled={booking => setResult({ ...result, booking })} />}
+      onCancelled={booking => setResult(current => current === result ? { ...current, booking } : current)} />}
   </div>;
 }

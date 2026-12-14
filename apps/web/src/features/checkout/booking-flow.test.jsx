@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import { api } from "../../api/client.js";
-import { CheckoutPage } from "./page.jsx";
-import { LookupPage } from "../lookup/page.jsx";
-import { BookingDetailPage, BookingHistoryPage } from "../bookings/pages.jsx";
+import { CheckoutPage } from "./checkout-page.jsx";
+import { LookupPage } from "../lookup/booking-lookup-page.jsx";
+import { BookingDetailPage, BookingHistoryPage } from "../bookings/booking-pages.jsx";
 
 const fixture = vi.hoisted(() => ({ session: {}, booking: {} }));
 vi.mock("../../app/providers.jsx", () => ({
@@ -177,4 +177,87 @@ it("shows a server validation message on the rejected contact field", async () =
   const fieldError = await screen.findByText("Máy chủ từ chối thông tin này. Vui lòng kiểm tra lại.");
   expect(input).toHaveAttribute("aria-describedby", fieldError.id);
   expect(input).toHaveAttribute("aria-invalid", "true");
+});
+
+it.each([32, 512])("sends an opaque booking code with %s characters", async length => {
+  const bookingCode = ".".repeat(length);
+  api.post.mockResolvedValue(response(dto()));
+  show(<LookupPage />);
+  fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), { target: { value: bookingCode } });
+  fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
+
+  expect(await screen.findByText("K7M9-Q3XA")).toBeVisible();
+  expect(api.post).toHaveBeenCalledWith("/bookings/lookup", { bookingCode }, { skipAuth: true, signal: undefined });
+});
+
+it.each([31, 513])("rejects a booking code with %s characters before calling Core", async length => {
+  api.post.mockResolvedValue(response(dto()));
+  show(<LookupPage />);
+  fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), { target: { value: "B".repeat(length) } });
+  fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
+
+  expect(await screen.findByText("Mã đặt chỗ phải có từ 32 đến 512 ký tự.")).toBeVisible();
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it("shows the Guest lookup loading and empty states", async () => {
+  let finish;
+  api.post.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  show(<LookupPage />);
+  fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), { target: { value: code } });
+  fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
+
+  expect(await screen.findByRole("button", { name: "Đang tra cứu…" })).toBeDisabled();
+  await act(async () => { finish(response(null)); });
+  expect(await screen.findByRole("status")).toHaveTextContent("Chưa có thông tin đặt chỗ");
+});
+
+it("keeps a Guest booking visible after a cancellation conflict", async () => {
+  api.post.mockResolvedValueOnce(response(dto({ status: "pending_payment" }))).mockRejectedValueOnce(failure(409));
+  const queries = show(<LookupPage />);
+  const invalidate = vi.spyOn(queries, "invalidateQueries");
+  fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), { target: { value: code } });
+  fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Hủy đặt chỗ" }));
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận hủy" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Dữ liệu đã thay đổi");
+  expect(screen.getByText("Chờ thanh toán")).toBeVisible();
+  expect(invalidate).not.toHaveBeenCalled();
+});
+
+it("keeps the newer Guest result when an older cancellation finishes", async () => {
+  let finishCancellation;
+  api.post.mockResolvedValueOnce(response(dto({ status: "pending_payment" })))
+    .mockImplementationOnce(() => new Promise(resolve => { finishCancellation = resolve; }))
+    .mockResolvedValueOnce(response(dto({
+      id: "booking-2", seats: [{ seatId: "seat-2", seatLabel: "B2" }], tickets: [],
+    })));
+  show(<LookupPage />);
+  const input = screen.getByLabelText("Mã đặt chỗ");
+  fireEvent.change(input, { target: { value: code } });
+  fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Hủy đặt chỗ" }));
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận hủy" }));
+  expect(await screen.findByRole("button", { name: "Đang xử lý…" })).toBeDisabled();
+
+  fireEvent.change(input, { target: { value: "C".repeat(43) } });
+  fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
+  expect(await screen.findByText("Ghế B2")).toBeVisible();
+  await act(async () => { finishCancellation(response({ id: "booking-1", status: "cancelled" })); });
+
+  expect(screen.getByText("Ghế B2")).toBeVisible();
+  expect(screen.queryByText("Ghế A1")).toBeNull();
+  expect(screen.queryByText("Đã hủy")).toBeNull();
+});
+
+it("shows loading and empty states for Customer booking detail", async () => {
+  fixture.session.user = { role: "customer" };
+  let finish;
+  api.get.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  show(<BookingDetailPage />, "/me/bookings/booking-1");
+
+  expect(await screen.findByRole("status")).toHaveTextContent("Đang tải chi tiết");
+  await act(async () => { finish(response(null)); });
+  expect(await screen.findByText("Chưa có thông tin đặt chỗ.")).toBeVisible();
 });

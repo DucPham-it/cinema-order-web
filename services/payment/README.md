@@ -26,4 +26,4 @@ PAYMENT_TEST_DATABASE_URL=postgresql://cinema_test@127.0.0.1:55442/cinema_paymen
   npx vitest run services/payment/test packages/contracts/test/payment-schema.test.js
 ```
 
-Bộ test vận hành các route Express bằng Supertest, kiểm thao tác đồng thời trên DB, chữ ký webhook và lưu trạng thái delivery. Seed bàn giao cho N2 ở [fixtures/seed.js](test/fixtures/seed.js). N5 có thể đăng ký các schema và metadata qua `paymentModules` với baseline Core và Payment.
+Bộ test vận hành các route Express bằng Supertest, kiểm thao tác đồng thời trên DB, chữ ký webhook và lưu trạng thái delivery. Seed bàn giao cho N2 ở [payment-seed.js](test/fixtures/payment-seed.js). N5 có thể đăng ký các schema và metadata qua `paymentModules` với baseline Core và Payment.

@@ -4,8 +4,9 @@ import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { BookingSummary, guestConfig, readBooking } from "../bookings/shared.jsx";
-import { TicketList } from "../tickets/TicketList.jsx";
+import { BookingSummary } from "../bookings/booking-summary.jsx";
+import { guestConfig, readBooking } from "../bookings/booking-api.js";
+import { TicketList } from "../tickets/ticket-list.jsx";
 
 export function PaymentPanel({ booking, showtimeId }) {
   const [paymentId, setPaymentId] = useState(null);

@@ -55,7 +55,7 @@ import {
 
 import { validateCoreSecrets } from "./modules/credentials/crypto.js";
 import { AppError } from "../../../packages/server/http.js";
-import { readServiceKey, readTransportSecret } from "../../../packages/server/payment-transport.js";
+import { readServiceKey, readServiceSecret } from "../../../packages/server/service-auth.js";
 import { createPaymentEventRouter, paymentEventPath } from "./modules/payment-events/routes.js";
 import { createEmailActions } from "./modules/auth/email-actions.js";
 import { createHttpSecurity } from "./middleware/http-security.js";
@@ -201,9 +201,9 @@ apiRouter.use(
     env.PAYMENT_WEBHOOK_HMAC_SECRET || env.PAYMENT_SERVICE_PUBLIC_KEY || env.PAYMENT_SERVICE_PUBLIC_KEY_FILE;
   const paymentEvents = paymentEventsEnabled ? createPaymentEventRouter({
     issuer: env.SERVICE_TOKEN_ISSUER || "cinema-services",
-    apiKey: readTransportSecret(env, "PAYMENT_TO_CORE_API_KEY"),
+    apiKey: readServiceSecret(env, "PAYMENT_TO_CORE_API_KEY"),
     publicKey: readServiceKey(env, "PAYMENT_SERVICE_PUBLIC_KEY"),
-    secret: readTransportSecret(env, "PAYMENT_WEBHOOK_HMAC_SECRET"),
+    secret: readServiceSecret(env, "PAYMENT_WEBHOOK_HMAC_SECRET"),
     handlePaymentEvent: handlePaymentEvent ?? (() => {
       throw new AppError(500, "BOOKING_UNAVAILABLE", "Chưa thể xử lý sự kiện thanh toán");
     }),

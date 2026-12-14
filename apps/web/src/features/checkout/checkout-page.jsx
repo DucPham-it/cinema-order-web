@@ -8,9 +8,9 @@ import { useBooking, useSession } from "../../app/providers.jsx";
 import { api } from "../../api/client.js";
 import { Field, requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { BookingSummary, formatVnd } from "../bookings/shared.jsx";
-import { TicketList } from "../tickets/TicketList.jsx";
-import { PaymentPanel } from "../payment/PaymentPanel.jsx";
+import { BookingSummary, formatVnd } from "../bookings/booking-summary.jsx";
+import { TicketList } from "../tickets/ticket-list.jsx";
+import { PaymentPanel } from "../payment/payment-panel.jsx";
 
 const contactSchema = z.object({
   name: z.string().trim().min(1, "Nhập họ tên.").max(100),
@@ -107,7 +107,7 @@ function CheckoutForm({ hold, remaining, session, onBooked }) {
   return <section className="panel form-panel">
     <h1>Thông tin đặt vé</h1>
     <p>Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
-    <form noValidate onSubmit={handleSubmit(submit)} className="mt-4 space-y-3">
+    <form noValidate onSubmit={handleSubmit(submit)} className="mt-4 grid gap-4">
       <Field name="name" label="Họ tên" register={register} errors={errors} autoComplete="name" disabled={isSubmitting} />
       <Field name="email" label="Email" type="email" register={register} errors={errors} autoComplete="email" disabled={isSubmitting} />
       <Field name="phone" label="Số điện thoại" type="tel" register={register} errors={errors} autoComplete="tel" disabled={isSubmitting} />
@@ -128,7 +128,7 @@ function CheckoutForm({ hold, remaining, session, onBooked }) {
       </fieldset>
       <p>Tổng tiền do máy chủ xác nhận sau khi tạo đơn.</p>
       {error && <p role="alert" className="field-error">{error}</p>}
-      <Button disabled={isSubmitting}>{isSubmitting ? "Đang tạo đơn…" : "Xác nhận đặt vé"}</Button>
+      <div><Button disabled={isSubmitting}>{isSubmitting ? "Đang tạo đơn…" : "Xác nhận đặt vé"}</Button></div>
     </form>
   </section>;
 }

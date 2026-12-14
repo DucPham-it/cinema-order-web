@@ -3,7 +3,8 @@ import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import request from "supertest";
 import { AppError, createApp } from "../packages/server/http.js";
-import { serviceToken, webhookSignature } from "../packages/server/payment-transport.js";
+import { serviceToken } from "../packages/server/service-auth.js";
+import { webhookSignature } from "../packages/server/webhook-signature.js";
 import { createCoreRoutes } from "../services/api/src/app.js";
 
 test("Core validates the webhook before JSON parsing and returns Booking results", async () => {

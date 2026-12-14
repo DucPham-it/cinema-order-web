@@ -1,9 +1,9 @@
 import { createRoot } from "react-dom/client";
 import { createHashRouter, Link, Outlet, RouterProvider } from "react-router";
-import { AppProviders, useBooking } from "../../app/providers.jsx";
-import { SeatMapPage } from "../seatmap/page.jsx";
-import { bookingRoutes } from "./routes.js";
-import "../../styles.css";
+import { AppProviders, useBooking } from "../src/app/providers.jsx";
+import { SeatMapPage } from "../src/features/seatmap/page.jsx";
+import { bookingRoutes } from "../src/features/checkout/booking-routes.js";
+import "../src/styles.css";
 
 function Layout() {
   const { hold } = useBooking();

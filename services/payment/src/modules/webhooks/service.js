@@ -1,5 +1,6 @@
 import { paymentEvent } from "../../../../../packages/contracts/schemas/payment.js";
-import { serviceToken, webhookSignature } from "../../../../../packages/server/payment-transport.js";
+import { serviceToken } from "../../../../../packages/server/service-auth.js";
+import { webhookSignature } from "../../../../../packages/server/webhook-signature.js";
 import { maxAttempts, paymentTable, retryDelays } from "../payments/repository.js";
 
 export function createWebhookSender({ url, apiKey, privateKey, issuer, secret, timeoutMs = 3000, now = Date.now, fetchImpl = fetch }) {

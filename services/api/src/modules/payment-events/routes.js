@@ -1,7 +1,7 @@
 import express from "express";
-import { paymentEvent } from "../../../../../packages/contracts/schemas/payment.js";
 import { AppError, send } from "../../../../../packages/server/http.js";
-import { createServiceGuard, verifyWebhook } from "../../../../../packages/server/payment-transport.js";
+import { createServiceGuard } from "../../../../../packages/server/service-auth.js";
+import { parseSignedPaymentEvent } from "./transport.js";
 
 export const paymentEventPath = "/internal/payment-events";
 
@@ -13,14 +13,7 @@ export function createPaymentEventRouter({ apiKey, publicKey, secret, issuer = "
   });
   router.post(paymentEventPath, authorize, express.raw({ type: "application/json", limit: "100kb", inflate: false }),
     async (req, res) => {
-      verifyWebhook(req, secret, now());
-      let payload;
-      try {
-        payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(req.body));
-      } catch {
-        throw new AppError(400, "INVALID_JSON", "JSON không hợp lệ");
-      }
-      const event = paymentEvent.parse(payload);
+      const event = parseSignedPaymentEvent(req, secret, now());
       try {
         await handlePaymentEvent(event);
       } catch (error) {

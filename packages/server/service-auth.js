@@ -1,4 +1,4 @@
-import { createHash, createHmac, createPrivateKey, createPublicKey, timingSafeEqual } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { jwtVerify, SignJWT } from "jose";
 import { AppError } from "./http.js";
@@ -14,7 +14,7 @@ export function readServiceKey(env, name, privateKey = false) {
   return key;
 }
 
-export function readTransportSecret(env, name) {
+export function readServiceSecret(env, name) {
   const value = env[name];
   if (!value || Buffer.byteLength(value) < 32) throw new Error("Set " + name + " to at least 32 bytes");
   return value;
@@ -47,18 +47,4 @@ export function serviceToken({ privateKey, issuer, audience, scope, seconds }) {
   return new SignJWT({ scope }).setProtectedHeader({ alg: "EdDSA", typ: "JWT" })
     .setIssuer(issuer).setAudience(audience).setIssuedAt(seconds).setExpirationTime(seconds + 60)
     .sign(privateKey);
-}
-
-export function webhookSignature(secret, timestamp, bytes) {
-  return createHmac("sha256", secret).update(timestamp + ".", "ascii").update(bytes).digest("hex");
-}
-
-export function verifyWebhook(req, secret, now) {
-  const timestamp = req.get("X-Webhook-Timestamp") ?? "";
-  const signature = req.get("X-Webhook-Signature") ?? "";
-  if (!Buffer.isBuffer(req.body) || !/^\d{1,12}$/.test(timestamp) ||
-      Math.abs(Math.floor(now / 1000) - Number(timestamp)) > 300 || !/^[a-f0-9]{64}$/i.test(signature) ||
-      !timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(webhookSignature(secret, timestamp, req.body), "hex"))) {
-    throw new AppError(401, "INVALID_WEBHOOK_SIGNATURE", "Chữ ký webhook không hợp lệ");
-  }
 }

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { readConfig } from "../../../packages/server/config.js";
 import { databaseProbe, openDatabase } from "../../../packages/server/db.js";
 import { createApp, listen } from "../../../packages/server/http.js";
-import { readServiceKey, readTransportSecret } from "../../../packages/server/payment-transport.js";
+import { readServiceKey, readServiceSecret } from "../../../packages/server/service-auth.js";
 import { startQueue } from "./modules/jobs/worker.js";
 import { createPaymentRouter } from "./modules/payments/routes.js";
 import { createPaymentService } from "./modules/payments/service.js";
@@ -22,12 +22,12 @@ if (!["http:", "https:"].includes(base.protocol) || base.username || base.passwo
 }
 const callback = base.href.replace(/\/$/, "") + "/internal/payment-events";
 const inbound = {
-  issuer, apiKey: readTransportSecret(env, "CORE_TO_PAYMENT_API_KEY"),
+  issuer, apiKey: readServiceSecret(env, "CORE_TO_PAYMENT_API_KEY"),
   publicKey: readServiceKey(env, "CORE_SERVICE_PUBLIC_KEY"),
 };
 const outbound = {
-  issuer, url: callback, apiKey: readTransportSecret(env, "PAYMENT_TO_CORE_API_KEY"),
-  secret: readTransportSecret(env, "PAYMENT_WEBHOOK_HMAC_SECRET"),
+  issuer, url: callback, apiKey: readServiceSecret(env, "PAYMENT_TO_CORE_API_KEY"),
+  secret: readServiceSecret(env, "PAYMENT_WEBHOOK_HMAC_SECRET"),
   privateKey: readServiceKey(env, "PAYMENT_SERVICE_PRIVATE_KEY", true),
 };
 
