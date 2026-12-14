@@ -13,6 +13,13 @@ const execFileAsync = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const defaultManifest = 'database/perf-fixture/manifest.json';
 const homeHeading = 'Phim';
+// https://mimesniff.spec.whatwg.org/#javascript-mime-type-essence-match
+const javascriptMimeTypes = new Set([
+  'application/ecmascript', 'application/javascript', 'application/x-ecmascript', 'application/x-javascript',
+  'text/ecmascript', 'text/javascript', 'text/javascript1.0', 'text/javascript1.1', 'text/javascript1.2',
+  'text/javascript1.3', 'text/javascript1.4', 'text/javascript1.5', 'text/jscript', 'text/livescript',
+  'text/x-ecmascript', 'text/x-javascript',
+]);
 const help = `W2-N1-AC17 - web performance (production build + real backend)
 Usage: node scripts/perf/web.mjs --base-url URL [options]
   --mode all|lighthouse|compare|bundle   (default all)
@@ -158,7 +165,8 @@ function attachNetwork(session) {
   });
   session.on('Network.responseReceived', ({ requestId, response, type }) => {
     const e = entries.get(requestId) || { transferredBytes: 0 };
-    Object.assign(e, { url: response.url, type, mimeType: response.mimeType, status: response.status,
+    const contentType = Object.entries(response.headers).find(([name]) => name.toLowerCase() === 'content-type')?.[1];
+    Object.assign(e, { url: response.url, type, mimeType: response.mimeType, contentType, status: response.status,
       cache: Boolean(e.cache || response.fromDiskCache || response.fromServiceWorker) });
     entries.set(requestId, e);
   });
@@ -230,9 +238,9 @@ async function capture(context, page, navigate, expectedTitle, o) {
       cachedRequests: requests.filter((e) => e.cache).length,
       requestCount: requests.length,
       assets: network.filter(({ url, type }) => type === 'Script' || type === 'Stylesheet' || /\.(?:js|mjs|css)$/i.test(new URL(url).pathname))
-        .map(({ url, type, mimeType, status, error }) => {
+        .map(({ url, type, mimeType, contentType, status, error }) => {
           const parsed = new URL(url);
-          return { url: parsed.origin + parsed.pathname, type, mimeType, status, error };
+          return { url: parsed.origin + parsed.pathname, type, mimeType, contentType, status, error };
         }),
     };
   } finally { await session.detach(); }
@@ -318,10 +326,16 @@ export async function bundle(o, chromium) {
       const captureResult = await capture(context, page,
         () => page.goto(`${o.origin}/`, { waitUntil: 'load', timeout: o.timeoutMs }), homeHeading, o);
       const urls = new Set();
-      for (const { url, status, error } of captureResult.assets) {
+      for (const { url, type, contentType, status, error } of captureResult.assets) {
         if (error || !Number.isInteger(status) || status < 200 || status >= 300) {
           const reason = Number.isInteger(status) ? `HTTP ${status}` : 'no HTTP response';
           throw new Error(`Initial JS/CSS request failed (${reason}${error ? `, ${error}` : ''}): ${url}`);
+        }
+        const isStylesheet = type === 'Stylesheet' || (type !== 'Script' && /\.css$/i.test(new URL(url).pathname));
+        const mime = contentType?.split(';')[0].trim().toLowerCase();
+        if (isStylesheet ? mime !== 'text/css' : !javascriptMimeTypes.has(mime)) {
+          const expected = isStylesheet ? 'text/css' : 'a JavaScript MIME type';
+          throw new Error(`Invalid Content-Type for ${url}: expected ${expected}, received ${mime || '(missing)'}`);
         }
         urls.add(url);
       }

@@ -24,14 +24,22 @@ test('localAssetPath stays inside dist and decodes Vite asset paths', () => {
 });
 
 test.each([
-  { label: 'working home and CSS', heading: 'Phim', status: 200 },
+  { label: 'working CSS with a charset', heading: 'Phim', status: 200, contentType: 'Text/CSS; charset=utf-8' },
+  { label: 'JavaScript MIME type', heading: 'Phim', status: 200, file: 'index.js', type: 'Script', contentType: 'text/javascript' },
+  { label: 'legacy JavaScript MIME type', heading: 'Phim', status: 200, file: 'index.mjs', type: 'Other', contentType: 'application/javascript' },
   { label: 'home error heading', heading: 'Chưa tải được dữ liệu', status: 200, failure: /heading Phim/ },
   { label: '404 CSS with a local copy', heading: 'Phim', status: 404, failure: /HTTP 404.*\/index\.css/ },
   { label: 'CSS without an HTTP response', heading: 'Phim', failure: /no HTTP response.*\/index\.css/ },
-])('measures the bundle with $label', async ({ heading, status, failure }) => {
+  { label: '200 HTML served for CSS', heading: 'Phim', status: 200, contentType: 'text/html; charset=utf-8',
+    failure: /Invalid Content-Type.*\/index\.css.*expected text\/css, received text\/html/ },
+  { label: '200 HTML served for JavaScript', heading: 'Phim', status: 200, file: 'index.js', type: 'Script', contentType: 'text/html',
+    failure: /Invalid Content-Type.*\/index\.js.*expected a JavaScript MIME type, received text\/html/ },
+  { label: 'missing Content-Type despite a browser MIME guess', heading: 'Phim', status: 200,
+    failure: /Invalid Content-Type.*\/index\.css.*received \(missing\)/ },
+])('measures the bundle with $label', async ({ heading, status, file = 'index.css', type = 'Stylesheet', contentType, failure }) => {
   const dist = await mkdtemp(resolve(tmpdir(), 'perf-bundle-'));
   try {
-    await writeFile(resolve(dist, 'index.css'), 'body { color: black; }');
+    await writeFile(resolve(dist, file), '/* Local build asset */');
     const origin = 'http://localhost:8080';
     const session = Object.assign(new EventEmitter(), { send: vi.fn(), detach: vi.fn() });
     const getByRole = vi.fn((_role, { name }) => ({ waitFor: async () => {
@@ -41,11 +49,11 @@ test.each([
       addInitScript: vi.fn(),
       locator: vi.fn(() => ({ getByRole })),
       goto: async () => {
-        const requestId = 'css';
-        const url = `${origin}/index.css`;
-        const type = 'Stylesheet';
+        const requestId = 'asset';
+        const url = `${origin}/${file}`;
         session.emit('Network.requestWillBeSent', { requestId, request: { url }, type });
-        if (status) session.emit('Network.responseReceived', { requestId, response: { url, status }, type });
+        const headers = contentType ? { 'Content-Type': contentType } : {};
+        if (status) session.emit('Network.responseReceived', { requestId, response: { url, status, headers, mimeType: 'text/css' }, type });
         else session.emit('Network.loadingFailed', { requestId, type, errorText: 'net::ERR_CONNECTION_RESET' });
         return { status: () => 200 };
       },
