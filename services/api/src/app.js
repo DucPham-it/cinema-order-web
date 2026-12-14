@@ -27,6 +27,9 @@ import {
 } from "./modules/auth/middleware.js";
 
 import { validateCoreSecrets } from "./modules/credentials/crypto.js";
+import { AppError } from "../../../packages/server/http.js";
+import { readServiceKey, readTransportSecret } from "../../../packages/server/payment-transport.js";
+import { createPaymentEventRouter, paymentEventPath } from "./modules/payment-events/routes.js";
 import { createHttpSecurity } from "./middleware/http-security.js";
 
 const contract = JSON.parse(
@@ -54,14 +57,14 @@ const liveSpec = {
   ),
 };
 
-export function createCoreRoutes({ db, config }) {
+export function createCoreRoutes({ db, config, handlePaymentEvent, env = process.env }) {
   // Kiểm tra cấu hình bảo mật
-  readAccessConfig();
-  validateCoreSecrets();
+  const access = readAccessConfig(env);
+  validateCoreSecrets(env);
 
   const apiRouter = Router();
   const security = createHttpSecurity();
-  const auth = createAuthMiddleware({ db });
+  const auth = createAuthMiddleware({ db, access, env });
 
   // Rate limiting
   apiRouter.post("/auth/login", security.loginLimiter);
@@ -127,17 +130,32 @@ apiRouter.use(
   ),
 );
 
+  const paymentEventsEnabled = handlePaymentEvent || env.PAYMENT_TO_CORE_API_KEY ||
+    env.PAYMENT_WEBHOOK_HMAC_SECRET || env.PAYMENT_SERVICE_PUBLIC_KEY || env.PAYMENT_SERVICE_PUBLIC_KEY_FILE;
+  const paymentEvents = paymentEventsEnabled ? createPaymentEventRouter({
+    issuer: env.SERVICE_TOKEN_ISSUER || "cinema-services",
+    apiKey: readTransportSecret(env, "PAYMENT_TO_CORE_API_KEY"),
+    publicKey: readServiceKey(env, "PAYMENT_SERVICE_PUBLIC_KEY"),
+    secret: readTransportSecret(env, "PAYMENT_WEBHOOK_HMAC_SECRET"),
+    handlePaymentEvent: handlePaymentEvent ?? (() => {
+      throw new AppError(500, "BOOKING_UNAVAILABLE", "Chưa thể xử lý sự kiện thanh toán");
+    }),
+  }) : null;
+  const spec = paymentEvents ? {
+    ...liveSpec, paths: { ...liveSpec.paths, [paymentEventPath]: contract.paths[paymentEventPath] },
+  } : liveSpec;
+
   // Swagger and share pages
   const pageRouter = createShareRouter(catalog, config.webOrigin);
 
   pageRouter.get("/openapi.json", (_req, res) => {
-    res.json(liveSpec);
+    res.json(spec);
   });
 
   pageRouter.use(
     "/docs",
     swaggerUi.serve,
-    swaggerUi.setup(liveSpec, {
+    swaggerUi.setup(spec, {
       swaggerOptions: {
         validatorUrl: null,
         supportedSubmitMethods: ["get"],
@@ -150,6 +168,7 @@ apiRouter.use(
     pageRouter,
     beforeApi: [
       security.globalLimiter,
+      ...(paymentEvents ? [paymentEvents] : []),
       security.compress,
       cookieParser(),
     ],
