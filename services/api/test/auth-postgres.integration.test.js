@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 
 import bcrypt from "bcrypt";
 import cookieParser from "cookie-parser";
@@ -6,7 +6,7 @@ import { Router } from "express";
 import { SignJWT } from "jose";
 import knex from "knex";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../../packages/server/http.js";
 import {
@@ -20,12 +20,20 @@ import { createAuthRouter } from "../src/modules/auth/routes.js";
 import { createAuthService } from "../src/modules/auth/service.js";
 import { REFRESH_COOKIE_NAME } from "../src/modules/auth/cookies.js";
 import { createEmailActions } from "../src/modules/auth/email-actions.js";
+import { createNotificationClient } from "../src/modules/auth/notification-client.js";
+import { createAuthOutboxRepository } from "../src/modules/auth/outbox-repository.js";
+import { createAuthOutboxWorker } from "../src/modules/auth/outbox-worker.js";
 import { createOutboxCrypto } from "../src/modules/credentials/crypto.js";
 import { createUsersRepository } from "../src/modules/users/repository.js";
 import { createUsersAdminRouter, createUsersRouter } from "../src/modules/users/routes.js";
 import { createUsersService } from "../src/modules/users/service.js";
+import { createNotificationRepository } from "../../notification/src/modules/jobs/repository.js";
+import { createNotificationRouter } from "../../notification/src/modules/jobs/routes.js";
+import { createNotificationService } from "../../notification/src/modules/jobs/service.js";
+import { createServiceGuard } from "../../notification/src/modules/jobs/service-guard.js";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL?.trim();
+const NOTIFICATION_TEST_DATABASE_URL = process.env.NOTIFICATION_TEST_DATABASE_URL?.trim();
 const WEB_ORIGIN = "https://cinema.example.test";
 const PASSWORD = "DemoPass-12345!";
 const FAMILY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -40,17 +48,18 @@ const access = readAccessConfig({
 });
 
 // An explicit, local, dedicated test DB is required. Never use the dev/prod DB.
-if (TEST_DATABASE_URL) {
-  const url = new URL(TEST_DATABASE_URL);
+for (const testUrl of [TEST_DATABASE_URL, NOTIFICATION_TEST_DATABASE_URL].filter(Boolean)) {
+  const url = new URL(testUrl);
   const localHost = ["127.0.0.1", "localhost"].includes(url.hostname);
   const testDb = url.pathname.endsWith("_test");
   if (!["postgres:", "postgresql:"].includes(url.protocol) || !localHost || !testDb) {
-    throw new Error("TEST_DATABASE_URL must point to a local PostgreSQL database ending in _test");
+    throw new Error("Integration database URLs must point to a local PostgreSQL database ending in _test");
   }
 }
 
 // With no TEST_DATABASE_URL, npm test remains green but these tests are SKIPPED.
 const describePg = TEST_DATABASE_URL ? describe : describe.skip;
+const describeOutboxPg = TEST_DATABASE_URL && NOTIFICATION_TEST_DATABASE_URL ? describe : describe.skip;
 const sha256 = (token) => createHash("sha256").update(token, "utf8").digest("hex");
 
 function cookiePair(response) {
@@ -474,7 +483,198 @@ describePg("Admin users: real PostgreSQL integration", () => {
   }, 20_000);
 });
 
+describeOutboxPg("Auth outbox: Core to Notification over HTTP", () => {
+  it.each([
+    ["verify_email", "register"],
+    ["reset_password", "password-reset-requests"],
+  ])("delivers %s through Notification and replays the same job after restart", async (template, route) => {
+    await withRealDatabase(async ({ db, post, email, events, readAction }) => {
+      await post(route, template === "verify_email"
+        ? { email, fullName: "Outbox Customer", password: PASSWORD }
+        : { email }).expect(202);
+      const actionToken = await readAction(template);
+      const event = await events().first();
+      const latest = () => events().where({ id: event.id }).first();
+      const notificationDb = knex({
+        client: "pg", connection: NOTIFICATION_TEST_DATABASE_URL, pool: { min: 0, max: 2 },
+      });
+      const jobs = () => notificationDb.withSchema("cinema_notification").table("notification_jobs")
+        .where({ idempotency_key: event.id });
+
+      let time = Math.max(Date.now(), event.next_attempt_at.getTime());
+      const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+      const serviceKey = randomBytes(32).toString("hex");
+      const provider = vi.fn().mockRejectedValueOnce(new Error("temporary failure"))
+        .mockResolvedValue("test-message");
+      const service = createNotificationService({
+        repository: createNotificationRepository(notificationDb),
+        config: { MAIL_ACTION_ORIGIN: WEB_ORIGIN },
+        now: () => time,
+        sendMail: provider,
+      });
+      const app = createApp({
+        serviceName: "notification-test",
+        logLevel: "silent",
+        apiRouter: createNotificationRouter({
+          service,
+          authorize: createServiceGuard({
+            serviceKey,
+            issuer: "cinema-services",
+            corePublicKey: publicKey.export({ type: "spki", format: "pem" }),
+          }),
+        }),
+      });
+
+      let inFlightReplay = false;
+      const fetchImpl = vi.fn(async (url, options) => {
+        if (inFlightReplay) {
+          return Response.json({ success: true, data: { id: event.id, status: "processing" } }, {
+            status: 202, headers: { "Retry-After": "2" },
+          });
+        }
+        const response = await request(app).post(new URL(url).pathname)
+          .set(options.headers).send(options.body);
+        return new Response(response.text, { status: response.status, headers: response.headers });
+      });
+      const sendNotification = createNotificationClient({
+        env: {
+          NOTIFICATION_BASE_URL: "http://localhost:3002/api/v1/",
+          CORE_TO_NOTIFICATION_API_KEY: serviceKey,
+          CORE_SERVICE_PRIVATE_KEY: privateKey.export({ type: "pkcs8", format: "pem" }),
+        },
+        fetchImpl,
+      });
+      const repository = createAuthOutboxRepository(db);
+      const log = { warn: vi.fn(), error: vi.fn() };
+
+      async function runUntil(check, overrides = {}) {
+        const worker = createAuthOutboxWorker({
+          repository: { ...repository, ...overrides },
+          sendNotification,
+          env,
+          now: () => time,
+          log,
+        });
+        worker.start();
+        try {
+          await vi.waitFor(check);
+        } finally {
+          await worker.stop();
+        }
+      }
+
+      try {
+        await runUntil(async () => {
+          expect(await latest()).toMatchObject({
+            status: "pending", attempts: 1, next_attempt_at: new Date(time + 5_000),
+            last_error_code: "NOTIFICATION_HTTP_503",
+          });
+        });
+        time += 5_000;
+        inFlightReplay = true;
+        await runUntil(async () => {
+          expect(await latest()).toMatchObject({
+            status: "pending", attempts: 1, next_attempt_at: new Date(time + 2_000),
+          });
+        });
+        expect(provider).toHaveBeenCalledTimes(1);
+        time += 2_000;
+        inFlightReplay = false;
+
+        await runUntil(() => expect(log.error).toHaveBeenCalledTimes(1), {
+          finish: async () => { throw new Error("result write interrupted"); },
+        });
+        expect(await latest()).toMatchObject({ status: "processing", attempts: 2 });
+        expect(await jobs().first()).toMatchObject({ status: "sent", attempts: 2, data: {} });
+        await repository.recover();
+        expect(await latest()).toMatchObject({
+          status: "pending", attempts: 2, payload: event.payload, dedup_key: event.dedup_key,
+        });
+        await runUntil(async () => {
+          expect(await latest()).toMatchObject({ status: "sent", attempts: 3, last_error_code: null });
+        });
+        expect((await latest()).payload).not.toHaveProperty("envelope");
+        expect(provider).toHaveBeenCalledTimes(2);
+        expect(provider.mock.calls[0][1]).toBe(provider.mock.calls[1][1]);
+        expect(fetchImpl).toHaveBeenCalledTimes(4);
+        const bodies = fetchImpl.mock.calls.map(([, options]) => {
+          expect(options.headers["Idempotency-Key"]).toBe(event.id);
+          return JSON.parse(options.body);
+        });
+        expect(bodies.every((body) => JSON.stringify(body) === JSON.stringify(bodies[0]))).toBe(true);
+        expect(new URL(bodies[0].data.actionUrl).searchParams.get("token")).toBe(actionToken);
+        expect(JSON.stringify(log)).not.toContain(actionToken);
+      } finally {
+        try {
+          await jobs().del();
+        } finally {
+          await notificationDb.destroy();
+        }
+      }
+    }, { precreate: template === "reset_password" });
+  });
+});
+
 describePg("Auth: real PostgreSQL integration", () => {
+  it("fails expired, exhausted and corrupt Auth jobs without claiming Booking work", async () => {
+    await withRealDatabase(async ({ db, post, email, events }) => {
+      await post("register", { email, fullName: "Outbox Customer", password: PASSWORD }).expect(202);
+      const original = await events().first();
+      const time = Math.max(Date.now(), original.next_attempt_at.getTime());
+      const outbox = () => db.withSchema("cinema_core").table("outbox_events");
+      const cases = [
+        [{ expiresAt: new Date(time).toISOString() }, {}, "AUTH_OUTBOX_EXPIRED"],
+        [{}, { created_at: new Date(time - 23 * 60 * 60 * 1000) }, "AUTH_OUTBOX_REPLAY_EXPIRED"],
+        [{}, { attempts: 4 }, "AUTH_OUTBOX_RETRY_EXHAUSTED"],
+        [{ envelope: { ...original.payload.envelope, tag: "invalid" } }, {}, "AUTH_OUTBOX_INVALID_PAYLOAD"],
+      ];
+      const terminal = cases.map(([payload, columns, code]) => ({
+        row: {
+          ...original,
+          id: randomUUID(),
+          dedup_key: randomUUID(),
+          status: "processing",
+          payload: { ...original.payload, ...payload },
+          ...columns,
+        },
+        code,
+      }));
+      const ticketId = randomUUID();
+      const repository = createAuthOutboxRepository(db);
+      const sendNotification = vi.fn();
+      const worker = createAuthOutboxWorker({
+        repository, sendNotification, env,
+        now: () => time,
+        log: { warn: vi.fn(), error: vi.fn() },
+      });
+
+      try {
+        await outbox().where({ id: original.id }).del();
+        await outbox().insert([
+          ...terminal.map(({ row }) => row),
+          {
+            id: ticketId, kind: "notification.send", dedup_key: randomUUID(), status: "processing",
+            payload: { template: "ticket_issued" },
+          },
+        ]);
+        await repository.recover();
+        worker.start();
+        await vi.waitFor(async () => {
+          for (const { row, code } of terminal) {
+            const job = await outbox().where({ id: row.id }).first();
+            expect(job).toMatchObject({ status: "failed", last_error_code: code });
+            expect(job.payload).not.toHaveProperty("envelope");
+          }
+        });
+        expect(await outbox().where({ id: ticketId }).first()).toMatchObject({ status: "processing" });
+        expect(sendNotification).not.toHaveBeenCalled();
+      } finally {
+        await worker.stop();
+        await outbox().where({ id: ticketId }).del();
+      }
+    }, { precreate: false });
+  });
+
   it("registers once, supersedes the first link and verifies the replacement once", async () => {
     await withRealDatabase(async ({ post, login, email, users, events, readAction }) => {
       const input = { fullName: "Customer", email: ` ${email.toUpperCase()} `, password: PASSWORD };

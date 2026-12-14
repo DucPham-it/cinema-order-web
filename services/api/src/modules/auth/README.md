@@ -579,3 +579,33 @@ Các bài test hiện tại sử dụng mock database hoặc mock operation. C�
 Check-in account limiter đã triển khai dưới dạng `createCheckInLimiter().wrap(operation)` nhưng chưa được kết nối vào endpoint Check-in nghiệp vụ.
 
 Khi N2 triển khai Check-in, cần bảo đảm thứ tự: xác thực JWT → kiểm tra role → IP limiter → account limiter → thao tác check-in.
+
+### 4.3. Worker Auth outbox → Notification
+
+`npm start` khởi động worker Auth cùng Core. Worker chỉ nhận `notification.send` của
+`verify_email` và `reset_password`. Trước khi mở HTTP listener, Core đưa các job Auth
+`processing` về `pending`, giữ UUID, payload, lịch chạy và số lượt đã ghi nhận.
+Chạy một process Core và dừng process cũ trước khi khởi động process mới.
+
+- Core cần `NOTIFICATION_BASE_URL` kết thúc bằng `/api/v1`, ví dụ
+  `http://localhost:3002/api/v1` khi chạy local hoặc URL HTTPS khi triển khai.
+- Đặt `CORE_TO_NOTIFICATION_API_KEY` và `SERVICE_TOKEN_ISSUER` khớp giữa hai dịch vụ.
+  Core đọc khóa Ed25519 từ `CORE_SERVICE_PRIVATE_KEY` hoặc `CORE_SERVICE_PRIVATE_KEY_FILE`.
+  Notification dùng khóa công khai tương ứng và `MAIL_ACTION_ORIGIN` trùng origin của `WEB_ORIGIN`.
+- Giữ `CORE_OUTBOX_KEY` cố định qua restart để giải mã cùng link. Core gửi UUID outbox
+  làm `Idempotency-Key`, dùng JWT EdDSA 60 giây và giới hạn thời gian request ở 15 giây.
+- HTTP 200 xác nhận `sent`. HTTP 202 hẹn kiểm tra lại cùng UUID theo `Retry-After`
+  hoặc sau 5 giây và hoàn lại lượt claim. Lỗi tạm thời được thử lại sau 5, 30 và
+  120 giây. Worker dừng khi hết TTL của link, qua cửa sổ 23 giờ hoặc gặp lỗi terminal
+  như HTTP 409. Job terminal được xóa envelope và log chỉ dùng mã lỗi nội bộ với UUID.
+
+Schema do N2 quản lý cần có `dedup_key` và `last_error_code` trong
+`cinema_core.outbox_events`, `auth_version` trong `cinema_core.users` và
+`last_error_code` trong `cinema_notification.notification_jobs` theo Database Contract.
+
+Đặt `TEST_DATABASE_URL` và `NOTIFICATION_TEST_DATABASE_URL` trỏ tới PostgreSQL test local
+có tên kết thúc bằng `_test`, rồi chạy:
+
+```bash
+npx vitest run services/api/test/auth-postgres.integration.test.js -t "Auth outbox"
+```
