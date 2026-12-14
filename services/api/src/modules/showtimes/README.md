@@ -66,4 +66,5 @@ Quy tắc vận hành:
 
 ## 6. Lưu ý tích hợp (merge sang main)
 
-- Các endpoint `/operations/showtimes/*` đã được gắn vào `services/api/src/app.js`, nhưng **chưa có bearerAuth/middleware phân quyền** — đây là trách nhiệm của N1 trên nhánh song song. Nếu merge lên main trước khi N1 ghép auth, các endpoint operations sẽ không bảo vệ.
+- Core xác thực bearer JWT trước khi gọi router Operations. Staff chỉ được liệt kê suất trong rạp của mình. Admin và Manager được ghi, với phạm vi rạp của Manager được kiểm tra lại dưới khóa trong transaction.
+- Chuyển trạng thái dùng đồng hồ PostgreSQL sau khi khóa suất. Khi mở bán, hệ thống kiểm tra giá active cho từng loại ghế active ở đúng rạp và định dạng, chấp nhận giá 0, rồi tạo snapshot ghế và cập nhật trạng thái trong cùng transaction.

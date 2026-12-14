@@ -46,6 +46,7 @@ CREATE TABLE users (
   cinema_id uuid REFERENCES cinemas,
   email_verified_at timestamptz,
   disabled_at timestamptz,
+  auth_version integer NOT NULL DEFAULT 1 CHECK (auth_version >= 1),
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK ((role IN ('staff','manager')) = (cinema_id IS NOT NULL))
 );

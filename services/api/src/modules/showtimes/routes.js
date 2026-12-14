@@ -9,7 +9,7 @@ import {
   scopeToCinema,
 } from "../auth/middleware.js";
 
-const uuid = z.string().uuid();
+const uuid = z.guid().toLowerCase();
 
 const page = z.object({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
@@ -100,6 +100,7 @@ export function createShowtimesRouter(showtimes, repository) {
     async (req, res) => {
       const data = await showtimes.createShowtime(
         showtimeBody.parse(req.body),
+        req.user,
       );
       return send(res, 201, data, "OK");
     },
@@ -115,6 +116,7 @@ export function createShowtimesRouter(showtimes, repository) {
       const data = await showtimes.updateShowtime(
         uuid.parse(req.params.showtimeId),
         showtimeBody.parse(req.body),
+        req.user,
       );
       return send(res, 200, data, "OK");
     },
@@ -128,6 +130,7 @@ export function createShowtimesRouter(showtimes, repository) {
     async (req, res) => {
       const data = await showtimes.deleteShowtime(
         uuid.parse(req.params.showtimeId),
+        req.user,
       );
       return send(res, 200, data, "OK");
     },
@@ -144,6 +147,7 @@ export function createShowtimesRouter(showtimes, repository) {
       const data = await showtimes.changeStatus(
         uuid.parse(req.params.showtimeId),
         status,
+        req.user,
       );
 
       return send(res, 200, data, "OK");

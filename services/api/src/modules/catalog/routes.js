@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { AppError, send } from "../../../../../packages/server/http.js";
 
-const uuid = z.string().uuid();
+const uuid = z.guid().toLowerCase();
 const page = z.object({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -79,7 +79,7 @@ const movieBody = z.object({
   durationMinutes: z.coerce.number().int().min(1).max(2_147_483_647),
   ageRating: z.string().min(1).max(500),
   releaseDate: z.string().date(),
-  genreIds: z.array(uuid).default([]),
+  genreIds: z.array(uuid),
   status: z.enum(["coming_soon", "now_showing", "archived"]),
   trailerUrl: z.string().url().regex(/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/).nullable().optional(),
 });
