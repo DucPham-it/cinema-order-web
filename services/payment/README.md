@@ -27,3 +27,23 @@ PAYMENT_TEST_DATABASE_URL=postgresql://cinema_test@127.0.0.1:55442/cinema_paymen
 ```
 
 Bộ test vận hành các route Express bằng Supertest, kiểm thao tác đồng thời trên DB, chữ ký webhook và lưu trạng thái delivery. Seed bàn giao cho N2 ở [payment-seed.js](test/fixtures/payment-seed.js). N5 có thể đăng ký các schema và metadata qua `paymentModules` với baseline Core và Payment.
+
+## Tích hợp Tuần 3
+
+Core bật Booking cùng Payment client khi đặt `PAYMENT_BASE_URL`. Core cần khóa riêng Ed25519 của Core và khóa công khai của Payment. Payment cần khóa riêng Ed25519 của Payment và khóa công khai của Core. Hai bên dùng chung `SERVICE_TOKEN_ISSUER`, cặp API key theo đúng hướng gọi và `PAYMENT_WEBHOOK_HMAC_SECRET` riêng cho webhook. Dùng file PEM hoặc biến môi trường tương ứng. URL service cần dùng HTTPS ở môi trường production.
+
+- Kiểm tra `GET /health` của Core và Payment trả 200 trước khi đặt vé. Payment tự phục hồi các delivery `processing` trước khi nhận request. Core khởi động Auth outbox và Booking outbox trên hai tập job riêng.
+- Smoke có phí chạy tới khi webhook trả 200 và hàng delivery thành `sent`. Đối chiếu `X-Request-Id` trên từng lượt REST. Webhook sử dụng event ID làm request ID ổn định qua các lần retry.
+- N5 nạp baseline PostgreSQL 17 của N2, cấu hình URL và secrets trên môi trường đích, xác nhận tiến trình Payment cũ đã dừng trước khi mở tiến trình mới và chạy lại smoke. [Minh chứng W3-N4](../../docs/evidence/w3-n4.md)
+
+### Smoke HTTP với hai database test riêng
+
+Tạo hai database loopback trống, tên `cinema_w3_core_test` và `cinema_w3_payment_test`. Bộ test tự tạo schema fixture và dọn các schema đã tạo. Ví dụ dùng cổng 55442, thay bằng URL kết nối test thực tế:
+
+```bash
+W3_CORE_TEST_DATABASE_URL=postgresql://cinema_test@127.0.0.1:55442/cinema_w3_core_test \
+W3_PAYMENT_TEST_DATABASE_URL=postgresql://cinema_test@127.0.0.1:55442/cinema_w3_payment_test \
+  npx vitest run services/payment/test/core-payment.integration.test.js
+```
+
+Fixture chỉ dùng để kiểm tra smoke Core–Payment và chạy riêng với test seed/baseline của N2.

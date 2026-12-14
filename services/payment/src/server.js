@@ -5,7 +5,7 @@ import { readConfig } from "../../../packages/server/config.js";
 import { databaseProbe, openDatabase } from "../../../packages/server/db.js";
 import { createApp, listen } from "../../../packages/server/http.js";
 import { readServiceKey, readServiceSecret } from "../../../packages/server/service-auth.js";
-import { startQueue } from "./modules/jobs/worker.js";
+import { startQueue } from "../../../packages/server/queue-worker.js";
 import { createPaymentRouter } from "./modules/payments/routes.js";
 import { createPaymentService } from "./modules/payments/service.js";
 import { createRefundService } from "./modules/refunds/service.js";

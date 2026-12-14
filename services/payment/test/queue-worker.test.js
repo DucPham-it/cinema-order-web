@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { startQueue } from "../src/modules/jobs/worker.js";
+import { startQueue } from "../../../packages/server/queue-worker.js";
 
 afterEach(() => vi.useRealTimers());
 

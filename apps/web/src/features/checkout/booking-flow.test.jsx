@@ -92,6 +92,11 @@ it.each(["confirmed", "payment_failed"])("waits for Core status %s after a 202",
   await waitFor(() => expect(finish).toBeTypeOf("function"));
   finish(response(dto({ status: terminal, totalVnd: 160_000 })));
   expect(await screen.findByText(terminal === "confirmed" ? "Đã xác nhận" : "Thanh toán thất bại")).toBeVisible();
+  if (terminal === "payment_failed") {
+    expect(screen.getByRole("link", { name: "Chọn ghế cho đơn mới" })).toHaveAttribute("href", "/showtimes/showtime-1/seats");
+    expect(screen.queryByRole("button", { name: "Mô phỏng thất bại" })).toBeNull();
+  }
+
 });
 
 it("looks up a Guest booking and refreshes seats after a confirmed cancellation response", async () => {

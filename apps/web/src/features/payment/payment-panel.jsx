@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
@@ -70,6 +71,12 @@ export function PaymentPanel({ booking, showtimeId }) {
         <Button type="button" disabled={busy} onClick={() => perform("succeeded")}>Mô phỏng thành công</Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => perform("failed")}>Mô phỏng thất bại</Button>
       </> : <Button type="button" disabled={busy} onClick={() => perform()}>{busy ? "Đang tạo giao dịch…" : preparing ? "Kiểm tra giao dịch" : "Tạo giao dịch"}</Button>}
+    </div>}
+    {current.status === "payment_failed" && <div>
+      <p>Hãy giữ ghế và tạo đơn mới để tiếp tục.</p>
+      <Button asChild variant="outline">
+        <Link to={"/showtimes/" + encodeURIComponent(showtimeId) + "/seats"}>Chọn ghế cho đơn mới</Link>
+      </Button>
     </div>}
     <TicketList booking={current} />
   </section>;

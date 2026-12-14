@@ -9,7 +9,7 @@ export function startQueue(runNext, { intervalMs = 500, log = console } = {}) {
       active = Promise.resolve().then(runNext).then(
         worked => schedule(worked ? 0 : intervalMs),
         error => {
-          log.error({ errorCode: error.code ?? error.name }, "Payment queue error");
+          log.error({ errorCode: error.code ?? error.name }, "Queue processing failed");
           schedule(intervalMs);
         },
       );
