@@ -342,7 +342,7 @@ xác thực JWT, kiểm tra phân quyền, validation hoặc cập nhật dữ l
 Từ thư mục gốc, chạy kiểm thử xác thực, phân quyền, giới hạn yêu cầu và xử lý dữ liệu hồ sơ.
 
 ```bash
-node --test test/core-security.test.js
+npx vitest run test/core-security.test.js
 npx vitest run services/api/test/auth-login-profile.test.js services/api/test/users-admin.test.js
 ```
 

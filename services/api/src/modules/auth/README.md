@@ -552,9 +552,9 @@ npm test
 Chạy riêng từng bộ test:
 
 ```bash
-node --test test/core-security.test.js
-node --test test/check-in-limiter.test.js
-node --test test/showtimes.scope.test.js
+npx vitest run test/core-security.test.js
+npx vitest run test/check-in-limiter.test.js
+npx vitest run test/showtimes.scope.test.js
 npx vitest run services/api/test/credentials.test.js
 ```
 
@@ -618,3 +618,38 @@ vì test recovery của Notification cập nhật toàn bảng job trong DB test
 ```bash
 npx vitest run --no-file-parallelism services/api/test/auth-email-actions.test.js services/api/test/auth-postgres.integration.test.js services/notification/test
 ```
+
+### 4.4. Seed Users và Auth
+
+Sau khi nạp schema Core theo Database Contract và hai rạp demo số 1, 2, chạy
+[`seed-users.sql`](../../../../../database/seed-users.sql) trước
+[`seed-auth.sql`](../../../../../database/seed-auth.sql). N2 có thể dùng hai file này
+thay các dữ liệu Users và Auth tương ứng trong seed starter.
+
+Đặt `CORE_DATABASE_URL` trỏ tới DB demo/test và `N1_SEED_PASSWORD` là mật khẩu
+demo riêng. Lệnh PowerShell dưới đây tạo bcrypt hash bằng helper Auth rồi truyền
+hash qua cấu hình phiên PostgreSQL.
+
+```powershell
+$demoHash = @'
+import { passwordSchema } from "./packages/contracts/schemas/users.js";
+import { hashPassword } from "./services/api/src/modules/auth/password.js";
+const result = passwordSchema.safeParse(process.env.N1_SEED_PASSWORD);
+if (!result.success) throw new Error("Set a valid demo password in N1_SEED_PASSWORD");
+process.stdout.write(await hashPassword(result.data));
+'@ | node --input-type=module
+if ($LASTEXITCODE -ne 0) { throw "Could not generate the demo password hash" }
+
+$previousPgOptions = $env:PGOPTIONS
+try {
+  $env:PGOPTIONS = "$previousPgOptions -c cinema_seed.user_password_hash=$demoHash".Trim()
+  psql "$env:CORE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/seed-users.sql -f database/seed-auth.sql
+} finally {
+  $env:PGOPTIONS = $previousPgOptions
+}
+```
+
+Seed Auth tạo lịch sử refresh đã thu hồi và email verify/reset đã kết thúc.
+Hai job outbox có cùng UUID với fixture trong
+[`seed-notification.sql`](../../../../../database/seed-notification.sql).
+Chạy lại giữ nguyên dữ liệu đã seed.

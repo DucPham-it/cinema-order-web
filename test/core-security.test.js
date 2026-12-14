@@ -1,6 +1,6 @@
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { Router } from "express";
 import request from "supertest";
 import { SignJWT } from "jose";
@@ -239,46 +239,17 @@ test("Core rejects a Customer on staff operations", async () => {
   assert.equal(result.status, 403);
 });
 
-test("Core rejects wrong issuer, audience, expired JWT, and stale auth_version", async (t) => {
+test.each([
+  { name: "wrong issuer", options: { issuer: "other-service" } },
+  { name: "wrong audience", options: { audience: "other-client" } },
+  { name: "expired JWT", options: { exp: Math.floor(Date.now() / 1000) - 1 } },
+  { name: "stale auth_version", options: { version: 2 } },
+])("Core rejects a token with $name", async ({ options }) => {
   const user = actor();
   const { app } = coreApp(user);
-
-  const cases = [
-    {
-      name: "issuer",
-      options: { issuer: "other-service" },
-    },
-    {
-      name: "audience",
-      options: { audience: "other-client" },
-    },
-    {
-      name: "expiration",
-      options: {
-        exp: Math.floor(Date.now() / 1000) - 1,
-      },
-    },
-    {
-      name: "version",
-      options: { version: 2 },
-    },
-  ];
-
-  for (const { name, options } of cases) {
-    await t.test(name, async () => {
-      const res = await getShowtimes(
-        app,
-        await jwt(user, options),
-      );
-
-      assert.equal(res.status, 401);
-
-      assert.equal(
-        res.body.error.code,
-        "UNAUTHENTICATED",
-      );
-    });
-  }
+  const res = await getShowtimes(app, await jwt(user, options));
+  assert.equal(res.status, 401);
+  assert.equal(res.body.error.code, "UNAUTHENTICATED");
 });
 
 test("Core denies disabled accounts and unverified Customers", async () => {
