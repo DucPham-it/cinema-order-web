@@ -98,14 +98,22 @@ export function createApp({ serviceName, probe, apiRouter,
   return app;
 }
 
-export function listen(app, db, port) {
+export function listen(app, db, port, { beforeDestroy } = {}) {
+  async function destroy() {
+    try {
+      await beforeDestroy?.();
+    } finally {
+      await db.destroy();
+    }
+  }
+
   const server = app.listen(port, "0.0.0.0", () => {
     process.stdout.write(`Listening on port ${port}\n`);
   });
   server.once("error", (error) => {
     process.stderr.write(`HTTP server failed: ${error.code ?? error.name}\n`);
     process.exitCode = 1;
-    db.destroy().catch(() => {});
+    destroy().catch(() => {});
   });
 
   function shutdown() {
@@ -113,7 +121,7 @@ export function listen(app, db, port) {
     deadline.unref();
     server.close(async (error) => {
       try {
-        await db.destroy();
+        await destroy();
         if (error) process.exitCode = 1;
       } catch {
         process.exitCode = 1;
