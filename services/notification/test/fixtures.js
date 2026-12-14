@@ -11,7 +11,7 @@ const serviceKey = randomBytes(32).toString("hex");
 const issuer = "cinema-services";
 const audience = "cinema-notification";
 const authorize = createServiceGuard({
-  serviceKey, issuer, corePublicKey: publicKey.export({ type: "spki", format: "pem" }),
+  serviceKey, corePublicKey: publicKey.export({ type: "spki", format: "pem" }),
 });
 
 export const origin = "https://cinema.example.test";
