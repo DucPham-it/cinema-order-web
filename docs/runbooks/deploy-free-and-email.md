@@ -11,6 +11,8 @@ Dùng **Vercel Hobby**, **ba Render Free Web Service**, **một project Supabase
 3. [003_supabase_roles.sql](../../database/003_supabase_roles.sql)
 4. Entry point seed N2 tích hợp ([seed.sql](../../database/seed.sql) hoặc runner đã bàn giao), chỉ sau schema đích, cho demo/local/test. N1 viết seed Auth/Users (Admin/Customer/Staff/Manager, email token/session nếu cần) và Notification jobs; N2 viết seed Catalog/Showtimes/Pricing (rạp/phòng/ghế/thể loại/phim/suất/giá/combo) và fixture benchmark; N3 viết seed Hold/Booking/Tickets, kho ghế, check-in state và Booking/Ticket outbox; N4 viết seed Payment/Refund/webhook events/delivery. N2 quản lý entrypoint seed chung, thứ tự phụ thuộc, ID/FK, tính nhất quán và idempotency; không viết thay seed nghiệp vụ. N5 chạy seed trên local/CI/demo Supabase. Seed module bàn giao qua file/đoạn script riêng; N2 duy nhất sửa entrypoint. Credential fixture dùng helper N1 và khóa test/demo từ env, không hardcode secret.
 
+Với Core DB đã khởi tạo, chạy [004_core_auth_version.sql](../../database/004_core_auth_version.sql) bằng role sở hữu schema trước khi bật JWT middleware. DB mới nhận cột `users.auth_version` từ baseline.
+
 Script cấp cho mỗi role quyền DML trong đúng schema của nó. Sau khi chạy, thiết lập mật khẩu ngẫu nhiên khác nhau cho từng role và bật LOGIN. Các giá trị sau chỉ minh họa, thay bằng bí mật riêng trong SQL Editor:
 
 ```sql
