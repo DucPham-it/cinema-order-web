@@ -14,7 +14,18 @@
     "start:payment": "node services/payment/src/server.js",
     "start:notification": "node services/notification/src/server.js",
     "test": "node --test test/*.test.js && vitest run services/api/test packages/contracts/test",
-    "demo:email": "node --env-file-if-exists=.env scripts/demo-email.mjs"
+    "demo:email": "node --env-file-if-exists=.env scripts/demo-email.mjs",
+    "contracts:generate": "node packages/contracts/scripts/generate-openapi.mjs",
+    "contracts:check": "node packages/contracts/scripts/generate-openapi.mjs --check",
+    "contracts:lint": "redocly lint",
+    "test:mock": "node scripts/smoke-mock.mjs",
+    "test:web": "npm --prefix apps/web run test",
+    "test:e2e": "playwright test",
+    "test:e2e:compose": "playwright test --config playwright.compose.config.js",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "verify:w2": "node scripts/verify-w2.mjs",
+    "coverage:api": "c8 --all --src services/api/src --include \"services/api/src/**/*.js\" --reporter=text --reporter=json-summary --reporter=lcov --reports-dir=coverage/api npm test",
+    "coverage:check": "c8 check-coverage --lines 60 --reports-dir=coverage/api --all --src services/api/src --include \"services/api/src/**/*.js\""
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -34,7 +45,21 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@asteasolutions/zod-to-openapi": "^8.5.0",
+    "@playwright/test": "^1.65.2",
+    "@redocly/cli": "^2.90.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "c8": "^12.0.0",
     "supertest": "^7.3.2",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "c8": {
+      "test-exclude": {
+        "glob": "15.0.3",
+        "minimatch": "11.0.13"
+      }
+    }
   }
 }

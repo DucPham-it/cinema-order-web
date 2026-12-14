@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Form, Link, useLoaderData, useNavigation } from "react-router";
+import { useEffect, useState } from "react";
+import { Form, Link, useLoaderData, useNavigation, useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 
 async function read(path, { signal, params } = {}) {
@@ -20,12 +21,62 @@ export async function loadMovies({ request }) {
   return { ...data, q };
 }
 
+const filterNames = ["cinemaId", "date", "format", "fromTime", "toTime"];
+
+async function loadCinemas(signal) {
+  const items = [];
+  for (let page = 1; ; page++) {
+    const batch = await read("/cinemas", { signal, params: { page, pageSize: 100 } });
+    items.push(...batch.items);
+    if (!batch.items.length || page * batch.pagination.pageSize >= batch.pagination.total) return items;
+  }
+}
+
 export async function loadMovie({ request, params: { movieId } }) {
-  const [movie, showtimes] = await Promise.all([
-    read(`/movies/${encodeURIComponent(movieId)}`, { signal: request.signal }),
-    read("/showtimes", { signal: request.signal, params: { movieId } }),
+  const { searchParams } = new URL(request.url);
+  const filters = Object.fromEntries(filterNames.filter(key => searchParams.get(key)).map(key => [key, searchParams.get(key)]));
+  const page = Number(searchParams.get("page")) || 1;
+  const { signal } = request;
+  const [movie, showtimes, cinemas] = await Promise.all([
+    read("/movies/" + encodeURIComponent(movieId), { signal }),
+    read("/showtimes", { signal, params: { movieId, ...filters, page } }),
+    loadCinemas(signal),
   ]);
-  return { movie, showtimes: showtimes.items };
+  return { movie, showtimes, cinemas, filters };
+}
+
+function MovieSearch({ initial }) {
+  const [text, setText] = useState(initial);
+  const [term, setTerm] = useState("");
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(text.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const enabled = open && !!term && term === text.trim();
+  const suggestions = useQuery({
+    queryKey: ["movie-suggestions", term], enabled,
+    queryFn: ({ signal }) => read("/movies/suggestions", { signal, params: { q: term, pageSize: 5 } }),
+  });
+  return <Form className="search" aria-label="Tìm phim" onSubmit={() => setOpen(false)}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+    onKeyDown={event => {
+      if (event.key === "Escape" && open) {
+        event.preventDefault();
+        setOpen(false);
+        event.currentTarget.elements.q.focus();
+      }
+    }}>
+    <label htmlFor="movie-search">Tên phim</label>
+    <input id="movie-search" name="q" type="search" autoComplete="off" value={text} maxLength={100}
+      onChange={event => { setText(event.target.value); setOpen(true); }} />
+    <button type="submit">Tìm phim</button>
+    {enabled && <div className="suggestions">
+      <p role="status">{suggestions.isPending ? "Đang tìm gợi ý…" : suggestions.isError
+        ? "Chưa tải được gợi ý. Bạn vẫn có thể tìm phim." : suggestions.data.items.length ? "Gợi ý phim" : "Không có gợi ý."}</p>
+      <ul>{suggestions.data?.items.map(item => <li key={item.id}><Link to={"/movies/" + item.id}>{item.title}</Link></li>)}</ul>
+    </div>}
+  </Form>;
 }
 
 function resultsHref(q, page) {
@@ -42,11 +93,7 @@ export function MoviesPage() {
   return (
     <>
       <h1>Phim</h1>
-      <Form className="search" aria-label="Tìm phim">
-        <label htmlFor="movie-search">Tên phim</label>
-        <input id="movie-search" key={q} name="q" type="search" defaultValue={q} maxLength={100} />
-        <button type="submit">Tìm phim</button>
-      </Form>
+      <MovieSearch key={q} initial={q} />
       <section aria-label="Kết quả tìm phim" aria-busy={navigation.state !== "idle"}>
         {items.length ? (
           <ul className="movie-grid">
@@ -71,7 +118,7 @@ export function MoviesPage() {
 }
 
 const showtimeFormat = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
+  day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh",
 });
 
 function Trailer({ title, url }) {
@@ -95,8 +142,45 @@ function Trailer({ title, url }) {
   );
 }
 
+function ShowtimeFilters({ cinemas, filters }) {
+  const navigate = useNavigate();
+  function submit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const { date, fromTime, toTime } = form.elements;
+    date.setCustomValidity(!date.value && (fromTime.value || toTime.value) ? "Chọn ngày khi lọc theo giờ." : "");
+    toTime.setCustomValidity(fromTime.value && toTime.value && fromTime.value >= toTime.value ? "Giờ kết thúc phải sau giờ bắt đầu." : "");
+    if (!form.reportValidity()) return;
+    const params = new URLSearchParams();
+    for (const [key, value] of new FormData(form)) if (value) params.set(key, value);
+    navigate({ search: params.toString() });
+  }
+  return <form className="show-filters" aria-label="Lọc suất chiếu" onSubmit={submit} noValidate>
+    <label>Rạp<select name="cinemaId" defaultValue={filters.cinemaId}>
+      <option value="">Tất cả rạp</option>
+      {cinemas.map(cinema => <option key={cinema.id} value={cinema.id}>{cinema.name}</option>)}
+    </select></label>
+    <label>Ngày chiếu<input name="date" type="date" defaultValue={filters.date} /></label>
+    <label>Định dạng<select name="format" defaultValue={filters.format}>
+      <option value="">Tất cả</option><option>2D</option><option>3D</option><option>IMAX</option>
+    </select></label>
+    <label>Từ giờ<input name="fromTime" type="time" defaultValue={filters.fromTime} /></label>
+    <label>Đến giờ<input name="toTime" type="time" defaultValue={filters.toTime} /></label>
+    <button type="submit">Lọc suất chiếu</button>
+    <button className="reset-filters" type="button" onClick={event => {
+      event.currentTarget.form.reset();
+      navigate({ search: "" });
+    }}>Xóa bộ lọc</button>
+  </form>;
+}
+
 export function MoviePage() {
-  const { movie, showtimes } = useLoaderData();
+  const { movie, showtimes, cinemas, filters } = useLoaderData();
+  const { page, pageSize, total } = showtimes.pagination;
+  const pages = Math.ceil(total / pageSize);
+  const href = number => "?" + new URLSearchParams({ ...filters, page: number });
+  const names = new Map(cinemas.map(cinema => [cinema.id, cinema.name]));
+  const navigation = useNavigation();
   return (
     <>
       <Link to="/">← Danh sách phim</Link>
@@ -105,13 +189,20 @@ export function MoviePage() {
       {movie.synopsis && <p>{movie.synopsis}</p>}
       <Trailer key={movie.id} title={movie.title} url={movie.trailerUrl} />
       <h2>Suất chiếu mở bán</h2>
-      {showtimes.length ? (
+      <ShowtimeFilters key={JSON.stringify(filters)} cinemas={cinemas} filters={filters} />
+      {navigation.state !== "idle" && <p role="status">Đang tải suất chiếu…</p>}
+      {showtimes.items.length ? (
         <ul className="showtimes">
-          {showtimes.map(({ id, startsAt, format }) => (
-            <li key={id}><time dateTime={startsAt}>{showtimeFormat.format(new Date(startsAt))}</time> · {format}</li>
+          {showtimes.items.map(({ id, startsAt, format, cinemaId }) => (
+            <li key={id}><Link to={`/showtimes/${id}/seats`}>{names.get(cinemaId) ?? "Rạp chưa xác định"} · <time dateTime={startsAt}>{showtimeFormat.format(new Date(startsAt))}</time> · {format} · Chọn ghế</Link></li>
           ))}
         </ul>
       ) : <p>Chưa có suất chiếu mở bán.</p>}
+      {pages > 1 && <nav className="pager" aria-label="Phân trang suất chiếu">
+        {page > 1 && <Link to={href(page - 1)}>Trang trước</Link>}
+        <span>Trang {page}/{pages}</span>
+        {page < pages && <Link to={href(page + 1)}>Trang sau</Link>}
+      </nav>}
       <a href={`/share/movies/${movie.id}`}>Trang chia sẻ phim</a>
     </>
   );
