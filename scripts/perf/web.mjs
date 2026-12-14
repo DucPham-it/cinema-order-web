@@ -26,7 +26,7 @@ Usage: node scripts/perf/web.mjs --base-url URL [options]
   --strict         Exit 2 if Lighthouse/bundle goal is missed
   --help
 Dependencies (temporary, no package.json changes):
-  npm install --no-save --package-lock=false playwright@1.66.0 lighthouse@13.8.0
+  npm install --no-save --package-lock=false playwright@1.57.0 lighthouse@12.8.2
   npx playwright install chromium
 The home Lighthouse goal is median >=80; initial JS+CSS <=250000 gzip bytes.
 `;
