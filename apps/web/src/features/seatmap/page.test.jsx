@@ -1,5 +1,5 @@
 import { it, expect, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useNavigate } from "react-router";
 import { AppProviders, useBooking, useSession } from "../../app/providers.jsx";
@@ -64,7 +64,7 @@ it("PATCH preserves expiry/token; a rejected change restores server-confirmed se
   await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(screen.getByRole("button", { name: "Đổi ghế", exact: true })).toBeEnabled());
   expect(patch.mock.calls[0][1]).toEqual({ seatIds: [seatId(2)], expectedVersion: 1 });
-  expect(patch.mock.calls[0][2].headers["X-Hold-Token"]).toBe("fixture-only");
+  expect(patch.mock.calls[0][2].headers).toEqual({ "X-Hold-Token": "fixture-only" });
   expect(screen.getByRole("status")).toHaveTextContent(/Còn [34]:/);
   await user.click(screen.getByRole("button", { name: "A2", exact: true }));
   await user.click(screen.getByRole("button", { name: "A3", exact: true }));
@@ -89,4 +89,119 @@ it("polls every three seconds and stops polling/countdown on unmount", async () 
     await vi.advanceTimersByTimeAsync(9000);
     expect(get).toHaveBeenCalledTimes(2);
   } finally { vi.useRealTimers(); }
+});
+
+it.each(["retry", "change seats", "Đổi suất", "Xóa phiên"])("POST after timeout: %s", async action => {
+  stock();
+  const post = vi.spyOn(api, "post").mockRejectedValue({ code: "ECONNABORTED" });
+  render(<AppProviders><MemoryRouter initialEntries={["/showtimes/" + showtimeId + "/seats"]}><Controls />
+    <Routes><Route path="/showtimes/:showtimeId/seats" element={<SeatMapPage />} /></Routes>
+  </MemoryRouter></AppProviders>);
+  const user = userEvent.setup();
+  const click = async name => user.click(await screen.findByRole("button", { name, exact: true }));
+  await click("A1");
+  await click("Giữ ghế");
+  await screen.findByRole("alert");
+  if (action === "change seats") await click("A2");
+  if (["Đổi suất", "Xóa phiên"].includes(action)) {
+    await click(action);
+    await screen.findByText("Đã chọn 0/8 vị trí ghế.");
+    await click("A1");
+  }
+  await click("Giữ ghế");
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+  const [first, second] = post.mock.calls.map(call => call[2].headers);
+  expect(first).toEqual({ "Idempotency-Key": expect.any(String), "X-Guest-Session": expect.any(String) });
+  expect(first["Idempotency-Key"] === second["Idempotency-Key"]).toBe(action === "retry");
+  expect(first["X-Guest-Session"] === second["X-Guest-Session"]).toBe(action !== "Xóa phiên");
+});
+
+it.each(["HOLD_EXPIRED", "HOLD_VERSION_CONFLICT"])("stops using the old version after %s", async code => {
+  stock();
+  const hold = { id: "hold", showtimeId, seatIds: [seatId(1)], version: 1, expiresAt: new Date(Date.now() + 240000).toISOString() };
+  vi.spyOn(api, "post").mockResolvedValue({ data: { data: hold } });
+  vi.spyOn(api, "patch").mockRejectedValue({ response: { status: 409, data: { error: { code } } } });
+  mount();
+  const user = userEvent.setup();
+  const click = async name => user.click(await screen.findByRole("button", { name, exact: true }));
+  await click("A1");
+  await click("Giữ ghế");
+  await screen.findByRole("status");
+  await click("A2");
+  await click("Đổi ghế");
+  expect(await screen.findByRole("alert")).toHaveTextContent(code === "HOLD_EXPIRED" ? "hết hiệu lực" : "đã thay đổi");
+  expect(screen.queryByText(/Còn .*giữ ghế/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
+});
+
+it.each(["sold", "held"])("removes a selected seat when polling reports %s", async status => {
+  stock();
+  mount();
+  const user = userEvent.setup();
+  const seat = await screen.findByRole("button", { name: "A1", exact: true });
+  await user.click(seat);
+  vi.mocked(api.get).mockResolvedValue({ data: { data: { seats: [{ id: seatId(1), label: "A1", status }] } } });
+  await waitFor(() => expect(seat).toHaveAttribute("aria-pressed", "false"), { timeout: 4500 });
+  expect(seat).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
+});
+
+it("retries the identical POST when polling shows held seats after a lost response", async () => {
+  stock();
+  const result = { id: "hold", showtimeId, seatIds: [seatId(1)], version: 1,
+    holdToken: "fixture", expiresAt: new Date(Date.now() + 240000).toISOString() };
+  const post = vi.spyOn(api, "post").mockImplementationOnce(async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { data: { seats: [{ id: seatId(1), label: "A1", status: "held" }] } } });
+    throw new Error("Lost response");
+  }).mockResolvedValueOnce({ data: { data: result } });
+  mount();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "A1", exact: true }));
+  const save = screen.getByRole("button", { name: "Giữ ghế" });
+  await user.click(save);
+  await screen.findByRole("alert");
+  await waitFor(() => expect(screen.queryByRole("button", { name: "A2", exact: true })).toBeNull());
+  await user.click(save);
+  await screen.findByRole("button", { name: "Đổi ghế" });
+  const [first, retry] = post.mock.calls;
+  expect(retry[1]).toEqual(first[1]);
+  expect(retry[2].headers).toEqual(first[2].headers);
+});
+
+it("the deadline clears selected seats and a late PATCH cannot restore an expired hold", async () => {
+  stock();
+  const hold = { id: "first", showtimeId, version: 1, seatIds: [seatId(1)], holdToken: "fixture" };
+  vi.spyOn(api, "post").mockImplementation(async () => ({
+    data: { data: { ...hold, expiresAt: new Date(Date.now() + 2000).toISOString() } },
+  }));
+  let finish;
+  const patch = vi.spyOn(api, "patch").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  const view = render(<AppProviders><MemoryRouter initialEntries={["/showtimes/" + showtimeId + "/seats"]}>
+    <Controls /><Routes><Route path="/showtimes/:showtimeId/seats" element={<SeatMapPage />} /></Routes>
+  </MemoryRouter></AppProviders>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "A1", exact: true }));
+  vi.useFakeTimers();
+  try {
+    const click = name => fireEvent.click(screen.getByRole("button", { name, exact: true }));
+    await act(async () => { click("Giữ ghế"); });
+    expect(screen.getByTestId("confirmed-hold")).toHaveTextContent(showtimeId);
+    click("A2");
+    click("Đổi ghế");
+    expect(patch).toHaveBeenCalledTimes(1);
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    expect(patch.mock.calls[0][2].signal.aborted).toBe(true);
+    expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
+    expect(screen.getByTestId("confirmed-hold")).toHaveTextContent("none");
+    await act(async () => finish({ data: { data: {
+      ...hold, version: 2, expiresAt: new Date(Date.now() + 300000).toISOString(),
+    } } }));
+    expect(screen.getByTestId("confirmed-hold")).toHaveTextContent("none");
+    expect(screen.getByRole("alert")).toHaveTextContent("Đã hết thời gian giữ ghế");
+    expect(screen.getByText("Đã chọn 0/8 vị trí ghế.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
+  } finally {
+    view.unmount();
+    vi.useRealTimers();
+  }
 });

@@ -7,6 +7,7 @@ const BookingContext = createContext(null);
 
 export function bookingReducer(state, action) {
   if (action.type === "confirmed") return { ...state, hold: action.hold };
+  if (action.type === "expired" && state.hold === action.hold) return { ...state, hold: null };
   if (action.type === "clear") return { hold: null };
   return state;
 }
@@ -19,7 +20,39 @@ export function AppProviders({ children }) {
   const [sessionVersion, setSessionVersion] = useState(0);
   const restoreFlight = useRef(null);
   const [booking, dispatch] = useReducer(bookingReducer, { hold: null });
-  function advanceSession() { sessionEpoch.current += 1; setSessionVersion(sessionEpoch.current); }
+  // A hold can outlive the SeatMap route. Recheck the absolute deadline when
+  // a background tab resumes, and ignore timers belonging to an older hold.
+  useEffect(() => {
+    const { hold } = booking;
+    if (!hold) return;
+    const deadline = Date.parse(hold.expiresAt);
+    let timer;
+    function checkExpiry() {
+      clearTimeout(timer);
+      const delay = deadline - Date.now();
+      if (delay > 0) timer = setTimeout(checkExpiry, Math.min(delay, 2147483647));
+      else dispatch({ type: "expired", hold });
+    }
+    checkExpiry();
+    window.addEventListener("focus", checkExpiry);
+    document.addEventListener("visibilitychange", checkExpiry);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", checkExpiry);
+      document.removeEventListener("visibilitychange", checkExpiry);
+    };
+  }, [booking.hold]);
+
+  const guestId = useRef(null);
+  function guestSession() {
+    if (!guestId.current) guestId.current = crypto.randomUUID();
+    return guestId.current;
+  }
+  function advanceSession() {
+    guestId.current = null;
+    sessionEpoch.current += 1;
+    setSessionVersion(sessionEpoch.current);
+  }
   function resetSessionState() {
     advanceSession();
     setUser(null); setReady(true); dispatch({ type: "clear" }); queryClient.clear();
@@ -46,7 +79,7 @@ export function AppProviders({ children }) {
     return () => { active = false; unsubscribe(); };
   }, []);
   const session = useMemo(() => ({
-    user, ready, version: sessionVersion,
+    user, ready, guestSession, version: sessionVersion,
     isCurrent: version => version === sessionEpoch.current,
     async signIn(values) {
       advanceSession();

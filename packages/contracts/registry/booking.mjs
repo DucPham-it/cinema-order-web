@@ -30,11 +30,22 @@ export function bookingModule(routes, core) {
           headers: previous.headers,
         };
       }
+      const baselineCodes = existing["x-error-codes"];
+      const suppliedCodes = Object.entries(errorCodes ?? {}).filter(([, codes]) => codes?.length);
       return {
         method, path, parameters, responses, body: request.body,
         bodyExample: existing.requestBody?.content?.["application/json"]?.example,
-        operation: { operationId, summary, tags, security: existing.security,
-          "x-permissions": permissions, "x-error-codes": errorCodes },
+        operation: {
+          operationId,
+          summary: summary?.trim() ? summary : existing.summary,
+          tags: tags?.some(tag => tag.trim()) ? tags : existing.tags,
+          security: existing.security,
+          description: route.description?.trim() ? route.description : existing.description,
+          "x-permissions": permissions?.trim() ? permissions : existing["x-permissions"],
+          "x-error-codes": suppliedCodes.length
+            ? { ...baselineCodes, ...Object.fromEntries(suppliedCodes) }
+            : baselineCodes,
+        },
         retainBaselineErrors: true,
       };
     }),

@@ -15,20 +15,33 @@ export function CheckInPage() {
   const [copyMessage, setCopyMessage] = useState("");
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { qrToken: "" } });
   const canonical = normalizeQrToken(form.watch("qrToken"));
-  async function submit(values) {
+  function clearResult() {
     setTicket(null);
+    setCopyMessage("");
+    form.clearErrors("root");
+  }
+  async function copyCode() {
+    const raw = form.getValues("qrToken");
+    let message;
+    try {
+      await navigator.clipboard.writeText(canonical.slice(0, 4) + "-" + canonical.slice(4));
+      message = "Đã sao chép mã vé.";
+    } catch {
+      message = "Chưa sao chép được. Bạn có thể chọn và sao chép mã ở trên.";
+    }
+    if (form.getValues("qrToken") === raw) setCopyMessage(message);
+  }
+  async function submit(values) {
+    clearResult();
     try { const { data } = await api.post("/ticket-check-ins", { qrToken: values.qrToken }); setTicket(data.data); }
     catch (error) { form.setError("root", { message: requestMessage(error) }); }
   }
   return <section className="panel form-panel"><h1>Soát vé</h1><p>Nhập hoặc dán mã trên vé điện tử.</p>
-    <form onSubmit={form.handleSubmit(submit)} noValidate>
+    <form onChange={clearResult} onSubmit={form.handleSubmit(submit, clearResult)} noValidate>
       <fieldset disabled={form.formState.isSubmitting}>
         <Field name="qrToken" label="Mã vé" register={form.register} errors={form.formState.errors} autoComplete="off" spellCheck={false} maxLength={64} />
         {canonical.length === 8 && <p>Mã chuẩn: <strong>{canonical.slice(0, 4)}-{canonical.slice(4)}</strong></p>}
-        {/^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/.test(canonical) && <Button type="button" variant="outline" onClick={async () => {
-          try { await navigator.clipboard.writeText(`${canonical.slice(0, 4)}-${canonical.slice(4)}`); setCopyMessage("Đã sao chép mã vé."); }
-          catch { setCopyMessage("Chưa sao chép được. Bạn có thể chọn và sao chép mã ở trên."); }
-        }}>Sao chép mã</Button>}
+        {/^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/.test(canonical) && <Button type="button" variant="outline" onClick={copyCode}>Sao chép mã</Button>}
         <Button type="submit">{form.formState.isSubmitting ? "Đang kiểm tra…" : "Kiểm tra vé"}</Button>
       </fieldset>
       {form.formState.errors.root && <p role="alert" className="field-error">{form.formState.errors.root.message}</p>}

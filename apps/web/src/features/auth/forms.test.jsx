@@ -131,6 +131,43 @@ describe("N5 mock forms", () => {
     expect(post).toHaveBeenCalledWith("/ticket-check-ins", { qrToken: raw });
   });
 
+  it("check-in clears the previous ticket immediately and rejects an invalid replacement locally", async () => {
+    const post = vi.spyOn(api, "post")
+      .mockResolvedValueOnce({ data: { data: { seatLabel: "A1" } } })
+      .mockResolvedValueOnce({ data: { data: { seatLabel: "B2" } } });
+    mount(<CheckInPage />);
+    const user = userEvent.setup();
+    const input = screen.getByLabelText("Mã vé");
+    const check = screen.getByRole("button", { name: "Kiểm tra vé" });
+    await user.type(input, "K7M9-Q3XA");
+    await user.click(check);
+    await screen.findByText(/Soát vé thành công · Ghế A1/);
+    await user.clear(input);
+    expect(screen.queryByText(/Soát vé thành công/)).not.toBeInTheDocument();
+    await user.type(input, "INVALID0");
+    await user.click(check);
+    await screen.findByText(/Mã vé gồm 8 ký tự hợp lệ/);
+    expect(screen.queryByText(/Soát vé thành công/)).not.toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+    await user.clear(input);
+    await user.type(input, "K7M9-Q3XB");
+    await user.click(check);
+    await screen.findByText(/Soát vé thành công · Ghế B2/);
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it("check-in clears a server error when the staff member edits the code", async () => {
+    vi.spyOn(api, "post").mockRejectedValue(failure(409));
+    mount(<CheckInPage />);
+    const user = userEvent.setup();
+    const input = screen.getByLabelText("Mã vé");
+    await user.type(input, "K7M9-Q3XA");
+    await user.click(screen.getByRole("button", { name: "Kiểm tra vé" }));
+    await screen.findByRole("alert");
+    await user.clear(input);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it.each([404, 409, 422, 429])("check-in renders HTTP %s and allows retry", async status => {
     vi.spyOn(api, "post").mockRejectedValue(failure(status));
     mount(<CheckInPage />);

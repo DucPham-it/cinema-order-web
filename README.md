@@ -16,6 +16,8 @@ Bản này đủ để deploy hạ tầng và chạy luồng duyệt phim. Các 
 
 ## N5 Tuần 2: tooling và UI mock
 
+[Hướng dẫn frontend và từng module N5](apps/web/README.md) · [Playwright mock và Compose](tests/e2e/README.md)
+
 Nhánh triển khai `codex/w2-n5-foundation` bổ sung Query 5, RHF/resolver/Zod 4, Tailwind 4, shared UI theo mẫu shadcn, provider/reducer và lazy routes. Các màn mới được kiểm bằng mock/fixture, chưa phải nghiệm thu Auth/Booking/check-in API thật.
 
 ```powershell

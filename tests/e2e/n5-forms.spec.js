@@ -95,3 +95,23 @@ test("mock UI fits a phone viewport and keeps check-in controls accessible", asy
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/n5-checkin-mock-mobile.png", fullPage: true });
 });
+
+test("mock staff cannot mistake an invalid code for the previous successful check-in", async ({ page }) => {
+  await signIn(page, "staff");
+  const input = page.getByLabel("Mã vé", { exact: true });
+  const check = page.getByRole("button", { name: "Kiểm tra vé" });
+  const success = page.getByText(/Soát vé thành công/);
+  let requests = 0;
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url().endsWith("/ticket-check-ins")) requests++;
+  });
+  await input.fill("K7M9-Q3XA");
+  await check.click();
+  await expect(success).toBeVisible();
+  await input.fill("INVALID0");
+  await expect(success).toHaveCount(0);
+  await check.click();
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(success).toHaveCount(0);
+  expect(requests).toBe(1);
+});

@@ -32,13 +32,15 @@ for (const state of ["empty", "error"]) test(`mock Admin cinema query ${state} s
   else await expect(page.getByRole("alert")).toBeVisible();
 });
 
-test("public Auth forms stay within a phone viewport and reject empty submission", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  for (const path of ["/login", "/register", "/forgot-password", "/reset-password", "/verify-email"]) {
+for (const width of [360, 768, 1280]) test("public Auth forms focus the first error at " + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 812 });
+  for (const path of ["/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/resend-verification"]) {
     await page.goto(path);
     await expect(page.getByRole("main").getByRole("heading")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole("main").getByRole("button", { name: path === "/login" ? "Đăng nhập" : "Xác nhận", exact: true }).click();
-    await expect(page.locator('[aria-invalid="true"]').first()).toBeVisible();
+    const invalid = page.locator('[aria-invalid="true"]').first();
+    await expect(invalid).toBeFocused();
+    await expect(invalid).toHaveAccessibleDescription(/.+/);
   }
 });

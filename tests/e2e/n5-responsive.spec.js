@@ -57,3 +57,29 @@ test("keyboard skip link moves focus past navigation into the login form", async
   await page.keyboard.press("Tab");
   await expect(email).toBeFocused();
 });
+
+test("mock login text, error messages and input borders have sufficient contrast", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page.locator(".field-error").first()).toBeVisible();
+  const ratios = await page.evaluate(() => {
+    function luminance(color) {
+      const rgb = color.match(/[0-9.]+/g).slice(0, 3).map(Number).map(channel => {
+        const n = channel / 255;
+        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+      });
+      return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+    }
+    function contrast(selector, background, property = "color") {
+      const fg = luminance(getComputedStyle(document.querySelector(selector))[property]);
+      const bg = luminance(getComputedStyle(document.querySelector(background)).backgroundColor);
+      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+    }
+    return {
+      label: contrast("label", ".panel"), error: contrast(".field-error", ".panel"),
+      button: contrast("main button", "main button"), link: contrast("header a", "header"),
+      border: contrast("input", ".panel", "borderTopColor"),
+    };
+  });
+  for (const [part, ratio] of Object.entries(ratios)) expect(ratio, part).toBeGreaterThanOrEqual(part === "border" ? 3 : 4.5);
+});

@@ -21,6 +21,7 @@
     "test:mock": "node scripts/smoke-mock.mjs",
     "test:web": "npm --prefix apps/web run test",
     "test:e2e": "playwright test",
+    "test:e2e:compose": "playwright test --config playwright.compose.config.js",
     "check:secrets": "node scripts/check-secrets.mjs",
     "verify:w2": "node scripts/verify-w2.mjs",
     "coverage:api": "c8 --all --src services/api/src --include \"services/api/src/**/*.js\" --reporter=text --reporter=json-summary --reporter=lcov --reports-dir=coverage/api npm test",
