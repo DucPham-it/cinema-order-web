@@ -43,6 +43,23 @@ Với Mailpit, năm lệnh trên tạo bốn thư. Hai lần gọi `ticket` tr�
 
 Để thử inbox thật, đổi transport sang `resend`, đặt địa chỉ gửi hợp lệ và cấu hình đúng người nhận thử nghiệm. Khởi động lại service và dùng key mới cho mỗi sự kiện mới. Production yêu cầu Resend, inbox demo và origin HTTPS. Không dùng lại key đã gửi qua Mailpit cho Resend.
 
+## Seed Notification
+
+Sau khi nạp schema Notification theo Database Contract, chạy
+[`seed-notification.sql`](../../database/seed-notification.sql) trên DB demo/test
+bằng SQL Editor hoặc bằng `psql` từ thư mục gốc repository.
+
+```bash
+psql "$NOTIFICATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/seed-notification.sql
+```
+
+File chỉ ghi vào `cinema_notification.notification_jobs` với ba fixture lịch sử.
+`verify_email` và `ticket_issued` ở trạng thái `sent`, còn `reset_password`
+đã hết bốn lượt gửi. Fixture vé dùng UUID của outbox và booking demo số 1,
+với metadata `bookingId` và `seatLabels`. Chạy lại giữ các job đã có theo
+`idempotency_key`. N2 có thể dùng file này thay block Notification của seed starter
+khi tích hợp.
+
 ## Kiểm thử
 
 ```powershell
