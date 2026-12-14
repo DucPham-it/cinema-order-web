@@ -12,7 +12,7 @@ Phạm vi duy nhất của N1: `scripts/perf/web.mjs`, `web.test.mjs` và hướ
 Cài **tooling tạm** tại repo root, không chỉnh `package.json`/`package-lock.json` do N5 sở hữu:
 
 ```bash
-npm install --no-save --package-lock=false playwright@1.66.0 lighthouse@13.8.0
+npm install --no-save --package-lock=false playwright@1.57.0 lighthouse@12.8.2
 npx playwright install chromium
 node --test scripts/perf/web.test.mjs
 ```
