@@ -10,16 +10,22 @@ export function createAuthOutboxRepository(db) {
       return events().where({ status: "processing" }).update({ status: "pending" });
     },
 
-    claim(now, terminalCode) {
+    next(now) {
+      return events().where({ status: "pending" })
+        .where("next_attempt_at", "<=", new Date(now))
+        .orderBy(["next_attempt_at", "id"])
+        .first("id", db.raw("payload->>'recipient' AS recipient"));
+    },
+
+    claim(id, now, prepare) {
       return db.transaction(async (trx) => {
-        const job = await events(trx).where({ status: "pending" })
+        const job = await events(trx).where({ id, status: "pending" })
           .where("next_attempt_at", "<=", new Date(now))
-          .orderBy(["next_attempt_at", "id"])
           .forUpdate()
           .first();
         if (!job) return null;
 
-        const code = terminalCode(job, now);
+        const { code, input } = await prepare(job, now, trx);
         if (code) {
           await events(trx).where({ id: job.id }).update({
             status: "failed",
@@ -34,15 +40,15 @@ export function createAuthOutboxRepository(db) {
           status: "processing",
           attempts: job.attempts,
         });
-        return { job };
+        return { job, input };
       });
     },
 
-    async hasActiveEmailToken(id, purpose) {
-      const token = await db.withSchema("cinema_core").table("email_tokens")
+    async hasActiveEmailToken(id, purpose, trx) {
+      const token = await trx.withSchema("cinema_core").table("email_tokens")
         .where({ id, purpose })
         .whereNull("used_at")
-        .where("expires_at", ">", db.raw("clock_timestamp()"))
+        .where("expires_at", ">", trx.raw("clock_timestamp()"))
         .first("id");
       return Boolean(token);
     },

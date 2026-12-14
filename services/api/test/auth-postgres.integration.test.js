@@ -616,6 +616,46 @@ describeOutboxPg("Auth outbox: Core to Notification over HTTP", () => {
 });
 
 describePg("Auth: real PostgreSQL integration", () => {
+  it("keeps a job pending after a token query error and sends it without restarting", async () => {
+    await withRealDatabase(async ({ db, post, email, events }) => {
+      await post("register", { email, fullName: "Outbox Customer", password: PASSWORD }).expect(202);
+      const original = await events().first();
+      const latest = () => events().where({ id: original.id }).first();
+      const repository = createAuthOutboxRepository(db);
+      const resumeLookup = Promise.withResolvers();
+      const hasActiveEmailToken = vi.fn(async (...args) => {
+        await resumeLookup.promise;
+        return repository.hasActiveEmailToken(...args);
+      }).mockImplementationOnce((_id, _purpose, trx) => trx.raw("SELECT 1 / 0"));
+      const sendNotification = vi.fn(async () => ({ status: "sent" }));
+      const log = { warn: vi.fn(), error: vi.fn() };
+      const worker = createAuthOutboxWorker({
+        repository: { ...repository, hasActiveEmailToken },
+        sendNotification,
+        env,
+        log,
+      });
+
+      worker.start();
+      try {
+        await vi.waitFor(() => expect(log.error).toHaveBeenCalledTimes(1));
+        expect(await latest()).toMatchObject({
+          status: "pending", attempts: 0, next_attempt_at: original.next_attempt_at,
+          payload: original.payload,
+        });
+        expect(sendNotification).not.toHaveBeenCalled();
+        resumeLookup.resolve();
+        await vi.waitFor(async () => {
+          expect(await latest()).toMatchObject({ status: "sent", attempts: 1 });
+        }, { timeout: 3_000 });
+        expect(sendNotification).toHaveBeenCalledTimes(1);
+      } finally {
+        resumeLookup.resolve();
+        await worker.stop();
+      }
+    }, { precreate: false });
+  });
+
   it("serializes a resend with an in-flight Auth outbox attempt", async () => {
     await withRealDatabase(async ({ db, post, email, events, tokens, service }) => {
       await post("register", { email, fullName: "Outbox Customer", password: PASSWORD }).expect(202);

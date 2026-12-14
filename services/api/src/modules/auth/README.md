@@ -597,6 +597,8 @@ Chạy một process Core và dừng process cũ trước khi khởi động pro
 - Trước mỗi lần gọi Notification, worker kiểm tra token theo ID và mục đích trong
   `email_tokens`. Token đã dùng, bị thay thế hoặc hết hạn sẽ dừng job với mã
   `AUTH_OUTBOX_TOKEN_INACTIVE` nếu job chưa bị chặn bởi TTL của outbox.
+- Kiểm tra token chạy trong transaction claim. Lỗi truy vấn giữ job ở `pending`
+  với số lượt cũ để worker thử lại ở vòng tiếp theo.
 - Resend và lần gửi đang chạy của cùng địa chỉ được xử lý tuần tự trong Core.
   Nếu worker đã gọi Notification, thao tác resend đợi lời gọi hoàn tất rồi mới
   vô hiệu hóa token cũ. Nhà cung cấp vẫn có thể chuyển thư đã nhận tới inbox muộn.
@@ -610,8 +612,9 @@ Schema do N2 quản lý cần có `dedup_key` và `last_error_code` trong
 `last_error_code` trong `cinema_notification.notification_jobs` theo Database Contract.
 
 Đặt `TEST_DATABASE_URL` và `NOTIFICATION_TEST_DATABASE_URL` trỏ tới PostgreSQL test local
-có tên kết thúc bằng `_test`, rồi chạy:
+có tên kết thúc bằng `_test`. Lệnh bên dưới và `npm test` chạy tuần tự theo file
+vì test recovery của Notification cập nhật toàn bảng job trong DB test dùng chung.
 
 ```bash
-npx vitest run services/api/test/auth-email-actions.test.js services/api/test/auth-postgres.integration.test.js services/notification/test
+npx vitest run --no-file-parallelism services/api/test/auth-email-actions.test.js services/api/test/auth-postgres.integration.test.js services/notification/test
 ```

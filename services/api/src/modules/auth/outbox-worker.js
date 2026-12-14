@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { emailActionNotificationSchema } from "../../../../../packages/contracts/schemas/notification.js";
+import { emailActionNotificationSchema, recipientSchema } from "../../../../../packages/contracts/schemas/notification.js";
 import { createOutboxCrypto } from "../credentials/crypto.js";
 import { withEmailAction } from "./email-action-queue.js";
 
@@ -33,14 +33,9 @@ export function createAuthOutboxWorker({ repository, sendNotification, env, now 
     log.warn("Auth outbox job failed", { eventId: job.id, code });
   }
 
-  async function processNext() {
-    const claimed = await repository.claim(now(), terminalCode);
-    if (!claimed) return false;
-    const { job, code } = claimed;
-    if (code) {
-      log.warn("Auth outbox job failed", { eventId: job.id, code });
-      return true;
-    }
+  async function prepare(job, time, trx) {
+    const code = terminalCode(job, time);
+    if (code) return { code };
 
     const { template, recipient, envelope, emailTokenId } = job.payload;
     let input;
@@ -52,24 +47,39 @@ export function createAuthOutboxWorker({ repository, sendNotification, env, now 
         data: { actionUrl: decryptOutboxAction(job.id, template, envelope) },
       });
     } catch {
-      await finishFailed(job, "AUTH_OUTBOX_INVALID_PAYLOAD");
-      return true;
+      return { code: "AUTH_OUTBOX_INVALID_PAYLOAD" };
     }
 
-    return withEmailAction(input.recipient, () => deliver(job, input));
+    // A database error here rolls back the claim before any Notification request.
+    if (!(await repository.hasActiveEmailToken(emailTokenId, template, trx))) {
+      return { code: "AUTH_OUTBOX_TOKEN_INACTIVE" };
+    }
+
+    return { input };
+  }
+
+  async function processNext() {
+    const next = await repository.next(now());
+    if (!next) return false;
+    const recipient = recipientSchema.safeParse(next.recipient);
+    return withEmailAction(recipient.success ? recipient.data : next.id, async () => {
+      const claimed = await repository.claim(next.id, now(), prepare);
+      if (!claimed) return false;
+      const { job, code, input } = claimed;
+      if (code) {
+        log.warn("Auth outbox job failed", { eventId: job.id, code });
+      } else {
+        await deliver(job, input);
+      }
+      return true;
+    });
   }
 
   async function deliver(job, input) {
-    const { emailTokenId, template } = job.payload;
-    if (!(await repository.hasActiveEmailToken(emailTokenId, template))) {
-      await finishFailed(job, "AUTH_OUTBOX_TOKEN_INACTIVE");
-      return true;
-    }
-
     const expired = expiryCode(job, now());
     if (expired) {
       await finishFailed(job, expired);
-      return true;
+      return;
     }
 
     let result;
@@ -81,24 +91,24 @@ export function createAuthOutboxWorker({ repository, sendNotification, env, now 
 
     if (result.status === "sent") {
       await repository.finish(job, { status: "sent", last_error_code: null });
-      return true;
+      return;
     }
     if (result.status === "failed") {
       await finishFailed(job, result.code);
-      return true;
+      return;
     }
 
     const polling = result.status === "processing";
     const delay = polling ? result.delay : BACKOFF_MS[job.attempts - 1];
     if (delay === undefined) {
       await finishFailed(job, result.code);
-      return true;
+      return;
     }
     const time = now();
     const expiredAfterRequest = expiryCode(job, time);
     if (expiredAfterRequest && !polling) {
       await finishFailed(job, expiredAfterRequest);
-      return true;
+      return;
     }
 
     // A 202 did not start a delivery. Undo the provisional attempt recorded at claim.
@@ -112,7 +122,6 @@ export function createAuthOutboxWorker({ repository, sendNotification, env, now 
       )),
       last_error_code: result.code ?? null,
     });
-    return true;
   }
 
   function tick() {
