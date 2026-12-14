@@ -203,22 +203,22 @@ Chạy toàn bộ test từ thư mục gốc repository:
 npm test
 ```
 
-Script `npm test` thực thi Node.js Test Runner cho các file `test/*.test.js`, sau đó chạy Vitest cho `services/api/test`.
+Script `npm test` dùng Vitest cho các bộ test chung, Core API, contract và Notification.
 
 Có thể kiểm thử riêng từng thành phần:
 
 ```bash
 # JWT thực qua Core Router, Origin, HTTP security và IP limiter
-node --test test/core-security.test.js
+npx vitest run test/core-security.test.js
 
 # Giới hạn 5 lần check-in sai/5 phút theo tài khoản
-node --test test/check-in-limiter.test.js
+npx vitest run test/check-in-limiter.test.js
 
 # Phân quyền Showtime với mock actor và repository
-node --test test/showtimes.scope.test.js
+npx vitest run test/showtimes.scope.test.js
 
 # Cấu hình Core và HTTP health/error handling
-node --test test/server.test.js
+npx vitest run test/server.test.js
 
 # Credential HMAC và kiểm tra khóa bí mật
 npx vitest run services/api/test/credentials.test.js

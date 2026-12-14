@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { test } from "node:test";
+import { test } from "vitest";
 import { readConfig } from "../packages/server/config.js";
 import { createApp } from "../packages/server/http.js";
 
@@ -29,7 +29,7 @@ test("production configuration validates TLS and supports the service-local DATA
   assert.throws(() => readConfig(settings, { ...env, DATABASE_URL: databaseUrl + "?sslmode=require" }), /remove sslmode/i);
 });
 
-test("readiness failure reports 503 with a request ID and keeps DB details private", async (t) => {
+test("readiness failure reports 503 with a request ID and keeps DB details private", async ({ onTestFinished }) => {
   let available = true;
   const app = createApp({
     serviceName: "test",
@@ -39,7 +39,9 @@ test("readiness failure reports 503 with a request ID and keeps DB details priva
     },
   });
   const server = app.listen(0, "127.0.0.1");
-  t.after(() => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())));
+  onTestFinished(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
   await once(server, "listening");
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
 

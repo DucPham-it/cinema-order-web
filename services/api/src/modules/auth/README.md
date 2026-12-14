@@ -27,14 +27,14 @@ Module hỗ trợ:
 - Credential HMAC helpers cho Hold/Booking và Ticket.
 - Core HTTP rate limiting và Check-in account limiter.
 - Tích hợp JWT/role/cinema scope vào Showtime Operations.
+- Đăng ký, xác thực email và đặt lại mật khẩu cho Customer. Core ghi yêu cầu gửi email vào outbox.
+- Đăng nhập, xoay vòng refresh token, thu hồi phiên và đăng xuất.
+- Xác thực cho [GET/PUT `/me` và PUT `/me/password`](../users/README.md) trong module Users.
+- Phân quyền Admin cho danh sách tài khoản, tạo Staff/Manager, cập nhật quyền và đặt lại mật khẩu nhân viên.
 
 **Chưa triển khai hiện tại:**
 
-- Register, Email Verification, Login, Refresh và Logout.
-- Password Reset và Password Change.
-- GET/PUT `/me`.
-- Admin tạo, quản lý và reset mật khẩu Staff/Manager.
-- Refresh session rotation/revoke và Auth email outbox nghiệp vụ.
+- Worker chuyển email từ outbox của Auth đến Notification Service.
 
 Các luồng nghiệp vụ mô tả bên dưới là chính sách theo API/Database Contract, chưa phải tất cả đều đã được triển khai.
 
@@ -552,9 +552,9 @@ npm test
 Chạy riêng từng bộ test:
 
 ```bash
-node --test test/core-security.test.js
-node --test test/check-in-limiter.test.js
-node --test test/showtimes.scope.test.js
+npx vitest run test/core-security.test.js
+npx vitest run test/check-in-limiter.test.js
+npx vitest run test/showtimes.scope.test.js
 npx vitest run services/api/test/credentials.test.js
 ```
 
@@ -579,3 +579,77 @@ Các bài test hiện tại sử dụng mock database hoặc mock operation. C�
 Check-in account limiter đã triển khai dưới dạng `createCheckInLimiter().wrap(operation)` nhưng chưa được kết nối vào endpoint Check-in nghiệp vụ.
 
 Khi N2 triển khai Check-in, cần bảo đảm thứ tự: xác thực JWT → kiểm tra role → IP limiter → account limiter → thao tác check-in.
+
+### 4.3. Worker Auth outbox → Notification
+
+`npm start` khởi động worker Auth cùng Core. Worker chỉ nhận `notification.send` của
+`verify_email` và `reset_password`. Trước khi mở HTTP listener, Core đưa các job Auth
+`processing` về `pending`, giữ UUID, payload, lịch chạy và số lượt đã ghi nhận.
+Chạy một process Core và dừng process cũ trước khi khởi động process mới.
+
+- Core cần `NOTIFICATION_BASE_URL` kết thúc bằng `/api/v1`, ví dụ
+  `http://localhost:3002/api/v1` khi chạy local hoặc URL HTTPS khi triển khai.
+- Đặt `CORE_TO_NOTIFICATION_API_KEY` và `SERVICE_TOKEN_ISSUER` khớp giữa hai dịch vụ.
+  Core đọc khóa Ed25519 từ `CORE_SERVICE_PRIVATE_KEY` hoặc `CORE_SERVICE_PRIVATE_KEY_FILE`.
+  Notification dùng khóa công khai tương ứng và `MAIL_ACTION_ORIGIN` trùng origin của `WEB_ORIGIN`.
+- Giữ `CORE_OUTBOX_KEY` cố định qua restart để giải mã cùng link. Core gửi UUID outbox
+  làm `Idempotency-Key`, dùng JWT EdDSA 60 giây và giới hạn thời gian request ở 15 giây.
+- Trước mỗi lần gọi Notification, worker kiểm tra token theo ID và mục đích trong
+  `email_tokens`. Token đã dùng, bị thay thế hoặc hết hạn sẽ dừng job với mã
+  `AUTH_OUTBOX_TOKEN_INACTIVE` nếu job chưa bị chặn bởi TTL của outbox.
+- Kiểm tra token chạy trong transaction claim. Lỗi truy vấn giữ job ở `pending`
+  với số lượt cũ để worker thử lại ở vòng tiếp theo.
+- Resend và lần gửi đang chạy của cùng địa chỉ được xử lý tuần tự trong Core.
+  Nếu worker đã gọi Notification, thao tác resend đợi lời gọi hoàn tất rồi mới
+  vô hiệu hóa token cũ. Nhà cung cấp vẫn có thể chuyển thư đã nhận tới inbox muộn.
+- HTTP 200 xác nhận `sent`. HTTP 202 hẹn kiểm tra lại cùng UUID theo `Retry-After`
+  hoặc sau 5 giây và hoàn lại lượt claim. Lỗi tạm thời được thử lại sau 5, 30 và
+  120 giây. Worker dừng khi hết TTL của link, qua cửa sổ 23 giờ hoặc gặp lỗi terminal
+  như HTTP 409. Job terminal được xóa envelope và log chỉ dùng mã lỗi nội bộ với UUID.
+
+Schema do N2 quản lý cần có `dedup_key` và `last_error_code` trong
+`cinema_core.outbox_events`, `auth_version` trong `cinema_core.users` và
+`last_error_code` trong `cinema_notification.notification_jobs` theo Database Contract.
+
+Đặt `TEST_DATABASE_URL` và `NOTIFICATION_TEST_DATABASE_URL` trỏ tới PostgreSQL test local
+có tên kết thúc bằng `_test`. Lệnh bên dưới và `npm test` chạy tuần tự theo file
+vì test recovery của Notification cập nhật toàn bảng job trong DB test dùng chung.
+
+```bash
+npx vitest run --no-file-parallelism services/api/test/auth-email-actions.test.js services/api/test/auth-postgres.integration.test.js services/notification/test
+```
+
+### 4.4. Seed Users và Auth
+
+Sau khi nạp schema Core theo Database Contract và hai rạp demo số 1, 2, chạy
+[`seed-users.sql`](../../../../../database/seed-users.sql) trước
+[`seed-auth.sql`](../../../../../database/seed-auth.sql). N2 có thể dùng hai file này
+thay các dữ liệu Users và Auth tương ứng trong seed starter.
+
+Đặt `CORE_DATABASE_URL` trỏ tới DB demo/test và `N1_SEED_PASSWORD` là mật khẩu
+demo riêng. Lệnh PowerShell dưới đây tạo bcrypt hash bằng helper Auth rồi truyền
+hash qua cấu hình phiên PostgreSQL.
+
+```powershell
+$demoHash = @'
+import { passwordSchema } from "./packages/contracts/schemas/users.js";
+import { hashPassword } from "./services/api/src/modules/auth/password.js";
+const result = passwordSchema.safeParse(process.env.N1_SEED_PASSWORD);
+if (!result.success) throw new Error("Set a valid demo password in N1_SEED_PASSWORD");
+process.stdout.write(await hashPassword(result.data));
+'@ | node --input-type=module
+if ($LASTEXITCODE -ne 0) { throw "Could not generate the demo password hash" }
+
+$previousPgOptions = $env:PGOPTIONS
+try {
+  $env:PGOPTIONS = "$previousPgOptions -c cinema_seed.user_password_hash=$demoHash".Trim()
+  psql "$env:CORE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/seed-users.sql -f database/seed-auth.sql
+} finally {
+  $env:PGOPTIONS = $previousPgOptions
+}
+```
+
+Seed Auth tạo lịch sử refresh đã thu hồi và email verify/reset đã kết thúc.
+Hai job outbox có cùng UUID với fixture trong
+[`seed-notification.sql`](../../../../../database/seed-notification.sql).
+Chạy lại giữ nguyên dữ liệu đã seed.

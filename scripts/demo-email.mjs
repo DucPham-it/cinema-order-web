@@ -1,10 +1,11 @@
-import { createPrivateKey, randomUUID } from "node:crypto";
+import { createHash, createPrivateKey, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { SignJWT } from "jose";
+import { idempotencyKeySchema, notificationRequestSchema } from "../packages/contracts/schemas/notification.js";
 
 const [mode, suppliedKey] = process.argv.slice(2);
-if (!["verify", "ticket"].includes(mode)) {
-  process.stderr.write("Usage: npm run demo:email -- verify|ticket [idempotency-key]\n");
+if (!["verify", "reset", "ticket", "ticket-account"].includes(mode)) {
+  process.stderr.write("Usage: npm run demo:email -- verify|reset|ticket|ticket-account [idempotency-key]\n");
   process.exit(2);
 }
 const {
@@ -21,15 +22,25 @@ if (destination.protocol !== "https:" &&
   throw new Error("Use HTTPS for Notification outside localhost");
 }
 
-const idempotencyKey = suppliedKey ?? `demo-${mode}-${randomUUID()}`;
-const suffix = idempotencyKey.slice(-16);
-const input = mode === "verify"
-  ? { template: "verify_email", data: { actionUrl: new URL("/", MAIL_ACTION_ORIGIN).href } }
-  : {
+const idempotencyKey = idempotencyKeySchema.parse(suppliedKey ?? randomUUID());
+// Fixed synthetic credentials only. A retry with the same key must recreate the same message.
+const demoCode = createHash("sha256").update("cinema-demo:" + idempotencyKey).digest("base64url");
+const action = new URL(mode === "verify" ? "/verify-email" : "/reset-password", MAIL_ACTION_ORIGIN);
+action.searchParams.set("token", demoCode);
+const input = notificationRequestSchema.parse({
+  recipient: MAIL_DEMO_RECIPIENT,
+  ...(mode === "verify" || mode === "reset" ? {
+    template: mode === "verify" ? "verify_email" : "reset_password",
+    data: { actionUrl: action.href },
+  } : {
     template: "ticket_issued",
-    data: { bookingId: `demo-${suffix}`, bookingCode: `DEMO-${suffix}`,
-      tickets: [{ seatLabel: "A1", qrToken: `CINEMA-DEMO:${idempotencyKey}:A1` }] },
-  };
+    data: {
+      bookingId: "00000000-0000-4000-8000-000000000012",
+      bookingCode: mode === "ticket" ? demoCode : null,
+      tickets: [{ seatLabel: "A1", qrToken: "K7M9Q3XA" }, { seatLabel: "A2", qrToken: "ABCDEFGH" }],
+    },
+  }),
+});
 
 // Wake Render and check the database before minting the short-lived token.
 const health = await fetch(new URL("/health", destination), {
@@ -57,7 +68,7 @@ const response = await fetch(`${destination.href.replace(/\/$/, "")}/internal/no
     "Idempotency-Key": idempotencyKey,
     "Content-Type": "application/json",
   },
-  body: JSON.stringify({ ...input, recipient: MAIL_DEMO_RECIPIENT }),
+  body: JSON.stringify(input),
 });
 const result = await response.json().catch(() => ({}));
 process.stdout.write(JSON.stringify({

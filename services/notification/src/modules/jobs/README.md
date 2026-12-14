@@ -1,24 +1,44 @@
 # Notification Jobs
 
-## Chức năng
+## Phân công trong module
 
-Mỗi thư dùng `recipient` và một trong bốn template sau. Link hành động phải thuộc `MAIL_ACTION_ORIGIN`, dùng HTTPS trên cloud và không chứa userinfo.
+| File | Trách nhiệm |
+|---|---|
+| `routes.js` | Nhận request, trả HTTP và header `Retry-After` |
+| `service-guard.js` | Kiểm tra API key, chữ ký JWT Ed25519, issuer, audience `cinema-notification`, thời hạn tối đa 60 giây và scope `notifications:send` |
+| `service.js` | Kiểm tra Zod, người nhận, origin, quyết định gửi và ghi kết quả |
+| `repository.js` | Giao dịch Knex, khóa hàng, cập nhật trạng thái và khôi phục lúc khởi động |
+| `delivery-policy.js` | Metadata an toàn, đối chiếu sự kiện và lịch retry |
+| `templates.js`, `mail.js` | Dựng HTML, văn bản, PNG và gửi qua SMTP hoặc Resend |
 
-| Template | Nội dung của data | Mẫu thư cho reviewer |
+## Mẫu thư
+
+| Template | Dữ liệu | Nội dung |
 |---|---|---|
-| `verify_email` | `actionUrl` | Mở liên kết để xác thực email trong 24 giờ. |
-| `reset_password` | `actionUrl` | Mở liên kết để đặt mật khẩu mới trong 30 phút. |
-| `staff_activation` | `actionUrl` | Mở lời mời trong 24 giờ để kích hoạt tài khoản và tự đặt mật khẩu. |
-| `ticket_issued` | `bookingId`, `bookingCode`, 1–8 phần tử `tickets` gồm `seatLabel` và `qrToken` | Vé ghế A1 kèm QR PNG. Khách Guest nhận mã đặt vé, Customer có bookingCode bằng null. |
+| `verify_email` | `actionUrl` | Xác thực một lần trong 24 giờ |
+| `reset_password` | `actionUrl` | Đặt lại mật khẩu một lần trong 30 phút |
+| `ticket_issued` | `bookingId`, `bookingCode`, 1–8 vé có `seatLabel` và `qrToken` | Mỗi ghế có một ảnh QR và một mã chữ |
 
-## Endpoint
+Liên kết phải cùng origin với `MAIL_ACTION_ORIGIN` và không chứa thông tin đăng nhập. Core quản lý hạn dùng và việc tiêu thụ token. Staff và Manager nhận mật khẩu trực tiếp từ Admin, không có email kích hoạt.
 
-`POST /api/v1/internal/notifications` nhận một key cho một yêu cầu gửi email. Cùng key và payload đã gửi trả lại 200 với kết quả cũ. Job đang xử lý trả 202. Key cũ với nội dung khác trả 409. Provider lỗi trả 503. Core thử lại cùng payload và key. Thăm dò job đang xử lý không tiêu tốn lượt gửi provider.
+QR mã hóa đúng 8 ký tự gốc, ví dụ `K7M9Q3XA`. Bản HTML đặt mã `K7M9-Q3XA` cạnh ảnh PNG nhúng qua Content-ID. Bản văn bản ghép từng ghế với mã và tên tệp. Nếu `bookingCode` là `null`, thư hướng dẫn xem vé trong tài khoản và bỏ dòng mã đặt vé.
 
-## Bảng dữ liệu
+## Gửi và khôi phục
 
-`notification_jobs` có key duy nhất, request hash trong `data`, số lượt gửi, thời điểm lần thử kế tiếp và kết quả. Contract đích quy định lease 60 giây, tối đa bốn lượt gồm lần đầu và ba retry. Đối soát thủ công khi vượt cửa sổ replay provider 23 giờ.
+Core gửi cùng UUID outbox trong `Idempotency-Key` và cùng payload khi thử lại. Notification đối chiếu template, địa chỉ đã chuẩn hóa và metadata. Thư xác thực hoặc reset lưu `{}`. Vé lưu `bookingId` và `seatLabels` theo đúng thứ tự. Không lưu URL, QR, mã đặt vé hay hash toàn payload. Nếu chỉ credential thay đổi, Notification không thể phát hiện, nên Core phải giữ nguyên payload của cùng sự kiện.
 
-## Kiểm thử
+Một giao dịch ngắn chèn theo key duy nhất, khóa job, chuyển sang `processing` và tăng số lượt trước khi gọi provider. DB không giữ khóa hoặc connection trong lúc gửi.
 
-Đối chiếu bốn payload với schema và kiểm HTTP 200/202 của ca email vé trên mock. Kiểm thử tích hợp bao gồm origin, recipient demo, key trùng hoặc sai payload, lỗi provider, QR và khôi phục job sau restart theo API-11, DB-06, SEC-07 và QA-01/02. [Fixture và kết quả](../../../../../docs/evidence/payment-notification-smoke.md)
+| Phản hồi | Xử lý |
+|---|---|
+| 200 `sent` | Đã gửi hoặc trả lại kết quả của job đã gửi |
+| 202 `processing` | Đang gửi hoặc chưa đến lượt retry. Thăm dò không tăng số lượt |
+| 409 `IDEMPOTENCY_MISMATCH` | Metadata khác, không gửi lại |
+| 409 `DELIVERY_RETRY_EXHAUSTED` | Job đã thất bại hoặc vượt giới hạn |
+| 503 `MAIL_DELIVERY_FAILED` | Provider lỗi hoặc timeout. Core gửi lại đúng key và payload theo lịch |
+
+Core chủ động retry sau 5, 30 và 120 giây, tối đa 4 lượt gửi trong cửa sổ 23 giờ. Resend dùng lại khóa provider tính từ ID sự kiện. Nếu SMTP nhận thư rồi mất kết nối trước khi xác nhận, lần thử tiếp theo có thể tạo thư trùng.
+
+Chỉ chạy một tiến trình Notification. Sau khi tiến trình cũ đã dừng, startup đưa các job `processing` về `pending` trước khi mở cổng HTTP, giữ nguyên ID, số lượt và thời điểm retry. Job `sent` và `failed` giữ nguyên. Nếu ghi DB lỗi sau khi provider nhận thư, job chờ startup recovery. Không thu hồi job đang gửi theo thời gian chờ.
+
+Xem [hướng dẫn chạy thử và test](../../../README.md).

@@ -52,7 +52,9 @@ try {
     probe: databaseProbe(db, "cinema_payment", "payments"), apiRouter, pageRouter,
   });
   const stoppers = [];
-  const server = listen(app, db, config.port, () => Promise.all(stoppers.map(stop => stop())));
+  const server = listen(app, db, config.port, {
+    beforeDestroy: () => Promise.all(stoppers.map(stop => stop())),
+  });
   server.once("listening", () => {
     stoppers.push(startQueue(refunds.runNext), startQueue(queue.runNext));
   });
