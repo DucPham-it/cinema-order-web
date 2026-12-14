@@ -1,6 +1,9 @@
+import { EventEmitter } from 'node:events';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { expect, test, vi } from 'vitest';
-import { median, localAssetPath, verifySsrHeading } from './web.mjs';
+import { bundle, checkSynopsisComparability, median, localAssetPath, verifySsrHeading } from './web.mjs';
 
 test('median sorts odd and even samples without mutating input', () => {
   const values = [90, 40, 80];
@@ -21,6 +24,54 @@ test('localAssetPath stays inside dist and decodes Vite asset paths', () => {
 });
 
 test.each([
+  { label: 'working home and CSS', heading: 'Phim', status: 200 },
+  { label: 'home error heading', heading: 'Chưa tải được dữ liệu', status: 200, failure: /heading Phim/ },
+  { label: '404 CSS with a local copy', heading: 'Phim', status: 404, failure: /HTTP 404.*\/index\.css/ },
+  { label: 'CSS without an HTTP response', heading: 'Phim', failure: /no HTTP response.*\/index\.css/ },
+])('measures the bundle with $label', async ({ heading, status, failure }) => {
+  const dist = await mkdtemp(resolve(tmpdir(), 'perf-bundle-'));
+  try {
+    await writeFile(resolve(dist, 'index.css'), 'body { color: black; }');
+    const origin = 'http://localhost:8080';
+    const session = Object.assign(new EventEmitter(), { send: vi.fn(), detach: vi.fn() });
+    const getByRole = vi.fn((_role, { name }) => ({ waitFor: async () => {
+      if (name !== heading) throw new Error(`Timed out waiting for heading ${name}`);
+    } }));
+    const page = {
+      addInitScript: vi.fn(),
+      locator: vi.fn(() => ({ getByRole })),
+      goto: async () => {
+        const requestId = 'css';
+        const url = `${origin}/index.css`;
+        const type = 'Stylesheet';
+        session.emit('Network.requestWillBeSent', { requestId, request: { url }, type });
+        if (status) session.emit('Network.responseReceived', { requestId, response: { url, status }, type });
+        else session.emit('Network.loadingFailed', { requestId, type, errorText: 'net::ERR_CONNECTION_RESET' });
+        return { status: () => 200 };
+      },
+      waitForTimeout: vi.fn(),
+      evaluate: async () => ({ heading }),
+    };
+    const context = { newPage: async () => page, newCDPSession: async () => session, close: vi.fn() };
+    const chromium = { launch: async () => ({ newContext: async () => context, close: vi.fn() }) };
+    const result = bundle({ dist, origin, outputDir: dist, timeoutMs: 1000, idleMs: 0 }, chromium);
+    const reportPath = resolve(dist, 'bundle-raw.json');
+
+    if (failure) {
+      await expect(result).rejects.toThrow(failure);
+      await expect(readFile(reportPath)).rejects.toHaveProperty('code', 'ENOENT');
+    } else {
+      await expect(result).resolves.toMatchObject({ passed: true, assetCount: 1 });
+      expect(JSON.parse(await readFile(reportPath, 'utf8'))).toMatchObject({ passed: true });
+    }
+    expect(page.locator).toHaveBeenCalledWith('main');
+    expect(getByRole).toHaveBeenCalledWith('heading', { level: 1, name: 'Phim', exact: true });
+  } finally {
+    await rm(dist, { recursive: true, force: true });
+  }
+});
+
+test.each([
   { markup: '<h1>  Mặt Trời &amp; Mưa\n</h1>', heading: '  Mặt Trời & Mưa\n', matches: true },
   { markup: '', heading: '', matches: false },
   { markup: '<h1>Một phim khác</h1>', heading: 'Một phim khác', matches: false },
@@ -37,4 +88,34 @@ test.each([
   expect(browser.newContext).toHaveBeenCalledWith({ javaScriptEnabled: false, offline: true });
   expect(evaluate).toHaveBeenCalledWith(expect.any(Function), html);
   expect(close).toHaveBeenCalledOnce();
+});
+
+test('does not warn when every CSR and SSR sample matches the normalized synopsis', () => {
+  const sample = { paragraphs: ['Câu chuyện của bộ phim.', 'Nội dung phụ'] };
+  const runs = { cold: [sample], warm: [sample] };
+
+  expect(checkSynopsisComparability({ csr: runs, ssr: runs }, '  Câu chuyện\n của bộ phim. ')).toEqual({
+    sameSynopsis: true,
+    warnings: [],
+  });
+});
+
+test('identifies cold and warm samples whose synopsis does not match the Core API', () => {
+  const correct = { paragraphs: ['Câu chuyện của bộ phim.'] };
+  const comparison = {
+    csr: { cold: [correct, { paragraphs: [] }], warm: [correct] },
+    ssr: { cold: [correct], warm: [correct, { paragraphs: ['Mô tả khác.'] }] },
+  };
+
+  expect(checkSynopsisComparability(comparison, 'Câu chuyện của bộ phim.')).toEqual({
+    sameSynopsis: false,
+    warnings: ['Movie synopsis did not match Core API in CSR cold #2, SSR warm #2. Use these timings for diagnostics only.'],
+  });
+});
+
+test('warns when the Core API fixture has no synopsis to compare', () => {
+  expect(checkSynopsisComparability({}, '  ')).toEqual({
+    sameSynopsis: false,
+    warnings: ['Core API returned no fixture synopsis to compare. Use these timings for diagnostics only.'],
+  });
 });

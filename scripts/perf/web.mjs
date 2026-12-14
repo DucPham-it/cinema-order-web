@@ -12,6 +12,7 @@ import os from 'node:os';
 const execFileAsync = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const defaultManifest = 'database/perf-fixture/manifest.json';
+const homeHeading = 'Phim';
 const help = `W2-N1-AC17 - web performance (production build + real backend)
 Usage: node scripts/perf/web.mjs --base-url URL [options]
   --mode all|lighthouse|compare|bundle   (default all)
@@ -167,6 +168,10 @@ function attachNetwork(session) {
   session.on('Network.loadingFinished', ({ requestId, encodedDataLength }) => {
     const e = entries.get(requestId); if (e) e.transferredBytes = encodedDataLength;
   });
+  session.on('Network.loadingFailed', ({ requestId, type, errorText }) => {
+    const e = entries.get(requestId);
+    if (e) Object.assign(e, { type, error: errorText });
+  });
   return entries;
 }
 function installObservers(page, expectedTitle) {
@@ -198,14 +203,8 @@ async function capture(context, page, navigate, expectedTitle, o) {
   try {
     const response = await navigate();
     if (!response || response.status() !== 200) throw new Error(`Page navigation failed: HTTP ${response?.status() ?? 'none'}`);
-    if (expectedTitle) {
-      await page.waitForFunction((title) => {
-        const norm = (s) => s.replace(/\s+/g, ' ').trim();
-        return [...document.querySelectorAll('h1')].some((h) => norm(h.textContent || '') === norm(title));
-      }, expectedTitle, { timeout: o.timeoutMs });
-    } else {
-      await page.locator('h1').first().waitFor({ state: 'visible', timeout: o.timeoutMs });
-    }
+    await page.locator('main').getByRole('heading', { level: 1, name: normalizeHeading(expectedTitle), exact: true })
+      .waitFor({ state: 'visible', timeout: o.timeoutMs });
     await page.waitForTimeout(o.idleMs);
     const metrics = await page.evaluate(() => {
       const n = performance.getEntriesByType('navigation')[0];
@@ -223,16 +222,44 @@ async function capture(context, page, navigate, expectedTitle, o) {
         hasShowtimes: [...document.querySelectorAll('h2')].some((e) => /suất chiếu/i.test(e.textContent || '')),
       };
     });
-    const requests = [...entries.values()].filter((e) => Number.isFinite(e.status));
+    const network = [...entries.values()];
+    const requests = network.filter((e) => Number.isFinite(e.status));
     return {
       status: response.status(), ...metrics,
       transferredBytes: Math.round(requests.reduce((sum, e) => sum + (e.transferredBytes || 0), 0)),
       cachedRequests: requests.filter((e) => e.cache).length,
       requestCount: requests.length,
-      assets: requests.filter((e) => /\.(?:js|mjs|css)$/i.test(new URL(e.url).pathname))
-        .map(({ url, type, mimeType, status }) => ({ url: new URL(url).origin + new URL(url).pathname, type, mimeType, status })),
+      assets: network.filter(({ url, type }) => type === 'Script' || type === 'Stylesheet' || /\.(?:js|mjs|css)$/i.test(new URL(url).pathname))
+        .map(({ url, type, mimeType, status, error }) => {
+          const parsed = new URL(url);
+          return { url: parsed.origin + parsed.pathname, type, mimeType, status, error };
+        }),
     };
   } finally { await session.detach(); }
+}
+export function checkSynopsisComparability(comparison, expectedSynopsis) {
+  const synopsis = normalizeHeading(expectedSynopsis ?? '');
+  if (!synopsis) {
+    return {
+      sameSynopsis: false,
+      warnings: ['Core API returned no fixture synopsis to compare. Use these timings for diagnostics only.'],
+    };
+  }
+
+  const mismatches = [];
+  for (const kind of ['csr', 'ssr']) {
+    for (const cache of ['cold', 'warm']) {
+      comparison[kind][cache].forEach(({ paragraphs }, index) => {
+        if (!paragraphs.includes(synopsis)) mismatches.push(`${kind.toUpperCase()} ${cache} #${index + 1}`);
+      });
+    }
+  }
+  return {
+    sameSynopsis: mismatches.length === 0,
+    warnings: mismatches.length
+      ? [`Movie synopsis did not match Core API in ${mismatches.join(', ')}. Use these timings for diagnostics only.`]
+      : [],
+  };
 }
 async function compare(o, m, movie, chromium, report) {
   const browser = await openBrowser(chromium, o);
@@ -264,11 +291,12 @@ async function compare(o, m, movie, chromium, report) {
     const a = result.csr.cold[0], b = result.ssr.cold[0];
     result.comparability = { sameMovieId: m.movieId, ssrSourceHeading,
       sameTitle: a.heading === ssrSourceHeading && b.heading === ssrSourceHeading,
-      sameSynopsis: [a, b].every((r) => r.paragraphs.includes(movie.synopsis?.replace(/\s+/g, ' ').trim())),
+      ...checkSynopsisComparability(result, movie.synopsis),
       note: 'The real SSR share page is simpler than the interactive CSR movie page; poster/showtimes presence can differ. This does not prove SSR is universally faster.',
       csrHasPoster: a.hasPoster, ssrHasPoster: b.hasPoster,
       csrHasShowtimes: a.hasShowtimes, ssrHasShowtimes: b.hasShowtimes };
     if (!result.comparability.sameTitle) throw new Error('CSR/SSR did not render the fixture movie title');
+    for (const warning of result.comparability.warnings) console.warn(`Warning: ${warning}`);
     await jsonWrite(join(o.outputDir, 'compare-raw.json'), result);
     return result;
   } finally { await browser.close(); }
@@ -278,7 +306,7 @@ export function localAssetPath(dist, pathname) {
   if (p === dist || !p.startsWith(dist + sep)) throw new Error(`Unsafe asset path: ${pathname}`);
   return p;
 }
-async function bundle(o, chromium) {
+export async function bundle(o, chromium) {
   if (!(await stat(o.dist).catch(() => null))?.isDirectory()) throw new Error(`Missing Vite production build: ${o.dist}`);
   const browser = await openBrowser(chromium, o);
   try {
@@ -286,11 +314,18 @@ async function bundle(o, chromium) {
       deviceScaleFactor: 1, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', serviceWorkers: 'block' });
     try {
       const page = await context.newPage();
-      await installObservers(page, null);
+      await installObservers(page, homeHeading);
       const captureResult = await capture(context, page,
-        () => page.goto(`${o.origin}/`, { waitUntil: 'load', timeout: o.timeoutMs }), null, o);
-      const urls = [...new Set(captureResult.assets.map((a) => a.url))];
-      if (!urls.length) throw new Error('No JS/CSS assets observed. Verify the actual Vite production build is being served.');
+        () => page.goto(`${o.origin}/`, { waitUntil: 'load', timeout: o.timeoutMs }), homeHeading, o);
+      const urls = new Set();
+      for (const { url, status, error } of captureResult.assets) {
+        if (error || !Number.isInteger(status) || status < 200 || status >= 300) {
+          const reason = Number.isInteger(status) ? `HTTP ${status}` : 'no HTTP response';
+          throw new Error(`Initial JS/CSS request failed (${reason}${error ? `, ${error}` : ''}): ${url}`);
+        }
+        urls.add(url);
+      }
+      if (!urls.size) throw new Error('No JS/CSS assets observed. Verify the actual Vite production build is being served.');
       const files = [], external = [];
       for (const url of urls) {
         const parsed = new URL(url);
