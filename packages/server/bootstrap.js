@@ -10,6 +10,7 @@ export function startService(settings, createRoutes = () => ({})) {
     probe: databaseProbe(db, settings.schema, settings.healthTable),
     webOrigin: config.webOrigin,
     logLevel: config.logLevel,
+    trustProxyHops: config.trustProxyHops,
     ...createRoutes({ db, config }),
   });
   return listen(app, db, config.port);

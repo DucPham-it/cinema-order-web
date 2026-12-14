@@ -3,6 +3,8 @@
 - [Quy ước cấu hình](runbooks/configuration.md)
 - [Quy trình đo hiệu năng CSR/SSR và API](runbooks/performance.md)
 - [Ma trận truy vết yêu cầu và tiến độ](notes/requirement-traceability.md)
+- [Bảng nghiệm thu theo AC](notes/ac-evidence.md) — kết quả và phần còn chờ xác nhận của từng owner.
+- [Minh chứng tích hợp W1-N5 ngày 08/12/2026](evidence/w1-n5-verification.md) — kết quả mock/Core/UI, ảnh, rà thiết kế/cấu hình, nguồn xác nhận và lệnh chạy lại.
 
 - [Triển khai Free và demo email](runbooks/deploy-free-and-email.md)
 - [Thiết kế tổng thể và danh mục API](design/thiet-ke-cinema-ticket-booking.md)

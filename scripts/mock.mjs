@@ -1,9 +1,34 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createN5FormFixtures } from "./mock-n5-forms.mjs";
 
 const basePath = "/api/v1";
 const allowedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
 const services = { core: 4010, payment: 4011, notification: 4012 };
+const n5Fixtures = process.env.MOCK_N5_FORMS === "1" ? createN5FormFixtures() : null;
+
+// Filter only the public Catalog examples. Explicit __status always returns the original example.
+function catalogExample(url, example) {
+  const path = url.pathname.slice(basePath.length);
+  if (!["/movies", "/movies/suggestions", "/showtimes", "/cinemas"].includes(path)) return example;
+  const result = structuredClone(example);
+  const query = url.searchParams;
+  const q = query.get("q")?.trim().toLocaleLowerCase("vi");
+  const items = result.data.items.filter(item => {
+    if (path !== "/showtimes") return !q || item.title?.toLocaleLowerCase("vi").includes(q);
+    if (["movieId", "cinemaId", "format"].some(key => query.get(key) && query.get(key) !== item[key])) return false;
+    const [date, time] = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).format(new Date(item.startsAt)).split(" ");
+    return (!query.get("date") || query.get("date") === date)
+      && time >= (query.get("fromTime") || "00:00") && time < (query.get("toTime") || "24:00");
+  });
+  const page = Math.max(1, Number(query.get("page")) || 1);
+  const pageSize = Math.max(1, Number(query.get("pageSize")) || result.data.pagination?.pageSize || 5);
+  if (result.data.pagination) result.data.pagination = { page, pageSize, total: items.length };
+  result.data.items = items.slice((page - 1) * pageSize, page * pageSize);
+  return result;
+}
 
 function loadRoutes(service) {
   const contract = new URL(`../contracts/openapi.${service}.json`, import.meta.url);
@@ -29,7 +54,7 @@ function loadRoutes(service) {
 
 for (const [service, port] of Object.entries(services)) {
   const routes = loadRoutes(service);
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${port}`);
     if (req.headers.origin === allowedOrigin) {
       res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
@@ -42,11 +67,15 @@ for (const [service, port] of Object.entries(services)) {
       "X-Booking-Code", "X-API-Key", "X-Webhook-Timestamp", "X-Webhook-Signature",
     ].join(", "));
     res.setHeader("Cache-Control", "no-store");
-    req.resume();
     if (req.method === "OPTIONS") return res.writeHead(204).end();
 
     const route = routes.find(({ method, matcher }) => req.method === method && matcher.test(url.pathname));
     const mockStatus = url.searchParams.get("__status");
+    if (service === "core" && n5Fixtures && !mockStatus) {
+      try { if (await n5Fixtures(req, res, url.pathname.slice(basePath.length))) return; }
+      catch { res.writeHead(500, { "Content-Type": "application/json" }).end(JSON.stringify({ success: false, statusCode: 500, message: "Mock fixture failed" })); return; }
+    }
+    req.resume();
     const defaultStatus = route && Object.keys(route.responses).find((code) => code.startsWith("2"));
     const status = defaultStatus && route.responses[mockStatus] ? mockStatus : defaultStatus;
     const example = route?.responses[status]?.content["application/json"]?.example;
@@ -62,7 +91,9 @@ for (const [service, port] of Object.entries(services)) {
 
     const cookieExample = route.responses[status].headers?.["Set-Cookie"]?.example;
     if (cookieExample) res.setHeader("Set-Cookie", cookieExample);
-    res.writeHead(Number(status)).end(JSON.stringify(example));
+    const body = service === "core" && !mockStatus && req.method === "GET" && status === "200"
+      ? catalogExample(url, example) : example;
+    res.writeHead(Number(status)).end(JSON.stringify(body));
   });
-  server.listen(port, () => process.stdout.write(`Mock ${service}: http://localhost:${port}${basePath}\n`));
+  server.listen(port, "127.0.0.1", () => process.stdout.write(`Mock ${service}: http://localhost:${port}${basePath}\n`));
 }
