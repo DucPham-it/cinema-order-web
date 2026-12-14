@@ -14,7 +14,12 @@ Cài **tooling tạm** tại repo root, không chỉnh `package.json`/`package-l
 ```bash
 npm install --no-save --package-lock=false playwright@1.57.0 lighthouse@12.8.2
 npx playwright install chromium
-node --test scripts/perf/web.test.mjs
+```
+
+Chạy unit test với Vitest từ các devDependencies của repo.
+
+```bash
+npx vitest run scripts/perf/web.test.mjs
 ```
 
 Nếu Lighthouse không tự phát hiện đúng Chrome, truyền `--chrome-path` (trên Windows đặt trong dấu nháy kép). Tùy chọn này dùng **cùng binary** cho Lighthouse và Playwright. Ghi lại version Chrome thực tế khi so sánh các lượt đo.
@@ -27,7 +32,7 @@ N5 bàn giao origin có reverse proxy production. Ví dụ **chỉ minh họa** 
 node scripts/perf/web.mjs --mode all --base-url http://localhost:8080 --manifest database/perf-fixture/manifest.json --dist apps/web/dist --output-dir perf-results/web-w2-smoke --runs 1
 ```
 
-`--runs 1` chỉ kiểm được công cụ có chạy, **không** dùng làm kết quả nghiệm thu. Nếu build/DB/origin N5/N2 chưa bàn giao, chạy `node --test ...` và `node scripts/perf/web.mjs --help` trước; không tự báo Pass Lighthouse hoặc CSR/SSR.
+`--runs 1` chỉ dùng để kiểm tra công cụ có chạy. Nếu build/DB/origin N5/N2 chưa bàn giao, chạy `npx vitest run scripts/perf/web.test.mjs` và `node scripts/perf/web.mjs --help` để kiểm tra unit test và các tùy chọn CLI.
 
 ## Tuần 3: baseline và final
 
