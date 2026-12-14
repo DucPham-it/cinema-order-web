@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useBooking, useSession } from "../../app/providers.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { requestMessage } from "../../components/form.jsx";
 
-export function SeatMapPage() {
+export function SeatMapPage({ checkoutEnabled = false }) {
   const { showtimeId } = useParams();
-  return <SeatMap key={showtimeId} showtimeId={showtimeId} />;
+  return <SeatMap key={showtimeId} showtimeId={showtimeId} checkoutEnabled={checkoutEnabled} />;
 }
 
-function SeatMap({ showtimeId }) {
+function SeatMap({ showtimeId, checkoutEnabled }) {
   const booking = useBooking();
   const session = useSession();
   const { user } = session;
@@ -154,6 +154,10 @@ function SeatMap({ showtimeId }) {
   const offsetX = seats.some(seat => seat.x === 0) ? 1 : 0;
   const offsetY = seats.some(seat => seat.y === 0) ? 1 : 0;
   const operational = user && user.role !== "customer";
+  const canCheckout = checkoutEnabled && session.ready && !operational && !pending &&
+    remaining > 0 && hold.id && Number.isInteger(hold.version) && (user || hold.holdToken) &&
+    selected.length > 0 && selected.length === hold.seatIds.length &&
+    selected.every(id => hold.seatIds.includes(id));
   return <section className="panel"><h1>Chọn ghế</h1>
     <p>Tối đa 8 vị trí ghế mỗi lần giữ.</p>
     {stock.isError && <p role="alert">Chưa cập nhật được sơ đồ. Vui lòng thử lại.</p>}
@@ -171,6 +175,12 @@ function SeatMap({ showtimeId }) {
       <p>Đã chọn {selected.length}/8 vị trí ghế.</p>
       {hold && <p role="status">{remaining > 0 ? `Còn ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} giữ ghế` : "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại."}</p>}
       {!session.ready ? <p role="status">Đang kiểm tra phiên…</p> : operational ? <p>Tài khoản vận hành không thể đặt vé.</p> : <Button disabled={pending || !selected.length} onClick={save}>{pending ? "Đang giữ ghế…" : hold && remaining > 0 ? "Đổi ghế" : "Giữ ghế"}</Button>}
+      {canCheckout && <p><Link className="underline" to="/checkout" onClick={event => {
+        if (Date.parse(hold.expiresAt) <= Date.now()) {
+          event.preventDefault();
+          booking.dispatch({ type: "expired", hold });
+        }
+      }}>Tiếp tục đặt vé</Link></p>}
     </>}
     {error && <p role="alert" className="field-error">{error}</p>}
   </section>;

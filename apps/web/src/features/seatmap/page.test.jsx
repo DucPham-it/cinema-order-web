@@ -1,7 +1,7 @@
 import { it, expect, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Routes, Route, useNavigate } from "react-router";
+import { MemoryRouter, Routes, Route, useLocation, useNavigate } from "react-router";
 import { AppProviders, useBooking, useSession } from "../../app/providers.jsx";
 import { SeatMapPage } from "./page.jsx";
 import { api } from "../../api/client.js";
@@ -14,6 +14,55 @@ function mount() {
 function stock() {
   vi.spyOn(api, "get").mockResolvedValue({ data: { data: { seats: Array.from({ length: 10 }, (_, i) => ({ id: seatId(i + 1), label: `A${i + 1}`, status: "available" })) } } });
 }
+
+function CheckoutProbe() {
+  const { hold } = useBooking();
+  const location = useLocation();
+  return <output data-testid="handoff">{JSON.stringify({ hold, location })}</output>;
+}
+
+async function confirmGuestHold(enabled = true, token = "fixture-only") {
+  const hold = { id: "hold", showtimeId, version: 2, seatIds: [seatId(1)], holdToken: token,
+    expiresAt: new Date(Date.now() + 240000).toISOString() };
+  stock();
+  vi.spyOn(api, "post").mockResolvedValue({ data: { data: hold } });
+  render(<AppProviders><MemoryRouter initialEntries={[`/showtimes/${showtimeId}/seats`]}><Routes>
+    <Route path="/showtimes/:showtimeId/seats" element={<SeatMapPage checkoutEnabled={enabled} />} />
+    <Route path="/checkout" element={<CheckoutProbe />} />
+  </Routes></MemoryRouter></AppProviders>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "A1" }));
+  expect(screen.queryByRole("link")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Giữ ghế" }));
+  await screen.findByRole("button", { name: "Đổi ghế" });
+  return { hold, user };
+}
+
+it("passes the confirmed hold through context only and hides checkout during edits", async () => {
+  const { hold, user } = await confirmGuestHold();
+  const second = screen.getByRole("button", { name: "A2" });
+  await user.click(second);
+  expect(screen.queryByRole("link")).toBeNull();
+  await user.click(second);
+  await user.click(screen.getByRole("link", { name: "Tiếp tục đặt vé" }));
+  const result = JSON.parse(screen.getByTestId("handoff").textContent);
+  expect(result.hold).toEqual(hold);
+  expect(result.location).toMatchObject({ pathname: "/checkout", search: "", hash: "", state: null });
+});
+
+it.each([[false, "fixture-only"], [true, null]])("requires a checkout route and guest token (%s, %s)", async (enabled, token) => {
+  await confirmGuestHold(enabled, token);
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("rechecks expiry on click before the next countdown tick", async () => {
+  const { hold } = await confirmGuestHold();
+  const link = screen.getByRole("link");
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse(hold.expiresAt));
+  fireEvent.click(link);
+  expect(screen.queryByTestId("handoff")).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
+});
 
 it("limits selection to eight positions", async () => {
   stock(); mount(); const user = userEvent.setup();
