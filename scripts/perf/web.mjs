@@ -110,9 +110,31 @@ async function movieFixture(o, m) {
   if (!movie?.title?.trim() || movie.id?.toLowerCase() !== m.movieId.toLowerCase()) {
     throw new Error('Movie API does not match the benchmark manifest');
   }
-  const ssr = await fetchOk(`${o.origin}/share/movies/${encodeURIComponent(m.movieId)}`);
-  if (!(ssr.headers.get('content-type') || '').includes('text/html')) throw new Error('SSR is not HTML');
   return movie;
+}
+function normalizeHeading(text) {
+  return text.replace(/\s+/g, ' ').trim();
+}
+export async function verifySsrHeading(browser, response, expectedTitle) {
+  const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  if (contentType !== 'text/html') throw new Error('SSR is not HTML');
+  const html = await response.text();
+  const context = await browser.newContext({ javaScriptEnabled: false, offline: true });
+  try {
+    const page = await context.newPage();
+    // Parse the original response in a detached document. The page scripts never run.
+    const heading = await page.evaluate((source) => {
+      const document = new DOMParser().parseFromString(source, 'text/html');
+      return document.body.querySelector('main h1:not(noscript h1)')?.textContent ?? '';
+    }, html);
+    const normalized = normalizeHeading(heading);
+    if (!normalized || normalized !== normalizeHeading(expectedTitle)) {
+      throw new Error('SSR response HTML is missing the fixture movie title in its main h1');
+    }
+    return normalized;
+  } finally {
+    await context.close();
+  }
 }
 async function warmBackend(o, m) {
   for (const url of [`${o.origin}/api/v1/movies/${encodeURIComponent(m.movieId)}`,
@@ -218,6 +240,8 @@ async function compare(o, m, movie, chromium, report) {
   const paths = { csr: `/movies/${m.movieId}`, ssr: `/share/movies/${m.movieId}` };
   const result = {};
   try {
+    const ssrResponse = await fetchOk(`${o.origin}${paths.ssr}`);
+    const ssrSourceHeading = await verifySsrHeading(browser, ssrResponse, movie.title);
     for (const [kind, path] of Object.entries(paths)) {
       const cold = [], warm = [];
       for (let i = 0; i < o.runs; i++) {
@@ -238,7 +262,8 @@ async function compare(o, m, movie, chromium, report) {
         medianWarm: summarize(warm, ['ttfbMs', 'fcpMs', 'lcpMs', 'domContentLoadedMs', 'headingMs', 'transferredBytes']) };
     }
     const a = result.csr.cold[0], b = result.ssr.cold[0];
-    result.comparability = { sameMovieId: m.movieId, sameTitle: a.heading === b.heading && a.heading === movie.title,
+    result.comparability = { sameMovieId: m.movieId, ssrSourceHeading,
+      sameTitle: a.heading === ssrSourceHeading && b.heading === ssrSourceHeading,
       sameSynopsis: [a, b].every((r) => r.paragraphs.includes(movie.synopsis?.replace(/\s+/g, ' ').trim())),
       note: 'The real SSR share page is simpler than the interactive CSR movie page; poster/showtimes presence can differ. This does not prove SSR is universally faster.',
       csrHasPoster: a.hasPoster, ssrHasPoster: b.hasPoster,
