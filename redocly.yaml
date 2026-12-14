@@ -1,0 +1,12 @@
+extends:
+  - minimal
+apis:
+  core:
+    root: contracts/openapi.core.json
+  payment:
+    root: contracts/openapi.payment.json
+  notification:
+    root: contracts/openapi.notification.json
+rules:
+  no-unresolved-refs: error
+  struct: error
