@@ -59,7 +59,7 @@ N5 đã build ảnh backend và web, kiểm tra PostgreSQL 17 và Mailpit riêng
 
 ### CI và coverage của N5
 
-1. Chạy `npm run coverage:api` để chạy `npm test` và đo tất cả file JavaScript trong `services/api/src`, kể cả file chưa được import. Chạy tiếp `npm run coverage:check` để kiểm ngưỡng 60% theo dòng. Báo cáo nằm tại `coverage/api/lcov-report/index.html`. CI lưu artifact `api-coverage`.
+1. Chạy `npm run coverage:api` để chạy cả hai nhóm test trong `npm test`. Vitest dùng V8 để đo các dòng thực thi trong toàn bộ `services/api/src/**/*.js`, kể cả file chưa được import. Các test chạy riêng bằng `node --test` không đóng góp vào số đo này. Chạy tiếp `npm run coverage:check` để kiểm tra báo cáo đủ file và đạt ít nhất 60% số dòng. Báo cáo nằm tại `coverage/api/lcov-report/index.html`. CI lưu artifact `api-coverage`.
 2. CI tạo PostgreSQL 17 tạm thời tại `127.0.0.1:55432/cinema_w2_test`. Khi chưa có hai biến repository `W2_MIGRATE_SCRIPT` và `W2_SEED_SCRIPT`, CI chỉ xác minh kết nối và báo chưa chạy tích hợp DB. Khi N2 bàn giao, đặt cả hai biến thành đường dẫn tương đối đến runner Node. Thiếu một biến hoặc runner lỗi sẽ làm job thất bại. CI chỉ cấp `TEST_DATABASE_URL` cho test sau khi migration và seed đều thành công.
 3. `npm run test:mock` kiểm schema các ví dụ, UUID liên kết phim, suất, ghế, hold và đơn. Playwright kiểm Catalog, Login và SeatMap ở 360, 768 và 1280 px.
 
