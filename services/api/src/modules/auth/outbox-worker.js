@@ -1,10 +1,13 @@
+import { z } from "zod";
 import { emailActionNotificationSchema } from "../../../../../packages/contracts/schemas/notification.js";
 import { createOutboxCrypto } from "../credentials/crypto.js";
+import { withEmailAction } from "./email-action-queue.js";
 
 const BACKOFF_MS = [5_000, 30_000, 120_000];
 const MAX_ATTEMPTS = BACKOFF_MS.length + 1;
 const REPLAY_WINDOW_MS = 23 * 60 * 60 * 1000;
 const IDLE_DELAY_MS = 1_000;
+const emailTokenIdSchema = z.guid();
 
 function expiryCode(job, time) {
   const expiresAt = Date.parse(job.payload.expiresAt);
@@ -39,9 +42,10 @@ export function createAuthOutboxWorker({ repository, sendNotification, env, now 
       return true;
     }
 
-    const { template, recipient, envelope } = job.payload;
+    const { template, recipient, envelope, emailTokenId } = job.payload;
     let input;
     try {
+      emailTokenIdSchema.parse(emailTokenId);
       input = emailActionNotificationSchema.parse({
         template,
         recipient,
@@ -49,6 +53,16 @@ export function createAuthOutboxWorker({ repository, sendNotification, env, now 
       });
     } catch {
       await finishFailed(job, "AUTH_OUTBOX_INVALID_PAYLOAD");
+      return true;
+    }
+
+    return withEmailAction(input.recipient, () => deliver(job, input));
+  }
+
+  async function deliver(job, input) {
+    const { emailTokenId, template } = job.payload;
+    if (!(await repository.hasActiveEmailToken(emailTokenId, template))) {
+      await finishFailed(job, "AUTH_OUTBOX_TOKEN_INACTIVE");
       return true;
     }
 

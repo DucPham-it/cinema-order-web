@@ -11,6 +11,19 @@ const production = {
   RESEND_API_KEY: "test-key",
 };
 
+it("sets the default provider timeout to 10 seconds", async () => {
+  const timeout = vi.spyOn(AbortSignal, "timeout");
+  try {
+    const post = vi.fn(async () => Response.json({ id: "provider-id" }));
+    const send = createMailSender(readMailConfig(production), post);
+    await send({ to: recipient, subject: "Test", text: "Test" }, "stable-key");
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    expect(post.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  } finally {
+    timeout.mockRestore();
+  }
+});
+
 describe("Customer email templates", () => {
   it.each([
     ["verify_email", "Xác thực", "24 giờ"],

@@ -27,6 +27,7 @@ import { toUserDto } from "../users/dto.js";
 import { remainingRefreshMs } from "./refresh-expiry.js";
 import { createEmailToken, hashEmailToken } from "./email-token.js";
 import { canReceiveEmail } from "./email-actions.js";
+import { withEmailAction } from "./email-action-queue.js";
 import {
   assertPasswordLength,
   checkPassword,
@@ -65,12 +66,12 @@ export function createAuthService({
   }
 
   async function requestActionEmail(email, purpose) {
-    await repository.transaction(async (trx) => {
+    await withEmailAction(email, () => repository.transaction(async (trx) => {
       const user = await repository.lockUserByEmail(trx, email);
       if (canReceiveEmail(user, purpose)) {
         await queueActionEmail(trx, user, purpose);
       }
-    });
+    }));
     return acceptedSchema.parse({ accepted: true });
   }
 

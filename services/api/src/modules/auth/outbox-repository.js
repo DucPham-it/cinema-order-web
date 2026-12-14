@@ -38,6 +38,15 @@ export function createAuthOutboxRepository(db) {
       });
     },
 
+    async hasActiveEmailToken(id, purpose) {
+      const token = await db.withSchema("cinema_core").table("email_tokens")
+        .where({ id, purpose })
+        .whereNull("used_at")
+        .where("expires_at", ">", db.raw("clock_timestamp()"))
+        .first("id");
+      return Boolean(token);
+    },
+
     async finish(job, patch) {
       const terminal = patch.status === "sent" || patch.status === "failed";
       const updated = await events().where({ id: job.id, status: "processing", attempts: job.attempts })

@@ -594,6 +594,12 @@ Chạy một process Core và dừng process cũ trước khi khởi động pro
   Notification dùng khóa công khai tương ứng và `MAIL_ACTION_ORIGIN` trùng origin của `WEB_ORIGIN`.
 - Giữ `CORE_OUTBOX_KEY` cố định qua restart để giải mã cùng link. Core gửi UUID outbox
   làm `Idempotency-Key`, dùng JWT EdDSA 60 giây và giới hạn thời gian request ở 15 giây.
+- Trước mỗi lần gọi Notification, worker kiểm tra token theo ID và mục đích trong
+  `email_tokens`. Token đã dùng, bị thay thế hoặc hết hạn sẽ dừng job với mã
+  `AUTH_OUTBOX_TOKEN_INACTIVE` nếu job chưa bị chặn bởi TTL của outbox.
+- Resend và lần gửi đang chạy của cùng địa chỉ được xử lý tuần tự trong Core.
+  Nếu worker đã gọi Notification, thao tác resend đợi lời gọi hoàn tất rồi mới
+  vô hiệu hóa token cũ. Nhà cung cấp vẫn có thể chuyển thư đã nhận tới inbox muộn.
 - HTTP 200 xác nhận `sent`. HTTP 202 hẹn kiểm tra lại cùng UUID theo `Retry-After`
   hoặc sau 5 giây và hoàn lại lượt claim. Lỗi tạm thời được thử lại sau 5, 30 và
   120 giây. Worker dừng khi hết TTL của link, qua cửa sổ 23 giờ hoặc gặp lỗi terminal
@@ -607,5 +613,5 @@ Schema do N2 quản lý cần có `dedup_key` và `last_error_code` trong
 có tên kết thúc bằng `_test`, rồi chạy:
 
 ```bash
-npx vitest run services/api/test/auth-postgres.integration.test.js -t "Auth outbox"
+npx vitest run services/api/test/auth-email-actions.test.js services/api/test/auth-postgres.integration.test.js services/notification/test
 ```

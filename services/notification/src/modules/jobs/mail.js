@@ -36,7 +36,7 @@ export function readMailConfig(env = process.env) {
   return config;
 }
 
-export function createMailSender(config, fetchImpl = fetch, timeoutMs = 8_000) {
+export function createMailSender(config, fetchImpl = fetch, timeoutMs = 10_000) {
   if (config.MAIL_TRANSPORT === "resend") {
     return async (message, idempotencyKey) => {
       const { attachments, ...envelope } = message;

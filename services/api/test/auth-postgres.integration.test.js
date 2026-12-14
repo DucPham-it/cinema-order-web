@@ -616,6 +616,120 @@ describeOutboxPg("Auth outbox: Core to Notification over HTTP", () => {
 });
 
 describePg("Auth: real PostgreSQL integration", () => {
+  it("serializes a resend with an in-flight Auth outbox attempt", async () => {
+    await withRealDatabase(async ({ db, post, email, events, tokens, service }) => {
+      await post("register", { email, fullName: "Outbox Customer", password: PASSWORD }).expect(202);
+      const original = await events().first();
+      const token = () => tokens().where({ id: original.payload.emailTokenId }).first();
+      const repository = createAuthOutboxRepository(db);
+      const checked = Promise.withResolvers();
+      const continueDelivery = Promise.withResolvers();
+      const sending = Promise.withResolvers();
+      const providerAccepted = Promise.withResolvers();
+      const worker = createAuthOutboxWorker({
+        repository: {
+          ...repository,
+          async hasActiveEmailToken(...args) {
+            const active = await repository.hasActiveEmailToken(...args);
+            checked.resolve();
+            await continueDelivery.promise;
+            return active;
+          },
+        },
+        async sendNotification(id) {
+          if (id === original.id) {
+            sending.resolve();
+            await providerAccepted.promise;
+          }
+          return { status: "sent" };
+        },
+        env,
+        log: { warn: vi.fn(), error: vi.fn() },
+      });
+
+      worker.start();
+      let resend;
+      try {
+        await checked.promise;
+        resend = service.requestEmailVerification({ email });
+        const earlyResult = await Promise.race([
+          resend.then(() => "resend"),
+          new Promise((resolve) => setTimeout(resolve, 100, "still waiting")),
+        ]);
+        expect(earlyResult).toBe("still waiting");
+        continueDelivery.resolve();
+        await sending.promise;
+        expect((await token()).used_at).toBeNull();
+
+        providerAccepted.resolve();
+        await expect(resend).resolves.toEqual({ accepted: true });
+        expect((await token()).used_at).toBeInstanceOf(Date);
+        await vi.waitFor(async () => {
+          expect(await events().where({ id: original.id }).first()).toMatchObject({ status: "sent" });
+        });
+      } finally {
+        continueDelivery.resolve();
+        providerAccepted.resolve();
+        await worker.stop();
+        await resend;
+      }
+    }, { precreate: false });
+  });
+
+  it.each([
+    ["verify_email", "register", "email-verification-requests"],
+    ["reset_password", "password-reset-requests", "password-reset-requests"],
+  ])("skips a superseded %s job and sends only the replacement", async (template, first, resend) => {
+    await withRealDatabase(async ({ db, post, email, events, tokens, readAction }) => {
+      await post(first, template === "verify_email"
+        ? { email, fullName: "Outbox Customer", password: PASSWORD }
+        : { email }).expect(202);
+      const original = await events().first();
+      await events().where({ id: original.id }).update({ attempts: 1 });
+
+      await post(resend, { email }).expect(202);
+      const replacement = await events().whereNot({ id: original.id }).first();
+      const replacementToken = await readAction(template);
+      expect(await tokens().where({ id: original.payload.emailTokenId }).first())
+        .toMatchObject({ used_at: expect.any(Date) });
+
+      const sendNotification = vi.fn(async () => ({ status: "sent" }));
+      const worker = createAuthOutboxWorker({
+        repository: createAuthOutboxRepository(db),
+        sendNotification,
+        env,
+        log: { warn: vi.fn(), error: vi.fn() },
+      });
+      worker.start();
+      try {
+        await vi.waitFor(async () => {
+          const skipped = await events().where({ id: original.id }).first();
+          expect(skipped).toMatchObject({
+            status: "failed", last_error_code: "AUTH_OUTBOX_TOKEN_INACTIVE",
+          });
+          expect(skipped.payload).not.toHaveProperty("envelope");
+          expect(await events().where({ id: replacement.id }).first()).toMatchObject({ status: "sent" });
+        });
+        expect(sendNotification).toHaveBeenCalledExactlyOnceWith(
+          replacement.id,
+          {
+            template,
+            recipient: email,
+            data: {
+              actionUrl: new URL(
+                (template === "verify_email" ? "/verify-email" : "/reset-password") + "?token=" + replacementToken,
+                WEB_ORIGIN,
+              ).href,
+            },
+          },
+          expect.any(AbortSignal),
+        );
+      } finally {
+        await worker.stop();
+      }
+    }, { precreate: template === "reset_password" });
+  });
+
   it("fails expired, exhausted and corrupt Auth jobs without claiming Booking work", async () => {
     await withRealDatabase(async ({ db, post, email, events }) => {
       await post("register", { email, fullName: "Outbox Customer", password: PASSWORD }).expect(202);
