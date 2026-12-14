@@ -501,7 +501,7 @@
             "DELIVERY_RETRY_EXHAUSTED"
           ]
         },
-        "x-service-auth": "X-API-Key timing-safe + Ed25519 JWT EdDSA, iss cinema-core/cinema-payment, aud receiver, iat/exp<=60s, scope operation."
+        "x-service-auth": "Core gửi X-API-Key và Authorization: Bearer <service_jwt>. Notification so sánh API key theo thời gian cố định và xác minh chữ ký JWT Ed25519 (EdDSA) bằng khóa công khai của Core. JWT phải có iss khớp SERVICE_TOKEN_ISSUER dùng chung (mặc định cinema-services), aud cinema-notification, scope notifications:send và thời hạn tối đa 60 giây tính từ iat đến exp."
       }
     }
   },

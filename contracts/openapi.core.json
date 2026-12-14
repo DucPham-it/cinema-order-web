@@ -22350,7 +22350,7 @@
             "REFUND_RECONCILIATION_REQUIRED"
           ]
         },
-        "x-service-auth": "Payment gửi X-API-Key và Authorization: Bearer <service_jwt>. Core so sánh API key theo thời gian cố định và xác minh chữ ký JWT Ed25519 (EdDSA), issuer của Payment, audience của Core, hạn tối đa 60 giây và scope payment-events:write. X-Webhook-Signature là HMAC-SHA256 dạng hex dùng secret webhook, tính trên chuỗi ASCII của X-Webhook-Timestamp, dấu chấm và nguyên bytes của HTTP body."
+        "x-service-auth": "Payment gửi X-API-Key và Authorization: Bearer <service_jwt>. Core so sánh API key theo thời gian cố định và xác minh chữ ký JWT Ed25519 (EdDSA) bằng khóa công khai của Payment. JWT phải có iss khớp SERVICE_TOKEN_ISSUER dùng chung (mặc định cinema-services), aud cinema-core, scope payment-events:write và thời hạn tối đa 60 giây tính từ iat đến exp. X-Webhook-Signature là HMAC-SHA256 dạng hex dùng secret webhook, tính trên chuỗi ASCII của X-Webhook-Timestamp, dấu chấm và nguyên bytes của HTTP body. Timestamp được phép lệch tối đa 300 giây."
       }
     },
     "/operations/bookings/{bookingId}/cancellations": {
