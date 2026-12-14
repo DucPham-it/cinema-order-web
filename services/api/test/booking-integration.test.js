@@ -1386,4 +1386,130 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
       .set("Authorization", bearer("customer", CUSTOMER_2));
     expect(otherDetail.status).toBe(404);
   });
+
+  it("enforces concurrent idempotency for booking/payment/cancel (AC05), contact validation (AC14), and Guest vs Customer pricing parity (AC15)", async () => {
+    const extPaymentId = randomUUID();
+    const { app, bookingService, getState } = createTestHarness({
+      paymentClient: {
+        async createPayment() {
+          return { status: 201, data: { paymentId: extPaymentId } };
+        },
+      },
+    });
+
+    // 1. Missing required contact fields -> 422 VALIDATION_ERROR (W2-N3-AC14)
+    const holdCust = await request(app)
+      .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .set("Idempotency-Key", "ac05-cust-hold")
+      .send({ seatIds: [SEAT_1] });
+    expect(holdCust.status).toBe(201);
+
+    for (const badContact of [
+      { email: "a@b.test", phone: "0900000000" },
+      { name: "Nguyễn A", phone: "0900000000" },
+      { name: "Nguyễn A", email: "a@b.test" },
+    ]) {
+      const badRes = await request(app)
+        .post("/api/v1/bookings")
+        .set("Authorization", bearer("customer", CUSTOMER_1))
+        .send({
+          holdId: holdCust.body.data.id,
+          holdVersion: 1,
+          combos: [],
+          contact: badContact,
+        });
+      expect(badRes.status).toBe(422);
+      expect(badRes.body.error.code).toBe("VALIDATION_ERROR");
+    }
+
+    // 2. Concurrent POST /bookings with same holdId -> single booking row, both return 201 with same ID (W2-N3-AC05)
+    const bookingPayload = {
+      holdId: holdCust.body.data.id,
+      holdVersion: 1,
+      combos: [{ comboId: COMBO_A, quantity: 1 }],
+      contact: VALID_CONTACT,
+    };
+    const [b1, b2] = await Promise.all([
+      request(app)
+        .post("/api/v1/bookings")
+        .set("Authorization", bearer("customer", CUSTOMER_1))
+        .send(bookingPayload),
+      request(app)
+        .post("/api/v1/bookings")
+        .set("Authorization", bearer("customer", CUSTOMER_1))
+        .send(bookingPayload),
+    ]);
+    expect(b1.status).toBe(201);
+    expect(b2.status).toBe(201);
+    expect(b1.body.data.id).toBe(b2.body.data.id);
+    expect(getState().bookings).toHaveLength(1);
+
+    // 3. Guest checkout for equivalent standard seat + combo gets identical server totals (W2-N3-AC15)
+    const holdGuest = await request(app)
+      .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
+      .set("X-Guest-Session", GUEST_SESSION_1)
+      .set("Idempotency-Key", "ac15-guest-hold")
+      .send({ seatIds: [SEAT_2] });
+    expect(holdGuest.status).toBe(201);
+
+    const bGuest = await request(app)
+      .post("/api/v1/bookings")
+      .set("X-Hold-Token", holdGuest.body.data.holdToken)
+      .send({
+        holdId: holdGuest.body.data.id,
+        holdVersion: 1,
+        combos: [{ comboId: COMBO_A, quantity: 1 }],
+        contact: VALID_CONTACT,
+      });
+    expect(bGuest.status).toBe(201);
+    expect(bGuest.body.data.ticketSubtotalVnd).toBe(b1.body.data.ticketSubtotalVnd);
+    expect(bGuest.body.data.comboSubtotalVnd).toBe(b1.body.data.comboSubtotalVnd);
+    expect(bGuest.body.data.totalVnd).toBe(b1.body.data.totalVnd);
+
+    // 4. Concurrent POST /bookings/:id/payments -> single payment_attempts row (W2-N3-AC05)
+    const bookingId = b1.body.data.id;
+    const [p1, p2] = await Promise.all([
+      request(app)
+        .post(`/api/v1/bookings/${bookingId}/payments`)
+        .set("Authorization", bearer("customer", CUSTOMER_1)),
+      request(app)
+        .post(`/api/v1/bookings/${bookingId}/payments`)
+        .set("Authorization", bearer("customer", CUSTOMER_1)),
+    ]);
+    expect([201, 202]).toContain(p1.status);
+    expect([201, 202]).toContain(p2.status);
+    expect(p1.body.data.paymentId).toBe(p2.body.data.paymentId);
+    expect(getState().paymentAttempts.filter((a) => a.bookingId === bookingId)).toHaveLength(1);
+
+    // Confirm paid booking via webhook
+    await bookingService.handlePaymentEvent({
+      eventId: randomUUID(),
+      type: "payment.succeeded",
+      attemptRef: p1.body.data.paymentId,
+      paymentId: extPaymentId,
+      bookingRef: bookingId,
+      amountVnd: b1.body.data.totalVnd,
+      currency: "VND",
+      occurredAt: "2026-12-20T10:01:00.000Z",
+    });
+
+    // 5. Concurrent POST /bookings/:id/cancellations -> single payment.refund outbox row (W2-N3-AC05)
+    const [c1, c2] = await Promise.all([
+      request(app)
+        .post(`/api/v1/bookings/${bookingId}/cancellations`)
+        .set("Authorization", bearer("customer", CUSTOMER_1)),
+      request(app)
+        .post(`/api/v1/bookings/${bookingId}/cancellations`)
+        .set("Authorization", bearer("customer", CUSTOMER_1)),
+    ]);
+    expect(c1.status).toBe(202);
+    expect(c2.status).toBe(202);
+    expect(c1.body.data.status).toBe("cancellation_pending");
+    expect(c2.body.data.status).toBe("cancellation_pending");
+    const refundOutboxRows = getState().outboxEvents.filter(
+      (o) => o.kind === "payment.refund" && o.payload.bookingId === bookingId,
+    );
+    expect(refundOutboxRows).toHaveLength(1);
+  });
 });

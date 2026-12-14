@@ -296,4 +296,237 @@ describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and
     expect(sendNotification.mock.calls[0][0].idempotencyKey).toBe(OUTBOX_ID);
     expect(sendNotification.mock.calls[2][0].idempotencyKey).toBe(OUTBOX_ID);
   });
+
+  it.each(["IDEMPOTENCY_MISMATCH", "DELIVERY_RETRY_EXHAUSTED"])(
+    "treats Notification 409 %s as terminal without retrying and records exact error code",
+    async (errorCode) => {
+      const job = {
+        id: OUTBOX_ID,
+        kind: "notification.send",
+        dedupKey: `ticket_issued:${BOOKING_ID}`,
+        payload: {
+          template: "ticket_issued",
+          recipient: "guest@example.test",
+          bookingId: BOOKING_ID,
+          isGuest: false,
+          tickets: [{ ticketId: TICKET_ID, seatLabel: "A1" }],
+        },
+        status: "pending",
+        attempts: 0,
+        nextAttemptAt: new Date("2026-12-20T10:00:00Z").toISOString(),
+        lastErrorCode: null,
+      };
+
+      const mockRepo = {
+        db: {},
+        async claimNextDueOutbox() {
+          if (job.status !== "pending") return null;
+          job.status = "processing";
+          job.attempts += 1;
+          return { ...job };
+        },
+        async markOutboxFailed(_id, code) {
+          job.status = "failed";
+          job.lastErrorCode = code;
+        },
+      };
+
+      const ticketsService = createTicketsService({
+        repository: {
+          db: {},
+          async findTicketsByIds() {
+            return [
+              {
+                id: TICKET_ID,
+                bookingId: BOOKING_ID,
+                seatId: SEAT_ID,
+                ticketPublicCode: "ABCDE",
+                status: "valid",
+              },
+            ];
+          },
+        },
+        credentials,
+      });
+
+      const sendNotification = vi.fn(async () => ({
+        status: 409,
+        data: { error: { code: errorCode } },
+      }));
+
+      const worker = createBookingOutboxWorker({
+        repository: mockRepo,
+        ticketsService,
+        notificationClient: { sendNotification },
+      });
+
+      const result = await worker.runOnce();
+      expect(result).toEqual({
+        outcome: "failed",
+        jobId: OUTBOX_ID,
+        code: errorCode,
+      });
+      expect(job.status).toBe("failed");
+      expect(job.lastErrorCode).toBe(errorCode);
+      expect(sendNotification).toHaveBeenCalledTimes(1);
+
+      // Terminal: subsequent runOnce must not claim or retry the job
+      expect(await worker.runOnce()).toBeNull();
+      expect(sendNotification).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("dispatches payment.create outbox, binds external_payment_id under lock, and stops on 409", async () => {
+    const attemptId = "66666666-6666-4666-8666-666666666666";
+    const externalPaymentId = "77777777-7777-4777-8777-777777777777";
+    const showtimeId = "88888888-8888-4888-8888-888888888888";
+    const attempt = { id: attemptId, externalPaymentId: null };
+    let job = {
+      id: OUTBOX_ID,
+      kind: "payment.create",
+      dedupKey: `payment.create:${attemptId}`,
+      payload: {
+        showtimeId,
+        attemptRef: attemptId,
+        bookingRef: BOOKING_ID,
+        amountVnd: 160000,
+        currency: "VND",
+        expiresAt: "2026-12-20T10:05:00.000Z",
+      },
+      status: "pending",
+      attempts: 0,
+      nextAttemptAt: "2026-12-20T10:00:00.000Z",
+      lastErrorCode: null,
+    };
+
+    const mockRepo = {
+      async claimNextDueOutbox() {
+        if (job.status !== "pending") return null;
+        job.status = "processing";
+        job.attempts += 1;
+        return { ...job };
+      },
+      async withLockedShowtime(_stId, fn) {
+        return fn({ trx: {} });
+      },
+      async lockPaymentAttemptById(_trx, id) {
+        return id === attempt.id ? attempt : null;
+      },
+      async updatePaymentAttempt(_trx, _id, patch) {
+        attempt.externalPaymentId = patch.external_payment_id;
+      },
+      async markOutboxSent() {
+        job.status = "sent";
+      },
+      async markOutboxFailed(_id, code) {
+        job.status = "failed";
+        job.lastErrorCode = code;
+      },
+    };
+
+    const createPayment = vi.fn(async () => ({
+      status: 201,
+      data: { paymentId: externalPaymentId },
+    }));
+
+    const worker = createBookingOutboxWorker({
+      repository: mockRepo,
+      paymentClient: { createPayment },
+    });
+
+    const result = await worker.runOnce();
+    expect(result).toEqual({ outcome: "sent", jobId: OUTBOX_ID });
+    expect(attempt.externalPaymentId).toBe(externalPaymentId);
+    expect(job.status).toBe("sent");
+    expect(createPayment).toHaveBeenCalledWith({
+      attemptRef: attemptId,
+      bookingRef: BOOKING_ID,
+      amountVnd: 160000,
+      currency: "VND",
+      expiresAt: "2026-12-20T10:05:00.000Z",
+    });
+
+    // 409 PAYMENT_CONFLICT is terminal without retrying
+    job = { ...job, status: "pending", attempts: 0, lastErrorCode: null };
+    const conflictWorker = createBookingOutboxWorker({
+      repository: mockRepo,
+      paymentClient: { createPayment: vi.fn(async () => ({ status: 409 })) },
+    });
+    const conflictRes = await conflictWorker.runOnce();
+    expect(conflictRes).toEqual({
+      outcome: "failed",
+      jobId: OUTBOX_ID,
+      code: "PAYMENT_CONFLICT",
+    });
+    expect(job.status).toBe("failed");
+    expect(await conflictWorker.runOnce()).toBeNull();
+  });
+
+  it("dispatches payment.refund outbox preserving stable refundRef=outbox.id across retries", async () => {
+    const externalPaymentId = "99999999-9999-4999-8999-999999999999";
+    let nowMs = new Date("2026-12-20T10:00:00.000Z").getTime();
+    const job = {
+      id: OUTBOX_ID,
+      kind: "payment.refund",
+      dedupKey: `refund:booking_cancellation:${BOOKING_ID}`,
+      payload: {
+        paymentId: externalPaymentId,
+        bookingId: BOOKING_ID,
+        amountVnd: 160000,
+        reason: "booking_cancellation",
+      },
+      status: "pending",
+      attempts: 0,
+      nextAttemptAt: new Date(nowMs).toISOString(),
+      lastErrorCode: null,
+    };
+
+    const mockRepo = {
+      async claimNextDueOutbox() {
+        if (job.status !== "pending") return null;
+        if (new Date(job.nextAttemptAt).getTime() > nowMs) return null;
+        job.status = "processing";
+        job.attempts += 1;
+        return { ...job };
+      },
+      async markOutboxSent() {
+        job.status = "sent";
+      },
+      async markOutboxFailed(_id, code) {
+        job.status = "failed";
+        job.lastErrorCode = code;
+      },
+      async rescheduleOutbox(_id, patch) {
+        job.status = "pending";
+        job.nextAttemptAt = patch.nextAttemptAt.toISOString();
+        job.lastErrorCode = patch.lastErrorCode;
+      },
+    };
+
+    const createRefund = vi
+      .fn()
+      .mockResolvedValueOnce({ status: 503 })
+      .mockResolvedValueOnce({ status: 201, data: { refundId: "ref-1" } });
+
+    const worker = createBookingOutboxWorker({
+      repository: mockRepo,
+      paymentClient: { createRefund },
+      now: () => new Date(nowMs),
+    });
+
+    // Attempt 1 fails with 503 -> scheduled retry
+    const r1 = await worker.runOnce();
+    expect(r1).toEqual({ outcome: "retry_scheduled", jobId: OUTBOX_ID, code: "HTTP_503" });
+    expect(job.status).toBe("pending");
+    expect(job.attempts).toBe(1);
+
+    // Advance clock 5s -> Attempt 2 succeeds with identical refundRef = OUTBOX_ID
+    nowMs += 5000;
+    const r2 = await worker.runOnce();
+    expect(r2).toEqual({ outcome: "sent", jobId: OUTBOX_ID });
+    expect(job.status).toBe("sent");
+    expect(createRefund).toHaveBeenCalledTimes(2);
+    expect(createRefund.mock.calls[0][0].refundRef).toBe(OUTBOX_ID);
+    expect(createRefund.mock.calls[1][0].refundRef).toBe(OUTBOX_ID);
+  });
 });

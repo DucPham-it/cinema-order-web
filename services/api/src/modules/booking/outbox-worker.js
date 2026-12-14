@@ -77,8 +77,16 @@ export function createBookingOutboxWorker({
       }
 
       if (response.status === 409) {
-        await repository.markOutboxFailed(job.id, "IDEMPOTENCY_MISMATCH");
-        return { outcome: "failed", jobId: job.id, code: "IDEMPOTENCY_MISMATCH" };
+        const rawCode =
+          response.data?.error?.code ??
+          response.body?.error?.code ??
+          response.error?.code;
+        const code =
+          typeof rawCode === "string" && rawCode.length > 0
+            ? rawCode
+            : "NOTIFICATION_CONFLICT";
+        await repository.markOutboxFailed(job.id, code);
+        return { outcome: "failed", jobId: job.id, code };
       }
 
       throw Object.assign(new Error(`Notification HTTP ${response.status}`), {
