@@ -21,12 +21,12 @@ function CheckoutProbe() {
   return <output data-testid="handoff">{JSON.stringify({ hold, location })}</output>;
 }
 
-async function confirmGuestHold(enabled = true, token = "fixture-only") {
+async function confirmGuestHold(enabled = true, token = "fixture-only", controls = null) {
   const hold = { id: "hold", showtimeId, version: 2, seatIds: [seatId(1)], holdToken: token,
     expiresAt: new Date(Date.now() + 240000).toISOString() };
   stock();
   vi.spyOn(api, "post").mockResolvedValue({ data: { data: hold } });
-  render(<AppProviders><MemoryRouter initialEntries={[`/showtimes/${showtimeId}/seats`]}><Routes>
+  render(<AppProviders><MemoryRouter initialEntries={[`/showtimes/${showtimeId}/seats`]}>{controls}<Routes>
     <Route path="/showtimes/:showtimeId/seats" element={<SeatMapPage checkoutEnabled={enabled} />} />
     <Route path="/checkout" element={<CheckoutProbe />} />
   </Routes></MemoryRouter></AppProviders>);
@@ -37,6 +37,76 @@ async function confirmGuestHold(enabled = true, token = "fixture-only") {
   await screen.findByRole("button", { name: "Đổi ghế" });
   return { hold, user };
 }
+
+it.each(["timeout", 408, 503])("blocks stale checkout and retries the exact PATCH after %s", async status => {
+  const { hold, user } = await confirmGuestHold();
+  const patch = vi.spyOn(api, "patch")
+    .mockRejectedValueOnce(status === "timeout" ? new Error("timeout") : { response: { status } })
+    .mockResolvedValueOnce({ data: { data: {
+      id: hold.id, showtimeId, seatIds: [seatId(2)], version: 3, expiresAt: hold.expiresAt,
+    } } });
+  const button = name => screen.getByRole("button", { name });
+  await user.click(button("A1"));
+  await user.click(button("A2"));
+  api.get.mockResolvedValue({ data: { data: { seats: [
+    { id: seatId(1), label: "A1", status: "available" },
+    { id: seatId(2), label: "A2", status: "held" },
+  ] } } });
+  await user.click(button("Đổi ghế"));
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("link")).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "A3" })).toBeNull());
+  expect(button("A2")).toHaveAttribute("aria-pressed", "true");
+  expect(button("A1")).toBeDisabled();
+  await user.click(button("Thử lại đổi ghế"));
+  expect(patch).toHaveBeenCalledTimes(2);
+  for (const [path, body, config] of patch.mock.calls) {
+    expect(path).toBe("/holds/hold");
+    expect(body).toEqual({ expectedVersion: 2, seatIds: [seatId(2)] });
+    expect(config.headers).toEqual({ "X-Hold-Token": hold.holdToken });
+  }
+  await user.click(await screen.findByRole("link", { name: "Tiếp tục đặt vé" }));
+  expect(JSON.parse(screen.getByTestId("handoff").textContent).hold)
+    .toEqual({ ...hold, seatIds: [seatId(2)], version: 3 });
+});
+
+it("keeps checkout locked on a rate-limited retry and discards the change at expiry", async () => {
+  const { user, hold } = await confirmGuestHold();
+  vi.spyOn(api, "patch").mockRejectedValueOnce(new Error("timeout"))
+    .mockRejectedValueOnce({ response: { status: 429 } });
+  const click = name => user.click(screen.getByRole("button", { name }));
+  await click("A2");
+  await click("Đổi ghế");
+  await click("Thử lại đổi ghế");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getByRole("button", { name: "Thử lại đổi ghế" })).toBeEnabled();
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse(hold.expiresAt));
+  fireEvent.focus(window);
+  expect(screen.getByRole("alert")).toHaveTextContent("Đã hết thời gian giữ ghế");
+  expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("keeps Checkout from reading the stale hold across navigation and clears a conflicting retry", async () => {
+  function Navigation() {
+    const navigate = useNavigate();
+    return <><button onClick={() => navigate("/checkout")}>Checkout</button>
+      <button onClick={() => navigate(-1)}>Back</button></>;
+  }
+  const { user } = await confirmGuestHold(true, "fixture-only", <Navigation />);
+  vi.spyOn(api, "patch").mockRejectedValueOnce(new Error("timeout"))
+    .mockRejectedValueOnce({ response: { status: 409, data: { error: { code: "HOLD_VERSION_CONFLICT" } } } });
+  const click = name => user.click(screen.getByRole("button", { name }));
+  await click("A2");
+  await click("Đổi ghế");
+  await click("Checkout");
+  expect(JSON.parse(screen.getByTestId("handoff").textContent).hold).toBeNull();
+  await click("Back");
+  await click("Thử lại đổi ghế");
+  expect(screen.getByRole("alert")).toHaveTextContent("đã thay đổi");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
+});
 
 it("passes the confirmed hold through context only and hides checkout during edits", async () => {
   const { hold, user } = await confirmGuestHold();
