@@ -30,6 +30,12 @@ export function createBookingOutboxWorker({
     throw new TypeError("Booking repository is required");
   }
 
+  const controller = new AbortController();
+  const sendNotificationFn =
+    typeof notificationClient === "function"
+      ? notificationClient
+      : notificationClient?.sendNotification ?? null;
+
   function nextBackoffDate(attemptNumber) {
     const idx = Math.min(
       Math.max(0, attemptNumber - 1),
@@ -44,7 +50,7 @@ export function createBookingOutboxWorker({
 
   async function dispatchJob(job) {
     if (job.kind === "notification.send") {
-      if (!ticketsService || !notificationClient) {
+      if (!ticketsService || !sendNotificationFn) {
         throw Object.assign(new Error("Notification client not configured"), {
           code: "NOTIFICATION_UNAVAILABLE",
         });
@@ -57,40 +63,55 @@ export function createBookingOutboxWorker({
         });
       }
 
-      const request = await ticketsService.buildTicketIssuedNotificationRequest(job);
-      const response = await notificationClient.sendNotification(request);
+      const { idempotencyKey, ...input } =
+        await ticketsService.buildTicketIssuedNotificationRequest(job);
+      const result = await sendNotificationFn(
+        idempotencyKey,
+        input,
+        controller.signal,
+      );
 
-      if (response.status === 200) {
+      if (result?.status === "sent") {
         await repository.markOutboxSent(job.id);
         return { outcome: "sent", jobId: job.id };
       }
 
-      if (response.status === 202) {
+      if (result?.status === "processing") {
         // Notification is still processing: do not mark sent, poll again with same outbox ID,
         // and revert attempt increment so polling does not consume provider retry quota.
+        const delayMs =
+          Number.isFinite(result.delay) && result.delay > 0
+            ? result.delay
+            : pollDelaySeconds * 1000;
         await repository.rescheduleOutbox(job.id, {
           attempts: Math.max(0, job.attempts - 1),
-          nextAttemptAt: new Date(now().getTime() + pollDelaySeconds * 1000),
+          nextAttemptAt: new Date(now().getTime() + delayMs),
           lastErrorCode: "PROCESSING",
         });
         return { outcome: "polling", jobId: job.id };
       }
 
-      if (response.status === 409) {
-        const rawCode =
-          response.data?.error?.code ??
-          response.body?.error?.code ??
-          response.error?.code;
+      if (result?.status === "failed") {
         const code =
-          typeof rawCode === "string" && rawCode.length > 0
-            ? rawCode
-            : "NOTIFICATION_CONFLICT";
+          typeof result.code === "string" && result.code.length > 0
+            ? result.code
+            : "NOTIFICATION_FAILED";
         await repository.markOutboxFailed(job.id, code);
         return { outcome: "failed", jobId: job.id, code };
       }
 
-      throw Object.assign(new Error(`Notification HTTP ${response.status}`), {
-        code: `HTTP_${response.status}`,
+      if (result?.status === "retry") {
+        const code =
+          typeof result.code === "string" && result.code.length > 0
+            ? result.code
+            : "NOTIFICATION_RETRY";
+        throw Object.assign(new Error(`Notification retry: ${code}`), {
+          code,
+        });
+      }
+
+      throw Object.assign(new Error("Invalid notification client response"), {
+        code: "NOTIFICATION_INVALID_RESPONSE",
       });
     }
 
@@ -204,5 +225,6 @@ export function createBookingOutboxWorker({
   return Object.freeze({
     recoverOnStartup,
     runOnce,
+    abort: () => controller.abort(),
   });
 }

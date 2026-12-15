@@ -261,13 +261,18 @@ describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and
       credentials,
     });
 
-    const responses = [{ status: 202 }, { status: 503 }, { status: 200 }];
+    const responses = [
+      { status: "processing", delay: 7_000 },
+      { status: "retry", code: "NOTIFICATION_HTTP_503" },
+      { status: "sent" },
+    ];
     const sendNotification = vi.fn(async () => responses.shift());
 
+    // Pass Core `sendNotification(id, input, signal)` function directly (matches N1 `createNotificationClient`)
     const worker = createBookingOutboxWorker({
       repository: mockRepo,
       ticketsService,
-      notificationClient: { sendNotification },
+      notificationClient: sendNotification,
       now: () => new Date("2026-12-20T10:00:00Z"),
     });
 
@@ -276,29 +281,38 @@ describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and
     expect(job.status).toBe("pending");
     expect(job.attempts).toBe(1);
 
-    // 2. Notification returns 202 processing -> stays pending, attempts stays 1 (not consumed!)
+    // 2. Notification returns processing -> stays pending, attempts stays 1 (not consumed!), respects delay
     const pollRes = await worker.runOnce();
     expect(pollRes.outcome).toBe("polling");
     expect(job.status).toBe("pending");
     expect(job.attempts).toBe(1);
+    expect(job.nextAttemptAt).toBe("2026-12-20T10:00:07.000Z");
 
-    // 3. Transient 503 -> increments attempts to 2 and schedules backoff
+    // 3. Transient retry -> increments attempts to 2 and schedules backoff
     const retryRes = await worker.runOnce();
     expect(retryRes.outcome).toBe("retry_scheduled");
+    expect(retryRes.code).toBe("NOTIFICATION_HTTP_503");
     expect(job.status).toBe("pending");
     expect(job.attempts).toBe(2);
 
-    // 4. Notification returns 200 -> marks sent with same outbox ID
+    // 4. Notification returns sent -> marks sent with same outbox ID and Core (id, input, signal) args
     const sentRes = await worker.runOnce();
     expect(sentRes.outcome).toBe("sent");
     expect(job.status).toBe("sent");
     expect(sendNotification).toHaveBeenCalledTimes(3);
-    expect(sendNotification.mock.calls[0][0].idempotencyKey).toBe(OUTBOX_ID);
-    expect(sendNotification.mock.calls[2][0].idempotencyKey).toBe(OUTBOX_ID);
+    expect(sendNotification.mock.calls[0][0]).toBe(OUTBOX_ID);
+    expect(sendNotification.mock.calls[0][1]).toMatchObject({
+      template: "ticket_issued",
+      recipient: "guest@example.test",
+      data: { bookingId: BOOKING_ID, bookingCode: null },
+    });
+    expect(sendNotification.mock.calls[0][1]).not.toHaveProperty("idempotencyKey");
+    expect(sendNotification.mock.calls[0][2]).toBeInstanceOf(AbortSignal);
+    expect(sendNotification.mock.calls[2][0]).toBe(OUTBOX_ID);
   });
 
   it.each(["IDEMPOTENCY_MISMATCH", "DELIVERY_RETRY_EXHAUSTED"])(
-    "treats Notification 409 %s as terminal without retrying and records exact error code",
+    "treats Notification failed %s as terminal without retrying and records exact error code",
     async (errorCode) => {
       const job = {
         id: OUTBOX_ID,
@@ -350,14 +364,14 @@ describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and
       });
 
       const sendNotification = vi.fn(async () => ({
-        status: 409,
-        data: { error: { code: errorCode } },
+        status: "failed",
+        code: errorCode,
       }));
 
       const worker = createBookingOutboxWorker({
         repository: mockRepo,
         ticketsService,
-        notificationClient: { sendNotification },
+        notificationClient: sendNotification,
       });
 
       const result = await worker.runOnce();
