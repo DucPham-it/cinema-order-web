@@ -231,10 +231,12 @@ export const notificationModule = {
         },
 
         "x-service-auth":
-          "Timing-safe X-API-Key verification and " +
-          "Ed25519 JWT using EdDSA. Validate issuer, " +
-          "receiver audience, iat, exp, maximum " +
-          "60-second lifetime and operation scope.",
+          "Core gửi X-API-Key và Authorization: Bearer <service_jwt>. " +
+          "Notification so sánh API key theo thời gian cố định và xác minh chữ ký " +
+          "JWT Ed25519 (EdDSA) bằng khóa công khai của Core. JWT phải có iss khớp " +
+          "SERVICE_TOKEN_ISSUER dùng chung (mặc định cinema-services), aud " +
+          "cinema-notification, scope notifications:send và thời hạn tối đa 60 " +
+          "giây tính từ iat đến exp.",
       },
 
       body: schemas.notificationRequestSchema,

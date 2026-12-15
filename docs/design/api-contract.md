@@ -11,7 +11,7 @@ Hệ thống Cinema Ticket Booking gồm **1 Front-end SPA (React)** và **3 D�
 
 ### 1.1. Cấu trúc Response Envelope chuẩn
 
-Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`packages/server/http.js`). Đây là contract đích, đối chiếu OpenAPI 3.1.0, version 0.2.0, commit [`e440e38`](https://github.com/DucPham-it/cinema-order-web/tree/e440e38ed1637c275552516afb4a09c7663f32d2/contracts); chưa phải bằng chứng endpoint đã triển khai:
+Cả ba dịch vụ dùng chung cấu trúc phản hồi JSON trong `packages/server/http.js`. [Bộ đặc tả OpenAPI 3.1.0](../../contracts/) phiên bản 0.2.0 mô tả hợp đồng dự kiến. Trạng thái triển khai được kiểm tra riêng cho từng endpoint.
 
 **Phản hồi thành công (2xx):**
 ```json
@@ -300,17 +300,27 @@ Mọi phản hồi JSON từ cả 3 dịch vụ theo envelope thống nhất (`p
 | **Guest Booking Code** | `X-Booking-Code: <token>` | `POST .../payments`, `POST .../payments/{paymentId}/simulations`, `POST .../cancellations`; tra cứu qua body `POST /bookings/lookup` | Mã đặt chỗ bí mật sinh bằng HMAC-SHA256 cấp cho Guest sau khi tạo đơn. Bắt buộc gửi qua header khi thao tác thanh toán/hủy hoặc gửi qua body khi tra cứu. |
 | **Idempotency Key** | `Idempotency-Key: <key>` | POST hold và Notification | Chuỗi 1..128 ký tự `[A-Za-z0-9._:-]`; hold scope actor/suất + hash seatIds ban đầu; Notification dùng UUID outbox event + metadata. Các thao tác booking/payment/refund/cancel dedup theo ID nghiệp vụ, không header bắt buộc. |
 | **Service API Key** | `X-API-Key: <key>` | Giao tiếp nội bộ giữa 3 dịch vụ | Khóa bí mật tĩnh cấu hình qua biến môi trường, so sánh an toàn thời gian (`timingSafeEqual`). |
-| **Service Token** | `Authorization: Bearer <ed25519_jwt>` | Core → Payment / Notification; Payment → Core webhook | Token JWT ký bằng Ed25519 (EdDSA), hạn 60 giây, kiểm tra `aud`, `iss`, `scope`, chữ ký, thời hạn chặt chẽ; gửi cùng X-API-Key, webhook còn cần chữ ký và timestamp. |
+| **Service Token** | `Authorization: Bearer <ed25519_jwt>` | Core → Payment / Notification và Payment → Core (webhook) | Dịch vụ gọi ký JWT bằng khóa riêng Ed25519 (EdDSA) của mình. Token có hiệu lực tối đa 60 giây và đi kèm `X-API-Key`. |
 | **Webhook Signature** | `X-Webhook-Signature`, `X-Webhook-Timestamp` | Payment → Core webhook | Ký HMAC-SHA256 dạng hex trên timestamp ASCII + dấu `.` + raw body bytes bằng secret riêng. Thời gian timestamp không được lệch quá 300 giây (chống tấn công phát lại - replay attack). |
 
 
 **Quy tắc áp dụng:**
 
 - JWT người dùng: ký HS256, kiểm chữ ký/algorithm whitelist, iss/aud/exp/auth_version; role, rạp, trạng thái tài khoản hiện hành được kiểm tại Core. FE chỉ lưu access token trong memory; refresh/logout qua same-origin, Origin đúng WEB_ORIGIN. Logout thu hồi refresh family nhưng access JWT cũ có thể còn hiệu lực đến exp (tối đa 15 phút).
-- Header `Authorization` là Service JWT EdDSA ở các API nội bộ, không phải access JWT người dùng. Xác minh X-API-Key timing-safe; webhook kiểm thêm chữ ký raw body và timestamp, tối đa lệch 300 giây. Browser không gọi Payment/Notification trực tiếp.
+- Các API nội bộ yêu cầu Service JWT. Core, Payment và Notification dùng chung giá trị `iss` theo `SERVICE_TOKEN_ISSUER` (mặc định `cinema-services`). Trình duyệt chỉ gọi Core.
+- Bên nhận xác định dịch vụ gọi theo endpoint, dùng khóa công khai đã cấu hình của dịch vụ đó để xác minh chữ ký và so sánh `X-API-Key` theo thời gian cố định. Bên nhận kiểm tra `iss`, `aud`, `scope`, `iat` và `exp`. Hai dịch vụ ký token là Core và Payment, mỗi dịch vụ giữ một cặp khóa riêng.
+- Với webhook, Core kiểm tra thêm chữ ký HMAC trên timestamp và các byte gốc của HTTP body. Timestamp được phép lệch tối đa 300 giây.
 - Hold/Booking Guest tiếp tục HMAC purpose/UUID với CORE_CREDENTIAL_KEY cố định, 43 ký tự + SHA-256 hash. Riêng Ticket: 5 public ký tự alphabet `ABCDEFGHJKMNPQRTUVWXY346789` + 3 HMAC-SHA256(TICKET_SECRET,publicCode) từ toàn digest unsigned modulo 27³/base27. DB chỉ lưu `ticket_public_code` UNIQUE toàn hệ thống, không full qrToken/hash/nonce/version; Core tái tạo mã 8 ký tự, UI/email 4-4 và QR canonical.
 - Chống trùng theo DB-02: auth trước kiểm trạng thái; hold key/hash ban đầu, booking UNIQUE hold_id, payment UNIQUE booking_id/attemptRef/bookingRef, refund UNIQUE paymentId/refundRef, cancel theo trạng thái, Notification theo outbox ID. Không snapshot response, không retention 7 ngày. Giữ eventId/payloadHash, refresh reuse detection, no-store và không log credential/hash/key.
-- Nguồn chuẩn machine-readable: [Core OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.core.json), [Payment OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.payment.json), [Notification OpenAPI](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/contracts/openapi.notification.json), [Database Contract](https://github.com/DucPham-it/cinema-order-web/blob/e440e38ed1637c275552516afb4a09c7663f32d2/docs/design/database-contract.md). Shared Zod và generator sẽ triển khai theo kế hoạch tuần 2; tài liệu này diễn giải contract hiện có, không tạo contract mới.
+- Tham chiếu [Core OpenAPI](../../contracts/openapi.core.json), [Payment OpenAPI](../../contracts/openapi.payment.json), [Notification OpenAPI](../../contracts/openapi.notification.json) và [Database Contract](database-contract.md).
+
+**Dịch vụ ký và quyền yêu cầu cho từng luồng nội bộ**
+
+| Dịch vụ ký | Dịch vụ nhận | `aud` | `scope` theo thao tác |
+|---|---|---|---|
+| Core | Payment | `cinema-payment` | Tạo giao dịch dùng `payments:create`, mô phỏng dùng `payments:simulate`, hoàn tiền dùng `payments:refund` |
+| Core | Notification | `cinema-notification` | `notifications:send` |
+| Payment | Core | `cinema-core` | `payment-events:write` |
 
 ---
 
