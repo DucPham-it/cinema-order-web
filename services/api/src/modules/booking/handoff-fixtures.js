@@ -23,6 +23,7 @@ export const HANDOFF_MOCK_TOKENS = Object.freeze({
   holdToken: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ",
   bookingCode: "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ",
   qrTokenCanonical: "K7M9Q3XA",
+  qrTokenCanonicalB1: "P8N4R6YB",
   qrTokenDisplay: "K7M9-Q3XA",
 });
 
@@ -59,6 +60,7 @@ export const HANDOFF_IDS = Object.freeze({
   paymentAttempt1: deterministicUuid("w2-n3-handoff:payment-attempt:1"),
   externalPayment1: deterministicUuid("w2-n3-handoff:external-payment:1"),
   ticketA1: deterministicUuid("w2-n3-handoff:ticket:A1"),
+  ticketB1: deterministicUuid("w2-n3-handoff:ticket:B1"),
   ticketC1: deterministicUuid("w2-n3-handoff:ticket:C1"),
   ticketFree: deterministicUuid("w2-n3-handoff:ticket:free"),
 });
@@ -108,6 +110,13 @@ export function buildHandoffFixtures({
       priceVnd: 65000,
       active: true,
     },
+  };
+
+  // Strict OpenAPI `data` DTO for `GET /api/v1/showtimes/{showtimeId}/seats`
+  // (only `{ showtimeId, seats }` — no additional scenario metadata fields).
+  const showtimeSeatsPaidResponse200 = {
+    showtimeId: seatMapPaid.showtimeId,
+    seats: seatMapPaid.seats,
   };
 
   // Hold -> PATCH (keep holdId & expiresAt, bump version) -> Checkout -> Payment -> Lookup -> Cancel
@@ -282,6 +291,12 @@ export function buildHandoffFixtures({
           qrToken: HANDOFF_MOCK_TOKENS.qrTokenCanonical,
         },
         {
+          id: HANDOFF_IDS.ticketB1,
+          seatLabel: "B1",
+          status: "valid",
+          qrToken: HANDOFF_MOCK_TOKENS.qrTokenCanonicalB1,
+        },
+        {
           id: HANDOFF_IDS.ticketC1,
           seatLabel: "C1",
           status: "checked_in",
@@ -376,6 +391,7 @@ export function buildHandoffFixtures({
     ids: HANDOFF_IDS,
     mockTokens: HANDOFF_MOCK_TOKENS,
     seatMapPaid,
+    showtimeSeatsPaidResponse200,
     holdCreateGuest,
     holdPatchSwap,
     bookingCreatePaidGuest,

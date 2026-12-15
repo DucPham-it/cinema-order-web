@@ -43,6 +43,29 @@ describe("W2-N3-AC28: N5/N4 handoff fixtures & test cases", () => {
     expect(fixtures.seatMapPaid.otherCinemaCombo.cinemaId).not.toBe(
       fixtures.seatMapPaid.combos[0].cinemaId,
     );
+
+    // Strict OpenAPI `GET /showtimes/{showtimeId}/seats` data DTO has no extra properties
+    expect(Object.keys(fixtures.showtimeSeatsPaidResponse200).sort()).toEqual([
+      "seats",
+      "showtimeId",
+    ]);
+    expect(fixtures.showtimeSeatsPaidResponse200.showtimeId).toBe(HANDOFF_IDS.showtimePaid);
+    expect(fixtures.showtimeSeatsPaidResponse200.seats).toEqual(fixtures.seatMapPaid.seats);
+  });
+
+  it("enforces 1-to-1 seat-to-ticket parity on every confirmed booking fixture", () => {
+    const confirmedFixtures = [
+      fixtures.bookingCreateFreeCustomer.response201,
+      fixtures.guestLookupConfirmed.response200,
+    ];
+
+    for (const booking of confirmedFixtures) {
+      expect(booking.status).toBe("confirmed");
+      expect(booking.tickets).toHaveLength(booking.seats.length);
+      expect(booking.tickets.map((t) => t.seatLabel)).toEqual(
+        booking.seats.map((s) => s.seatLabel),
+      );
+    }
   });
 
   it("validates every handoff request and response DTO against shared Booking/Ticket Zod schemas", () => {
