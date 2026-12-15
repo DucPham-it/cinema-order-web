@@ -3,6 +3,41 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync, realpathSync } from "node:fs";
 import { join, relative, isAbsolute } from "node:path";
+import { composeEnv } from "../scripts/lib/test-env.mjs";
+import { createPrivateKey, createPublicKey } from "node:crypto";
+import { validateCoreSecrets } from "../services/api/src/modules/credentials/crypto.js";
+
+test("test credentials are independent, ephemeral and use a matching service key pair", () => {
+  const env = composeEnv();
+  validateCoreSecrets(env);
+  assert.notEqual(env.W3_SEED_PASSWORD, composeEnv().W3_SEED_PASSWORD);
+  const publicKey = createPublicKey(createPrivateKey(env.CORE_SERVICE_PRIVATE_KEY));
+  assert.equal(publicKey.asymmetricKeyType, "ed25519");
+  assert.ok(publicKey.equals(createPublicKey(env.CORE_SERVICE_PUBLIC_KEY)));
+});
+
+test("a failed migration prevents seed execution", t => {
+  const dir = mkdtempSync(join(realpathSync("test"), ".db-runner-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const migration = join(dir, "migration.mjs");
+  const seed = join(dir, "seed.mjs");
+  writeFileSync(migration, "process.exit(7)");
+  writeFileSync(seed, "console.log('unexpected seed')");
+  const result = spawnSync(process.execPath, ["scripts/w2-db-handoff.mjs"], {
+    encoding: "utf8", env: { ...process.env, W2_MIGRATE_SCRIPT: relative(process.cwd(), migration),
+      W2_SEED_SCRIPT: relative(process.cwd(), seed), DATABASE_URL: "postgresql://db/cinema_w2_test" },
+  });
+  assert.equal(result.status, 7);
+  assert.equal(result.stdout, "");
+});
+
+test("benchmark refuses a non-CI database before loading fixtures", () => {
+  const result = spawnSync(process.execPath, ["scripts/ci-api-perf.mjs"], {
+    encoding: "utf8", env: { ...process.env, CI: "true", TEST_DATABASE_URL: "postgres://example.invalid/demo" },
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /requires the initialized CI test database/);
+});
 
 test("W2 DB orchestration refuses missing handoffs and cloud/demo URLs", () => {
   const run = values => spawnSync(process.execPath, ["scripts/w2-db-handoff.mjs"], {
@@ -32,7 +67,7 @@ test("handoff runners receive only the isolated URL even when service-specific c
   const directory = mkdtempSync(join(testRoot, ".db-runner-"));
   try {
     const file = join(directory, "fixture.mjs");
-    writeFileSync(file, `const keys = ['DATABASE_URL','CORE_DATABASE_URL','PAYMENT_DATABASE_URL','NOTIFICATION_DATABASE_URL','TEST_DATABASE_URL']; if(!keys.every(key=>process.env[key]===process.env.DATABASE_URL))process.exit(2); console.log('isolated');`);
+    writeFileSync(file, `const keys = ['DATABASE_URL','CORE_DATABASE_URL','PAYMENT_DATABASE_URL','NOTIFICATION_DATABASE_URL','TEST_DATABASE_URL','NOTIFICATION_TEST_DATABASE_URL']; if(!keys.every(key=>process.env[key]===process.env.DATABASE_URL))process.exit(2); console.log('isolated');`);
     const script = relative(process.cwd(), file);
     const result = spawnSync(process.execPath, ["scripts/w2-db-handoff.mjs"], { encoding: "utf8", env: {
       ...process.env, W2_MIGRATE_SCRIPT: script, W2_SEED_SCRIPT: script,
@@ -41,6 +76,7 @@ test("handoff runners receive only the isolated URL even when service-specific c
       PAYMENT_DATABASE_URL: "postgresql://fixture:fixture@cloud.invalid/demo",
       NOTIFICATION_DATABASE_URL: "postgresql://fixture:fixture@cloud.invalid/demo",
       TEST_DATABASE_URL: "postgresql://fixture:fixture@cloud.invalid/demo",
+      NOTIFICATION_TEST_DATABASE_URL: "postgresql://fixture:fixture@cloud.invalid/demo",
     } });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.stdout.trim().split(/\r?\n/), ["isolated", "isolated"]);

@@ -11,7 +11,8 @@ Reports: `test-results/e2e.json`, HTML `playwright-report/`, screenshots/trace o
 Use Node 22 and the same browser installation as the mock suite. Configure the two N2 runners and test-only service keys as described in the [root README](../../README.md). Never supply production credentials. Reports and traces can contain request data.
 
 ```sh
-docker compose -p cinema-w2-test -f docker-compose.w2-test.yml up --build -d --wait
+# Requires the N2 runners on disk. This starts a fresh stack with disposable test keys.
+W2_MIGRATE_SCRIPT=database/migrate-w3.mjs W2_SEED_SCRIPT=database/seed-w3.mjs node scripts/w2-compose.mjs
 npm run test:e2e:compose
 ```
 

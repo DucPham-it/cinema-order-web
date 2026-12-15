@@ -6,7 +6,7 @@ x-backend: &backend
   depends_on:
     initialize:
       condition: service_completed_successfully
-  healthcheck:
+  healthcheck: &service-health
     test: [CMD, node, -e, "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
     interval: 5s
     timeout: 3s
@@ -33,6 +33,9 @@ services:
       DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
       W2_MIGRATE_SCRIPT: ${W2_MIGRATE_SCRIPT:-}
       W2_SEED_SCRIPT: ${W2_SEED_SCRIPT:-}
+      W3_SEED_PASSWORD: ${W3_SEED_PASSWORD:-}
+      CORE_CREDENTIAL_KEY: ${CORE_CREDENTIAL_KEY:-}
+      TICKET_SECRET: ${TICKET_SECRET:-}
     networks: [test]
     depends_on:
       db:
@@ -49,6 +52,10 @@ services:
       CORE_CREDENTIAL_KEY: ${CORE_CREDENTIAL_KEY:-}
       TICKET_SECRET: ${TICKET_SECRET:-}
       CORE_OUTBOX_KEY: ${CORE_OUTBOX_KEY:-}
+      NOTIFICATION_BASE_URL: http://127.0.0.1:3002/api/v1
+      SERVICE_TOKEN_ISSUER: cinema-services
+      CORE_TO_NOTIFICATION_API_KEY: ${CORE_TO_NOTIFICATION_API_KEY:-}
+      CORE_SERVICE_PRIVATE_KEY: ${CORE_SERVICE_PRIVATE_KEY:-}
   payment:
     <<: *backend
     command: [node, services/payment/src/server.js]
@@ -57,7 +64,11 @@ services:
       PORT: 3001
       DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
   notification:
-    <<: *backend
+    # Core permits plain HTTP only on loopback. Share the test network
+    # namespace while keeping separate containers and health checks.
+    build: .
+    network_mode: service:api
+    healthcheck: *service-health
     command: [node, services/notification/src/server.js]
     environment:
       NODE_ENV: test
@@ -70,6 +81,7 @@ services:
       SMTP_PORT: 1025
       CORE_TO_NOTIFICATION_API_KEY: ${CORE_TO_NOTIFICATION_API_KEY:-}
       CORE_SERVICE_PUBLIC_KEY: ${CORE_SERVICE_PUBLIC_KEY:-}
+      SERVICE_TOKEN_ISSUER: cinema-services
   mailpit:
     image: axllent/mailpit:v1
     networks: [test, local]
