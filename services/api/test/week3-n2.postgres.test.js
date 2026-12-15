@@ -1,0 +1,336 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { Router } from "express";
+import knex from "knex";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { createApp } from "../../../packages/server/http.js";
+import { authorize, createAuthMiddleware, readAccessConfig } from "../src/modules/auth/middleware.js";
+import { createBookingModule } from "../src/modules/booking/routes.js";
+import { createCatalogRepository } from "../src/modules/catalog/repository.js";
+import { createCatalogAdminRouter, createCatalogRouter } from "../src/modules/catalog/routes.js";
+import { createCredentialCrypto } from "../src/modules/credentials/crypto.js";
+import { createOperationsRouter } from "../src/modules/operations/routes.js";
+import { createReportingRouter } from "../src/modules/reporting/routes.js";
+import { createShowtimesRepository } from "../src/modules/showtimes/repository.js";
+import { createShowtimesRouter } from "../src/modules/showtimes/routes.js";
+import { createShowtimesService } from "../src/modules/showtimes/service.js";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+if (databaseUrl) {
+  const url = new URL(databaseUrl);
+  if (!["postgres:", "postgresql:"].includes(url.protocol) || !["localhost", "127.0.0.1"].includes(url.hostname)
+      || !url.pathname.endsWith("_test")) throw new Error("Use a dedicated local PostgreSQL test database");
+}
+
+describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
+  const env = {
+    JWT_ACCESS_SECRET: randomBytes(32).toString("base64"),
+    CORE_CREDENTIAL_KEY: randomBytes(32).toString("base64"),
+    TICKET_SECRET: randomBytes(32).toString("base64"),
+  };
+  const crypto = createCredentialCrypto(env);
+  const hash = "d".repeat(64);
+  const suffix = randomUUID();
+  const seeded = [];
+  const actors = {};
+  let db;
+  let app;
+  let cinema;
+  let other;
+  let movie;
+  let show;
+  let outside;
+  let first;
+  let second;
+  let payment;
+  let date;
+  let handlePaymentEvent;
+
+  function table(name) {
+    return db.withSchema("cinema_core").from(name);
+  }
+
+  async function insert(name, values, identity = "id") {
+    const [row] = await table(name).insert(values).returning("*");
+    seeded.push({ name, where: Object.fromEntries([identity].flat().map((key) => [key, row[key]])) });
+    return row;
+  }
+
+  async function schedule(room, startsAt) {
+    return insert("showtimes", {
+      movie_id: movie.id, auditorium_id: room.id, format: "2D", status: "on_sale",
+      starts_at: startsAt, ends_at: new Date(startsAt.getTime() + 90 * 60_000),
+    });
+  }
+
+  async function issue(showtime, room, user, number, amount, status = "confirmed") {
+    const confirmed = status === "confirmed";
+    const hold = await insert("seat_holds", {
+      showtime_id: showtime.id, customer_id: user.id, expires_at: showtime.starts_at, status: "converted",
+      actor_key: "customer:" + user.id, create_key: randomUUID(), create_hash: hash,
+    });
+    const booking = await insert("bookings", {
+      showtime_id: showtime.id, hold_id: hold.id, user_id: user.id, status,
+      contact_name: "Khách Nguyễn", contact_email: user.email, contact_phone: "0900000000",
+      total_vnd: amount, expires_at: showtime.starts_at, confirmed_at: confirmed ? new Date() : null,
+    });
+    const seat = await insert("seats", {
+      auditorium_id: room.id, row_label: "A", seat_number: number, kind: "standard", x: number, y: 1,
+    });
+    await insert("showtime_seats", {
+      showtime_id: showtime.id, seat_id: seat.id, auditorium_id: room.id, row_label: "A",
+      seat_number: number, segment_no: 1, seat_kind: "standard", x: number, y: 1,
+      status: confirmed ? "sold" : "available", booking_id: confirmed ? booking.id : null,
+    }, ["showtime_id", "seat_id"]);
+    await insert("booking_seats", {
+      booking_id: booking.id, showtime_id: showtime.id, seat_id: seat.id, seat_label: "A" + number,
+      seat_kind: "standard", price_vnd: amount ? 80000 : 0,
+    }, ["booking_id", "seat_id"]);
+    if (!confirmed) return { booking };
+    const ticket = await insert("tickets", { booking_id: booking.id, seat_id: seat.id, ticket_public_code: crypto.issueTicketPublicCode() });
+    return { booking, ticket, code: crypto.deriveTicketQrToken(ticket.ticket_public_code) };
+  }
+
+  beforeAll(async () => {
+    db = knex({ client: "pg", connection: databaseUrl, pool: { min: 0, max: 8 } });
+    cinema = await insert("cinemas", { name: "N2 W3 " + suffix, address: "Test" });
+    other = await insert("cinemas", { name: "N2 W3 other " + suffix, address: "Test" });
+    const room = await insert("auditoriums", { cinema_id: cinema.id, name: "A" });
+    const roomB = await insert("auditoriums", { cinema_id: other.id, name: "B" });
+    movie = await insert("movies", {
+      title: "N2 W3", slug: suffix, synopsis: "", duration_minutes: 90,
+      age_rating: "P", release_date: "2026-01-01", status: "now_showing",
+    });
+    const auth = createAuthMiddleware({ db, access: readAccessConfig(env) });
+    for (const [name, role, cinemaId] of [
+      ["staff", "staff", cinema.id], ["otherStaff", "staff", other.id],
+      ["manager", "manager", cinema.id], ["admin", "admin", null], ["customer", "customer", null],
+    ]) {
+      const row = await insert("users", {
+        role, cinema_id: cinemaId, email: name.toLowerCase() + suffix + "@example.test",
+        full_name: name, password_hash: "integration-fixture", email_verified_at: new Date(),
+      });
+      actors[name] = { row, token: await auth.issueAccessToken(row) };
+    }
+    const { rows: [{ now, today }] } = await db.raw(
+      "SELECT clock_timestamp() AS now, to_char(clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS today",
+    );
+    date = today;
+    show = await schedule(room, now);
+    outside = await schedule(roomB, new Date(now.getTime() + 90 * 60_000));
+    first = await issue(show, room, actors.customer.row, 1, 100000);
+    second = await issue(outside, roomB, actors.customer.row, 1, 0);
+    const extraSeat = await insert("seats", {
+      auditorium_id: roomB.id, row_label: "A", seat_number: 2, kind: "standard", x: 2, y: 1,
+    });
+    await insert("showtime_seats", {
+      showtime_id: outside.id, seat_id: extraSeat.id, auditorium_id: roomB.id, row_label: "A",
+      seat_number: 2, segment_no: 1, seat_kind: "standard", x: 2, y: 1,
+    }, ["showtime_id", "seat_id"]);
+    const combo = await insert("combos", { cinema_id: cinema.id, name: "Popcorn", price_vnd: 10000 });
+    await insert("booking_combos", {
+      booking_id: first.booking.id, combo_id: combo.id, name: combo.name, unit_price_vnd: 10000, quantity: 2,
+    }, ["booking_id", "combo_id"]);
+    payment = await insert("payment_attempts", {
+      booking_id: first.booking.id, external_payment_id: randomUUID(),
+      amount_vnd: 100000, status: "succeeded", confirmed_for_booking: true,
+    });
+    const event = {
+      event_id: randomUUID(), payment_attempt_id: payment.id, payment_id: payment.external_payment_id,
+      kind: "payment.succeeded", payload: {}, payload_hash: hash, amount_vnd: 100000, occurred_at: now,
+    };
+    await insert("processed_payment_events", event, "event_id");
+    const apiRouter = Router();
+    apiRouter.use(createOperationsRouter({ db, auth, credentials: crypto }));
+    apiRouter.use(createReportingRouter({ db, auth }));
+    const booking = createBookingModule({ db, auth, env });
+    handlePaymentEvent = booking.handlePaymentEvent;
+    apiRouter.use(booking.router);
+    const catalog = createCatalogRepository(db);
+    apiRouter.use(createCatalogRouter(catalog));
+    apiRouter.use("/admin", auth.authenticate, authorize("admin"));
+    apiRouter.use(createCatalogAdminRouter(catalog));
+    const showtimes = createShowtimesRepository(db);
+    apiRouter.use("/operations/showtimes", auth.authenticate);
+    apiRouter.use(createShowtimesRouter(createShowtimesService(showtimes), showtimes));
+    app = createApp({ serviceName: "w3-n2-test", logLevel: "silent", apiRouter });
+  });
+
+  afterAll(async () => {
+    if (!db) return;
+    try {
+      const tickets = seeded.filter(({ name }) => name === "tickets").map(({ where }) => where.id);
+      if (tickets.length) await table("ticket_check_ins").whereIn("ticket_id", tickets).delete();
+      for (const { name, where } of seeded.reverse()) await table(name).where(where).delete();
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  function call(method, path, actor) {
+    const req = request(app)[method]("/api/v1" + path);
+    return actor ? req.set("Authorization", "Bearer " + actors[actor].token) : req;
+  }
+
+  test("attendees are masked, paged and cinema-scoped", async () => {
+    const path = `/operations/showtimes/${show.id}/attendees`;
+    await call("get", path).expect(401);
+    await call("get", path, "customer").expect(403);
+    await call("get", path, "otherStaff").expect(404);
+    const { body } = await call("get", path, "staff").expect(200);
+    expect(body.data).toEqual({
+      items: [{ ticketId: first.ticket.id, seatLabel: "A1", status: "valid", contactNameMasked: "Khách N***", checkedInAt: null }],
+      pagination: { page: 1, pageSize: 20, total: 1 },
+    });
+    expect((await call("get", path + "?page=2", "admin").expect(200)).body.data.items).toEqual([]);
+  });
+
+  test("sales counts snapshot seats and splits revenue before paginating groups", async () => {
+    const path = `/operations/reports/sales?fromDate=${date}&toDate=${date}&movieId=${movie.id}`;
+    await call("get", path, "staff").expect(403);
+    await call("get", path + "&cinemaId=" + other.id, "manager").expect(403);
+    await call("get", path + "&groupBy=amount", "admin").expect(422);
+    await call("get", "/operations/reports/sales?fromDate=0000-01-01&toDate=0000-01-02", "admin").expect(422);
+    await call("get", "/operations/reports/sales?fromDate=2026-01-01&toDate=2027-01-02", "admin").expect(422);
+    const { data } = (await call("get", path + "&groupBy=cinema&pageSize=1", "admin").expect(200)).body;
+    expect(data.items).toHaveLength(1);
+    const count = outside.starts_at.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }) === date ? 2 : 1;
+    expect(data.pagination.total).toBe(count);
+    expect(data.totals).toMatchObject({
+      ticketRevenueVnd: 80000, comboRevenueVnd: 20000, netRevenueVnd: 100000,
+      issuedTicketCount: count, ticketCount: count, capacity: count === 2 ? 3 : 1,
+      occupancyRate: count === 2 ? 2 / 3 : 1,
+    });
+    const emptyPage = (await call("get", path + "&groupBy=cinema&page=50", "admin").expect(200)).body.data;
+    expect(emptyPage.items).toEqual([]);
+    expect(emptyPage.totals).toEqual(data.totals);
+    const scoped = (await call("get", path, "manager").expect(200)).body.data;
+    expect(scoped.totals).toMatchObject({ netRevenueVnd: 100000, activeTicketCount: 1, capacity: 1 });
+  });
+
+  test("JWT check-in scope, signatures, window, concurrency and rate limits", async () => {
+    const path = "/ticket-check-ins";
+    const submit = (actor, qrToken) => call("post", path, actor).send({ qrToken });
+    expect((await submit("otherStaff", first.code).expect(404)).body.error)
+      .toEqual((await submit("staff", first.code.slice(0, 7) + (first.code.endsWith("A") ? "B" : "A")).expect(404)).body.error);
+    expect((await submit("admin", second.code).expect(409)).body.error.code).toBe("CHECK_IN_WINDOW_CLOSED");
+    expect(await table("ticket_check_ins").where("ticket_id", second.ticket.id)).toHaveLength(0);
+    const raw = ` ${first.code.slice(0, 4).toLowerCase()} - ${first.code.slice(4).toLowerCase()} `;
+    const [firstCheck, secondCheck, cancellation] = await Promise.all([
+      submit("staff", raw),
+      submit("manager", first.code),
+      call("post", `/bookings/${first.booking.id}/cancellations`, "customer"),
+    ]);
+    const responses = [firstCheck, secondCheck];
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(responses.find(({ status }) => status === 409).body.error.code).toBe("TICKET_ALREADY_USED");
+    expect(cancellation.body.error.code).toBe("CANCELLATION_NOT_ALLOWED");
+    expect((await table("bookings").where("id", first.booking.id).first()).status).toBe("confirmed");
+    expect(await table("ticket_check_ins").where("ticket_id", first.ticket.id)).toHaveLength(1);
+    for (let i = 0; i < 4; i++) await submit("staff", "!!!!!!!!").expect(422);
+    await submit("staff", second.code).expect(429);
+    expect(await table("ticket_check_ins").where("ticket_id", second.ticket.id)).toHaveLength(0);
+    expect((await table("tickets").where("id", first.ticket.id).first()).status).toBe("checked_in");
+  });
+
+  test("Booking receiver amount and identity mismatches leave the HTTP report unchanged", async () => {
+    const path = `/operations/reports/sales?fromDate=${date}&toDate=${date}&movieId=${movie.id}`;
+    const before = (await call("get", path, "manager").expect(200)).body.data;
+    const event = {
+      type: "payment.succeeded", bookingRef: first.booking.id, attemptRef: payment.id,
+      paymentId: payment.external_payment_id, amountVnd: 100000, currency: "VND",
+      occurredAt: new Date().toISOString(),
+    };
+    for (const mismatch of [{ amountVnd: 99999 }, { attemptRef: randomUUID() }]) {
+      const eventId = randomUUID();
+      await expect(handlePaymentEvent({ ...event, ...mismatch, eventId }))
+        .rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+      expect(await table("processed_payment_events").where("event_id", eventId)).toHaveLength(0);
+    }
+    expect((await call("get", path, "manager").expect(200)).body.data).toEqual(before);
+  });
+
+  test("full cancellation and late-payment refunds balance both snapshots, including callback replay", async () => {
+    const room = await insert("auditoriums", { cinema_id: other.id, name: "Refund room" });
+    const combo = await insert("combos", { cinema_id: other.id, name: "Refund combo", price_vnd: 10_000 });
+    for (const [offset, bookingStatus, reason] of [
+      [4, "confirmed", "booking_cancellation"],
+      [6, "expired", "late_payment"],
+    ]) {
+      const showtime = await schedule(room, new Date(Date.now() + offset * 3600_000));
+      const fixture = await issue(showtime, room, actors.customer.row, offset, 100000, bookingStatus);
+      const { booking } = fixture;
+      await insert("booking_combos", {
+        booking_id: booking.id, combo_id: combo.id, name: combo.name, unit_price_vnd: 10000, quantity: 2,
+      }, ["booking_id", "combo_id"]);
+      const attempt = await insert("payment_attempts", {
+        booking_id: booking.id, external_payment_id: randomUUID(), amount_vnd: 100000,
+        status: bookingStatus === "confirmed" ? "succeeded" : "pending",
+      });
+      const paid = {
+        eventId: randomUUID(), type: "payment.succeeded", bookingRef: booking.id, attemptRef: attempt.id,
+        paymentId: attempt.external_payment_id, amountVnd: 100000, currency: "VND", occurredAt: new Date().toISOString(),
+      };
+      if (bookingStatus === "confirmed") {
+        await insert("processed_payment_events", {
+          event_id: paid.eventId, payment_attempt_id: attempt.id, payment_id: paid.paymentId,
+          kind: paid.type, payload: paid, payload_hash: hash, amount_vnd: paid.amountVnd, occurred_at: paid.occurredAt,
+        }, "event_id");
+        await call("post", `/bookings/${booking.id}/cancellations`, "customer").expect(202);
+      } else {
+        await expect(handlePaymentEvent(paid)).resolves.toMatchObject({ outcome: "late_payment_refund_queued" });
+        seeded.push({ name: "processed_payment_events", where: { event_id: paid.eventId } });
+        await expect(handlePaymentEvent(paid)).resolves.toMatchObject({ duplicate: true });
+        expect(await table("tickets").where("booking_id", booking.id)).toHaveLength(0);
+      }
+      const outbox = await table("outbox_events").where({ kind: "payment.refund", dedup_key: `refund:${reason}:${booking.id}` }).first();
+      expect(outbox.payload.reason).toBe(reason);
+      seeded.push({ name: "outbox_events", where: { id: outbox.id } });
+      const day = showtime.starts_at.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+      const path = `/operations/reports/sales?fromDate=${day}&toDate=${day}&cinemaId=${other.id}&movieId=${movie.id}`;
+      const before = (await call("get", path, "admin").expect(200)).body.data.totals;
+      expect(before).toMatchObject({ ticketRevenueVnd: 80000, comboRevenueVnd: 20000, netRevenueVnd: 100000 });
+      const refund = {
+        ...paid, eventId: randomUUID(), type: "refund.succeeded", refundId: randomUUID(), refundRef: outbox.id, reason,
+      };
+      await expect(handlePaymentEvent(refund)).resolves.toMatchObject({ outcome: "refunded" });
+      seeded.push({ name: "processed_payment_events", where: { event_id: refund.eventId } });
+      await expect(handlePaymentEvent(refund)).resolves.toMatchObject({ duplicate: true });
+      const after = (await call("get", path, "admin").expect(200)).body.data.totals;
+      expect(after).toMatchObject({ ticketRevenueVnd: 0, comboRevenueVnd: 0, netRevenueVnd: 0 });
+      expect(after.activeTicketCount).toBe(before.activeTicketCount);
+    }
+  });
+
+  test("real showtime schedule exclusion, editable draft, zero-price snapshot and protected layout", async () => {
+    const room = await insert("auditoriums", { cinema_id: cinema.id, name: "Schedule room" });
+    const seatBody = {
+      auditoriumId: room.id, rowLabel: "A", seatNumber: 1, kind: "standard", x: 1, y: 1, isActive: true, segmentNo: 2,
+    };
+    const seat = (await call("post", "/admin/seats", "admin").send(seatBody).expect(201)).body.data;
+    seeded.push({ name: "seats", where: { id: seat.id } });
+    expect(seat.segmentNo).toBe(2);
+    await insert("price_rules", { cinema_id: cinema.id, format: "3D", seat_kind: "standard", amount_vnd: 0 });
+    const path = "/operations/showtimes";
+    const input = { movieId: movie.id, auditoriumId: room.id, startsAt: new Date(Date.now() + 7200_000).toISOString(), format: "3D" };
+    const submit = (body) => call("post", path, "manager").send(body);
+    const draftResults = await Promise.all([submit(input), submit(input)]);
+    expect(draftResults.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const draft = draftResults.find(({ status }) => status === 201).body.data;
+    seeded.push({ name: "showtimes", where: { id: draft.id } });
+    const end = Date.parse(draft.endsAt);
+    await submit({ ...input, startsAt: new Date(end + 899_000).toISOString() }).expect(409);
+    const adjacent = (await submit({ ...input, startsAt: new Date(end + 900_000).toISOString() }).expect(201)).body.data;
+    seeded.push({ name: "showtimes", where: { id: adjacent.id } });
+    await call("put", `${path}/${draft.id}/status`, "manager").send({ status: "on_sale" }).expect(200);
+    seeded.push({ name: "showtime_seats", where: { showtime_id: draft.id, seat_id: seat.id } });
+    const { data } = (await call("get", `/showtimes/${draft.id}/seats`).expect(200)).body;
+    expect(data.seats).toMatchObject([{ id: seat.id, priceVnd: 0, status: "available" }]);
+    expect((await table("showtime_seats").where({ showtime_id: draft.id, seat_id: seat.id }).first()).segment_no).toBe(2);
+    const edit = await call("put", "/admin/seats/" + seat.id, "admin").send({ ...seatBody, x: 2 }).expect(409);
+    expect(edit.body.error.code).toBe("LAYOUT_LOCKED");
+    const inactive = await call("put", "/admin/cinemas/" + cinema.id, "admin")
+      .send({ name: cinema.name, address: cinema.address, status: "inactive" }).expect(409);
+    expect(inactive.body.error.code).toBe("RESOURCE_REFERENCED");
+  });
+});

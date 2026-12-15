@@ -48,6 +48,24 @@ export function createCatalogRepository(db) {
     return { items, pagination: { page, pageSize, total: Number(count) } };
   }
 
+  async function editLayout(roomIds, operation) {
+    try {
+      return await db.transaction(async (trx) => {
+        const table = (name) => trx.withSchema("cinema_core").from(name);
+        const rooms = await table("auditoriums").whereIn("id", roomIds).orderBy("id").forUpdate().pluck("id");
+        if (rooms.length !== roomIds.length) throw new AppError(404, "NOT_FOUND", "Phòng chiếu không tồn tại");
+        const locked = await table("showtimes").whereIn("auditorium_id", rooms)
+          .whereIn("status", ["on_sale", "started"]).where("ends_at", ">", trx.raw("clock_timestamp()")).first("id");
+        if (locked) throw new AppError(409, "LAYOUT_LOCKED", "Phòng còn suất đang mở bán hoặc đang chiếu");
+        return operation(table);
+      });
+    } catch (error) {
+      if (error.code === "23505") throw new AppError(409, "RESOURCE_CONFLICT", "Vị trí ghế đã tồn tại");
+      if (error.code === "23503") throw new AppError(409, "RESOURCE_REFERENCED", "Ghế đã được tham chiếu");
+      throw error;
+    }
+  }
+
   function showtimesQuery({ movieId, cinemaId, format, date, fromTime, toTime } = {}) {
     const query = from("showtimes as s")
       .join("auditoriums as a", "a.id", "s.auditorium_id")
@@ -158,10 +176,17 @@ export function createCatalogRepository(db) {
       return { id: insertId, name, address, status };
     },
     async updateCinema(cinemaId, { name, address, status }) {
-      const exists = await from("cinemas").where({ id: cinemaId }).first("id");
-      if (!exists) return null;
-      await from("cinemas").where({ id: cinemaId }).update({ name, address, status });
-      return { id: cinemaId, name, address, status };
+      return db.transaction(async (trx) => {
+        const table = (name) => trx.withSchema("cinema_core").from(name);
+        const changed = await table("cinemas").where({ id: cinemaId }).update({ name, address, status });
+        if (!changed) return null;
+        if (status === "inactive") {
+          const upcoming = await table("showtimes as s").join("auditoriums as a", "a.id", "s.auditorium_id")
+            .where("a.cinema_id", cinemaId).whereIn("s.status", ["draft", "on_sale", "started"]).first("s.id");
+          if (upcoming) throw new AppError(409, "RESOURCE_REFERENCED", "Rạp còn suất chiếu chưa hoàn tất");
+        }
+        return { id: cinemaId, name, address, status };
+      });
     },
     async deleteCinema(cinemaId) {
       const exists = await from("cinemas").where({ id: cinemaId }).first("id");
@@ -186,10 +211,19 @@ export function createCatalogRepository(db) {
       return { id: insertId, cinemaId, name, status };
     },
     async updateAuditorium(auditoriumId, { cinemaId, name, status }) {
-      const exists = await from("auditoriums").where({ id: auditoriumId }).first("id");
-      if (!exists) return null;
-      await from("auditoriums").where({ id: auditoriumId }).update({ cinema_id: cinemaId, name, status });
-      return { id: auditoriumId, cinemaId, name, status };
+      return db.transaction(async (trx) => {
+        const table = (name) => trx.withSchema("cinema_core").from(name);
+        const room = await table("auditoriums").where({ id: auditoriumId }).forUpdate().first("cinema_id");
+        if (!room) return null;
+        const moved = room.cinema_id !== cinemaId;
+        if (moved || status === "inactive") {
+          const sessions = table("showtimes").where({ auditorium_id: auditoriumId });
+          if (!moved) sessions.whereIn("status", ["draft", "on_sale", "started"]);
+          if (await sessions.first("id")) throw new AppError(409, "RESOURCE_REFERENCED", "Phòng đã có suất chiếu");
+        }
+        await table("auditoriums").where({ id: auditoriumId }).update({ cinema_id: cinemaId, name, status });
+        return { id: auditoriumId, cinemaId, name, status };
+      });
     },
     async deleteAuditorium(auditoriumId) {
       const exists = await from("auditoriums").where({ id: auditoriumId }).first("id");
@@ -204,30 +238,42 @@ export function createCatalogRepository(db) {
       if (auditoriumId) query.where("auditorium_id", auditoriumId);
       if (kind) query.where("kind", kind);
       if (isActive !== undefined) query.where("is_active", isActive);
-      return paginate(query, ["id", "auditorium_id as auditoriumId", "row_label as rowLabel", "seat_number as seatNumber", "kind", "x", "y", "is_active as isActive"],
-        ["row_label", "seat_number"], page, pageSize);
+      return paginate(query, ["id", "auditorium_id as auditoriumId", "row_label as rowLabel", "seat_number as seatNumber", "segment_no as segmentNo", "kind", "x", "y", "is_active as isActive"],
+        ["row_label", "seat_number", "id"], page, pageSize);
     },
     async getSeatAdmin(seatId) {
       return from("seats").where({ id: seatId }).first([
-        "id", "auditorium_id as auditoriumId", "row_label as rowLabel", "seat_number as seatNumber", "kind", "x", "y", "is_active as isActive",
+        "id", "auditorium_id as auditoriumId", "row_label as rowLabel", "seat_number as seatNumber",
+        "segment_no as segmentNo", "kind", "x", "y", "is_active as isActive",
       ]);
     },
-    async createSeat({ auditoriumId, rowLabel, seatNumber, kind, x, y, isActive }) {
+    async createSeat({ auditoriumId, rowLabel, seatNumber, segmentNo, kind, x, y, isActive }) {
       const insertId = id();
-      await from("seats").insert({ id: insertId, auditorium_id: auditoriumId, row_label: rowLabel, seat_number: seatNumber, kind, x, y, is_active: isActive });
-      return { id: insertId, auditoriumId, rowLabel, seatNumber, kind, x, y, isActive };
+      return editLayout([auditoriumId], async (table) => {
+        await table("seats").insert({
+          id: insertId, auditorium_id: auditoriumId, row_label: rowLabel, seat_number: seatNumber,
+          segment_no: segmentNo, kind, x, y, is_active: isActive,
+        });
+        return { id: insertId, auditoriumId, rowLabel, seatNumber, segmentNo, kind, x, y, isActive };
+      });
     },
-    async updateSeat(seatId, { rowLabel, seatNumber, kind, x, y, isActive }) {
-      const exists = await from("seats").where({ id: seatId }).first("id");
-      if (!exists) return null;
-      await from("seats").where({ id: seatId }).update({ row_label: rowLabel, seat_number: seatNumber, kind, x, y, is_active: isActive });
-      return { id: seatId, rowLabel, seatNumber, kind, x, y, isActive };
+    async updateSeat(seatId, { auditoriumId, rowLabel, seatNumber, segmentNo, kind, x, y, isActive }) {
+      const current = await from("seats").where({ id: seatId }).first("auditorium_id");
+      if (!current) return null;
+      return editLayout([...new Set([current.auditorium_id, auditoriumId])], async (table) => {
+        const changed = await table("seats").where({ id: seatId, auditorium_id: current.auditorium_id }).update({
+          auditorium_id: auditoriumId, row_label: rowLabel, seat_number: seatNumber,
+          segment_no: segmentNo, kind, x, y, is_active: isActive,
+        });
+        if (!changed) return null;
+        return { id: seatId, auditoriumId, rowLabel, seatNumber, segmentNo, kind, x, y, isActive };
+      });
     },
     async deleteSeat(seatId) {
-      const exists = await from("seats").where({ id: seatId }).first("id");
-      if (!exists) return false;
-      await from("seats").where({ id: seatId }).del();
-      return true;
+      const current = await from("seats").where({ id: seatId }).first("auditorium_id");
+      if (!current) return false;
+      return editLayout([current.auditorium_id], async (table) =>
+        Boolean(await table("seats").where({ id: seatId, auditorium_id: current.auditorium_id }).del()));
     },
 
     /* ---------------- admin CRUD: genres ---------------- */
