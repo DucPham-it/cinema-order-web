@@ -38,6 +38,93 @@ async function confirmGuestHold(enabled = true, token = "fixture-only", controls
   return { hold, user };
 }
 
+it.each(["empty", "missing seats", "wrong seats", "wrong showtime", "missing version", "missing guest token", "invalid deadline"])(
+  "retries an invalid POST (%s) with the same key and selection", async kind => {
+    stock();
+    const hold = { id: "hold", showtimeId, seatIds: [seatId(1)], version: 1,
+      expiresAt: new Date(Date.now() + 240000).toISOString(), holdToken: "fixture" };
+    const invalid = {
+      "missing seats": { seatIds: undefined },
+      "wrong seats": { seatIds: [seatId(2)] },
+      "wrong showtime": { showtimeId: seatId(99) },
+      "missing version": { version: undefined },
+      "missing guest token": { holdToken: null },
+      "invalid deadline": { expiresAt: "invalid" },
+    };
+    const post = vi.spyOn(api, "post")
+      .mockResolvedValueOnce({ data: kind === "empty" ? "" : { data: { ...hold, ...invalid[kind] } } })
+      .mockResolvedValueOnce({ data: { data: hold } });
+    mount();
+    const user = userEvent.setup();
+    const click = name => user.click(screen.getByRole("button", { name }));
+    await user.click(await screen.findByRole("button", { name: "A1" }));
+    await click("Giữ ghế");
+    expect(screen.getByRole("alert")).toHaveTextContent("Chưa xác nhận");
+    expect(screen.getByRole("button", { name: "A1" })).toHaveAttribute("aria-pressed", "true");
+    await click("Giữ ghế");
+    expect(post.mock.calls[0][2].headers["Idempotency-Key"]).toBeTruthy();
+    expect(post.mock.calls[1][2].headers).toEqual(post.mock.calls[0][2].headers);
+    expect(post.mock.calls[1][1]).toEqual(post.mock.calls[0][1]);
+    expect(screen.getByRole("button", { name: "Đổi ghế" })).toBeEnabled();
+  });
+
+it("rejects a PATCH extending the original deadline and accepts a valid retry", async () => {
+  const { user, hold } = await confirmGuestHold();
+  const updated = { ...hold, version: 3, seatIds: [seatId(1), seatId(2)] };
+  vi.spyOn(api, "patch")
+    .mockResolvedValueOnce({ data: { data: { ...updated, expiresAt: new Date(Date.parse(hold.expiresAt) + 60000).toISOString() } } })
+    .mockResolvedValueOnce({ data: { data: updated } });
+  const click = name => user.click(screen.getByRole("button", { name }));
+  await click("A2");
+  await click("Đổi ghế");
+  expect(screen.queryByRole("link")).toBeNull();
+  await click("Thử lại đổi ghế");
+  await user.click(screen.getByRole("link", { name: "Tiếp tục đặt vé" }));
+  expect(JSON.parse(screen.getByTestId("handoff").textContent).hold).toEqual(updated);
+});
+
+it.each([false, true])("clears a missing hold on PATCH 404 (retry: %s)", async retry => {
+  const { user } = await confirmGuestHold(true, "fixture-only", <Controls />);
+  const patch = vi.spyOn(api, "patch");
+  if (retry) patch.mockRejectedValueOnce(new Error("timeout"));
+  patch.mockRejectedValueOnce({ response: { status: 404, data: { error: { code: "NOT_FOUND" } } } });
+  const click = name => user.click(screen.getByRole("button", { name }));
+  await click("A2");
+  await click("Đổi ghế");
+  if (retry) await click("Thử lại đổi ghế");
+  expect(screen.getByTestId("confirmed-hold")).toHaveTextContent("none");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getByRole("alert")).toHaveTextContent("chọn lại ghế");
+  expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
+  await click("A3");
+  expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeEnabled();
+});
+
+it.each([
+  ["empty body", ""],
+  ["empty envelope", {}],
+  ["missing version", { data: { seatIds: [seatId(1), seatId(2)] } }],
+  ["stale version", { data: { seatIds: [seatId(1), seatId(2)], version: 2 } }],
+])("does not confirm a PATCH 200 with %s", async (_, data) => {
+  const { user, hold } = await confirmGuestHold(true, "fixture-only", <Controls />);
+  if (data.data) data = { data: { id: hold.id, showtimeId, expiresAt: hold.expiresAt, ...data.data } };
+  vi.spyOn(api, "patch").mockResolvedValueOnce({ status: 200, data });
+  await user.click(screen.getByRole("button", { name: "A2" }));
+  await user.click(screen.getByRole("button", { name: "Đổi ghế" }));
+  expect(screen.getByTestId("confirmed-hold")).toHaveTextContent("none");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getByRole("button", { name: "Thử lại đổi ghế" })).toBeEnabled();
+});
+
+it("accepts an unchanged version for a same-seat PATCH", async () => {
+  const { user, hold } = await confirmGuestHold();
+  const { id, seatIds, version, expiresAt } = hold;
+  vi.spyOn(api, "patch").mockResolvedValueOnce({ data: { data: { id, showtimeId, seatIds, version, expiresAt } } });
+  await user.click(screen.getByRole("button", { name: "Đổi ghế" }));
+  await user.click(screen.getByRole("link", { name: "Tiếp tục đặt vé" }));
+  expect(JSON.parse(screen.getByTestId("handoff").textContent).hold).toEqual(hold);
+});
+
 it.each(["timeout", 408, 503])("blocks stale checkout and retries the exact PATCH after %s", async status => {
   const { hold, user } = await confirmGuestHold();
   const patch = vi.spyOn(api, "patch")
@@ -70,10 +157,10 @@ it.each(["timeout", 408, 503])("blocks stale checkout and retries the exact PATC
     .toEqual({ ...hold, seatIds: [seatId(2)], version: 3 });
 });
 
-it("keeps checkout locked on a rate-limited retry and discards the change at expiry", async () => {
+it.each([429, 422])("keeps checkout locked on retry %s and discards the change at expiry", async status => {
   const { user, hold } = await confirmGuestHold();
   vi.spyOn(api, "patch").mockRejectedValueOnce(new Error("timeout"))
-    .mockRejectedValueOnce({ response: { status: 429 } });
+    .mockRejectedValueOnce({ response: { status } });
   const click = name => user.click(screen.getByRole("button", { name }));
   await click("A2");
   await click("Đổi ghế");
@@ -120,8 +207,8 @@ it("passes the confirmed hold through context only and hides checkout during edi
   expect(result.location).toMatchObject({ pathname: "/checkout", search: "", hash: "", state: null });
 });
 
-it.each([[false, "fixture-only"], [true, null]])("requires a checkout route and guest token (%s, %s)", async (enabled, token) => {
-  await confirmGuestHold(enabled, token);
+it("requires a checkout route for a confirmed guest hold", async () => {
+  await confirmGuestHold(false);
   expect(screen.queryByRole("link")).toBeNull();
 });
 
@@ -237,7 +324,7 @@ it.each(["retry", "change seats", "Đổi suất", "Xóa phiên"])("POST after t
 
 it.each(["HOLD_EXPIRED", "HOLD_VERSION_CONFLICT"])("stops using the old version after %s", async code => {
   stock();
-  const hold = { id: "hold", showtimeId, seatIds: [seatId(1)], version: 1, expiresAt: new Date(Date.now() + 240000).toISOString() };
+  const hold = { id: "hold", showtimeId, seatIds: [seatId(1)], version: 1, holdToken: "fixture", expiresAt: new Date(Date.now() + 240000).toISOString() };
   vi.spyOn(api, "post").mockResolvedValue({ data: { data: hold } });
   vi.spyOn(api, "patch").mockRejectedValue({ response: { status: 409, data: { error: { code } } } });
   mount();

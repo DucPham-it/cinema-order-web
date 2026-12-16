@@ -11,6 +11,20 @@ export function SeatMapPage({ checkoutEnabled = false }) {
   return <SeatMap key={showtimeId} showtimeId={showtimeId} checkoutEnabled={checkoutEnabled} />;
 }
 
+function sameSeats(actual, expected) {
+  return Array.isArray(actual) && actual.length === expected.length && expected.every(id => actual.includes(id));
+}
+
+function validHoldResponse(data, showtimeId, requested, hold, user) {
+  if (typeof data?.id !== "string" || !data.id.trim() || data.showtimeId !== showtimeId ||
+      !sameSeats(data.seatIds, requested) || !Number.isSafeInteger(data.version) || data.version < 1 ||
+      typeof data.expiresAt !== "string" || !Number.isFinite(Date.parse(data.expiresAt))) return false;
+  if (!hold) return !!user || (typeof data.holdToken === "string" && !!data.holdToken.trim());
+  // A no-op may keep the version. A seat change never extends the hold.
+  return data.id === hold.id && Date.parse(data.expiresAt) === Date.parse(hold.expiresAt) &&
+    (data.version > hold.version || (data.version === hold.version && sameSeats(hold.seatIds, requested)));
+}
+
 function SeatMap({ showtimeId, checkoutEnabled }) {
   const booking = useBooking();
   const session = useSession();
@@ -110,8 +124,16 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
         ? await api.patch(`/holds/${hold.id}`, { seatIds: change?.seatIds ?? selected, expectedVersion: hold.version }, { headers, signal: controller.signal })
         : await api.post(`/showtimes/${showtimeId}/holds`, { seatIds: attempt.current.seatIds }, { headers, signal: controller.signal });
       if (!isCurrentRequest()) return;
+      const data = result.data?.data;
+      const requested = updating ? change?.seatIds ?? selected : attempt.current.seatIds;
+      if (!validHoldResponse(data, showtimeId, requested, hold, user)) {
+        // A malformed success can still mean the server committed the request.
+        if (!updating) setError("Chưa xác nhận được kết quả. Bấm Giữ ghế để thử lại cùng lựa chọn.");
+        stock.refetch();
+        return;
+      }
       attempt.current = null;
-      const next = { ...(updating ? hold : {}), ...result.data.data };
+      const next = updating ? { ...hold, seatIds: data.seatIds, version: data.version } : data;
       const nextDeadline = Date.parse(next.expiresAt);
       if (!Number.isFinite(nextDeadline) || nextDeadline <= Date.now()) {
         booking.dispatch({ type: "clear" });
@@ -130,13 +152,15 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       } else {
         attempt.current = null;
         const code = failure.response?.data?.error?.code;
-        if (updating && status === 409 && ["HOLD_EXPIRED", "HOLD_NOT_ACTIVE", "HOLD_VERSION_CONFLICT"].includes(code)) {
+        const invalidHold = status === 404 ||
+          (status === 409 && ["HOLD_EXPIRED", "HOLD_NOT_ACTIVE", "HOLD_VERSION_CONFLICT"].includes(code));
+        if (updating && invalidHold) {
           booking.dispatch({ type: "clear" });
           setSelected([]);
           setError(code === "HOLD_VERSION_CONFLICT"
             ? "Phiên giữ ghế đã thay đổi. Dừng đổi ghế để tránh ghi đè. Vui lòng kiểm tra lại phiên đang giữ."
             : "Phiên giữ ghế đã hết hiệu lực. Vui lòng chọn lại ghế.");
-        } else if (change && status !== 409 && status !== 422) {
+        } else if (change && status !== 409) {
           // A failed retry (e.g. rate limiting) cannot establish the original outcome.
           setError(requestMessage(failure));
         } else {
@@ -162,8 +186,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   const operational = user && user.role !== "customer";
   const canCheckout = checkoutEnabled && session.ready && !operational && !pending && !change &&
     remaining > 0 && hold.id && Number.isInteger(hold.version) && (user || hold.holdToken) &&
-    selected.length > 0 && selected.length === hold.seatIds.length &&
-    selected.every(id => hold.seatIds.includes(id));
+    selected.length > 0 && sameSeats(hold.seatIds, selected);
   return <section className="panel"><h1>Chọn ghế</h1>
     <p>Tối đa 8 vị trí ghế mỗi lần giữ.</p>
     {stock.isError && <p role="alert">Chưa cập nhật được sơ đồ. Vui lòng thử lại.</p>}
