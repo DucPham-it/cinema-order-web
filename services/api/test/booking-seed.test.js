@@ -1,9 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 import {
   createCredentialCrypto,
   verifyCredentialHash,
 } from "../src/modules/credentials/crypto.js";
+import { createBookingOutboxWorker } from "../src/modules/booking/outbox-worker.js";
 import {
   buildBookingTicketSeedData,
   seedBookingAndTickets,
@@ -179,6 +180,7 @@ describe("W2-N3-AC04: Booking & Tickets seed module", () => {
     expect(insertedTables).toEqual([
       "seat_holds",
       "bookings",
+      "payment_attempts",
       "showtime_seats",
       "booking_seats",
       "booking_combos",
@@ -186,5 +188,78 @@ describe("W2-N3-AC04: Booking & Tickets seed module", () => {
       "ticket_check_ins",
       "outbox_events",
     ]);
+  });
+
+  it("seeds payment_attempts consistently and includes paymentId/attemptRef in payment.refund outbox for worker dispatch", async () => {
+    const data = buildBookingTicketSeedData({
+      env: testEnv,
+      now: new Date("2026-12-20T10:00:00Z"),
+    });
+
+    const freeBooking = data.bookings.find((b) => b.total_vnd === 0);
+    expect(
+      data.paymentAttempts.some((a) => a.booking_id === freeBooking.id),
+    ).toBe(false);
+
+    const refundJobRow = data.outboxEvents.find(
+      (e) => e.kind === "payment.refund",
+    );
+    expect(refundJobRow).toBeDefined();
+    expect(refundJobRow.payload.paymentId).toBeTruthy();
+    expect(refundJobRow.payload.attemptRef).toBeTruthy();
+
+    const matchingAttempt = data.paymentAttempts.find(
+      (a) => a.booking_id === refundJobRow.payload.bookingId,
+    );
+    expect(matchingAttempt).toBeDefined();
+    expect(matchingAttempt.id).toBe(refundJobRow.payload.attemptRef);
+    expect(matchingAttempt.external_payment_id).toBe(
+      refundJobRow.payload.paymentId,
+    );
+    expect(matchingAttempt.amount_vnd).toBe(refundJobRow.payload.amountVnd);
+    expect(matchingAttempt.status).toBe("succeeded");
+
+    // Dispatch seeded refund outbox job through worker -> Payment receives defined paymentId
+    let claimed = false;
+    const job = {
+      id: refundJobRow.id,
+      kind: refundJobRow.kind,
+      dedupKey: refundJobRow.dedup_key,
+      payload: refundJobRow.payload,
+      status: refundJobRow.status,
+      attempts: refundJobRow.attempts,
+      nextAttemptAt: refundJobRow.next_attempt_at,
+      lastErrorCode: refundJobRow.last_error_code,
+    };
+    const createRefund = vi.fn(async () => ({
+      status: 202,
+      data: { refundId: "refund-ext-1" },
+    }));
+
+    const worker = createBookingOutboxWorker({
+      repository: {
+        async claimNextDueOutbox() {
+          if (claimed) return null;
+          claimed = true;
+          job.status = "processing";
+          job.attempts += 1;
+          return { ...job };
+        },
+        async markOutboxSent() {
+          job.status = "sent";
+        },
+      },
+      paymentClient: { createRefund },
+    });
+
+    const result = await worker.runOnce();
+    expect(result).toEqual({ outcome: "sent", jobId: refundJobRow.id });
+    expect(createRefund).toHaveBeenCalledWith({
+      refundRef: refundJobRow.id,
+      paymentId: matchingAttempt.external_payment_id,
+      bookingRef: matchingAttempt.booking_id,
+      amountVnd: 170000,
+      reason: "booking_cancellation",
+    });
   });
 });
