@@ -6,8 +6,8 @@ Nhánh `feat/sales-reporting` bắt đầu từ `5201dd5`. Các thử nghiệm d
 
 | Phạm vi | Kết quả cục bộ |
 |---|---|
-| Report | HTTP với JWT thật. Đã đối chiếu thu đủ, hoàn toàn bộ gồm combo, callback lặp, thu muộn rồi hoàn, hai lỗi amount/attemptRef không đổi report, tổng trước phân trang, occupancy theo snapshot và scope Manager. Các callback gọi handler Booking đã xác thực ở lớp nghiệp vụ. Bằng chứng signed transport thuộc N4. |
-| Operations | Attendees che tên và lọc đúng rạp. Check-in nhận mã chữ thường có dấu gạch và khoảng trắng, dùng khóa suất → booking → vé. Đã kiểm tra sai rạp/chữ ký, cửa sổ, trùng, 429 và cạnh tranh với hủy trên DB thật. |
+| Report | HTTP với JWT thật. Đã đối chiếu thu đủ, hoàn toàn bộ gồm combo, callback lặp, thu muộn rồi hoàn, tổng trước phân trang, occupancy theo snapshot và scope Manager. Lỗi amount, attemptRef và refundRef không đổi report. Các callback gọi handler Booking ở lớp nghiệp vụ. Bằng chứng signed transport thuộc N4. |
+| Operations | Attendees che tên và lọc đúng rạp. Check-in nhận mã chữ thường có dấu gạch và khoảng trắng, dùng khóa suất → booking → vé. Đã kiểm tra sai rạp/chữ ký, cửa sổ, trùng, 429, cạnh tranh với hủy và từ chối vé đã bị hủy trước đó trên DB thật. |
 | Catalog và Showtimes | Đã kiểm tra hai lịch đồng thời chỉ một thành công, sớm hơn biên một giây bị chặn, đúng biên 15 phút thành công, giá 0 và snapshot, sửa layout và vô hiệu hóa rạp bị chặn đúng trường hợp. |
 | Playwright | Hai spec pass trên SPA build và Core thật ở local. Admin hiện kiểm CRUD/report qua API trong Playwright. Operations dùng form thật để kiểm sai rạp 404, thành công 201 và gửi lại 409 với các role vận hành. |
 | DB | Migration runner và seed chạy lặp trên DB trống. Ba role đều đọc/ghi được bảng đúng schema. PostgreSQL từ chối 12 phép đọc/ghi chéo với mã 42501. Ca migration gặp dữ liệu starter rollback và giữ nguyên cả hàng dữ liệu lẫn cột legacy. |
@@ -23,7 +23,7 @@ apiRouter.use(createOperationsRouter({ db, auth }));
 apiRouter.use(createReportingRouter({ db, auth }));
 ```
 
-N5 nhận `operationsModule` từ `packages/contracts/schemas/operations.metadata.js` để đăng ký vào generator. Việc tích hợp vào Compose và xác minh cloud do N5 thực hiện, dùng [SQL kiểm role](../../database/verify-w3-roles.sql) và cung cấp kết quả đã che secret.
+N5 nhận `operationsModule` từ `packages/contracts/schemas/operations.metadata.js` để đăng ký vào generator. Test [metadata Operations](../../packages/contracts/test/operations-metadata.test.js) đăng ký module và kiểm tra operation ID, quyền, parameter examples và error codes so với baseline. Việc tích hợp vào Compose và xác minh cloud do N5 thực hiện, dùng [SQL kiểm role](../../database/verify-w3-roles.sql) và cung cấp kết quả đã che secret.
 
 Chạy hai spec Compose với `W3_N2_E2E=1` và cùng `W3_SEED_PASSWORD` đã dùng khi seed. Ca Operations cần `W3_N2_CHECK_IN_CODE` của một vé valid tại rạp 1, trong cửa sổ soát vé. Harness cục bộ dùng fixture N3 `cinema-booking-seed:ticket:free-customer`, đặt lại lịch hai suất liên quan trong DB test riêng và dựng mã bằng helper N1 từ public code trong DB. Chỉ truyền mã qua môi trường của tiến trình test.
 
@@ -48,5 +48,5 @@ Exclusion constraint bảo vệ khoảng `[starts_at, occupied_until)` của m�
 
 ## Ghi chú review chéo
 
-- **N3, SHA `03e2509`.** Handler hủy và check-in cùng lấy khóa suất trước, và hủy kiểm trạng thái vé dưới khóa. Kiểm thử cạnh tranh chạy trên PostgreSQL thật. Cần N3 xác nhận kiểm tra refund identity đối với yêu cầu hoàn đã ghi. Nhánh hiện tại kiểm tra refundRef có giá trị và reason hợp lệ, phần đối chiếu với outbox hoàn tiền cần chốt trước khi dùng projection cho số liệu phát hành. Fixture mới trong PR này phục vụ các luồng handoff W2, còn bằng chứng signed callback W3 cần N3/N4 phối hợp. [PR #27](https://github.com/DucPham-it/cinema-order-web/pull/27)
+- **N3.** Handler hủy và check-in cùng lấy khóa suất trước, và hủy kiểm trạng thái vé dưới khóa. Bản sửa `600be77` của N3 đã đối chiếu `refundRef` với outbox. Test PostgreSQL và HTTP report xác nhận callback sai `refundRef` không ghi projection và không đổi report. Bằng chứng signed callback W3 cần N3/N4 phối hợp. [PR #27](https://github.com/DucPham-it/cinema-order-web/pull/27)
 - **N5, SHA `f2aca1f`.** Form check-in hiện gửi đúng raw `qrToken` và hiển thị kết quả sau 201. Bộ route Admin hiện có màn hình quản trị nhân viên, phần CRUD Catalog, attendees và dashboard doanh thu chưa có trong PR đang review. Do đó đã kiểm thực thi Admin qua API, còn browser test dashboard/CRUD phụ thuộc phần UI N5. [PR #28](https://github.com/DucPham-it/cinema-order-web/pull/28)

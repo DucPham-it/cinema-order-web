@@ -1,10 +1,11 @@
 import {
-  attendeesQuerySchema, attendeesResultSchema, checkInBodySchema, checkInResultSchema, operationIdSchema,
+  attendeesResultSchema, checkInBodySchema, checkInResultSchema,
   salesReportQuerySchema, salesReportResultSchema,
 } from "./operations.js";
 import { successResponse } from "./responses.js";
 
 const security = [{ bearerAuth: [] }];
+const ticketPermissions = "Staff@rạp / Manager@rạp / Admin";
 const ticketId = "00000000-0000-4000-8000-000000000020";
 const pagination = { page: 1, pageSize: 20, total: 0 };
 const zero = {
@@ -19,10 +20,16 @@ export const operationsModule = {
       method: "get",
       path: "/operations/showtimes/{showtimeId}/attendees",
       operation: {
-        summary: "Danh sách khán giả của suất chiếu", tags: ["Operations"], security,
+        operationId: "get_operations_showtimes_showtimeId_attendees",
+        summary: "Danh sách khán giả của suất chiếu", tags: ["booking"], security,
+        "x-permissions": ticketPermissions,
+        parameters: [
+          { name: "showtimeId", in: "path", required: true, schema: { type: "string", format: "uuid" }, example: "00000000-0000-4000-8000-000000000009" },
+          { name: "page", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 1_000_000, default: 1 }, example: 1 },
+          { name: "pageSize", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 100, default: 20 }, example: 20 },
+        ],
         description: "Staff, Manager và Admin theo phạm vi rạp. Chỉ trả vé valid/checked_in, che tên liên hệ và sắp theo seatLabel, ticketId.",
       },
-      parameters: { path: { showtimeId: operationIdSchema }, query: attendeesQuerySchema.shape },
       retainBaselineErrors: true,
       responses: { 200: successResponse(200, attendeesResultSchema, { items: [], pagination }) },
     },
@@ -30,7 +37,10 @@ export const operationsModule = {
       method: "post",
       path: "/ticket-check-ins",
       operation: {
-        summary: "Soát vé bằng mã nhập hoặc dán", tags: ["Operations"], security,
+        operationId: "post_ticket_check_ins",
+        summary: "Soát vé bằng mã nhập hoặc dán", tags: ["booking"], security,
+        "x-permissions": ticketPermissions,
+        "x-error-codes": { 409: ["CHECK_IN_WINDOW_CLOSED", "TICKET_ALREADY_USED", "TICKET_NOT_VALID"] },
         description: "Xác thực mã và phạm vi rạp trước khi cập nhật vé trong transaction. Cửa sổ ±30 phút quanh giờ bắt đầu và trước giờ kết thúc. Sau 5 lỗi 422/404 trong 5 phút, lần tiếp theo trả 429.",
       },
       body: checkInBodySchema, bodyExample: { qrToken: "k7m9 - q3xa" },
@@ -41,10 +51,22 @@ export const operationsModule = {
       method: "get",
       path: "/operations/reports/sales",
       operation: {
-        summary: "Báo cáo doanh thu và vé", tags: ["Operations"], security,
+        operationId: "get_operations_reports_sales",
+        summary: "Báo cáo doanh thu và vé", tags: ["operations"], security,
+        "x-permissions": "Manager@rạp / Admin",
+        parameters: [
+          { name: "fromDate", in: "query", required: true, schema: { type: "string", format: "date" }, example: "2026-12-01" },
+          { name: "toDate", in: "query", required: true, schema: { type: "string", format: "date" }, example: "2026-12-31" },
+        ],
         description: "Admin và Manager theo phạm vi rạp. Lọc theo ngày chiếu Việt Nam, bao gồm hai đầu và tối đa 366 ngày. Totals tính trước phân trang và dùng công suất từ snapshot.",
       },
-      parameters: { query: salesReportQuerySchema.shape },
+      parameters: { query: {
+        cinemaId: salesReportQuerySchema.shape.cinemaId,
+        movieId: salesReportQuerySchema.shape.movieId,
+        groupBy: salesReportQuerySchema.shape.groupBy,
+        page: salesReportQuerySchema.shape.page,
+        pageSize: salesReportQuerySchema.shape.pageSize,
+      } },
       retainBaselineErrors: true,
       responses: { 200: successResponse(200, salesReportResultSchema, { groupBy: "day", items: [], totals: zero, pagination }) },
     },

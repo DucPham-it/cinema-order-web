@@ -185,6 +185,25 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     expect((await call("get", path + "?page=2", "admin").expect(200)).body.data.items).toEqual([]);
   });
 
+  test("auditorium moves reject missing or inactive destinations and duplicate names", async () => {
+    const room = await insert("auditoriums", { cinema_id: cinema.id, name: "Transfer room" });
+    const inactive = await insert("cinemas", { name: "Inactive " + suffix, address: "Test", status: "inactive" });
+    const path = `/admin/auditoriums/${room.id}`;
+    const update = { name: room.name, status: "active" };
+    for (const [cinemaId, name, status, code] of [
+      [randomUUID(), room.name, 404, "NOT_FOUND"],
+      [inactive.id, room.name, 409, "RESOURCE_INACTIVE"],
+      [other.id, "B", 409, "RESOURCE_CONFLICT"],
+    ]) {
+      const result = await call("put", path, "admin").send({ ...update, name, cinemaId }).expect(status);
+      expect(result.body.error.code).toBe(code);
+      const saved = await table("auditoriums").where({ id: room.id }).first();
+      expect(saved).toMatchObject({ cinema_id: cinema.id, name: room.name, status: "active" });
+    }
+    const moved = await call("put", path, "admin").send({ ...update, cinemaId: other.id }).expect(200);
+    expect(moved.body.data).toEqual({ id: room.id, cinemaId: other.id, ...update });
+  });
+
   test("sales counts snapshot seats and splits revenue before paginating groups", async () => {
     const path = `/operations/reports/sales?fromDate=${date}&toDate=${date}&movieId=${movie.id}`;
     await call("get", path, "staff").expect(403);
@@ -250,6 +269,23 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     expect((await call("get", path, "manager").expect(200)).body.data).toEqual(before);
   });
 
+  test("check-in refuses a ticket voided by a prior cancellation even during the check-in window", async () => {
+    const room = await insert("auditoriums", { cinema_id: cinema.id, name: "Cancelled-ticket room" });
+    const showtime = await schedule(room, new Date(Date.now() + 3 * 3600_000));
+    const fixture = await issue(showtime, room, actors.customer.row, 1, 0);
+    await call("post", `/bookings/${fixture.booking.id}/cancellations`, "customer").expect(200);
+    expect((await table("tickets").where({ id: fixture.ticket.id }).first()).status).toBe("void");
+
+    await table("showtimes").where({ id: showtime.id }).update({
+      starts_at: db.raw("clock_timestamp() - interval '1 minute'"),
+      ends_at: db.raw("clock_timestamp() + interval '89 minutes'"),
+      status: "started",
+    });
+    const result = await call("post", "/ticket-check-ins", "manager").send({ qrToken: fixture.code }).expect(409);
+    expect(result.body.error.code).toBe("TICKET_NOT_VALID");
+    expect(await table("ticket_check_ins").where({ ticket_id: fixture.ticket.id })).toHaveLength(0);
+  });
+
   test("full cancellation and late-payment refunds balance both snapshots, including callback replay", async () => {
     const room = await insert("auditoriums", { cinema_id: other.id, name: "Refund room" });
     const combo = await insert("combos", { cinema_id: other.id, name: "Refund combo", price_vnd: 10_000 });
@@ -288,17 +324,22 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
       seeded.push({ name: "outbox_events", where: { id: outbox.id } });
       const day = showtime.starts_at.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
       const path = `/operations/reports/sales?fromDate=${day}&toDate=${day}&cinemaId=${other.id}&movieId=${movie.id}`;
-      const before = (await call("get", path, "admin").expect(200)).body.data.totals;
-      expect(before).toMatchObject({ ticketRevenueVnd: 80000, comboRevenueVnd: 20000, netRevenueVnd: 100000 });
+      const before = (await call("get", path, "admin").expect(200)).body.data;
+      expect(before.totals).toMatchObject({ ticketRevenueVnd: 80000, comboRevenueVnd: 20000, netRevenueVnd: 100000 });
       const refund = {
         ...paid, eventId: randomUUID(), type: "refund.succeeded", refundId: randomUUID(), refundRef: outbox.id, reason,
       };
+      const mismatched = { ...refund, refundRef: randomUUID() };
+      await expect(handlePaymentEvent(mismatched)).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+      expect(await table("processed_payment_events").where({ event_id: mismatched.eventId })).toHaveLength(0);
+      expect((await call("get", path, "admin").expect(200)).body.data).toEqual(before);
+
       await expect(handlePaymentEvent(refund)).resolves.toMatchObject({ outcome: "refunded" });
       seeded.push({ name: "processed_payment_events", where: { event_id: refund.eventId } });
       await expect(handlePaymentEvent(refund)).resolves.toMatchObject({ duplicate: true });
       const after = (await call("get", path, "admin").expect(200)).body.data.totals;
       expect(after).toMatchObject({ ticketRevenueVnd: 0, comboRevenueVnd: 0, netRevenueVnd: 0 });
-      expect(after.activeTicketCount).toBe(before.activeTicketCount);
+      expect(after.activeTicketCount).toBe(before.totals.activeTicketCount);
     }
   });
 

@@ -123,6 +123,18 @@ export function buildBookingTicketSeedData({
     outboxTicketFreeCustomer: deterministicUuid("cinema-booking-seed:outbox:ticket-free-customer"),
     outboxRefundCancelPending: deterministicUuid("cinema-booking-seed:outbox:refund-cancel-pending"),
 
+    paymentAttemptPaidCustomer: deterministicUuid("cinema-booking-seed:payment-attempt:paid-customer"),
+    paymentAttemptPaidGuest: deterministicUuid("cinema-booking-seed:payment-attempt:paid-guest"),
+    paymentAttemptFailedCustomer: deterministicUuid("cinema-booking-seed:payment-attempt:failed-customer"),
+    paymentAttemptCancelledCustomer: deterministicUuid("cinema-booking-seed:payment-attempt:cancelled-customer"),
+    paymentAttemptCancelPendingGuest: deterministicUuid("cinema-booking-seed:payment-attempt:cancel-pending-guest"),
+
+    externalPaymentPaidCustomer: deterministicUuid("cinema-booking-seed:external-payment:paid-customer"),
+    externalPaymentPaidGuest: deterministicUuid("cinema-booking-seed:external-payment:paid-guest"),
+    externalPaymentFailedCustomer: deterministicUuid("cinema-booking-seed:external-payment:failed-customer"),
+    externalPaymentCancelledCustomer: deterministicUuid("cinema-booking-seed:external-payment:cancelled-customer"),
+    externalPaymentCancelPendingGuest: deterministicUuid("cinema-booking-seed:external-payment:cancel-pending-guest"),
+
     guestSessionPaid: deterministicUuid("cinema-booking-seed:guest-session:paid"),
     guestSessionPending: deterministicUuid("cinema-booking-seed:guest-session:pending"),
     guestSessionExpired: deterministicUuid("cinema-booking-seed:guest-session:expired"),
@@ -441,6 +453,55 @@ export function buildBookingTicketSeedData({
     },
   ];
 
+  // Payment attempts (1 per paid booking attempt; 0 VND free booking has none)
+  const paymentAttempts = [
+    {
+      id: ids.paymentAttemptPaidCustomer,
+      booking_id: ids.bookingPaidCustomer,
+      external_payment_id: ids.externalPaymentPaidCustomer,
+      amount_vnd: 160000,
+      status: "succeeded",
+      created_at: hoursAgo(24),
+      confirmed_for_booking: true,
+    },
+    {
+      id: ids.paymentAttemptPaidGuest,
+      booking_id: ids.bookingPaidGuest,
+      external_payment_id: ids.externalPaymentPaidGuest,
+      amount_vnd: 160000,
+      status: "succeeded",
+      created_at: hoursAgo(2),
+      confirmed_for_booking: true,
+    },
+    {
+      id: ids.paymentAttemptFailedCustomer,
+      booking_id: ids.bookingFailedCustomer,
+      external_payment_id: ids.externalPaymentFailedCustomer,
+      amount_vnd: 130000,
+      status: "failed",
+      created_at: hoursAgo(4),
+      confirmed_for_booking: false,
+    },
+    {
+      id: ids.paymentAttemptCancelledCustomer,
+      booking_id: ids.bookingCancelledCustomer,
+      external_payment_id: ids.externalPaymentCancelledCustomer,
+      amount_vnd: 130000,
+      status: "refunded",
+      created_at: hoursAgo(5),
+      confirmed_for_booking: true,
+    },
+    {
+      id: ids.paymentAttemptCancelPendingGuest,
+      booking_id: ids.bookingCancelPendingGuest,
+      external_payment_id: ids.externalPaymentCancelPendingGuest,
+      amount_vnd: 170000,
+      status: "succeeded",
+      created_at: hoursAgo(2),
+      confirmed_for_booking: true,
+    },
+  ];
+
   // Showtime seats matching exact Database Contract §3 CHECK constraints
   const showtimeSeats = [
     {
@@ -726,6 +787,8 @@ export function buildBookingTicketSeedData({
       dedup_key: `refund:booking_cancellation:${ids.bookingCancelPendingGuest}`,
       payload: {
         bookingId: ids.bookingCancelPendingGuest,
+        paymentId: ids.externalPaymentCancelPendingGuest,
+        attemptRef: ids.paymentAttemptCancelPendingGuest,
         reason: "booking_cancellation",
         amountVnd: 170000,
         currency: "VND",
@@ -784,6 +847,7 @@ export function buildBookingTicketSeedData({
     ids,
     seatHolds,
     bookings,
+    paymentAttempts,
     showtimeSeats,
     bookingSeats,
     bookingCombos,
@@ -806,6 +870,7 @@ export async function seedBookingAndTickets(db, options = {}) {
 
     await table("seat_holds").insert(data.seatHolds).onConflict().ignore();
     await table("bookings").insert(data.bookings).onConflict().ignore();
+    await table("payment_attempts").insert(data.paymentAttempts).onConflict().ignore();
     await table("showtime_seats").insert(data.showtimeSeats).onConflict().ignore();
     await table("booking_seats").insert(data.bookingSeats).onConflict().ignore();
     await table("booking_combos").insert(data.bookingCombos).onConflict().ignore();

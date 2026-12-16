@@ -7,7 +7,7 @@ const digest = (value) => createHash("sha256").update(value).digest();
 export function createServiceGuard({
   serviceKey,
   corePublicKey,
-  issuer = "cinema-core",
+  issuer = "cinema-services",
 }) {
   if (typeof serviceKey !== "string" || serviceKey.trim().length < 32) {
     throw new Error(

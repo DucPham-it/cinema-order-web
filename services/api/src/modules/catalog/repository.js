@@ -211,19 +211,30 @@ export function createCatalogRepository(db) {
       return { id: insertId, cinemaId, name, status };
     },
     async updateAuditorium(auditoriumId, { cinemaId, name, status }) {
-      return db.transaction(async (trx) => {
-        const table = (name) => trx.withSchema("cinema_core").from(name);
-        const room = await table("auditoriums").where({ id: auditoriumId }).forUpdate().first("cinema_id");
-        if (!room) return null;
-        const moved = room.cinema_id !== cinemaId;
-        if (moved || status === "inactive") {
-          const sessions = table("showtimes").where({ auditorium_id: auditoriumId });
-          if (!moved) sessions.whereIn("status", ["draft", "on_sale", "started"]);
-          if (await sessions.first("id")) throw new AppError(409, "RESOURCE_REFERENCED", "Phòng đã có suất chiếu");
+      try {
+        return await db.transaction(async (trx) => {
+          const table = (name) => trx.withSchema("cinema_core").from(name);
+          const room = await table("auditoriums").where({ id: auditoriumId }).forUpdate().first("cinema_id");
+          if (!room) return null;
+          const cinema = await table("cinemas").where({ id: cinemaId }).forShare().first("status");
+          if (!cinema) throw new AppError(404, "NOT_FOUND", "Không tìm thấy rạp chiếu");
+          if (cinema.status !== "active") throw new AppError(409, "RESOURCE_INACTIVE", "Rạp chưa hoạt động");
+
+          const moved = room.cinema_id !== cinemaId;
+          if (moved || status === "inactive") {
+            const sessions = table("showtimes").where({ auditorium_id: auditoriumId });
+            if (!moved) sessions.whereIn("status", ["draft", "on_sale", "started"]);
+            if (await sessions.first("id")) throw new AppError(409, "RESOURCE_REFERENCED", "Phòng đã có suất chiếu");
+          }
+          await table("auditoriums").where({ id: auditoriumId }).update({ cinema_id: cinemaId, name, status });
+          return { id: auditoriumId, cinemaId, name, status };
+        });
+      } catch (error) {
+        if (error.code === "23505" && error.constraint === "auditoriums_cinema_id_name_key") {
+          throw new AppError(409, "RESOURCE_CONFLICT", "Tên phòng đã tồn tại trong rạp");
         }
-        await table("auditoriums").where({ id: auditoriumId }).update({ cinema_id: cinemaId, name, status });
-        return { id: auditoriumId, cinemaId, name, status };
-      });
+        throw error;
+      }
     },
     async deleteAuditorium(auditoriumId) {
       const exists = await from("auditoriums").where({ id: auditoriumId }).first("id");

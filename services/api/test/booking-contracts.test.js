@@ -317,4 +317,30 @@ describe("W2-N3-AC02: Route metadata parity with contracts/openapi.core.json", (
       }
     }
   });
+
+  it("declares structured X-Hold-Token and X-Booking-Code headers for Guest/Customer routes", () => {
+    const holdTokenRoutes = bookingTicketRoutes.filter((r) =>
+      r.permissions.includes("X-Hold-Token"),
+    );
+    expect(holdTokenRoutes).toHaveLength(3);
+    for (const route of holdTokenRoutes) {
+      expect(route.request.headers?.shape?.["X-Hold-Token"]).toBeDefined();
+      expect(route.request.headers.safeParse({}).success).toBe(true);
+      expect(
+        route.request.headers.safeParse({ "X-Hold-Token": SAMPLE_TOKEN }).success,
+      ).toBe(true);
+    }
+
+    const bookingCodeRoutes = bookingTicketRoutes.filter((r) =>
+      r.permissions.includes("X-Booking-Code"),
+    );
+    expect(bookingCodeRoutes).toHaveLength(3);
+    for (const route of bookingCodeRoutes) {
+      expect(route.request.headers?.shape?.["X-Booking-Code"]).toBeDefined();
+      expect(route.request.headers.safeParse({}).success).toBe(true);
+      expect(
+        route.request.headers.safeParse({ "X-Booking-Code": SAMPLE_TOKEN }).success,
+      ).toBe(true);
+    }
+  });
 });
