@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { composeEnv } from "./lib/test-env.mjs";
 
 const args = ["compose", "-p", "cinema-w2-test", "-f", "docker-compose.w2-test.yml"];
-const env = { ...process.env, ...composeEnv() };
+const env = { ...process.env, ...composeEnv(process.env) };
 if (!env.W2_MIGRATE_SCRIPT || !env.W2_SEED_SCRIPT) {
   throw new Error("Set W2_MIGRATE_SCRIPT and W2_SEED_SCRIPT to the test runners first.");
 }

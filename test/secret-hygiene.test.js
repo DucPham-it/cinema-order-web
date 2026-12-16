@@ -2,6 +2,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { bundleContainsSecret, hasPrivateFrontendVariable } from "../scripts/lib/secret-hygiene.mjs";
 
+test("only configured eight-character check-in codes bypass the normal length threshold", () => {
+  const code = "ABCD2345";
+  const bundle = `const ticket = '${code}'`;
+  assert.equal(bundleContainsSecret(bundle, [], { checkInCodes: ["", undefined, code] }), true);
+  assert.equal(bundleContainsSecret(bundle, [], { checkInCodes: ["ABCD2346"] }), false);
+  assert.equal(bundleContainsSecret(bundle, [code], { checkInCodes: ["", undefined] }), false);
+});
+
+test("detects configured seed passwords below the generic twelve-character threshold", () => {
+  for (const length of [8, 9, 10, 11, 12]) {
+    const password = "fixture-seed".slice(0, length);
+    const bundle = `const leaked = '${password}'`;
+    assert.equal(bundleContainsSecret(bundle, [], { seedPasswords: [undefined, "", password] }), true);
+    assert.equal(bundleContainsSecret(bundle, [], { seedPasswords: [password + "x"] }), false);
+  }
+  assert.equal(bundleContainsSecret("fixture", [], { seedPasswords: ["fixture"] }), false);
+});
+
 test("bundle checks catch known backend values and private VITE names without relying only on token prefixes", () => {
   const synthetic = "synthetic-backend-value-123";
   assert.equal(bundleContainsSecret(`const leaked = '${synthetic}'`, [synthetic]), true);

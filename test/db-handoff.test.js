@@ -16,6 +16,14 @@ test("test credentials are independent, ephemeral and use a matching service key
   assert.ok(publicKey.equals(createPublicKey(env.CORE_SERVICE_PUBLIC_KEY)));
 });
 
+test("Compose shares the E2E seed password but generates fresh service secrets", () => {
+  const source = { W3_SEED_PASSWORD: "fixture-e2e-password", CORE_CREDENTIAL_KEY: "ignored" };
+  const env = composeEnv(source);
+  assert.equal(env.W3_SEED_PASSWORD, source.W3_SEED_PASSWORD);
+  assert.notEqual(env.CORE_CREDENTIAL_KEY, source.CORE_CREDENTIAL_KEY);
+  assert.ok(composeEnv({ W3_SEED_PASSWORD: "" }).W3_SEED_PASSWORD.length >= 8);
+});
+
 test("a failed migration prevents seed execution", t => {
   const dir = mkdtempSync(join(realpathSync("test"), ".db-runner-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
