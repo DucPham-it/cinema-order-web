@@ -139,16 +139,25 @@ Các ràng buộc, transaction và cấu trúc bảng chi tiết tuân theo [Dat
 
 Yêu cầu Node.js 22 và Docker Compose.
 
-Chạy từ thư mục gốc repository:
+Từ thư mục gốc repository, tạo hai file cấu hình local riêng:
 
-```bash
-cp .env.example .env
-```
+- `.env.core` chứa các biến môi trường dành cho Core API.
+- `.env.notification` chứa các biến môi trường dành cho Notification Service.
+
+Tham khảo `.env.example` và chỉ sao chép các biến cần thiết
+cho từng service. Không commit các file cấu hình local.
+
+Không cấp CORE_CREDENTIAL_KEY, CORE_OUTBOX_KEY, TICKET_SECRET,
+JWT_ACCESS_SECRET, CORE_SERVICE_PRIVATE_KEY hoặc
+CORE_SERVICE_PRIVATE_KEY_FILE cho Notification Service.
+
+Đảm bảo môi trường terminal khởi chạy Notification không kế thừa
+các biến bí mật của Core.
 
 
 **Cấu hình bảo mật bắt buộc:**
 
-Trước khi khởi động Core, điền các biến sau trong `.env`:
+Trước khi khởi động Core, điền các biến sau trong `.env.core`:
 
 | Biến | Yêu cầu |
 |---|---|
@@ -161,7 +170,7 @@ Trước khi khởi động Core, điền các biến sau trong `.env`:
 
 Core sử dụng Notification Service để gửi email xác thực và đặt lại mật khẩu.
 
-Các biến môi trường liên quan được cấu hình trong `.env` tại thư mục gốc repository.
+Các biến môi trường liên quan được cấu hình trong `.env.core` tại thư mục gốc repository.
 
 | Biến môi trường | Mục đích |
 |---|---|
@@ -197,13 +206,13 @@ Sau khi cấu hình đầy đủ biến môi trường và khởi động Postgr
 **Terminal 1 — Core API:**
 
 ```bash
-npm run dev:api
+node --env-file=.env.core --watch services/api/src/server.js
 ```
 
 **Terminal 2 — Notification Service:**
 
 ```bash
-npm run dev:notification
+node --env-file=.env.notification --watch services/notification/src/server.js
 ```
 
 Kiểm tra health endpoint:
@@ -230,7 +239,7 @@ Core kiểm tra cấu hình JWT và credential khi khởi động; thiếu hoặ
 ```bash
 docker compose up -d --wait
 npm ci
-npm run dev:api
+node --env-file=.env.core --watch services/api/src/server.js
 ```
 
 Kiểm tra trạng thái Core:

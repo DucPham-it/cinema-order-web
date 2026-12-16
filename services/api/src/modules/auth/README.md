@@ -660,7 +660,7 @@ Check-in account limiter đã có implementation nhưng chưa được tích h�
 
 ### 4.3. Worker Auth outbox → Notification
 
-Khi khởi động Core bằng `npm run dev:api` (local) hoặc `npm start` (với biến môi trường đã được cấu hình), Auth outbox worker được khởi tạo và chạy cùng Core Service.
+Khi khởi động Core bằng `node --env-file=.env.core --watch services/api/src/server.js` (local) hoặc `npm start` (với biến môi trường đã được cấu hình), Auth outbox worker được khởi tạo và chạy cùng Core Service.
 
 Core thực hiện startup recovery trước khi mở HTTP listener. Worker bắt đầu xử lý sau khi HTTP server đã sẵn sàng và dừng khi Core thực hiện graceful shutdown. Worker chỉ nhận `notification.send` của
 `verify_email` và `reset_password`. Trước khi mở HTTP listener, Core đưa các job Auth

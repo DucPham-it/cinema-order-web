@@ -88,7 +88,15 @@ Chi tiết xem [Notification Jobs README](src/modules/jobs/README.md).
 
 ## Chạy local
 
-Từ thư mục gốc, cấu hình các biến trong `.env`. Giữ API key và khóa riêng ngoài Git.
+Từ thư mục gốc repository, tạo file `.env.notification`
+và chỉ cấu hình các biến cần thiết cho Notification Service
+theo bảng bên dưới.
+
+Notification chỉ nhận public key Ed25519 của Core để xác minh
+Service JWT. Không cấp private key, credential HMAC keys,
+outbox encryption key hoặc JWT access secret của Core.
+
+Không commit API key, database credentials hoặc file cấu hình local.
 
 | Biến | Mục đích |
 |---|---|
@@ -112,7 +120,7 @@ Chi tiết cấu trúc bảng và ràng buộc dữ liệu tham khảo [Database
 
 ```powershell
 docker compose --profile mail up -d mailpit
-npm run dev:notification
+node --env-file=.env.notification --watch services/notification/src/server.js
 ```
 
 Kiểm tra `GET http://localhost:3002/health`. Xem [inbox Mailpit](http://localhost:8025) để kiểm tra nội dung HTML, bản văn bản và từng mã QR.
@@ -122,12 +130,12 @@ Kiểm tra `GET http://localhost:3002/health`. Xem [inbox Mailpit](http://localh
 Chạy script trên máy của Core với `CORE_SERVICE_PRIVATE_KEY_FILE`, `CORE_TO_NOTIFICATION_API_KEY`, `MAIL_DEMO_RECIPIENT`, `MAIL_ACTION_ORIGIN` và `NOTIFICATION_BASE_URL=http://localhost:3002/api/v1`. Chỉ script cần khóa riêng. Không cấp khóa riêng cho Notification.
 
 ```powershell
-npm run demo:email -- verify
-npm run demo:email -- reset
+node --env-file=.env.demo-email scripts/demo-email.mjs verify
+node --env-file=.env.demo-email scripts/demo-email.mjs reset
 $key = [guid]::NewGuid().ToString()
-npm run demo:email -- ticket $key
-npm run demo:email -- ticket $key
-npm run demo:email -- ticket-account
+node --env-file=.env.demo-email scripts/demo-email.mjs ticket $key
+node --env-file=.env.demo-email scripts/demo-email.mjs ticket $key
+node --env-file=.env.demo-email scripts/demo-email.mjs ticket-account
 ```
 
 Với Mailpit, năm lệnh trên tạo bốn thư. Hai lần gọi `ticket` trả cùng ID, chỉ tạo một thư vé Guest. `ticket-account` kiểm tra vé không có mã đặt vé. Link và mã vé demo dùng dữ liệu giả lập, không đổi mật khẩu hay cho phép vào rạp.
