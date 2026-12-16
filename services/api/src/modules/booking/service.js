@@ -1540,6 +1540,25 @@ export function createBookingService({
               );
             }
 
+            const refundOutbox = await repository.findRefundOutboxById(
+              trx,
+              event.refundRef,
+            );
+            if (
+              !refundOutbox ||
+              refundOutbox.kind !== "payment.refund" ||
+              refundOutbox.payload?.bookingId !== booking.id ||
+              refundOutbox.payload?.reason !== event.reason ||
+              refundOutbox.payload?.paymentId !== event.paymentId ||
+              refundOutbox.payload?.amountVnd !== event.amountVnd
+            ) {
+              throw new AppError(
+                409,
+                "IDENTITY_MISMATCH",
+                "Mã tham chiếu hoặc lý do hoàn tiền không khớp với yêu cầu hoàn tiền ban đầu",
+              );
+            }
+
             await repository.insertProcessedPaymentEvent(trx, {
               eventId: event.eventId,
               paymentAttemptId: attempt.id,
@@ -1591,6 +1610,25 @@ export function createBookingService({
                 409,
                 "IDENTITY_MISMATCH",
                 "Sự kiện hoàn tiền thất bại không khớp trạng thái giao dịch hoặc thiếu định danh hợp lệ",
+              );
+            }
+
+            const refundOutbox = await repository.findRefundOutboxById(
+              trx,
+              event.refundRef,
+            );
+            if (
+              !refundOutbox ||
+              refundOutbox.kind !== "payment.refund" ||
+              refundOutbox.payload?.bookingId !== booking.id ||
+              refundOutbox.payload?.reason !== event.reason ||
+              refundOutbox.payload?.paymentId !== event.paymentId ||
+              refundOutbox.payload?.amountVnd !== event.amountVnd
+            ) {
+              throw new AppError(
+                409,
+                "IDENTITY_MISMATCH",
+                "Mã tham chiếu hoặc lý do hoàn tiền thất bại không khớp với yêu cầu hoàn tiền ban đầu",
               );
             }
 

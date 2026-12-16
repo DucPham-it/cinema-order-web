@@ -1,8 +1,8 @@
 # Booking Module — Giữ ghế, Đặt vé, Thanh toán & Hủy đơn
 
-> **Task ID:** `W1-N3` · **Owner:** N3 · **Nhánh:** `docs/booking-contract` · **Review:** N2 (tồn ghế), N4 (trạng thái thanh toán), N1 (quyền & credential)
+> **Task ID:** `W1-N3` / `W2-N3` · **Owner:** N3 · **Nhánh:** `feat/booking-and-tickets` · **Review:** N2 (tồn ghế & locking), N4 (callback Payment/refund/outbox), N1 (quyền & credential)
 >
-> **Phạm vi Tuần 1:** Tài liệu thiết kế, đối chiếu OpenAPI 3.1 (`v0.2.0`), đối chiếu baseline SQL/seed và smoke mock. Chưa triển khai code nghiệp vụ, migration đích, helper mã hóa hay test tích hợp DB thật (thực hiện từ Tuần 2).
+> **Trạng thái Tuần 2 (`W2-N3`):** Đã triển khai đầy đủ mã nguồn nghiệp vụ Core (`rules.js`, `repository.js`, `service.js`, `routes.js`, `outbox-worker.js`, `seed.js`, `handoff-fixtures.js`), shared Zod schemas & route metadata (`packages/contracts/schemas/booking-tickets.js`), cùng bộ unit/API integration tests trên Vitest + Supertest. Tích hợp với Payment/Notification thật và E2E full stack hoàn tất ở Tuần 3.
 
 ---
 
@@ -522,9 +522,37 @@ curl -i -X POST "http://localhost:4010/api/v1/bookings/00000000-0000-4000-8000-0
   -H "X-Booking-Code: BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBQ"
 ```
 
-### 4.3. Mapping FR / BR → Kế hoạch Kiểm thử Tuần 2–3 (`W1-N3-AC04`, `AC14`, `AC33`)
+### 4.3. Triển khai Tuần 2, Cấu hình & Lệnh chạy Kiểm thử (`W2-N3-AC01`, `W2-N3-AC28`)
 
-> Lệnh chạy thực tế dự kiến ở Tuần 2–3: `npm test -- services/api/test/booking.test.js` (Vitest + Supertest trên PostgreSQL test riêng, cô lập DB cloud).
+#### Cấu trúc mã nguồn & điểm tích hợp (N3 sở hữu)
+- `packages/contracts/schemas/booking-tickets.js` — Shared Zod schemas & route metadata (`bookingTicketRoutes`) cho 12 endpoint Booking/Ticket lookup (bàn giao N5 OpenAPI generator).
+- `services/api/src/modules/booking/rules.js` — Pure domain rules: quy tắc ghế lẻ (`findNewOrphanSeats`), chốt giá server & 0 VND (`calculateBookingTotals`), TTL 5 phút, cutoff hủy 120 phút, PII masking.
+- `services/api/src/modules/booking/repository.js` — PostgreSQL/Knex repository tuân thủ thứ tự khóa `showtime → seat_holds → bookings → payment_attempts → showtime_seats → tickets` và DB-06 outbox claim/recovery.
+- `services/api/src/modules/booking/service.js` — Toàn bộ nghiệp vụ Hold (`POST`/`PATCH`/`DELETE`), Booking (`POST`, `lookup`, `/me/bookings`, `GET /bookings/:id`), Payment orchestration & webhook handler (`handlePaymentEvent` cho N4 `payment-events` forward sang), Cancellation (Guest/Customer/Admin) và Operations Booking (`GET /operations/bookings*`).
+- `services/api/src/modules/booking/routes.js` — Export `bookingPaths`, `createBookingRouter`, và factory `createBookingModule({ db, auth, env, paymentClient, notificationClient })` để N1 mount vào `services/api/src/app.js` (N3 không sửa `app.js`).
+- `services/api/src/modules/booking/outbox-worker.js` — Worker tuần tự DB-06 (`recoverOnStartup`, `runOnce`) cho `payment.create`, `payment.refund`, và `notification.send` (`ticket_issued`).
+- `services/api/src/modules/booking/seed.js` — Seed module (`buildBookingTicketSeedData`, `seedBookingTickets`) dùng credential helper của N1, giao N2 tích hợp vào `database/seed.sql`.
+- `services/api/src/modules/booking/handoff-fixtures.js` — Bộ fixture & kịch bản test (`W2-N3-AC28`) bàn giao N5 (SeatMap 3 loại ghế `standard`/`vip`/`couple`, multi-segment, orphan seat, expiry, PATCH countdown) và N4 (Checkout/Payment/Lookup/Bookings/Tickets).
+
+#### Yêu cầu biến môi trường & DB
+- DB schema đích: `cinema_core` theo `docs/design/database-contract.md` (N2 duy trì baseline DDL & runner; tách biệt DB test và DB demo/cloud).
+- Biến môi trường Core (N1 validate startup, N5 cấp secret): `CORE_CREDENTIAL_KEY` (32 bytes base64), `TICKET_SECRET` (>= 32 bytes base64), `PAYMENT_SIMULATION_ENABLED` (`true` cho demo/test).
+
+#### Lệnh chạy Unit & API Integration Tests (Vitest + Supertest)
+```bash
+# Chạy toàn bộ test Booking, Tickets & Credentials
+npx vitest run services/api/test
+
+# Hoặc chạy riêng từng nhóm test của N3
+npx vitest run services/api/test/booking-contracts.test.js   # W2-N3-AC02: Zod schemas, headers, OpenAPI parity
+npx vitest run services/api/test/booking-rules.test.js       # W2-N3-AC08, AC12: Orphan seat, pricing 0 VND, TTL, cutoff
+npx vitest run services/api/test/booking-seed.test.js        # W2-N3-AC04: Seed invariants, FK order, idempotency
+npx vitest run services/api/test/booking-handoff.test.js     # W2-N3-AC28: N5/N4 handoff fixtures & rule parity
+npx vitest run services/api/test/tickets-issuance.test.js    # W2-N3-AC03, AC23..AC25: Collision, QR visibility, DB-06 outbox worker
+npx vitest run services/api/test/booking-integration.test.js # W2-N3-AC05..AC27: Full API, locking, races, webhooks, cancel
+```
+
+#### Mapping FR / BR → Bộ Kiểm thử Tuần 2–3 (`W1-N3-AC04`, `AC14`, `AC33`)
 
 | Nhóm FR / BR | Quy tắc kiểm chứng | Loại test dự kiến (T2–T3) | Kết quả kỳ vọng |
 |---|---|---|---|
@@ -541,4 +569,4 @@ curl -i -X POST "http://localhost:4010/api/v1/bookings/00000000-0000-4000-8000-0
 | **BR-Outbox-01** (`DB-06`, `W2-N3-AC25`) | Worker tuần tự Core Booking (không `claimed_until`/lease/advisory lock), startup recovery `processing → pending` giữ `attempts`/identity trước listen, short claim, tối đa 1+3 lượt (5/30/120s), xử lý Notification `202 processing`, exhausted `failed` terminal | API Integration + Restart Recovery | Restart recovery phục hồi đúng `processing → pending` không reset job `failed`/`sent`; nhận `202 processing` không đánh dấu `sent`, poll cùng ID và không tính thành lượt gửi provider mới; job hết 4 lượt không gửi thêm; crash sau REST trước commit retry cùng UUID/`attemptRef`/`refundRef` |
 | **FR-Guest & FR-Customer** (`API-05`, `SEC-03`) | Ownership & masking: Guest lookup masked contact, Customer detail full contact, sai chủ `404`, Staff/Manager/Admin cấm checkout `403` | API Integration + Security | Không lộ PII/hash/token/key trong DTO hoặc log |
 
-Theo dõi tiến độ nghiệm thu tại [`docs/notes/ac-evidence.md`](../../../../../docs/notes/ac-evidence.md#w1-n3-evidence) và [`docs/notes/requirement-traceability.md`](../../../../../docs/notes/requirement-traceability.md).
+Theo dõi tiến độ nghiệm thu tại [`docs/notes/ac-evidence.md`](../../../../../docs/notes/ac-evidence.md#w2-n3-evidence) và [`docs/notes/requirement-traceability.md`](../../../../../docs/notes/requirement-traceability.md).
