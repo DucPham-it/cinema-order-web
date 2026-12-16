@@ -12,6 +12,11 @@ import {
   createShareRouter,
 } from "./modules/catalog/routes.js";
 
+import {
+  bookingPaths,
+  createBookingModule,
+} from "./modules/booking/routes.js";
+
 import { createShowtimesRepository } from "./modules/showtimes/repository.js";
 import { createShowtimesService } from "./modules/showtimes/service.js";
 import {
@@ -69,6 +74,7 @@ const implementedPaths = [
   ...adminCatalogPaths,
   ...adminUsersPaths,
   ...operationsShowtimesPaths,
+  ...bookingPaths,
 ];
 
 const authPaths = [
@@ -86,7 +92,8 @@ const liveSpec = {
   ...contract,
   info: {
     ...contract.info,
-    description: "Core API: Auth, Users, Catalog, Admin và Showtimes.",
+    description:
+  "Core API: Auth, Users, Catalog, Admin, Showtimes, Booking và Tickets.",
   },
   servers: [{ url: "/api/v1" }],
   paths: {
@@ -104,7 +111,12 @@ const liveSpec = {
   },
 };
 
-export function createCoreRoutes({ db, config }) {
+export function createCoreRoutes({ 
+  db, 
+  config,
+  paymentClient = null,
+  notificationClient = null 
+}) {
   // Kiểm tra cấu hình bảo mật
   readAccessConfig();
   validateCoreSecrets();
@@ -193,6 +205,15 @@ apiRouter.use(
     showtimesRepository,
   ),
 );
+  
+const bookingModule = createBookingModule({
+  db,
+  auth,
+  paymentClient,
+  notificationClient,
+});
+
+apiRouter.use(bookingModule.router);
 
   // Swagger and share pages
   const pageRouter = createShareRouter(catalog, config.webOrigin);
@@ -215,6 +236,7 @@ apiRouter.use(
   return {
     apiRouter,
     pageRouter,
+    bookingModule,
     beforeApi: [
       security.globalLimiter,
       security.compress,
