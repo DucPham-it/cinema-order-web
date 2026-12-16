@@ -100,6 +100,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     mutation.current = controller;
     setPending(true); setError("");
     const updating = !!hold;
+    let retryingPost = false;
     function isCurrentRequest() {
       if (!mounted.current || controller.signal.aborted || !session.isCurrent(version)) return false;
       if (!updating || Date.parse(hold.expiresAt) > Date.now()) return true;
@@ -114,7 +115,8 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       } else {
         // Keep the original key if a POST may have committed before the connection failed.
         const fingerprint = JSON.stringify([version, showtimeId, [...selected].sort()]);
-        if (attempt.current?.fingerprint !== fingerprint) {
+        retryingPost = attempt.current?.fingerprint === fingerprint;
+        if (!retryingPost) {
           attempt.current = { fingerprint, key: crypto.randomUUID(), seatIds: [...selected] };
         }
         headers["Idempotency-Key"] = attempt.current.key;
@@ -147,7 +149,10 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     } catch (failure) {
       if (!isCurrentRequest()) return;
       const status = failure.response?.status;
-      if (!status || status === 408 || status >= 500) {
+      if (retryingPost && status === 429) {
+        // The original POST may have succeeded. Preserve its key and seats for manual retry.
+        setError(requestMessage(failure));
+      } else if (!status || status === 408 || status >= 500) {
         if (!updating) setError("Chưa xác nhận được kết quả. Bấm Giữ ghế để thử lại cùng lựa chọn.");
       } else {
         attempt.current = null;

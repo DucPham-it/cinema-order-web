@@ -352,6 +352,42 @@ it.each(["sold", "held"])("removes a selected seat when polling reports %s", asy
   expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
 });
 
+it.each(["malformed response", "timeout"])("preserves a POST retry across 429 after %s", async outcome => {
+  stock();
+  const hold = { id: "hold", showtimeId, seatIds: [seatId(1)], version: 1,
+    holdToken: "fixture", expiresAt: new Date(Date.now() + 240000).toISOString() };
+  const post = vi.spyOn(api, "post").mockImplementationOnce(async () => {
+    api.get.mockResolvedValue({ data: { data: { seats: [{ id: seatId(1), label: "A1", status: "held" }] } } });
+    if (outcome === "timeout") throw new Error("timeout");
+    return { status: 201, data: { data: {} } };
+  }).mockRejectedValue({ response: { status: 429 } });
+  mount();
+  const user = userEvent.setup();
+  const seat = await screen.findByRole("button", { name: "A1" });
+  const save = screen.getByRole("button", { name: "Giữ ghế" });
+  await user.click(seat);
+  await user.click(save);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "A2" })).toBeNull());
+  for (let i = 0; i < 2; i++) {
+    await user.click(save);
+    expect(screen.getByRole("alert")).toHaveTextContent("thử lại sau");
+    expect(seat).toHaveAttribute("aria-pressed", "true");
+    expect(save).toBeEnabled();
+  }
+  post.mockResolvedValueOnce({ data: { data: hold } });
+  await user.click(save);
+  await screen.findByRole("button", { name: "Đổi ghế" });
+  expect(post).toHaveBeenCalledTimes(4);
+  const headers = post.mock.calls[0][2].headers;
+  expect(headers["Idempotency-Key"]).toBeTruthy();
+  expect(headers["X-Guest-Session"]).toBeTruthy();
+  for (const [url, body, config] of post.mock.calls) {
+    expect(url).toBe(`/showtimes/${showtimeId}/holds`);
+    expect(body).toEqual({ seatIds: hold.seatIds });
+    expect(config.headers).toEqual(headers);
+  }
+});
+
 it("retries the identical POST when polling shows held seats after a lost response", async () => {
   stock();
   const result = { id: "hold", showtimeId, seatIds: [seatId(1)], version: 1,
