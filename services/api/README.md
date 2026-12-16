@@ -16,6 +16,13 @@ Core chịu trách nhiệm:
 - Thống kê doanh thu và tỷ lệ lấp đầy.
 
 Core giao tiếp với Payment và Notification thông qua API liên dịch vụ, không truy cập trực tiếp schema database của các dịch vụ khác.
+Core cũng chịu trách nhiệm điều phối các sự kiện gửi email xác thực tài khoản và đặt lại mật khẩu thông qua cơ chế transactional outbox.
+
+- Auth tạo email token và ghi sự kiện `notification.send` vào bảng `outbox_events` trong cùng transaction nghiệp vụ.
+- Liên kết xác thực hoặc đặt lại mật khẩu được mã hóa bằng AES-256-GCM trước khi lưu vào outbox.
+- Auth outbox worker xử lý các sự kiện, kiểm tra tính hợp lệ của token và gửi yêu cầu đến Notification Service.
+- Core sử dụng API key và Service JWT ký bằng Ed25519 để xác thực khi gọi Notification.
+- Worker hỗ trợ retry và recovery khi dịch vụ khởi động lại.
 
 ### 1.1. Các module
 
@@ -48,32 +55,31 @@ Các API nghiệp vụ sử dụng prefix `/api/v1`.
 
 ### Trạng thái triển khai hiện tại
 
-- **Đã triển khai:** JWT access middleware, phân quyền role/cinema scope, Core HTTP security, credential HMAC helpers và tích hợp bảo vệ Catalog Admin/Showtime Operations.
-- **Đã triển khai nhưng chưa tích hợp endpoint nghiệp vụ:** Check-in account limiter `createCheckInLimiter()`.
-- **Chưa triển khai trong PR hiện tại:** Register, Email Verification, Login, Refresh, Logout, Password Reset, `/me`, quản lý Admin Users và đổi mật khẩu.
+**Đã triển khai và đăng ký trong Core:**
 
-Các endpoint Auth/Users được liệt kê trong OpenAPI Contract là đặc tả mục tiêu, không đồng nghĩa đã có implementation trong Core.
+- **Authentication:** Đăng ký Customer, xác thực email, yêu cầu gửi lại email xác thực, đăng nhập, refresh token, đăng xuất, yêu cầu đặt lại mật khẩu và đặt lại mật khẩu.
+- **Users:** Xem/cập nhật hồ sơ cá nhân, tự đổi mật khẩu, Admin quản lý tài khoản Staff/Manager, cập nhật quyền và đặt lại mật khẩu nhân viên.
+- **Authorization:** JWT access authentication, kiểm tra role, cinema scope, trạng thái tài khoản và `auth_version`.
+- **Core HTTP Security:** Origin validation, CORS, HTTP security headers, giới hạn kích thước request, compression và rate limiting theo nhóm endpoint.
+- **Credentials:** HMAC helper cho Hold/Booking, ký mã Ticket và mã hóa dữ liệu email action.
+- **Auth Outbox:** Tạo sự kiện email trong transaction, worker gửi yêu cầu đến Notification Service và xử lý retry/recovery.
+- **Catalog:** API danh mục phim, thể loại, cụm rạp, combo, suất chiếu và sơ đồ ghế; các API quản trị Catalog đã được tích hợp.
+- **Showtime Operations:** API vận hành suất chiếu, xác thực và phân quyền theo vai trò/phạm vi rạp.
 
-Các API nghiệp vụ Auth/Users sẽ được triển khai trong PR tiếp theo.
+**Chưa tích hợp đầy đủ:**
 
+- Quy trình Hold/Booking và điều phối thanh toán.
+- Phát hành vé điện tử, soát vé QR và các endpoint Ticket nghiệp vụ.
+- Reporting API.
+- Các luồng liên dịch vụ còn lại, phụ thuộc vào việc bàn giao và tích hợp module của các thành viên.
 
-Request, response, validation, quyền truy cập, HTTP status và error code được định nghĩa trong:
+**Lưu ý về trạng thái nghiệm thu:**
 
-- [Core OpenAPI](../../contracts/openapi.core.json).
-- [API Contract](../../docs/design/api-contract.md).
-- [Yêu cầu bắt buộc và tiêu chí nghiệm thu](../../docs/design/yeu-cau-bat-buoc-va-nghiem-thu.md).
-
-Các địa chỉ khi chạy Core local:
-
-| Địa chỉ | Mục đích |
-|---|---|
-| `http://localhost:3000/api/v1` | Core API. |
-| `http://localhost:3000/health` | Kiểm tra trạng thái dịch vụ. |
-| `http://localhost:3000/docs/` | Swagger UI. |
-| `http://localhost:3000/openapi.json` | OpenAPI của các endpoint đã triển khai. |
-| `http://localhost:4010/api/v1` | Core Mock API. |
-
-Swagger của Core thật chỉ công bố các endpoint đã triển khai. Contract đầy đủ được lưu tại `contracts/openapi.core.json`.
+- Việc endpoint đã có implementation không đồng nghĩa toàn bộ yêu cầu nghiệp vụ đã được nghiệm thu.
+- Unit test, API test dùng mock và PostgreSQL integration test cần được phân biệt rõ.
+- Các trường hợp sử dụng PostgreSQL test riêng chỉ được coi là đã xác minh khi thực sự chạy thành công, không phải khi bị skip.
+- `contracts/openapi.core.json` mô tả hợp đồng API đầy đủ của hệ thống, bao gồm cả các endpoint chưa triển khai.
+- Swagger UI của Core thật chỉ công bố các endpoint đã có implementation.
 
 ## 3. Database ownership
 
@@ -110,6 +116,23 @@ Tham chiếu:
 
 Schema starter hiện tại là baseline. Schema đích được hoàn thiện thông qua migration trong các tuần triển khai tiếp theo.
 
+### 3.2. Dữ liệu Auth/Users và email outbox
+
+Auth/Users sử dụng các bảng thuộc schema `cinema_core`:
+
+| Bảng | Chức năng |
+|---|---|
+| `users` | Lưu thông tin tài khoản, mật khẩu bcrypt hash, role, cinema scope, trạng thái và `auth_version`. |
+| `refresh_sessions` | Quản lý refresh token đã băm, token family, rotation và revocation. |
+| `email_tokens` | Quản lý token xác thực email và đặt lại mật khẩu cho Customer. |
+| `outbox_events` | Lưu sự kiện gửi email và dữ liệu mã hóa phục vụ cơ chế retry/recovery. |
+
+`outbox_events` là bảng dùng chung của Core, không thuộc riêng module Auth.
+
+Core không lưu mật khẩu, refresh token thô hoặc liên kết email action chứa credential ở dạng plaintext.
+
+Các ràng buộc, transaction và cấu trúc bảng chi tiết tuân theo [Database Contract](../../docs/design/database-contract.md).
+
 ## 4. Kiểm thử
 
 ### 4.1. Chạy Core API local
@@ -133,6 +156,66 @@ Trước khi khởi động Core, điền các biến sau trong `.env`:
 | `CORE_CREDENTIAL_KEY` | Base64 giải mã ra đúng 32 byte |
 | `CORE_OUTBOX_KEY` | Base64 giải mã ra đúng 32 byte |
 | `TICKET_SECRET` | Base64 giải mã ra tối thiểu 32 byte |
+
+#### Cấu hình kết nối Notification Service
+
+Core sử dụng Notification Service để gửi email xác thực và đặt lại mật khẩu.
+
+Các biến môi trường liên quan được cấu hình trong `.env` tại thư mục gốc repository.
+
+| Biến môi trường | Mục đích |
+|---|---|
+| `NOTIFICATION_BASE_URL` | Base URL của Notification API, mặc định local là `http://localhost:3002/api/v1`. |
+| `CORE_TO_NOTIFICATION_API_KEY` | API key Core gửi đến Notification, tối thiểu 32 ký tự theo validation của Notification client. |
+| `CORE_SERVICE_PRIVATE_KEY` | Khóa riêng Ed25519 dùng ký Service JWT. |
+| `CORE_SERVICE_PRIVATE_KEY_FILE` | Đường dẫn tới file chứa khóa riêng Ed25519, sử dụng thay thế biến chứa trực tiếp khóa. |
+| `SERVICE_TOKEN_ISSUER` | Issuer của Service JWT, mặc định `cinema-services`. |
+
+Khi Core gọi `POST /internal/notifications`, request sử dụng:
+
+- `X-API-Key`: API key dành cho kết nối Core → Notification.
+- `Authorization: Bearer <service_jwt>`: JWT ký bằng Ed25519 (EdDSA).
+- `Idempotency-Key`: UUID của Core outbox event.
+
+Các claim Service JWT:
+
+| Claim | Giá trị |
+|---|---|
+| `iss` | `SERVICE_TOKEN_ISSUER` (mặc định `cinema-services`) |
+| `aud` | `cinema-notification` |
+| `scope` | `notifications:send` |
+| `iat`, `exp` | JWT có thời hạn tối đa 60 giây |
+
+Phía Notification phải được cấu hình public key tương ứng với private key của Core và cùng giá trị `SERVICE_TOKEN_ISSUER`.
+
+Không commit private key hoặc API key thật vào repository.
+
+#### Khởi động Notification cùng Core
+
+Sau khi cấu hình đầy đủ biến môi trường và khởi động PostgreSQL, chạy Core và Notification bằng hai terminal riêng.
+
+**Terminal 1 — Core API:**
+
+```bash
+npm run dev:api
+```
+
+**Terminal 2 — Notification Service:**
+
+```bash
+npm run dev:notification
+```
+
+Kiểm tra health endpoint:
+
+```bash
+curl -i http://localhost:3000/health
+curl -i http://localhost:3002/health
+```
+
+Các luồng gửi email còn phụ thuộc vào cấu hình transport của Notification (SMTP/Resend/Mailpit).
+
+Tham khảo [Notification README](../notification/README.md) và [API Contract](../../docs/design/api-contract.md) để cấu hình tích hợp liên dịch vụ.
 
 Có thể tạo từng giá trị ngẫu nhiên bằng:
 
@@ -197,59 +280,120 @@ Mock trả response mẫu từ OpenAPI, không thực hiện nghiệp vụ, xác
 
 ### 4.3. Kiểm thử tự động hiện tại
 
-Chạy toàn bộ test từ thư mục gốc repository:
+Core API sử dụng Vitest để kiểm thử logic nghiệp vụ, shared Zod schema và các thành phần bảo mật. Một số API test sử dụng Supertest với mock repository; PostgreSQL integration test sử dụng database riêng.
+
+Các lệnh dưới đây chạy từ thư mục gốc repository.
+
+**Chạy toàn bộ kiểm thử:**
 
 ```bash
 npm test
 ```
 
-Script `npm test` dùng Vitest cho các bộ test chung, Core API, contract và Notification.
-
-Có thể kiểm thử riêng từng thành phần:
+**Kiểm thử Auth/Users:**
 
 ```bash
-# JWT thực qua Core Router, Origin, HTTP security và IP limiter
+# Shared Zod schema và route metadata
+npx vitest run services/api/test/auth-users-schema.test.js
+
+# Đăng nhập, xác thực và hồ sơ cá nhân
+npx vitest run services/api/test/auth-login-profile.test.js
+
+# Quản lý tài khoản và phân quyền Admin
+npx vitest run services/api/test/users-admin.test.js
+
+# Mã hóa email action và outbox
+npx vitest run services/api/test/auth-email-actions.test.js
+```
+
+**Kiểm thử Core Security và Credentials:**
+
+```bash
+# JWT, HTTP security và middleware
 npx vitest run test/core-security.test.js
 
-# Giới hạn 5 lần check-in sai/5 phút theo tài khoản
+# Account limiter cho Check-in
 npx vitest run test/check-in-limiter.test.js
 
-# Phân quyền Showtime với mock actor và repository
+# Showtime authorization và cinema scope
 npx vitest run test/showtimes.scope.test.js
 
-# Cấu hình Core và HTTP health/error handling
-npx vitest run test/server.test.js
-
-# Credential HMAC và kiểm tra khóa bí mật
+# Credential HMAC và secret configuration
 npx vitest run services/api/test/credentials.test.js
+
+# HTTP health và error handling
+npx vitest run test/server.test.js
 ```
+
+**Kiểm thử PostgreSQL integration:**
+
+```bash
+npx vitest run --no-file-parallelism services/api/test/auth-postgres.integration.test.js
+```
+
+Các biến môi trường dùng cho integration test:
+
+| Biến | Ý nghĩa |
+|---|---|
+| `TEST_DATABASE_URL` | PostgreSQL test database của Core. |
+| `NOTIFICATION_TEST_DATABASE_URL` | PostgreSQL test database của Notification cho kiểm thử outbox liên dịch vụ. |
+
+Database test phải chạy trên PostgreSQL local riêng, tên database kết thúc bằng `_test`, có schema phù hợp với Database Contract.
+
+Không sử dụng database development hoặc production để chạy integration test.
+
+Khi thiếu các biến môi trường database test, những test phụ thuộc vào chúng sẽ bị skip. Test bị skip không được tính là đã nghiệm thu tích hợp thành công.
+
+**Kiểm tra OpenAPI Contract:**
+
+```bash
+npm run contracts:check
+npm run contracts:lint
+```
+
+**Kiểm tra coverage Core API:**
+
+```bash
+npm run coverage:api
+npm run coverage:check
+```
+
+Yêu cầu coverage tối thiểu của `services/api` là 60% theo đề bài. Kết quả phải được xác nhận bằng báo cáo coverage thực tế.
 
 **Phạm vi kiểm thử:**
 
-- Xác thực JWT HS256 qua `createCoreRoutes()` với JWT được ký thật.
-- Kiểm tra issuer, audience, expiration và `auth_version`.
-- Từ chối tài khoản disabled và Customer chưa xác thực email.
-- Kiểm tra role và cinema scope của Showtime Operations.
-- Kiểm tra Origin, HTTP 413/429 và IP rate limiting.
-- Kiểm tra Check-in account limiter, bao gồm concurrent requests.
-- Kiểm tra credential HMAC, Ticket signature và secret configuration.
+- JWT issuer, audience, expiration, chữ ký và `auth_version`.
+- Đăng nhập, refresh token rotation, logout và session revocation.
+- Customer email verification và password reset.
+- Admin tạo Staff/Manager, cập nhật quyền, khóa tài khoản và đặt lại mật khẩu.
+- Tự đổi mật khẩu và thu hồi phiên đăng nhập.
+- Role authorization, cinema scope và bảo vệ tài nguyên.
+- HTTP security, Origin validation và rate limiting.
+- Shared Zod schema và validation.
+- Credential HMAC, mã hóa email action và xử lý Auth outbox.
+- PostgreSQL transaction và các tình huống lỗi khi cấu hình đủ database test.
 
-**Giới hạn hiện tại:**
+**Lưu ý:** Kết quả test phải được ghi nhận theo lần chạy thực tế. Không sử dụng số lượng test PASS cũ làm bằng chứng cho phiên bản hiện tại.
 
-- Các test bảo mật sử dụng mock database, chưa phải PostgreSQL integration test.
-- Test Check-in account limiter dùng operation giả lập; endpoint Check-in nghiệp vụ chưa được tích hợp.
-- Cấu hình reverse proxy cần được xác nhận với môi trường deploy.
-- Chưa kiểm thử đầy đủ transaction/race condition bằng PostgreSQL thật.
+### 4.4. Kiểm thử tích hợp và phạm vi chưa nghiệm thu
 
-Kết quả chạy gần nhất trên môi trường phát triển: 47/47 tests PASS.
+Các bài kiểm thử được phân chia theo mục đích:
 
+| Loại kiểm thử | Phạm vi |
+|---|---|
+| Unit test | Shared Zod schema, credential HMAC, logic Auth/Users và các hàm nghiệp vụ độc lập. |
+| API test với mock | HTTP status, response envelope, xác thực, phân quyền và xử lý lỗi thông qua Supertest hoặc mock repository. |
+| PostgreSQL integration test | Session rotation, transaction, dữ liệu tài khoản, quyền truy cập và email outbox trên database thật. |
+| Inter-service integration test | Luồng Core → Notification với API key, Service JWT, idempotency và retry. |
+| E2E | Luồng người dùng hoàn chỉnh trên ứng dụng đã tích hợp, phối hợp với owner frontend và CI. |
 
+**Giới hạn và điều kiện nghiệm thu:**
 
-### 4.4. Kiểm thử nghiệp vụ (dự kiến)
+- API test dùng mock không thay thế PostgreSQL integration test.
+- Integration test bị skip không chứng minh nghiệp vụ đã hoạt động trên database thật.
+- Việc đăng ký route không chứng minh endpoint đã xử lý đúng mọi tình huống nghiệp vụ.
+- Các module Booking, Ticket, Reporting và Payment integration cần được kiểm tra sau khi owner bàn giao và tích hợp vào Core.
+- Các luồng Auth email cần kiểm tra cùng Notification Service và database test riêng.
+- Kết quả kiểm thử, coverage và CI phải có minh chứng tương ứng trong PR hoặc bảng AC Evidence.
 
-- **Tuần 2:** Unit Test và Integration Test bằng Vitest, Supertest và PostgreSQL test riêng.
-- **Tuần 3:** Kiểm thử tích hợp giữa Core, Payment, Notification và frontend.
-- **Cuối Tuần 3:** Kiểm thử hồi quy, bảo mật, performance final và E2E theo owner; N5 chạy/tổng hợp Playwright và CI.
-
-Các trường hợp kiểm thử chi tiết được mô tả trong README của từng module.
-
+Tham khảo README của từng module để biết bộ test và điều kiện kiểm thử chi tiết.
