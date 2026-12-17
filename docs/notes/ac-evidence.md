@@ -401,23 +401,23 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W3-N2-AC01](task-briefs/tuan-3.md#w3-n2-ac01) | API list benchmark baseline/final, median/p95/EXPLAIN | DB-07, QA-06, REP-06 | — | — | Chưa xác minh |
-| [W3-N2-AC02](task-briefs/tuan-3.md#w3-n2-ac02) | API seats benchmark baseline/final, p95/EXPLAIN | DB-07, QA-06 | — | — | Chưa xác minh |
-| [W3-N2-AC03](task-briefs/tuan-3.md#w3-n2-ac03) | Refund/duplicate/late fixtures và đối soát | API-09, DB-03 | — | — | Chưa xác minh |
-| [W3-N2-AC04](task-briefs/tuan-3.md#w3-n2-ac04) | 15 phút cleanup, lịch conflict và concurrency | DB-08, API-08, DB-04 | — | — | Chưa xác minh |
-| [W3-N2-AC05](task-briefs/tuan-3.md#w3-n2-ac05) | Nghiệp vụ mismatch: report before/after theo N3/N4 | API-09, DB-03, API-04 | — | — | Chưa xác minh |
-| [W3-N2-AC06](task-briefs/tuan-3.md#w3-n2-ac06) | Review Admin UI/filter/dashboard cùng N5 | API-01, API-08, API-09, TECH-04 | — | — | Chưa xác minh |
-| [W3-N2-AC07](task-briefs/tuan-3.md#w3-n2-ac07) | Regression giá 0 VND | API-08 | — | — | Chưa xác minh |
-| [W3-N2-AC08](task-briefs/tuan-3.md#w3-n2-ac08) | Report scope, VND, event projection và occupancy | API-09, SEC-03, DB-03, DB-04 | — | — | Chưa xác minh |
-| [W3-N2-AC09](task-briefs/tuan-3.md#w3-n2-ac09) | ERD/constraint/index và database evidence | REP-03, REP-06 | — | — | Chưa xác minh |
-| [W3-N2-AC10](task-briefs/tuan-3.md#w3-n2-ac10) | Injection, sort whitelist, pagination và N+1 | SEC-04, DB-07, QA-06 | — | — | Chưa xác minh |
-| [W3-N2-AC11](task-briefs/tuan-3.md#w3-n2-ac11) | Playwright Admin CRUD/report E2E | API-08, API-09, QA-04, FR-ADMIN | — | — | Chưa xác minh |
-| [W3-N2-AC12](task-briefs/tuan-3.md#w3-n2-ac12) | Playwright Staff/Manager/Admin soát vé E2E | API-06, API-08, QA-04, FR-STAFF, FR-MANAGER | — | — | Chưa xác minh |
-| [W3-N2-AC13](task-briefs/tuan-3.md#w3-n2-ac13) | Attendees/scope API thật | API-06, SEC-03, FR-STAFF | — | — | Chưa xác minh |
-| [W3-N2-AC14](task-briefs/tuan-3.md#w3-n2-ac14) | Check-in một lần, time window và DB regression | API-06, DB-05 | — | — | Chưa xác minh |
-| [W3-N2-AC15](task-briefs/tuan-3.md#w3-n2-ac15) | Race cancellation/check-in theo locking đã chốt | API-03, API-06, DB-05 | — | — | Chưa xác minh |
-| [W3-N2-AC16](task-briefs/tuan-3.md#w3-n2-ac16) | Role/schema isolation cloud/DB test | DB-01, SEC-03 | — | — | Chưa xác minh |
-| [W3-N2-AC17](task-briefs/tuan-3.md#w3-n2-ac17) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
+| [W3-N2-AC01](task-briefs/tuan-3.md#w3-n2-ac01) | API list benchmark baseline/final, median/p95/EXPLAIN | DB-07, QA-06, REP-06 | Baseline/final cục bộ, raw và EXPLAIN | [Baseline](../evidence/perf/t3-baseline-api-list.md) · [Final local](../evidence/perf/t3-final-api-list.md) | Đo cục bộ |
+| [W3-N2-AC02](task-briefs/tuan-3.md#w3-n2-ac02) | API seats benchmark baseline/final, p95/EXPLAIN | DB-07, QA-06 | Baseline/final cục bộ, raw và EXPLAIN | [Baseline](../evidence/perf/t3-baseline-api-seats.md) · [Final local](../evidence/perf/t3-final-api-seats.md) | Đo cục bộ |
+| [W3-N2-AC03](task-briefs/tuan-3.md#w3-n2-ac03) | Refund/duplicate/late fixtures và đối soát | API-09, DB-03 | Booking handler thật và report trước/sau | [PostgreSQL suite](../../services/api/test/week3-n2.postgres.test.js) | Đạt cục bộ |
+| [W3-N2-AC04](task-briefs/tuan-3.md#w3-n2-ac04) | 15 phút cleanup, lịch conflict và concurrency | DB-08, API-08, DB-04 | Lịch dọn phòng, hai request đồng thời, layout lock | [PostgreSQL suite](../../services/api/test/week3-n2.postgres.test.js) | Đạt cục bộ |
+| [W3-N2-AC05](task-briefs/tuan-3.md#w3-n2-ac05) | Nghiệp vụ mismatch: report before/after theo N3/N4 | API-09, DB-03, API-04 | Amount, attemptRef và refundRef sai không đổi report | [PostgreSQL suite](../../services/api/test/week3-n2.postgres.test.js) | Chờ signed transport N4 |
+| [W3-N2-AC06](task-briefs/tuan-3.md#w3-n2-ac06) | Review Admin UI/filter/dashboard cùng N5 | API-01, API-08, API-09, TECH-04 | Review form và route Admin hiện có | [Review N5](../evidence/w3-n2-local.md#ghi-chú-review-chéo) | Chờ UI CRUD và dashboard N5 |
+| [W3-N2-AC07](task-briefs/tuan-3.md#w3-n2-ac07) | Regression giá 0 VND | API-08 | Giá 0 và snapshot qua HTTP thật | [PostgreSQL suite](../../services/api/test/week3-n2.postgres.test.js) | Đạt cục bộ |
+| [W3-N2-AC08](task-briefs/tuan-3.md#w3-n2-ac08) | Report scope, VND, event projection và occupancy | API-09, SEC-03, DB-03, DB-04 | Doanh thu tách snapshot, totals/occupancy và role | [PostgreSQL suite](../../services/api/test/week3-n2.postgres.test.js) | Đạt cục bộ |
+| [W3-N2-AC09](task-briefs/tuan-3.md#w3-n2-ac09) | ERD/constraint/index và database evidence | REP-03, REP-06 | Quan hệ DB, constraints, indexes và query plan | [ERD và chỉ mục](../evidence/w3-n2-local.md#quan-hệ-db-và-chỉ-mục) | Đạt cục bộ |
+| [W3-N2-AC10](task-briefs/tuan-3.md#w3-n2-ac10) | Injection, sort whitelist, pagination và N+1 | SEC-04, DB-07, QA-06 | Group whitelist, phân trang và hai SQL statement/request | [PostgreSQL suite](../../services/api/test/week3-n2.postgres.test.js) · [EXPLAIN](../evidence/perf/t3-baseline-api-raw.json) | Đạt cục bộ |
+| [W3-N2-AC11](task-briefs/tuan-3.md#w3-n2-ac11) | Playwright Admin CRUD/report E2E | API-08, API-09, QA-04, FR-ADMIN | Playwright qua API thật cho Admin | [Admin spec](../../tests/e2e-compose/n2-admin.spec.js) | Chờ browser UI CRUD/report N5 |
+| [W3-N2-AC12](task-briefs/tuan-3.md#w3-n2-ac12) | Playwright Staff/Manager/Admin soát vé E2E | API-06, API-08, QA-04, FR-STAFF, FR-MANAGER | Playwright qua form thật, JWT và test DB | [Operations spec](../../tests/e2e-compose/n2-operations.spec.js) | Đạt cục bộ, chờ Compose |
+| [W3-N2-AC13](task-briefs/tuan-3.md#w3-n2-ac13) | Attendees/scope API thật | API-06, SEC-03, FR-STAFF | Attendees che tên, pagination và scope | [PostgreSQL suite](../../services/api/test/week3-n2.postgres.test.js) | Đạt cục bộ |
+| [W3-N2-AC14](task-briefs/tuan-3.md#w3-n2-ac14) | Check-in một lần, time window và DB regression | API-06, DB-05 | Check-in một lần, window, chữ ký và rate limit | [PostgreSQL suite](../../services/api/test/week3-n2.postgres.test.js) | Đạt cục bộ |
+| [W3-N2-AC15](task-briefs/tuan-3.md#w3-n2-ac15) | Race cancellation/check-in theo locking đã chốt | API-03, API-06, DB-05 | Cạnh tranh check-in/hủy dùng khóa suất | [PostgreSQL suite](../../services/api/test/week3-n2.postgres.test.js) | Đạt cục bộ |
+| [W3-N2-AC16](task-briefs/tuan-3.md#w3-n2-ac16) | Role/schema isolation cloud/DB test | DB-01, SEC-03 | Matrix runtime roles và test migration/seed | [Minh chứng DB](../evidence/w3-n2-local.md#kiểm-chứng-và-bàn-giao) · [SQL cloud](../../database/verify-w3-roles.sql) | Chờ N5 chạy cloud và seed N4 |
+| [W3-N2-AC17](task-briefs/tuan-3.md#w3-n2-ac17) | Review chéo theo phạm vi được giao | REP-07 | Rà diff N3/N5 với SHA cụ thể theo phạm vi N2 | [Ghi chú review](../evidence/w3-n2-local.md#ghi-chú-review-chéo) | Chờ PR W3 và phản hồi |
 
 <a name="w3-n3-evidence"></a>
 
