@@ -1,5 +1,29 @@
 import { test, expect } from "@playwright/test";
+import { existsSync } from "node:fs";
 import { respond } from "./helpers.js";
+
+test("shared router offers checkout only with the N4 route manifest and a confirmed hold", async ({ page }) => {
+  const integrated = existsSync(new URL("../../apps/web/src/features/checkout/booking-routes.js", import.meta.url));
+  await page.setViewportSize({ width: 360, height: 800 });
+  await respond(page, "**/api/v1/showtimes/*/holds", "/showtimes/{showtimeId}/holds", "post", 201, body => {
+    body.data.expiresAt = new Date(Date.now() + 120000).toISOString();
+    return body;
+  });
+  await page.goto("/showtimes/00000000-0000-4000-8000-000000000009/seats");
+  const checkout = page.getByRole("link", { name: "Tiếp tục đặt vé" });
+  await page.getByRole("button", { name: "A1", exact: true }).click();
+  await expect(checkout).toHaveCount(0);
+  await page.getByRole("button", { name: "Giữ ghế", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Đổi ghế" })).toBeVisible();
+  await expect(checkout).toHaveCount(integrated ? 1 : 0);
+  if (!integrated) return;
+  await checkout.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(page.getByRole("heading", { name: "Thông tin đặt vé" })).toBeVisible();
+  await expect(page.getByLabel("Họ tên")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
 
 test("mock hold conflict and singleton error are visible without inventing a confirmed hold", async ({ page }) => {
   const showtime = "00000000-0000-4000-8000-000000000009";
