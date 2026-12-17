@@ -378,6 +378,13 @@ function createTestHarness({
     async findProcessedPaymentEvent(trx, eventId) {
       return trx.processedEvents.find((pe) => pe.event_id === eventId) ?? null;
     },
+    async findProcessedEventByAttemptAndKind(trx, paymentAttemptId, kind) {
+      return (
+        trx.processedEvents.find(
+          (pe) => pe.payment_attempt_id === paymentAttemptId && pe.kind === kind,
+        ) ?? null
+      );
+    },
     async insertProcessedPaymentEvent(trx, rec) {
       trx.processedEvents.push({
         event_id: rec.eventId,
@@ -390,6 +397,7 @@ function createTestHarness({
         refund_ref: rec.refundRef ?? null,
         reason: rec.reason ?? null,
         amount_vnd: rec.amountVnd,
+        currency: rec.currency ?? "VND",
       });
     },
     async lockShowtimeSeats(trx, showtimeId) {
@@ -1791,5 +1799,126 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
         (o) => o.kind === "notification.send" && o.payload?.bookingId === bookingId,
       ),
     ).toHaveLength(0);
+  });
+
+  it("treats consistent duplicate payment.succeeded and refund.succeeded with new eventId as 200 no-op while rejecting mismatched identity or missing attemptRef (W3-N3-AC02/06/08)", async () => {
+    const extPaymentId = randomUUID();
+    const { app, bookingService, getState } = createTestHarness({
+      paymentClient: {
+        async createPayment() {
+          return { status: 201, data: { paymentId: extPaymentId } };
+        },
+      },
+    });
+
+    const hold = await request(app)
+      .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .set("Idempotency-Key", "w3-dup-success-hold")
+      .send({ seatIds: [SEAT_1] });
+    const booking = await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .send({ holdId: hold.body.data.id, holdVersion: 1, combos: [], contact: VALID_CONTACT });
+    const bookingId = booking.body.data.id;
+    const pay = await request(app)
+      .post(`/api/v1/bookings/${bookingId}/payments`)
+      .set("Authorization", bearer("customer", CUSTOMER_1));
+    const attemptId = pay.body.data.paymentId;
+
+    // Missing attemptRef -> 409 IDENTITY_MISMATCH
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "payment.succeeded",
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:01:00.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+
+    // First payment.succeeded confirms booking
+    await bookingService.handlePaymentEvent({
+      eventId: randomUUID(),
+      type: "payment.succeeded",
+      attemptRef: attemptId,
+      paymentId: extPaymentId,
+      bookingRef: bookingId,
+      amountVnd: 95000,
+      currency: "VND",
+      occurredAt: "2026-12-20T10:01:00.000Z",
+    });
+
+    // Duplicate payment.succeeded with NEW eventId + consistent identity -> 200 no-op, still 1 ticket
+    const dupPay = await bookingService.handlePaymentEvent({
+      eventId: randomUUID(),
+      type: "payment.succeeded",
+      attemptRef: attemptId,
+      paymentId: extPaymentId,
+      bookingRef: bookingId,
+      amountVnd: 95000,
+      currency: "VND",
+      occurredAt: "2026-12-20T10:01:05.000Z",
+    });
+    expect(dupPay).toEqual({ status: 200, duplicate: true });
+    expect(getState().tickets).toHaveLength(1);
+
+    // Cancel and complete refund.succeeded
+    await request(app)
+      .post(`/api/v1/bookings/${bookingId}/cancellations`)
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .expect(202);
+    const refundOutbox = getState().outboxEvents.find(
+      (o) => o.kind === "payment.refund" && o.payload.bookingId === bookingId,
+    );
+    const refundId = randomUUID();
+    await bookingService.handlePaymentEvent({
+      eventId: randomUUID(),
+      type: "refund.succeeded",
+      attemptRef: attemptId,
+      paymentId: extPaymentId,
+      bookingRef: bookingId,
+      refundId,
+      refundRef: refundOutbox.id,
+      reason: "booking_cancellation",
+      amountVnd: 95000,
+      currency: "VND",
+      occurredAt: "2026-12-20T10:02:00.000Z",
+    });
+
+    // Duplicate refund.succeeded with NEW eventId + SAME refundId -> 200 no-op
+    const dupRefund = await bookingService.handlePaymentEvent({
+      eventId: randomUUID(),
+      type: "refund.succeeded",
+      attemptRef: attemptId,
+      paymentId: extPaymentId,
+      bookingRef: bookingId,
+      refundId,
+      refundRef: refundOutbox.id,
+      reason: "booking_cancellation",
+      amountVnd: 95000,
+      currency: "VND",
+      occurredAt: "2026-12-20T10:02:05.000Z",
+    });
+    expect(dupRefund).toEqual({ status: 200, duplicate: true });
+
+    // Duplicate refund.succeeded with NEW eventId + DIFFERENT refundId -> 409 IDENTITY_MISMATCH
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "refund.succeeded",
+        attemptRef: attemptId,
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        refundId: randomUUID(),
+        refundRef: refundOutbox.id,
+        reason: "booking_cancellation",
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:02:10.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
   });
 });
