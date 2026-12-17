@@ -6,6 +6,7 @@
 BEGIN;
 SET LOCAL search_path = cinema_core, extensions, public, pg_catalog;
 
+-- CATALOG VENUES BEGIN
 INSERT INTO cinemas (id, name, address) VALUES
   (md5('cinema-demo:cinema:1')::uuid, 'Cinema Demo 1', 'Địa chỉ mẫu 1, TP HCM'),
   (md5('cinema-demo:cinema:2')::uuid, 'Cinema Demo 2', 'Địa chỉ mẫu 2, TP HCM'),
@@ -30,6 +31,7 @@ INSERT INTO seats (id, auditorium_id, row_label, seat_number, kind, x, y) VALUES
   (md5('cinema-demo:seat:5')::uuid, md5('cinema-demo:room:1')::uuid, 'A', 5, 'couple', 5, 1)
 ON CONFLICT DO NOTHING;
 
+-- CATALOG VENUES END
 INSERT INTO users (id, email, password_hash, full_name, role, cinema_id, email_verified_at) VALUES
   (md5('cinema-demo:user:1')::uuid, 'admin@cinema.example', crypt('CinemaDemo2026!', gen_salt('bf', 12)), 'Tài khoản admin', 'admin', NULL, now()),
   (md5('cinema-demo:user:2')::uuid, 'user@cinema.example', crypt('CinemaDemo2026!', gen_salt('bf', 12)), 'Tài khoản user', 'customer', NULL, now()),
@@ -54,6 +56,7 @@ INSERT INTO email_tokens (id, user_id, purpose, token_hash, expires_at, used_at)
   (md5('cinema-demo:emailtoken:5')::uuid, md5('cinema-demo:user:5')::uuid, 'verify_email', encode(digest('used-demo-email-5','sha256'),'hex'), now() - interval '1 day', now() - interval '2 days')
 ON CONFLICT DO NOTHING;
 
+-- CATALOG SCHEDULE BEGIN
 INSERT INTO movies (id, title, slug, synopsis, poster_url, trailer_url, duration_minutes, age_rating, release_date, status) VALUES
   (md5('cinema-demo:movie:1')::uuid, 'Mặt Trời', 'phim-demo-1', 'Phim minh họa', NULL, 'https://www.youtube.com/watch?v=DEMO_VIDEO1', 100, 'P', current_date - 7, 'now_showing'),
   (md5('cinema-demo:movie:2')::uuid, 'Đêm Mưa', 'phim-demo-2', 'Phim minh họa', NULL, NULL, 100, 'P', current_date - 7, 'now_showing'),
@@ -102,6 +105,7 @@ INSERT INTO combos (id, cinema_id, name, price_vnd) VALUES
   (md5('cinema-demo:combo:5')::uuid, md5('cinema-demo:cinema:1')::uuid, 'Combo Bắp Nước 5', 85000)
 ON CONFLICT DO NOTHING;
 
+-- CATALOG SCHEDULE END
 INSERT INTO seat_holds (id, showtime_id, customer_id, guest_secret_hash, expires_at, status) VALUES
   (md5('cinema-demo:hold:1')::uuid, md5('cinema-demo:show:1')::uuid, md5('cinema-demo:user:2')::uuid, NULL, now() - interval '23 hours 55 minutes', 'converted'),
   (md5('cinema-demo:hold:2')::uuid, md5('cinema-demo:show:1')::uuid, md5('cinema-demo:user:2')::uuid, NULL, now() - interval '23 hours 55 minutes', 'converted'),

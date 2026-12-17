@@ -63,8 +63,8 @@ VALUES (
   '33333333-3333-3333-3333-333333333333',
   '11111111-1111-1111-1111-222222222222',
   '2D',
-  TIMESTAMPTZ '2026-12-10 08:00:00+07',
-  TIMESTAMPTZ '2026-12-10 09:40:00+07',
+  TIMESTAMPTZ '2099-12-10 08:00:00+07',
+  TIMESTAMPTZ '2099-12-10 09:40:00+07',
   'on_sale'
 )
 ON CONFLICT DO NOTHING;
@@ -72,8 +72,8 @@ ON CONFLICT DO NOTHING;
 -- Remaining 119 showtimes (59 room 1 from 10:00, 60 room 2 from 08:00), 100 min, every 120 min, on_sale
 INSERT INTO showtimes (id, movie_id, auditorium_id, format, starts_at, ends_at, status)
 SELECT gen_random_uuid(), m.id, a.id, '2D',
-  (TIMESTAMPTZ '2026-12-10 08:00:00+07' + (g - 1) * INTERVAL '120 minutes'),
-  (TIMESTAMPTZ '2026-12-10 08:00:00+07' + (g - 1) * INTERVAL '120 minutes' + INTERVAL '100 minutes'),
+  (TIMESTAMPTZ '2099-12-10 08:00:00+07' + (g - 1) * INTERVAL '120 minutes'),
+  (TIMESTAMPTZ '2099-12-10 08:00:00+07' + (g - 1) * INTERVAL '120 minutes' + INTERVAL '100 minutes'),
   'on_sale'
 FROM auditoriums a
 CROSS JOIN (SELECT id FROM movies WHERE slug = 'phim-perf-benchmark' LIMIT 1) m

@@ -1,7 +1,7 @@
 import { it, expect, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Routes, Route, useNavigate } from "react-router";
+import { MemoryRouter, Routes, Route, useLocation, useNavigate } from "react-router";
 import { AppProviders, useBooking, useSession } from "../../app/providers.jsx";
 import { SeatMapPage } from "./page.jsx";
 import { api } from "../../api/client.js";
@@ -14,6 +14,212 @@ function mount() {
 function stock() {
   vi.spyOn(api, "get").mockResolvedValue({ data: { data: { seats: Array.from({ length: 10 }, (_, i) => ({ id: seatId(i + 1), label: `A${i + 1}`, status: "available" })) } } });
 }
+
+function CheckoutProbe() {
+  const { hold } = useBooking();
+  const location = useLocation();
+  return <output data-testid="handoff">{JSON.stringify({ hold, location })}</output>;
+}
+
+async function confirmGuestHold(enabled = true, token = "fixture-only", controls = null) {
+  const hold = { id: "hold", showtimeId, version: 2, seatIds: [seatId(1)], holdToken: token,
+    expiresAt: new Date(Date.now() + 240000).toISOString() };
+  stock();
+  vi.spyOn(api, "post").mockResolvedValue({ data: { data: hold } });
+  render(<AppProviders><MemoryRouter initialEntries={[`/showtimes/${showtimeId}/seats`]}>{controls}<Routes>
+    <Route path="/showtimes/:showtimeId/seats" element={<SeatMapPage checkoutEnabled={enabled} />} />
+    <Route path="/checkout" element={<CheckoutProbe />} />
+  </Routes></MemoryRouter></AppProviders>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "A1" }));
+  expect(screen.queryByRole("link")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Giữ ghế" }));
+  await screen.findByRole("button", { name: "Đổi ghế" });
+  return { hold, user };
+}
+
+it.each(["empty", "missing seats", "wrong seats", "wrong showtime", "missing version", "missing guest token", "invalid deadline"])(
+  "retries an invalid POST (%s) with the same key and selection", async kind => {
+    stock();
+    const hold = { id: "hold", showtimeId, seatIds: [seatId(1)], version: 1,
+      expiresAt: new Date(Date.now() + 240000).toISOString(), holdToken: "fixture" };
+    const invalid = {
+      "missing seats": { seatIds: undefined },
+      "wrong seats": { seatIds: [seatId(2)] },
+      "wrong showtime": { showtimeId: seatId(99) },
+      "missing version": { version: undefined },
+      "missing guest token": { holdToken: null },
+      "invalid deadline": { expiresAt: "invalid" },
+    };
+    const post = vi.spyOn(api, "post")
+      .mockResolvedValueOnce({ data: kind === "empty" ? "" : { data: { ...hold, ...invalid[kind] } } })
+      .mockResolvedValueOnce({ data: { data: hold } });
+    mount();
+    const user = userEvent.setup();
+    const click = name => user.click(screen.getByRole("button", { name }));
+    await user.click(await screen.findByRole("button", { name: "A1" }));
+    await click("Giữ ghế");
+    expect(screen.getByRole("alert")).toHaveTextContent("Chưa xác nhận");
+    expect(screen.getByRole("button", { name: "A1" })).toHaveAttribute("aria-pressed", "true");
+    await click("Giữ ghế");
+    expect(post.mock.calls[0][2].headers["Idempotency-Key"]).toBeTruthy();
+    expect(post.mock.calls[1][2].headers).toEqual(post.mock.calls[0][2].headers);
+    expect(post.mock.calls[1][1]).toEqual(post.mock.calls[0][1]);
+    expect(screen.getByRole("button", { name: "Đổi ghế" })).toBeEnabled();
+  });
+
+it("rejects a PATCH extending the original deadline and accepts a valid retry", async () => {
+  const { user, hold } = await confirmGuestHold();
+  const updated = { ...hold, version: 3, seatIds: [seatId(1), seatId(2)] };
+  vi.spyOn(api, "patch")
+    .mockResolvedValueOnce({ data: { data: { ...updated, expiresAt: new Date(Date.parse(hold.expiresAt) + 60000).toISOString() } } })
+    .mockResolvedValueOnce({ data: { data: updated } });
+  const click = name => user.click(screen.getByRole("button", { name }));
+  await click("A2");
+  await click("Đổi ghế");
+  expect(screen.queryByRole("link")).toBeNull();
+  await click("Thử lại đổi ghế");
+  await user.click(screen.getByRole("link", { name: "Tiếp tục đặt vé" }));
+  expect(JSON.parse(screen.getByTestId("handoff").textContent).hold).toEqual(updated);
+});
+
+it.each([false, true])("clears a missing hold on PATCH 404 (retry: %s)", async retry => {
+  const { user } = await confirmGuestHold(true, "fixture-only", <Controls />);
+  const patch = vi.spyOn(api, "patch");
+  if (retry) patch.mockRejectedValueOnce(new Error("timeout"));
+  patch.mockRejectedValueOnce({ response: { status: 404, data: { error: { code: "NOT_FOUND" } } } });
+  const click = name => user.click(screen.getByRole("button", { name }));
+  await click("A2");
+  await click("Đổi ghế");
+  if (retry) await click("Thử lại đổi ghế");
+  expect(screen.getByTestId("confirmed-hold")).toHaveTextContent("none");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getByRole("alert")).toHaveTextContent("chọn lại ghế");
+  expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
+  await click("A3");
+  expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeEnabled();
+});
+
+it.each([
+  ["empty body", ""],
+  ["empty envelope", {}],
+  ["missing version", { data: { seatIds: [seatId(1), seatId(2)] } }],
+  ["stale version", { data: { seatIds: [seatId(1), seatId(2)], version: 2 } }],
+])("does not confirm a PATCH 200 with %s", async (_, data) => {
+  const { user, hold } = await confirmGuestHold(true, "fixture-only", <Controls />);
+  if (data.data) data = { data: { id: hold.id, showtimeId, expiresAt: hold.expiresAt, ...data.data } };
+  vi.spyOn(api, "patch").mockResolvedValueOnce({ status: 200, data });
+  await user.click(screen.getByRole("button", { name: "A2" }));
+  await user.click(screen.getByRole("button", { name: "Đổi ghế" }));
+  expect(screen.getByTestId("confirmed-hold")).toHaveTextContent("none");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getByRole("button", { name: "Thử lại đổi ghế" })).toBeEnabled();
+});
+
+it("accepts an unchanged version for a same-seat PATCH", async () => {
+  const { user, hold } = await confirmGuestHold();
+  const { id, seatIds, version, expiresAt } = hold;
+  vi.spyOn(api, "patch").mockResolvedValueOnce({ data: { data: { id, showtimeId, seatIds, version, expiresAt } } });
+  await user.click(screen.getByRole("button", { name: "Đổi ghế" }));
+  await user.click(screen.getByRole("link", { name: "Tiếp tục đặt vé" }));
+  expect(JSON.parse(screen.getByTestId("handoff").textContent).hold).toEqual(hold);
+});
+
+it.each(["timeout", 408, 503])("blocks stale checkout and retries the exact PATCH after %s", async status => {
+  const { hold, user } = await confirmGuestHold();
+  const patch = vi.spyOn(api, "patch")
+    .mockRejectedValueOnce(status === "timeout" ? new Error("timeout") : { response: { status } })
+    .mockResolvedValueOnce({ data: { data: {
+      id: hold.id, showtimeId, seatIds: [seatId(2)], version: 3, expiresAt: hold.expiresAt,
+    } } });
+  const button = name => screen.getByRole("button", { name });
+  await user.click(button("A1"));
+  await user.click(button("A2"));
+  api.get.mockResolvedValue({ data: { data: { seats: [
+    { id: seatId(1), label: "A1", status: "available" },
+    { id: seatId(2), label: "A2", status: "held" },
+  ] } } });
+  await user.click(button("Đổi ghế"));
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("link")).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "A3" })).toBeNull());
+  expect(button("A2")).toHaveAttribute("aria-pressed", "true");
+  expect(button("A1")).toBeDisabled();
+  await user.click(button("Thử lại đổi ghế"));
+  expect(patch).toHaveBeenCalledTimes(2);
+  for (const [path, body, config] of patch.mock.calls) {
+    expect(path).toBe("/holds/hold");
+    expect(body).toEqual({ expectedVersion: 2, seatIds: [seatId(2)] });
+    expect(config.headers).toEqual({ "X-Hold-Token": hold.holdToken });
+  }
+  await user.click(await screen.findByRole("link", { name: "Tiếp tục đặt vé" }));
+  expect(JSON.parse(screen.getByTestId("handoff").textContent).hold)
+    .toEqual({ ...hold, seatIds: [seatId(2)], version: 3 });
+});
+
+it.each([429, 422])("keeps checkout locked on retry %s and discards the change at expiry", async status => {
+  const { user, hold } = await confirmGuestHold();
+  vi.spyOn(api, "patch").mockRejectedValueOnce(new Error("timeout"))
+    .mockRejectedValueOnce({ response: { status } });
+  const click = name => user.click(screen.getByRole("button", { name }));
+  await click("A2");
+  await click("Đổi ghế");
+  await click("Thử lại đổi ghế");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getByRole("button", { name: "Thử lại đổi ghế" })).toBeEnabled();
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse(hold.expiresAt));
+  fireEvent.focus(window);
+  expect(screen.getByRole("alert")).toHaveTextContent("Đã hết thời gian giữ ghế");
+  expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("keeps Checkout from reading the stale hold across navigation and clears a conflicting retry", async () => {
+  function Navigation() {
+    const navigate = useNavigate();
+    return <><button onClick={() => navigate("/checkout")}>Checkout</button>
+      <button onClick={() => navigate(-1)}>Back</button></>;
+  }
+  const { user } = await confirmGuestHold(true, "fixture-only", <Navigation />);
+  vi.spyOn(api, "patch").mockRejectedValueOnce(new Error("timeout"))
+    .mockRejectedValueOnce({ response: { status: 409, data: { error: { code: "HOLD_VERSION_CONFLICT" } } } });
+  const click = name => user.click(screen.getByRole("button", { name }));
+  await click("A2");
+  await click("Đổi ghế");
+  await click("Checkout");
+  expect(JSON.parse(screen.getByTestId("handoff").textContent).hold).toBeNull();
+  await click("Back");
+  await click("Thử lại đổi ghế");
+  expect(screen.getByRole("alert")).toHaveTextContent("đã thay đổi");
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
+});
+
+it("passes the confirmed hold through context only and hides checkout during edits", async () => {
+  const { hold, user } = await confirmGuestHold();
+  const second = screen.getByRole("button", { name: "A2" });
+  await user.click(second);
+  expect(screen.queryByRole("link")).toBeNull();
+  await user.click(second);
+  await user.click(screen.getByRole("link", { name: "Tiếp tục đặt vé" }));
+  const result = JSON.parse(screen.getByTestId("handoff").textContent);
+  expect(result.hold).toEqual(hold);
+  expect(result.location).toMatchObject({ pathname: "/checkout", search: "", hash: "", state: null });
+});
+
+it("requires a checkout route for a confirmed guest hold", async () => {
+  await confirmGuestHold(false);
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("rechecks expiry on click before the next countdown tick", async () => {
+  const { hold } = await confirmGuestHold();
+  const link = screen.getByRole("link");
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse(hold.expiresAt));
+  fireEvent.click(link);
+  expect(screen.queryByTestId("handoff")).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
+});
 
 it("limits selection to eight positions", async () => {
   stock(); mount(); const user = userEvent.setup();
@@ -118,7 +324,7 @@ it.each(["retry", "change seats", "Đổi suất", "Xóa phiên"])("POST after t
 
 it.each(["HOLD_EXPIRED", "HOLD_VERSION_CONFLICT"])("stops using the old version after %s", async code => {
   stock();
-  const hold = { id: "hold", showtimeId, seatIds: [seatId(1)], version: 1, expiresAt: new Date(Date.now() + 240000).toISOString() };
+  const hold = { id: "hold", showtimeId, seatIds: [seatId(1)], version: 1, holdToken: "fixture", expiresAt: new Date(Date.now() + 240000).toISOString() };
   vi.spyOn(api, "post").mockResolvedValue({ data: { data: hold } });
   vi.spyOn(api, "patch").mockRejectedValue({ response: { status: 409, data: { error: { code } } } });
   mount();
@@ -144,6 +350,42 @@ it.each(["sold", "held"])("removes a selected seat when polling reports %s", asy
   await waitFor(() => expect(seat).toHaveAttribute("aria-pressed", "false"), { timeout: 4500 });
   expect(seat).toBeDisabled();
   expect(screen.getByRole("button", { name: "Giữ ghế" })).toBeDisabled();
+});
+
+it.each(["malformed response", "timeout"])("preserves a POST retry across 429 after %s", async outcome => {
+  stock();
+  const hold = { id: "hold", showtimeId, seatIds: [seatId(1)], version: 1,
+    holdToken: "fixture", expiresAt: new Date(Date.now() + 240000).toISOString() };
+  const post = vi.spyOn(api, "post").mockImplementationOnce(async () => {
+    api.get.mockResolvedValue({ data: { data: { seats: [{ id: seatId(1), label: "A1", status: "held" }] } } });
+    if (outcome === "timeout") throw new Error("timeout");
+    return { status: 201, data: { data: {} } };
+  }).mockRejectedValue({ response: { status: 429 } });
+  mount();
+  const user = userEvent.setup();
+  const seat = await screen.findByRole("button", { name: "A1" });
+  const save = screen.getByRole("button", { name: "Giữ ghế" });
+  await user.click(seat);
+  await user.click(save);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "A2" })).toBeNull());
+  for (let i = 0; i < 2; i++) {
+    await user.click(save);
+    expect(screen.getByRole("alert")).toHaveTextContent("thử lại sau");
+    expect(seat).toHaveAttribute("aria-pressed", "true");
+    expect(save).toBeEnabled();
+  }
+  post.mockResolvedValueOnce({ data: { data: hold } });
+  await user.click(save);
+  await screen.findByRole("button", { name: "Đổi ghế" });
+  expect(post).toHaveBeenCalledTimes(4);
+  const headers = post.mock.calls[0][2].headers;
+  expect(headers["Idempotency-Key"]).toBeTruthy();
+  expect(headers["X-Guest-Session"]).toBeTruthy();
+  for (const [url, body, config] of post.mock.calls) {
+    expect(url).toBe(`/showtimes/${showtimeId}/holds`);
+    expect(body).toEqual({ seatIds: hold.seatIds });
+    expect(config.headers).toEqual(headers);
+  }
 });
 
 it("retries the identical POST when polling shows held seats after a lost response", async () => {

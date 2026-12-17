@@ -34,6 +34,7 @@ export function bookingModule(routes, core) {
       const suppliedCodes = Object.entries(errorCodes ?? {}).filter(([, codes]) => codes?.length);
       return {
         method, path, parameters, responses, body: request.body,
+        parameterExamples: existing.parameters,
         bodyExample: existing.requestBody?.content?.["application/json"]?.example,
         operation: {
           operationId,
