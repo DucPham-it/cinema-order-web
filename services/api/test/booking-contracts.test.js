@@ -17,6 +17,7 @@ import {
   ticketIssuedOutboxPayloadSchema,
   ticketSchema,
   updateHoldBodySchema,
+  showtimeIdParamSchema
 } from "../../../packages/contracts/schemas/booking-tickets.js";
 
 const UUID_1 = "00000000-0000-4000-8000-000000000001";
@@ -343,4 +344,25 @@ describe("W2-N3-AC02: Route metadata parity with contracts/openapi.core.json", (
       ).toBe(true);
     }
   });
+  it("accepts PostgreSQL seed UUIDs in Booking requests", () => {
+  const seededId = "2601583a-cb88-a39c-1845-19545537540f";
+
+  expect(
+    showtimeIdParamSchema.safeParse({
+      showtimeId: seededId,
+    }).success,
+  ).toBe(true);
+
+  expect(
+    createHoldBodySchema.safeParse({
+      seatIds: [seededId],
+    }).success,
+  ).toBe(true);
+
+  expect(
+    showtimeIdParamSchema.safeParse({
+      showtimeId: "invalid-id",
+    }).success,
+  ).toBe(false);
+});
 });
