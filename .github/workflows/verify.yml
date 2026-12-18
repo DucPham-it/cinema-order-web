@@ -49,13 +49,26 @@ jobs:
         env:
           W2_MIGRATE_SCRIPT: ${{ vars.W2_MIGRATE_SCRIPT }}
           W2_SEED_SCRIPT: ${{ vars.W2_SEED_SCRIPT }}
+          W2_API_PERF: ${{ vars.W2_API_PERF }}
         run: |
           node scripts/ci-postgres.mjs
           docker compose -f docker-compose.w2-test.yml config --quiet
       - name: Backend and tooling tests with API line coverage
+        shell: bash
         run: |
-          npm run coverage:api
+          npm run coverage:api | tee "$RUNNER_TEMP/api-tests.log"
+          grep -E 'Tests +[0-9]+ passed|^# (pass|fail|skipped) ' "$RUNNER_TEMP/api-tests.log" >> "$GITHUB_STEP_SUMMARY" || true
           npm run coverage:check
+      - name: Benchmark N2 API on the initialized test database
+        if: vars.W2_API_PERF == 'true'
+        run: node scripts/ci-api-perf.mjs
+      - name: Upload benchmark samples and plans
+        if: always() && vars.W2_API_PERF == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-perf
+          path: test-results/api-perf/results.json
+          if-no-files-found: warn
       - name: Upload API coverage
         if: always()
         uses: actions/upload-artifact@v4

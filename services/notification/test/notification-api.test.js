@@ -25,6 +25,7 @@ describe("Notification HTTP validation before job creation", () => {
     ["malformed JWT", { jwt: "not-a-jwt" }, 401, "INVALID_SERVICE_TOKEN"],
     ["wrong signature", { signingKey: generateKeyPairSync("ed25519").privateKey }, 401, "INVALID_SERVICE_TOKEN"],
     ["wrong issuer", { claims: { iss: "other" } }, 401, "INVALID_SERVICE_TOKEN"],
+    ["cinema-core as the default issuer", { claims: { iss: "cinema-core" } }, 401, "INVALID_SERVICE_TOKEN"],
     ["wrong audience", { claims: { aud: "other" } }, 401, "INVALID_SERVICE_TOKEN"],
     ["expired", { claims: { iat: 100, exp: 160 } }, 401, "INVALID_SERVICE_TOKEN"],
     ["over 60 seconds", { claims: { exp: Math.floor(Date.now() / 1000) + 600 } }, 401, "INVALID_SERVICE_TOKEN"],

@@ -24,8 +24,8 @@
     "test:e2e:compose": "playwright test --config playwright.compose.config.js",
     "check:secrets": "node scripts/check-secrets.mjs",
     "verify:w2": "node scripts/verify-w2.mjs",
-    "coverage:api": "c8 --all --src services/api/src --include \"services/api/src/**/*.js\" --reporter=text --reporter=json-summary --reporter=lcov --reports-dir=coverage/api npm test",
-    "coverage:check": "c8 check-coverage --lines 60 --reports-dir=coverage/api --all --src services/api/src --include \"services/api/src/**/*.js\""
+    "coverage:api": "npm test -- --coverage.enabled --coverage.provider=v8 --coverage.include=\"services/api/src/**/*.js\" --coverage.reportsDirectory=coverage/api --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=lcov",
+    "coverage:check": "node --test test/n5-coverage.test.js && node scripts/check-api-coverage.mjs"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -48,18 +48,10 @@
     "@asteasolutions/zod-to-openapi": "^8.5.0",
     "@playwright/test": "^1.65.2",
     "@redocly/cli": "^2.90.0",
+    "@vitest/coverage-v8": "5.1.2",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
-    "c8": "^12.0.0",
     "supertest": "^7.3.2",
     "vitest": "^5.1.2"
-  },
-  "overrides": {
-    "c8": {
-      "test-exclude": {
-        "glob": "15.0.3",
-        "minimatch": "11.0.13"
-      }
-    }
   }
 }

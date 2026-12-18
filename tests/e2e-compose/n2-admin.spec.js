@@ -1,0 +1,54 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+
+test("N2 Admin provisions catalog and schedules a draft against the real API", async ({ request }) => {
+  test.skip(process.env.W3_N2_E2E !== "1", "Enable after the N2 modules and test seed are wired into Compose");
+  const password = process.env.W3_SEED_PASSWORD;
+  expect(password?.length).toBeGreaterThanOrEqual(8);
+  const login = await request.post("/api/v1/auth/login", { data: { email: "admin@cinema.example", password } });
+  expect(login.status()).toBe(200);
+  const headers = { Authorization: "Bearer " + (await login.json()).data.accessToken };
+  const suffix = randomUUID();
+  const resources = [];
+
+  async function write(path, data) {
+    const response = await request.post("/api/v1" + path, { data, headers });
+    expect(response.status()).toBe(201);
+    const result = (await response.json()).data;
+    resources.push(`${path}/${result.id}`);
+    return result;
+  }
+
+  try {
+    const cinema = await write("/admin/cinemas", { name: "E2E " + suffix, address: "Test", status: "active" });
+    const room = await write("/admin/auditoriums", { cinemaId: cinema.id, name: "A", status: "active" });
+    await write("/admin/seats", {
+      auditoriumId: room.id, rowLabel: "A", seatNumber: 1, segmentNo: 1, kind: "standard", x: 1, y: 1, isActive: true,
+    });
+    const movie = await write("/admin/movies", {
+      title: "E2E movie " + suffix, slug: suffix, synopsis: "", posterUrl: null,
+      durationMinutes: 90, ageRating: "P", releaseDate: "2026-01-01", status: "now_showing", genreIds: [],
+    });
+    const price = await write("/admin/price-rules", { cinemaId: cinema.id, amountVnd: 0, seatKind: "standard", format: "2D", active: true });
+    expect(price.amountVnd).toBe(0);
+    await write("/admin/combos", { cinemaId: cinema.id, name: "Popcorn", priceVnd: 10_000, active: true });
+    const startsAt = new Date(Date.now() + 86_400_000).toISOString();
+    const showtime = await write("/operations/showtimes", { movieId: movie.id, auditoriumId: room.id, startsAt, format: "2D" });
+    expect(showtime).toMatchObject({ cinemaId: cinema.id, status: "draft" });
+    const updated = await request.put(`/api/v1/admin/movies/${movie.id}`, {
+      headers, data: { ...movie, title: "E2E movie updated" },
+    });
+    expect(updated.status()).toBe(200);
+    const detail = await request.get(`/api/v1/admin/movies/${movie.id}`, { headers });
+    expect((await detail.json()).data.title).toBe("E2E movie updated");
+    const day = new Date(startsAt).toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+    const report = await request.get(`/api/v1/operations/reports/sales?fromDate=${day}&toDate=${day}&cinemaId=${cinema.id}`, { headers });
+    expect(report.status()).toBe(200);
+    expect((await report.json()).data.totals).toMatchObject({ capacity: 0, netRevenueVnd: 0 });
+  } finally {
+    for (const resource of resources.reverse()) {
+      const deleted = await request.delete("/api/v1" + resource, { headers });
+      expect.soft(deleted.status(), resource).toBe(200);
+    }
+  }
+});
