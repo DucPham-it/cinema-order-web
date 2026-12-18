@@ -1,4 +1,10 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import {
+  randomBytes,
+  randomUUID,
+  generateKeyPairSync,
+} from "node:crypto";
+import { createPaymentClient }
+  from "../src/modules/booking/payment-client.js";
 import knex from "knex";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
@@ -28,6 +34,21 @@ describe.skipIf(!databaseUrl)("Booking Core on PostgreSQL", () => {
   let api;
   let customerTokens;
   let invalidToken;
+
+  let paymentFetch;
+  let paymentClient;
+
+  const paymentKeys = generateKeyPairSync("ed25519");
+
+  const paymentEnv = {
+    PAYMENT_BASE_URL: "https://payment.example.test/api/v1",
+    CORE_TO_PAYMENT_API_KEY: "test-only-".repeat(5),
+    SERVICE_TOKEN_ISSUER: "cinema-services",
+    CORE_SERVICE_PRIVATE_KEY: paymentKeys.privateKey.export({
+      type: "pkcs8",
+      format: "pem",
+    }),
+  };
 
   function table(name, connection = db) {
     return connection.withSchema("cinema_core").from(name);
@@ -90,9 +111,23 @@ describe.skipIf(!databaseUrl)("Booking Core on PostgreSQL", () => {
       })));
       return show;
     });
+    paymentFetch = vi.fn();
+
+  paymentClient = createPaymentClient({
+    env: paymentEnv,
+    fetchImpl: paymentFetch,
+  });
+
     api = request(createApp({
-      serviceName: "booking-core-test", logLevel: "silent", webOrigin,
-      ...createCoreRoutes({ db, config: { webOrigin } }),
+      serviceName: "booking-core-test",
+      logLevel: "silent",
+      webOrigin,
+
+      ...createCoreRoutes({
+        db,
+        config: { webOrigin },
+        paymentClient,
+      }),
     }));
   });
 
@@ -103,6 +138,17 @@ describe.skipIf(!databaseUrl)("Booking Core on PostgreSQL", () => {
     await db.transaction(async (trx) => {
       const where = { showtime_id: showtimeId };
       const bookingIds = await table("bookings", trx).where(where).pluck("id");
+      await table("outbox_events", trx)
+        .where({ kind: "payment.create" })
+        .whereIn(
+          "dedup_key",
+          bookingIds.map(id => `payment_create:${id}`),
+        )
+        .delete();
+
+      await table("payment_attempts", trx)
+        .whereIn("booking_id", bookingIds)
+        .delete();
       await table("outbox_events", trx).where({ kind: "notification.send" })
         .whereIn("dedup_key", bookingIds.map((id) => `ticket_issued:${id}`)).delete();
       await table("tickets", trx).whereIn("booking_id", bookingIds).delete();
@@ -154,6 +200,42 @@ describe.skipIf(!databaseUrl)("Booking Core on PostgreSQL", () => {
     return data;
   }
 
+
+  function initiatePayment(booking) {
+  return api
+    .post(`/api/v1/bookings/${booking.id}/payments`)
+    .set("X-Booking-Code", booking.bookingCode);
+  }
+
+  function mockPaymentSuccess(paymentId = randomUUID()) {
+  paymentFetch.mockImplementation(async (url, options) => {
+    const body = JSON.parse(options.body);
+
+    return Response.json({
+      success: true,
+      statusCode: 201,
+      message: "Created",
+      data: {
+        id: paymentId,
+        attemptRef: body.attemptRef,
+        bookingRef: body.bookingRef,
+        amountVnd: body.amountVnd,
+        currency: body.currency,
+        expiresAt: body.expiresAt,
+        status: "pending",
+      },
+    }, { status: 201 });
+  });
+
+  return paymentId;
+}
+
+function paymentOutbox(bookingId) {
+  return table("outbox_events").where({
+    kind: "payment.create",
+    dedup_key: `payment_create:${bookingId}`,
+  });
+}
   function lookup(bookingCode) {
     return api.post("/api/v1/bookings/lookup").send({ bookingCode });
   }
@@ -390,4 +472,164 @@ describe.skipIf(!databaseUrl)("Booking Core on PostgreSQL", () => {
       expect(init.text).toContain(`"operationId": "${operationId}"`);
     }
   });
+  describe("Booking - Payment integration", () => {
+  test("creates payment and saves external payment ID", async () => {
+    const externalId = mockPaymentSuccess();
+
+    const booking = await bookAsGuest();
+
+    expect(paymentFetch).not.toHaveBeenCalled();
+
+    const { body: { data } } =
+      await initiatePayment(booking).expect(201);
+
+    expect(data.status).toBe("pending");
+
+    expect(paymentFetch).toHaveBeenCalledTimes(1);
+
+    const [url, options] = paymentFetch.mock.calls[0];
+
+    expect(url).toBe(
+      "https://payment.example.test/api/v1/internal/payments",
+    );
+
+    expect(JSON.parse(options.body)).toMatchObject({
+      bookingRef: booking.id,
+      attemptRef: data.paymentId,
+      amountVnd: ticketPrice,
+      currency: "VND",
+    });
+
+    const attempt = await table("payment_attempts")
+      .where({ booking_id: booking.id })
+      .first();
+
+    expect(attempt).toMatchObject({
+      id: data.paymentId,
+      external_payment_id: externalId,
+      status: "pending",
+    });
+
+    const outbox = await paymentOutbox(booking.id);
+
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0].status).toBe("sent");
+
+    const savedBooking = await table("bookings")
+      .where({ id: booking.id })
+      .first();
+
+    expect(savedBooking.status).toBe("pending_payment");
+  });
+});
+test("keeps payment pending when Payment is unavailable", async () => {
+  paymentFetch.mockRejectedValueOnce(
+    new TypeError("Network error"),
+  );
+
+  const booking = await bookAsGuest();
+
+  const { body: { data } } =
+    await initiatePayment(booking).expect(202);
+
+  expect(data.status).toBe("processing");
+
+  expect(paymentFetch).toHaveBeenCalledTimes(1);
+
+  const attempt = await table("payment_attempts")
+    .where({ booking_id: booking.id })
+    .first();
+
+  expect(attempt).toMatchObject({
+    id: data.paymentId,
+    external_payment_id: null,
+    status: "pending",
+  });
+
+  const outbox = await paymentOutbox(booking.id);
+
+  expect(outbox).toHaveLength(1);
+  expect(outbox[0].status).toBe("pending");
+
+  expect(await seatState()).toMatchObject({
+    status: "held",
+    booking_id: booking.id,
+  });
+});
+test("does not create duplicate payment on replay", async () => {
+  mockPaymentSuccess();
+
+  const booking = await bookAsGuest();
+
+  const first = await initiatePayment(booking).expect(201);
+  const second = await initiatePayment(booking).expect(201);
+
+  expect(second.body.data).toEqual(first.body.data);
+
+  expect(paymentFetch).toHaveBeenCalledTimes(1);
+
+  const attempts = await table("payment_attempts")
+    .where({ booking_id: booking.id });
+
+  expect(attempts).toHaveLength(1);
+
+  const outbox = await paymentOutbox(booking.id);
+
+  expect(outbox).toHaveLength(1);
+});
+test("does not call Payment for a free booking", async () => {
+  const freeSeat = fixtures.seats[1].id;
+
+  const { body: { data: hold } } =
+    await createHold(freeSeat).expect(201);
+
+  const { body: { data: booking } } =
+    await createBooking(hold).expect(201);
+
+  expect(booking.status).toBe("confirmed");
+
+  await initiatePayment(booking).expect(409);
+
+  expect(paymentFetch).not.toHaveBeenCalled();
+
+  const attempts = await table("payment_attempts")
+    .where({ booking_id: booking.id });
+
+  expect(attempts).toHaveLength(0);
+
+  expect(await paymentOutbox(booking.id)).toHaveLength(0);
+});
+test("keeps payment processing on gateway conflict", async () => {
+  paymentFetch.mockResolvedValueOnce(
+    Response.json({
+      success: false,
+      statusCode: 409,
+      message: "Conflict",
+      error: {
+        code: "IDEMPOTENCY_MISMATCH",
+        details: [],
+      },
+    }, { status: 409 }),
+  );
+
+  const booking = await bookAsGuest();
+
+  const { body: { data } } =
+    await initiatePayment(booking).expect(202);
+
+  expect(data.status).toBe("processing");
+
+  expect(paymentFetch).toHaveBeenCalledTimes(1);
+
+  const attempt = await table("payment_attempts")
+    .where({ booking_id: booking.id })
+    .first();
+
+  expect(attempt.external_payment_id).toBeNull();
+
+  const outbox = await paymentOutbox(booking.id);
+
+  expect(outbox).toHaveLength(1);
+  expect(outbox[0].status).toBe("pending");
+});
 });

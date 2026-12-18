@@ -6,7 +6,7 @@ import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { BookingSummary } from "../bookings/booking-summary.jsx";
-import { guestConfig, readBooking } from "../bookings/booking-api.js";
+import { guestBookingRequestConfig, fetchBookingDetails } from "../bookings/booking-api.js";
 import { TicketList } from "../tickets/ticket-list.jsx";
 
 export function PaymentPanel({ booking, showtimeId }) {
@@ -19,11 +19,11 @@ export function PaymentPanel({ booking, showtimeId }) {
   const client = useQueryClient();
   const bookingCode = booking.bookingCode;
   const path = "/bookings/" + encodeURIComponent(booking.id) + "/payments";
-  const config = bookingCode ? guestConfig(bookingCode) : undefined;
+  const config = bookingCode ? guestBookingRequestConfig(bookingCode) : undefined;
   const query = useQuery({
     queryKey: ["checkout-payment", session.version, booking.id],
     queryFn: async ({ signal }) => {
-      const result = await readBooking(booking.id, bookingCode, signal);
+      const result = await fetchBookingDetails(booking.id, bookingCode, signal);
       if (result?.status && result.status !== "pending_payment") {
         void client.invalidateQueries({ queryKey: ["seatmap", showtimeId] });
         void client.invalidateQueries({ queryKey: ["customer-bookings"] });
@@ -38,7 +38,7 @@ export function PaymentPanel({ booking, showtimeId }) {
   const current = query.data ?? booking;
   const pending = current.status === "pending_payment";
 
-  async function perform(outcome) {
+  async function submitPaymentAction(outcome) {
     setBusy(true);
     setError("");
     try {
@@ -68,9 +68,9 @@ export function PaymentPanel({ booking, showtimeId }) {
       onClick={() => query.refetch()}>Kiểm tra trạng thái</Button>}
     {pending && !processing && <div className="flex flex-wrap gap-2">
       {paymentId ? <>
-        <Button type="button" disabled={busy} onClick={() => perform("succeeded")}>Mô phỏng thành công</Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => perform("failed")}>Mô phỏng thất bại</Button>
-      </> : <Button type="button" disabled={busy} onClick={() => perform()}>{busy ? "Đang tạo giao dịch…" : preparing ? "Kiểm tra giao dịch" : "Tạo giao dịch"}</Button>}
+        <Button type="button" disabled={busy} onClick={() => submitPaymentAction("succeeded")}>Mô phỏng thành công</Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => submitPaymentAction("failed")}>Mô phỏng thất bại</Button>
+      </> : <Button type="button" disabled={busy} onClick={() => submitPaymentAction()}>{busy ? "Đang tạo giao dịch…" : preparing ? "Kiểm tra giao dịch" : "Tạo giao dịch"}</Button>}
     </div>}
     {current.status === "payment_failed" && <div>
       <p>Hãy giữ ghế và tạo đơn mới để tiếp tục.</p>

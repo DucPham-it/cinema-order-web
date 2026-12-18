@@ -2,10 +2,8 @@ import { randomUUID } from "node:crypto";
 import { paymentEvent } from "../../../../../packages/contracts/schemas/payment.js";
 
 export const paymentTable = (client, table) => client.withSchema("cinema_payment").table(table);
-export const retryDelays = [5000, 30_000, 120_000];
-export const maxAttempts = retryDelays.length + 1;
 
-export async function enqueueEvent(trx, payment, type, time, refund) {
+export async function enqueueWebhookEvent(trx, payment, type, time, refund) {
   const event = paymentEvent.parse({
     eventId: randomUUID(),
     paymentId: payment.id,

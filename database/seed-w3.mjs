@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import bcrypt from "bcrypt";
 import knex from "knex";
+import { seedCapturedPayments } from "../services/payment/src/modules/payments/seed.js";
 import { seedBookingAndTickets } from "../services/api/src/modules/booking/seed.js";
 
 const url = new URL(process.env.DATABASE_URL);
@@ -36,21 +37,8 @@ try {
       for (const file of ["seed-users.sql", "seed-auth.sql", "seed-notification.sql"]) {
         await connection.query((await load(file)).replace(/^(BEGIN|COMMIT);\s*$/gm, ""));
       }
-      const { paymentAttempts } = await seedBookingAndTickets(trx);
-      // Seed captured payments before the Core refund worker can claim a cancellation.
-      // Reseeding must never reset an already refunded payment to succeeded.
-      const captured = paymentAttempts.filter(attempt => attempt.status === "succeeded");
-      await trx.withSchema("cinema_payment").table("payments").insert(captured.map(attempt => ({
-        id: attempt.external_payment_id,
-        booking_ref: attempt.booking_id,
-        attempt_ref: attempt.id,
-        amount_vnd: attempt.amount_vnd,
-        currency: "VND",
-        status: attempt.status,
-        created_at: attempt.created_at,
-        outcome_at: attempt.created_at,
-        expires_at: new Date(Date.parse(attempt.created_at) + 300_000),
-      }))).onConflict("id").ignore();
+      const bookingSeed = await seedBookingAndTickets(trx);
+      await seedCapturedPayments(trx, bookingSeed);
     } finally {
       await trx.client.releaseConnection(connection);
     }

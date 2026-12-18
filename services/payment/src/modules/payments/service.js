@@ -1,10 +1,10 @@
 import { AppError } from "../../../../../packages/server/http.js";
-import { enqueueEvent, paymentTable, paymentToDto } from "./repository.js";
+import { enqueueWebhookEvent, paymentTable, paymentToDto } from "./repository.js";
 
 const conflict = (code, message) => new AppError(409, code, message);
 
 export function createPaymentService({ db, now = Date.now }) {
-  async function existing(trx, input) {
+  async function findExistingPayment(trx, input) {
     const matching = await paymentTable(trx, "payments").where({ attempt_ref: input.attemptRef }).first();
     if (matching) {
       const dto = paymentToDto(matching);
@@ -23,7 +23,7 @@ export function createPaymentService({ db, now = Date.now }) {
     create(input) {
       return db.transaction(async trx => {
         if (Date.parse(input.expiresAt) <= now()) {
-          const previous = await existing(trx, input);
+          const previous = await findExistingPayment(trx, input);
           if (previous) return previous;
           throw conflict("PAYMENT_EXPIRED", "Đã hết thời hạn thanh toán");
         }
@@ -31,7 +31,7 @@ export function createPaymentService({ db, now = Date.now }) {
           attempt_ref: input.attemptRef, booking_ref: input.bookingRef,
           amount_vnd: input.amountVnd, currency: input.currency, status: "pending", expires_at: new Date(input.expiresAt),
         }).onConflict().ignore().returning("*");
-        return row ? paymentToDto(row) : existing(trx, input);
+        return row ? paymentToDto(row) : findExistingPayment(trx, input);
       });
     },
 
@@ -46,7 +46,7 @@ export function createPaymentService({ db, now = Date.now }) {
         const time = now();
         if (row.expires_at.getTime() <= time) throw conflict("PAYMENT_EXPIRED", "Đã hết thời hạn thanh toán");
         await payments().update({ status: outcome, outcome_at: new Date(time) });
-        await enqueueEvent(trx, row, "payment." + outcome, time);
+        await enqueueWebhookEvent(trx, row, "payment." + outcome, time);
         return accepted;
       });
     },

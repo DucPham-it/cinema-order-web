@@ -11,7 +11,9 @@ import { createPaymentRouter } from "../src/modules/payments/routes.js";
 import { createPaymentService } from "../src/modules/payments/service.js";
 import { createRefundService } from "../src/modules/refunds/service.js";
 import { createWebhookQueue, createWebhookSender } from "../src/modules/webhooks/service.js";
-import { paymentTable, retryDelays } from "../src/modules/payments/repository.js";
+import { paymentTable } from "../src/modules/payments/repository.js";
+import { retryDelaysMs } from "../src/modules/jobs/retry-policy.js";
+import { seedCapturedPayments } from "../src/modules/payments/seed.js";
 import { seedPaymentScenario } from "./fixtures/payment-seed.js";
 
 const issuer = "cinema-services";
@@ -38,11 +40,13 @@ async function credentials(scope, audience = "cinema-payment", seconds = realNow
 
 describe("Core webhook adapter", () => {
   it("validates service audience, scope, timestamp, raw bytes and delegates event dedup", async () => {
+    // Keep the signed timestamp and verifier on one clock across HTTP round trips.
+    const time = realNow();
     const events = new Map();
     const app = createApp({
       serviceName: "core", logLevel: "silent", apiRouter: (_req, _res, next) => next(),
       beforeApi: [createPaymentEventRouter({
-        apiKey, publicKey: keys.publicKey, secret, issuer,
+        apiKey, publicKey: keys.publicKey, secret, issuer, now: () => time * 1000,
         handlePaymentEvent(event) {
           const previous = events.get(event.eventId);
           if (previous && JSON.stringify(previous) !== JSON.stringify(event)) {
@@ -57,7 +61,6 @@ describe("Core webhook adapter", () => {
       ...identity, eventId: randomUUID(), paymentId: randomUUID(), occurredAt: expiresAt, type: "payment.succeeded",
     };
     const body = JSON.stringify(event, null, 2);
-    const time = realNow();
     const post = async (sent = body, signed = sent, timestamp = time, audience = "cinema-core", scope = "payment-events:write") =>
       request(app).post(project(callback)).set(await credentials(scope, audience))
         .set("Content-Type", "application/json").set("X-Webhook-Timestamp", String(timestamp))
@@ -68,6 +71,8 @@ describe("Core webhook adapter", () => {
     expect(events.size).toBe(1);
     expect((await post(JSON.stringify({ ...event, amountVnd: 1 }))).status).toBe(409);
     expect((await post(body + " ", body)).status).toBe(401);
+    expect((await post(body, body, time - 300)).status).toBe(200);
+    expect((await post(body, body, time + 300)).status).toBe(200);
     expect((await post(body, body, time - 301)).status).toBe(401);
     expect((await post(body, body, time + 301)).status).toBe(401);
     expect((await post(body, body, time, "cinema-payment")).status).toBe(401);
@@ -174,9 +179,9 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
     await queue.runNext();
     expect((await rows("webhook_deliveries").where({ payment_id: second.id }).first()).status).toBe("failed");
     expect((await rows("webhook_deliveries").where({ payment_id: first.id }).first()).last_error_code).toBe("WEBHOOK_TIMEOUT");
-    time += retryDelays[0];
+    time += retryDelaysMs[0];
     await queue.runNext();
-    time += retryDelays[1];
+    time += retryDelaysMs[1];
     responseStatus = 200;
     await queue.runNext();
     const sent = await rows("webhook_deliveries").where({ payment_id: first.id }).first();
@@ -219,10 +224,10 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
     expect(await queue.runNext()).toBe(true);
     const pending = await readDelivery();
     expect(pending).toMatchObject({ status: "pending", attempts: 1, last_error_code: "HTTP_429" });
-    expect(pending.next_attempt_at.getTime()).toBe(time + retryDelays[0]);
+    expect(pending.next_attempt_at.getTime()).toBe(time + retryDelaysMs[0]);
     expect(await queue.runNext()).toBe(false);
 
-    time += retryDelays[0];
+    time += retryDelaysMs[0];
     expect(await queue.runNext()).toBe(true);
     expect(await readDelivery()).toMatchObject({
       event_id: pending.event_id, status: "sent", attempts: 2, last_error_code: null,
@@ -244,7 +249,7 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
       },
     });
 
-    for (const delay of retryDelays) {
+    for (const delay of retryDelaysMs) {
       expect(await queue.runNext()).toBe(true);
       expect(await queue.runNext()).toBe(false);
       time += delay;
@@ -260,7 +265,7 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
     });
 
     await queue.recover();
-    time += retryDelays.at(-1);
+    time += retryDelaysMs.at(-1);
     expect(await queue.runNext()).toBe(false);
     expect(calls).toHaveLength(4);
     expect(await rows("payments").where({ id: paid.id })).toHaveLength(1);
@@ -276,7 +281,7 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
     expect((await refund(paid.id, { ...input, amountVnd: 1 })).body.error.code).toBe("IDEMPOTENCY_MISMATCH");
     expect((await refund(paid.id, { ...input, refundRef: randomUUID() })).body.error.code).toBe("REFUND_ALREADY_EXISTS");
 
-    for (const delay of [...retryDelays, 0]) {
+    for (const delay of [...retryDelaysMs, 0]) {
       const restarted = createRefundService({ db, now, shouldFail: () => true, log: logger });
       expect(await restarted.runNext()).toBe(true);
       time += delay;
@@ -301,7 +306,7 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
       },
     });
     while (await webhook.runNext()) { /* drain jobs due now */ }
-    time += retryDelays[0];
+    time += retryDelaysMs[0];
     while (await webhook.runNext()) { /* drain recovered retry */ }
     expect(refundDeliveries).toEqual([refundDeliveries[0], refundDeliveries[0]]);
     expect(await rows("webhook_deliveries").where({ event_id: delivery.event_id }).first())
@@ -317,5 +322,27 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
     expect((await rows("payments").where({ id: successful.id }).first()).status).toBe("refunded");
     expect((await rows("webhook_deliveries").where({ payment_id: successful.id })).map(job => job.body.type))
       .toEqual(expect.arrayContaining(["payment.succeeded", "refund.succeeded"]));
+  });
+
+  it("seeds captured payments with Core expiry and preserves the refunded state on rerun", async () => {
+    const bookingId = randomUUID();
+    const paymentId = randomUUID();
+    const attemptId = randomUUID();
+    const expiresAt = new Date(time + 300_000);
+    const fixture = {
+      bookings: [{ id: bookingId, expires_at: expiresAt }],
+      paymentAttempts: [{
+        id: attemptId, booking_id: bookingId, external_payment_id: paymentId,
+        status: "succeeded", amount_vnd: 95000, created_at: new Date(time),
+      }],
+    };
+    await db.transaction(trx => seedCapturedPayments(trx, fixture));
+    expect(await rows("payments").where({ id: paymentId }).first()).toMatchObject({
+      booking_ref: bookingId, attempt_ref: attemptId, expires_at: expiresAt, status: "succeeded",
+    });
+    await rows("payments").where({ id: paymentId }).update({ status: "refunded" });
+    await db.transaction(trx => seedCapturedPayments(trx, fixture));
+    expect(await rows("payments").where({ id: paymentId }).first()).toMatchObject({ status: "refunded" });
+    expect(await rows("payments").where({ booking_ref: bookingId })).toHaveLength(1);
   });
 });

@@ -22,10 +22,10 @@ export function CheckoutPage() {
   const session = useSession();
   if (!session.ready) return <p role="status">Đang kiểm tra phiên…</p>;
   if (session.user && session.user.role !== "customer") return <p role="alert">Tài khoản này không thể đặt vé.</p>;
-  return <Checkout key={session.version} session={session} />;
+  return <CheckoutContent key={session.version} session={session} />;
 }
 
-function Checkout({ session }) {
+function CheckoutContent({ session }) {
   const { hold, dispatch } = useBooking();
   const [order, setOrder] = useState(null);
   const [now, setNow] = useState(Date.now);

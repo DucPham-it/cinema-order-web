@@ -121,13 +121,16 @@ export function createBookingOutboxWorker({
           code: "PAYMENT_UNAVAILABLE",
         });
       }
-      const response = await paymentClient.createPayment({
-        attemptRef: job.payload.attemptRef,
-        bookingRef: job.payload.bookingRef,
-        amountVnd: job.payload.amountVnd,
-        currency: job.payload.currency ?? "VND",
-        expiresAt: job.payload.expiresAt,
-      });
+      const response = await paymentClient.createPayment(
+        {
+          attemptRef: job.payload.attemptRef,
+          bookingRef: job.payload.bookingRef,
+          amountVnd: job.payload.amountVnd,
+          currency: job.payload.currency ?? "VND",
+          expiresAt: job.payload.expiresAt,
+        },
+        { signal: controller.signal },
+      );
 
       if (response.status >= 200 && response.status < 300) {
         if (response.data?.paymentId && job.payload.attemptRef) {
@@ -167,13 +170,16 @@ export function createBookingOutboxWorker({
         });
       }
       // outbox_events.id is the stable refundRef across retries (Database Contract §3)
-      const response = await paymentClient.createRefund({
-        refundRef: job.id,
-        paymentId: job.payload.paymentId,
-        bookingRef: job.payload.bookingId,
-        amountVnd: job.payload.amountVnd,
-        reason: job.payload.reason,
-      });
+      const response = await paymentClient.createRefund(
+        {
+          refundRef: job.id,
+          paymentId: job.payload.paymentId,
+          bookingRef: job.payload.bookingId,
+          amountVnd: job.payload.amountVnd,
+          reason: job.payload.reason,
+        },
+        { signal: controller.signal },
+      );
 
       if (response.status >= 200 && response.status < 300) {
         await repository.markOutboxSent(job.id);

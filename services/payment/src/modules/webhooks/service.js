@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { paymentEvent } from "../../../../../packages/contracts/schemas/payment.js";
 import { serviceToken } from "../../../../../packages/server/service-auth.js";
 import { webhookSignature } from "../../../../../packages/server/webhook-signature.js";
-import { maxAttempts, paymentTable, retryDelays } from "../payments/repository.js";
+import { paymentTable } from "../payments/repository.js";
+import { maxDeliveryAttempts, retryDelaysMs } from "../jobs/retry-policy.js";
 
 export function createWebhookSender({ url, apiKey, privateKey, issuer, secret, timeoutMs = 3000, now = Date.now, fetchImpl = fetch }) {
   return async (body, requestId = randomUUID()) => {
@@ -34,7 +35,7 @@ export function createWebhookQueue({ db, deliver, now = Date.now, log = console 
         const row = await rows(trx).where({ status: "pending" }).where("next_attempt_at", "<=", new Date(now()))
           .orderBy("next_attempt_at").orderBy("id").forUpdate().first();
         if (!row) return null;
-        if (row.attempts >= maxAttempts) {
+        if (row.attempts >= maxDeliveryAttempts) {
           await rows(trx).where({ id: row.id }).update({ status: "failed", last_error_code: "ATTEMPTS_EXHAUSTED" });
           return { ...row, exhausted: true };
         }
@@ -63,12 +64,12 @@ export function createWebhookQueue({ db, deliver, now = Date.now, log = console 
 
       const sent = status === 200;
       const retryable = status === 429 || status >= 500 || ["WEBHOOK_TIMEOUT", "WEBHOOK_UNAVAILABLE"].includes(code);
-      const retry = retryable && job.attempts < maxAttempts;
+      const retry = retryable && job.attempts < maxDeliveryAttempts;
       await rows(db).where({ id: job.id, status: "processing" }).update({
         status: sent ? "sent" : retry ? "pending" : "failed",
         delivered_at: sent ? new Date(now()) : null,
         last_error_code: sent ? null : code,
-        ...(retry && { next_attempt_at: new Date(now() + retryDelays[job.attempts - 1]) }),
+        ...(retry && { next_attempt_at: new Date(now() + retryDelaysMs[job.attempts - 1]) }),
       });
       if (!sent) log.warn({ requestId: job.event_id, eventId: job.event_id, attempts: job.attempts, code }, "Webhook delivery failed");
       return true;

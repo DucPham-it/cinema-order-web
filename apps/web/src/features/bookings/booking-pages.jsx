@@ -5,7 +5,7 @@ import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { BookingDetails } from "./booking-details.jsx";
 import { bookingStatus, formatVnd } from "./booking-summary.jsx";
-import { readBooking } from "./booking-api.js";
+import { fetchBookingDetails } from "./booking-api.js";
 
 function CustomerOnly({ children }) {
   const { ready, user, version } = useSession();
@@ -16,10 +16,10 @@ function CustomerOnly({ children }) {
 }
 
 export function BookingHistoryPage() {
-  return <CustomerOnly><History /></CustomerOnly>;
+  return <CustomerOnly><BookingHistoryContent /></CustomerOnly>;
 }
 
-function History() {
+function BookingHistoryContent() {
   const [params, setParams] = useSearchParams();
   const { version } = useSession();
   const requestedPage = Number(params.get("page"));
@@ -49,14 +49,14 @@ function History() {
 
 export function BookingDetailPage() {
   const { bookingId } = useParams();
-  return <CustomerOnly><Detail key={bookingId} bookingId={bookingId} /></CustomerOnly>;
+  return <CustomerOnly><BookingDetailContent key={bookingId} bookingId={bookingId} /></CustomerOnly>;
 }
 
-function Detail({ bookingId }) {
+function BookingDetailContent({ bookingId }) {
   const { version } = useSession();
   const client = useQueryClient();
   const key = ["customer-booking", version, bookingId];
-  const detail = useQuery({ queryKey: key, queryFn: ({ signal }) => readBooking(bookingId, null, signal) });
+  const detail = useQuery({ queryKey: key, queryFn: ({ signal }) => fetchBookingDetails(bookingId, null, signal) });
 
   return <div className="space-y-3">
     <Link to="/me/bookings" className="underline">Về lịch sử đặt vé</Link>

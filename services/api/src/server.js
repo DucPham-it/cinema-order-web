@@ -9,11 +9,11 @@ import {
 } from "../../../packages/server/http.js";
 
 import { createCoreRoutes } from "./app.js";
-import { createPaymentClient } from "./modules/payment-events/payment-client.js";
 import { createNotificationClient } from "./modules/auth/notification-client.js";
 import { createAuthOutboxRepository } from "./modules/auth/outbox-repository.js";
 import { createAuthOutboxWorker } from "./modules/auth/outbox-worker.js";
 import { createBookingOutboxRunner } from "./modules/booking/outbox-runner.js";
+import { createPaymentClient } from "./modules/booking/payment-client.js";
 
 const settings = {
   name: "core",
@@ -30,8 +30,10 @@ let db;
 try {
   const config = readConfig(settings);
   const sendNotification = createNotificationClient();
-
-  const paymentClient = process.env.PAYMENT_BASE_URL ? createPaymentClient() : null;
+  const paymentClient = createPaymentClient({
+    env: process.env,
+    timeoutMs: Number(process.env.DOWNSTREAM_TIMEOUT_MS || 3000),
+  });
 
   db = openDatabase(config.database);
 
@@ -66,38 +68,24 @@ try {
     sendNotification,
   });
 
-  // Chỉ tạo runner hoạt động khi đã có Payment Client.
-  const bookingRunner = paymentClient
-    ? createBookingOutboxRunner({
-        worker: bookingModule.outboxWorker,
-      })
-    : null;
+  const bookingRunner = createBookingOutboxRunner({
+    worker: bookingModule.outboxWorker,
+  });
 
   // Startup recovery giả định tiến trình Core cũ đã dừng.
   // Hoàn tất recovery trước khi server nhận request.
   await authOutboxRepository.recover();
-
-  if (bookingRunner) {
-    await bookingModule.outboxWorker.recoverOnStartup();
-  } else {
-    console.warn(
-      "Booking outbox is disabled: Payment client is not configured.",
-    );
-  }
+  await bookingModule.outboxWorker.recoverOnStartup();
 
   const server = listen(app, db, config.port, {
     beforeDestroy: async () => {
-      await Promise.all([
-        authWorker.stop(),
-        bookingRunner?.stop(),
-      ]);
+      await Promise.all([authWorker.stop(), bookingRunner.stop()]);
     },
   });
 
-  // Chỉ đăng ký một callback khởi động các worker.
   server.once("listening", () => {
     authWorker.start();
-    bookingRunner?.start();
+    bookingRunner.start();
   });
 } catch {
   await db?.destroy().catch(() => {});

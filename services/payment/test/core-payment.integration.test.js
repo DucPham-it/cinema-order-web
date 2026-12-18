@@ -8,7 +8,7 @@ import { createApp } from "../../../packages/server/http.js";
 import { serviceToken } from "../../../packages/server/service-auth.js";
 import { webhookSignature } from "../../../packages/server/webhook-signature.js";
 import { createCoreRoutes } from "../../api/src/app.js";
-import { createPaymentClient } from "../../api/src/modules/payment-events/payment-client.js";
+import { createPaymentClient } from "../../api/src/modules/booking/payment-client.js";
 import { createPaymentRouter } from "../src/modules/payments/routes.js";
 import { createPaymentService } from "../src/modules/payments/service.js";
 import { paymentTable } from "../src/modules/payments/repository.js";

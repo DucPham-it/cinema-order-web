@@ -1,5 +1,6 @@
 import { AppError } from "../../../../../packages/server/http.js";
-import { enqueueEvent, maxAttempts, paymentTable, retryDelays } from "../payments/repository.js";
+import { enqueueWebhookEvent, paymentTable } from "../payments/repository.js";
+import { maxDeliveryAttempts, retryDelaysMs } from "../jobs/retry-policy.js";
 
 const dto = row => ({ refundId: row.id, refundRef: row.refund_ref, status: row.status });
 const conflict = (code, message) => new AppError(409, code, message);
@@ -49,13 +50,13 @@ export function createRefundService({ db, now = Date.now, shouldFail = () => fal
         const refund = await refunds().forUpdate().first();
         if (!refund) return null;
 
-        const exhausted = refund.attempts >= maxAttempts;
+        const exhausted = refund.attempts >= maxDeliveryAttempts;
         const fails = exhausted || shouldFail(refund);
         const attempts = exhausted ? refund.attempts : refund.attempts + 1;
-        if (fails && attempts < maxAttempts) {
+        if (fails && attempts < maxDeliveryAttempts) {
           await refunds().update({
             attempts, last_error_code: "SIMULATED_REFUND_FAILURE",
-            next_attempt_at: new Date(time + retryDelays[attempts - 1]),
+            next_attempt_at: new Date(time + retryDelaysMs[attempts - 1]),
           });
           return { status: "pending" };
         }
@@ -63,7 +64,7 @@ export function createRefundService({ db, now = Date.now, shouldFail = () => fal
         const status = fails ? "failed" : "succeeded";
         await refunds().update({ attempts, status, last_error_code: fails ? "SIMULATED_REFUND_FAILURE" : null });
         if (!fails) await payments().update({ status: "refunded" });
-        await enqueueEvent(trx, payment, "refund." + status, time, refund);
+        await enqueueWebhookEvent(trx, payment, "refund." + status, time, refund);
         return { status, id: refund.id, attempts };
       });
       if (result?.status === "failed") log.warn({ refundId: result.id, attempts: result.attempts }, "Refund attempts exhausted");
