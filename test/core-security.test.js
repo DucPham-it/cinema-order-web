@@ -653,3 +653,34 @@ test("W3-N1-AC17: Core rejects oversized login body safely", async () => {
   }
 });
 
+test("W3-N1-AC18: Login IP limiter blocks the 11th request", async () => {
+  const { app, apiRouter, conditions } = coreApp(null);
+
+  const routerSpy = vi.spyOn(apiRouter, "handle");
+
+  const attempt = () =>
+    request(app)
+      .post("/api/v1/auth/login")
+      .set("Origin", WEB_ORIGIN)
+      .send({});
+
+  try {
+    for (let i = 0; i < 10; i++) {
+      const res = await attempt();
+      assert.equal(res.status, 422);
+    }
+
+    const before = conditions.length;
+
+    const blocked = await attempt();
+
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.body.error.code, "RATE_LIMITED");
+    assert.ok(Number(blocked.headers["retry-after"]) > 0);
+    assert.ok(blocked.headers["x-request-id"]);
+    assert.equal(blocked.headers["cache-control"], "no-store");
+    assert.equal(conditions.length, before);
+  } finally {
+    routerSpy.mockRestore();
+  }
+});

@@ -269,6 +269,45 @@ function paymentOutbox(bookingId) {
       });
     });
 
+    test("W3-N1-AC18: Hold limiter blocks request 31 without mutating DB", async () => {
+      const firstSeat = fixtures.seats[0].id;
+      const secondSeat = fixtures.seats[1].id;
+
+      // Request 1: giữ ghế thành công
+      const first = await createHold(firstSeat).expect(201);
+
+      // Request 2–30: ghế đã được giữ
+      for (let i = 1; i < 30; i++) {
+        const conflict = await createHold(firstSeat).expect(409);
+        expect(conflict.body.error.code).toBe("SEAT_UNAVAILABLE");
+      }
+
+      const before = await seatState(secondSeat);
+      expect(before).toMatchObject(availableSeat);
+
+      // Request 31: yêu cầu hợp lệ nhưng đã vượt giới hạn
+      const blocked = await createHold(secondSeat).expect(429);
+      expect(blocked.body.error.code).toBe("RATE_LIMITED");
+      expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+      expect(blocked.headers["x-request-id"]).toBeTruthy();
+
+      // Ghế thứ hai không bị thay đổi
+      expect(await seatState(secondSeat)).toEqual(before);
+
+      // Không tạo thêm Hold
+      const holds = await table("seat_holds")
+        .where({ showtime_id: showtime.id })
+        .pluck("id");
+      expect(holds).toEqual([first.body.data.id]);
+
+      // Không tạo Booking
+      const bookings = await table("bookings").where({ showtime_id: showtime.id });
+      expect(bookings).toHaveLength(0);
+
+      // Không trả credential của Hold trước đó
+      expect(blocked.text).not.toContain(first.body.data.holdToken);
+    }, 20000);
+
     test("allows only one of two guests competing for the same seat (201 and 409)", async () => {
       const responses = await Promise.all([createHold(), createHold()]);
       expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
@@ -404,6 +443,160 @@ function paymentOutbox(bookingId) {
   });
 
   describe("Core security", () => {
+    test("W3-N1-AC18: Concurrent staff check-ins are limited per account on real Core", async () => {
+      const staff = await insert(db, "users", {
+        role: "staff",
+        cinema_id: fixtures.cinema.id,
+        email: `staff-ac18-${randomUUID()}@example.test`,
+        full_name: "AC18 Staff",
+        password_hash: "integration-fixture",
+        email_verified_at: new Date(),
+      });
+
+      try {
+        const auth = createAuthMiddleware({ db });
+        const token = await auth.issueAccessToken(staff);
+
+        const logs = [];
+        const logStream = {
+          write(chunk) {
+            logs.push(chunk.toString());
+          },
+        };
+
+        const loggedApi = request(createApp({
+          serviceName: "ac18-security-test",
+          logLevel: "info",
+          logStream,
+          webOrigin,
+          ...createCoreRoutes({
+            db,
+            config: { webOrigin },
+          }),
+        }));
+
+        const checkIn = () =>
+          loggedApi
+            .post("/api/v1/ticket-check-ins")
+            .set("Authorization", `Bearer ${token}`)
+            .send({ qrToken: "INVALID!" });
+
+        // Gửi đồng thời 9 request
+        const responses = await Promise.all(
+          Array.from({ length: 9 }, () => checkIn()),
+        );
+
+        const invalid = responses.filter((res) => res.status === 422);
+        const blocked = responses.filter((res) => res.status === 429);
+
+        // Chỉ 5 request được xử lý
+        expect(invalid).toHaveLength(5);
+        expect(blocked).toHaveLength(4);
+
+        for (const res of blocked) {
+          expect(res.body.error.code).toBe("RATE_LIMITED");
+          expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
+          expect(res.headers["x-request-id"]).toBeTruthy();
+          expect(res.text).not.toContain(token);
+        }
+
+        // Request tiếp theo vẫn bị chặn
+        await checkIn().expect(429);
+
+        // 1. Tạo booking miễn phí và nhận vé hợp lệ
+        const freeSeat = fixtures.seats[1].id;
+        const { body: { data: hold } } =
+          await createHold(freeSeat).expect(201);
+
+        const { body: { data: booking } } =
+          await createBooking(hold).expect(201);
+
+        const ticket = booking.tickets[0];
+        expect(ticket.status).toBe("valid");
+        expect(booking.status).toBe("confirmed");
+
+        // 2. Đưa suất chiếu vào check-in window
+        await table("showtimes")
+          .where({ id: showtime.id })
+          .update({
+            starts_at: db.raw("clock_timestamp() + interval '15 minutes'"),
+            ends_at: db.raw("clock_timestamp() + interval '105 minutes'"),
+          });
+
+        // 3. Snapshot DB trước và sau request
+        async function snapshot() {
+          return {
+            ticket: await table("tickets").where({ id: ticket.id }).first(),
+            booking: await table("bookings").where({ id: booking.id }).first(),
+            checkIns: await table("ticket_check_ins").where({ ticket_id: ticket.id }),
+          };
+        }
+
+        try {
+          const before = await snapshot();
+          expect(before.ticket.status).toBe("valid");
+          expect(before.checkIns).toHaveLength(0);
+
+          // 4. Dùng vé hợp lệ nhưng account đã bị rate limit
+          const blockedCheckIn = await loggedApi
+            .post("/api/v1/ticket-check-ins")
+            .set("Authorization", `Bearer ${token}`)
+            .send({ qrToken: ticket.qrToken })
+            .expect(429);
+
+          expect(blockedCheckIn.body.error.code).toBe("RATE_LIMITED");
+          expect(blockedCheckIn.text).not.toContain(token);
+          expect(blockedCheckIn.text).not.toContain(ticket.qrToken);
+
+          // 5. Xác minh DB không thay đổi
+          const after = await snapshot();
+          expect(after).toEqual(before);
+
+          // Verify that the 429 request was actually logged
+          const entries = logs.flatMap((chunk) =>
+            chunk.trim().split("\n").filter(Boolean).map(JSON.parse),
+          );
+          expect(entries.some((entry) =>
+            entry.req?.id === blockedCheckIn.headers["x-request-id"] &&
+            entry.res?.statusCode === 429,
+          )).toBe(true);
+
+          // Verify that sensitive data is not logged
+          const output = logs.join("");
+          expect(output.includes(token)).toBe(false);
+          expect(output.includes(ticket.qrToken)).toBe(false);
+          expect(output.includes("Bearer ")).toBe(false);
+
+          // 6. Khởi tạo Core instance mới
+          const restartedApi = request(createApp({
+            serviceName: "booking-core-test",
+            logLevel: "silent",
+            webOrigin,
+            ...createCoreRoutes({
+              db,
+              config: { webOrigin },
+            }),
+          }));
+
+          // 7. Cùng Staff, cùng vé, Core mới phải cho phép check-in
+          await restartedApi
+            .post("/api/v1/ticket-check-ins")
+            .set("Authorization", `Bearer ${token}`)
+            .send({ qrToken: ticket.qrToken })
+            .expect(201);
+
+          const finalState = await snapshot();
+          expect(finalState.ticket.status).toBe("checked_in");
+          expect(finalState.checkIns).toHaveLength(1);
+        } finally {
+          // Cleanup để tránh lỗi foreign key
+          await table("ticket_check_ins").where({ ticket_id: ticket.id }).delete();
+        }
+      } finally {
+        await table("users").where({ id: staff.id }).delete();
+      }
+    });
+
     test("rejects a JWT with an invalid signature (401)", async () => {
       const response = await createHold(fixtures.seats[0].id, { token: invalidToken }).expect(401);
       expect(response.body.error.code).toBe("UNAUTHENTICATED");
