@@ -5,7 +5,7 @@ import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { TicketList } from "../tickets/ticket-list.jsx";
-import { guestConfig } from "./booking-api.js";
+import { guestBookingRequestConfig } from "./booking-api.js";
 import { BookingSummary } from "./booking-summary.jsx";
 
 export function BookingDetails({ booking, code, onCancelled }) {
@@ -16,12 +16,12 @@ export function BookingDetails({ booking, code, onCancelled }) {
   const queryClient = useQueryClient();
   const canRequest = ["pending_payment", "confirmed"].includes(booking.status);
 
-  async function cancel() {
+  async function requestCancellation() {
     setBusy(true);
     setError("");
     try {
       const { data } = await api.post("/bookings/" + encodeURIComponent(booking.id) + "/cancellations", undefined,
-        code ? guestConfig(code) : undefined);
+        code ? guestBookingRequestConfig(code) : undefined);
       if (!session.isCurrent(session.version)) return;
       const result = data.data;
       onCancelled({ ...booking, ...result, tickets: [] });
@@ -42,7 +42,7 @@ export function BookingDetails({ booking, code, onCancelled }) {
     {canRequest && confirming && <div className="space-y-2">
       <p>Bạn muốn gửi yêu cầu hủy đặt chỗ này?</p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={busy} onClick={cancel}>{busy ? "Đang xử lý…" : "Xác nhận hủy"}</Button>
+        <Button type="button" disabled={busy} onClick={requestCancellation}>{busy ? "Đang xử lý…" : "Xác nhận hủy"}</Button>
         <Button type="button" disabled={busy} variant="outline" onClick={() => setConfirming(false)}>Quay lại</Button>
       </div>
     </div>}

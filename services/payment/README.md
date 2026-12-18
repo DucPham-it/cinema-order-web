@@ -58,7 +58,7 @@ export W2_SEED_SCRIPT=database/seed-w3.mjs
 node scripts/w2-compose.mjs
 fixture_env="$(mktemp)"
 docker compose -f docker-compose.w2-test.yml run --rm --no-deps -T initialize \
-  node scripts/seed-n4-bookings.mjs > "$fixture_env"
+  node scripts/seed-booking-e2e-fixtures.mjs > "$fixture_env"
 set -a
 . "$fixture_env"
 set +a
@@ -67,3 +67,7 @@ npm run test:e2e:compose -- booking-flow.spec.js
 ```
 
 Fixture tạo suất paid/free, tài khoản Customer đã xác thực và suất riêng cho từng ca. Chạy lại bước fixture để có ghế trống trước mỗi lượt Playwright. Sau khi triển khai, chạy `curl --fail --silent --show-error "$PAYMENT_ORIGIN/health"` với origin Render của Payment. Kiểm tra `/health` của Core và Notification cùng lượt; dùng các kết quả kiểm thử local/Compose và log `X-Request-Id` để đối chiếu webhook trên môi trường do N5 triển khai.
+
+## Tuần 4
+
+[Kiểm thử Payment, replay khi mất kết nối, hoàn tiền và SMTP local](../../docs/evidence/w4-n4.md).

@@ -29,3 +29,22 @@ test("Resend receives the idempotency key, recipient and PNG attachment", async 
   });
   assert.equal(await send(message, "fixture-key"), "test-message");
 });
+
+test("production demo mail requires Resend, an approved recipient and HTTPS", () => {
+  const demo = {
+    NODE_ENV: "production",
+    MAIL_TRANSPORT: "resend",
+    MAIL_DEMO_RECIPIENT: "demo@example.test",
+    MAIL_ACTION_ORIGIN: "https://cinema.example.test",
+    RESEND_API_KEY: "fixture-key",
+  };
+  for (const [key, value] of [
+    ["MAIL_TRANSPORT", "smtp"],
+    ["MAIL_DEMO_RECIPIENT", ""],
+    ["MAIL_DEMO_RECIPIENT", "invalid"],
+    ["MAIL_ACTION_ORIGIN", "http://cinema.example.test"],
+    ["RESEND_API_KEY", ""],
+  ]) {
+    assert.throws(() => readMailConfig({ ...demo, [key]: value }), Error, key);
+  }
+});

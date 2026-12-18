@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import bcrypt from "bcrypt";
 import knex from "knex";
+import { seedCapturedPayments } from "../services/payment/src/modules/payments/seed.js";
 import { seedBookingAndTickets } from "../services/api/src/modules/booking/seed.js";
 
 const url = new URL(process.env.DATABASE_URL);
@@ -36,7 +37,8 @@ try {
       for (const file of ["seed-users.sql", "seed-auth.sql", "seed-notification.sql"]) {
         await connection.query((await load(file)).replace(/^(BEGIN|COMMIT);\s*$/gm, ""));
       }
-      await seedBookingAndTickets(trx);
+      const bookingSeed = await seedBookingAndTickets(trx);
+      await seedCapturedPayments(trx, bookingSeed);
     } finally {
       await trx.client.releaseConnection(connection);
     }

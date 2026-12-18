@@ -6,7 +6,7 @@ import { useSession } from "../../app/providers.jsx";
 import { Field, requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { BookingDetails } from "../bookings/booking-details.jsx";
-import { readBooking } from "../bookings/booking-api.js";
+import { fetchBookingDetails } from "../bookings/booking-api.js";
 
 const schema = z.object({
   bookingCode: z.string().trim().min(32, "Mã đặt chỗ phải có từ 32 đến 512 ký tự.")
@@ -15,10 +15,10 @@ const schema = z.object({
 
 export function LookupPage() {
   const session = useSession();
-  return <Lookup key={session.version} session={session} />;
+  return <BookingLookupForm key={session.version} session={session} />;
 }
 
-function Lookup({ session }) {
+function BookingLookupForm({ session }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
@@ -29,7 +29,7 @@ function Lookup({ session }) {
     setResult(null);
     setError("");
     try {
-      const booking = await readBooking(null, bookingCode);
+      const booking = await fetchBookingDetails(null, bookingCode);
       if (session.isCurrent(session.version)) setResult({ booking, bookingCode });
     } catch (failure) {
       if (session.isCurrent(session.version)) setError(requestMessage(failure));

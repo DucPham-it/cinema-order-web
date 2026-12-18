@@ -1,6 +1,7 @@
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
+import { createServer, request } from "node:http";
 import knex from "knex";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../../packages/server/http.js";
@@ -277,6 +278,65 @@ describe.skipIf(!coreUrl || !paymentUrl)("Core Booking and Payment over HTTP wit
       .toMatchObject({ status: "succeeded", reason: "late_payment", amount_vnd: "95000" });
     expect(await core("/bookings/lookup", { body: { bookingCode: booking.bookingCode } }))
       .toMatchObject({ status: "cancelled", tickets: [] });
+  });
+
+  it("retries a lost HTTP acknowledgement after Core commits without duplicating tickets or mail", async () => {
+    const booking = await guestBooking(fixture.showtime);
+    const path = "/bookings/" + booking.id + "/payments";
+    const headers = { "X-Booking-Code": booking.bookingCode };
+    const attempt = await core(path, { body: {}, headers, status: 201 });
+    await core(path + "/" + attempt.paymentId + "/simulations", {
+      body: { outcome: "succeeded" }, headers, status: 202,
+    });
+    const payment = await paymentRows("payments").where({ booking_ref: booking.id }).first();
+    const readJob = () => paymentRows("webhook_deliveries").where({ payment_id: payment.id }).first();
+    const { event_id: requestId } = await readJob();
+    const acknowledgements = [];
+    // Lose only the first response. Both signed requests reach the real Core handler.
+    const proxy = await serve(createServer((req, res) => {
+      const upstream = request(coreOrigin + callback, { method: req.method, headers: req.headers }, reply => {
+        acknowledgements.push({ status: reply.statusCode, requestId: reply.headers["x-request-id"] });
+        if (acknowledgements.length === 1) {
+          reply.resume();
+          res.destroy();
+          return;
+        }
+        res.writeHead(reply.statusCode, reply.headers);
+        reply.pipe(res);
+      });
+      upstream.on("error", () => res.destroy());
+      req.pipe(upstream);
+    }));
+    let time = Date.now();
+    const warnings = [];
+    const worker = createWebhookQueue({
+      db: paymentDb, now: () => time, log: { warn: fields => warnings.push(fields) },
+      deliver: createWebhookSender({
+        url: proxy + callback, issuer, apiKey: webhookKey, secret, privateKey: paymentKeys.privateKey,
+      }),
+    });
+    expect(await worker.runNext()).toBe(true);
+    expect(await readJob()).toMatchObject({
+      status: "pending", attempts: 1, last_error_code: "WEBHOOK_UNAVAILABLE", next_attempt_at: new Date(time + 5000),
+    });
+    expect(warnings).toEqual([{ requestId, eventId: requestId, attempts: 1, code: "WEBHOOK_UNAVAILABLE" }]);
+    const lookup = () => core("/bookings/lookup", { body: { bookingCode: booking.bookingCode } });
+    const confirmed = await lookup();
+    expect(confirmed.status).toBe("confirmed");
+    expect(confirmed.tickets).toHaveLength(1);
+    const mail = () => coreTable("outbox_events").where({
+      kind: "notification.send", dedup_key: "ticket_issued:" + booking.id,
+    }).select("id");
+    const original = await mail();
+    expect(original).toHaveLength(1);
+    time += 4999;
+    expect(await worker.runNext()).toBe(false);
+    time++;
+    expect(await worker.runNext()).toBe(true);
+    expect(acknowledgements).toEqual([{ status: 200, requestId }, { status: 200, requestId }]);
+    expect(await readJob()).toMatchObject({ status: "sent", attempts: 2, last_error_code: null });
+    expect(await lookup()).toEqual(confirmed);
+    expect(await mail()).toEqual(original);
   });
 
   it("confirms a free booking and returns a ticket without a Payment transaction", async () => {
