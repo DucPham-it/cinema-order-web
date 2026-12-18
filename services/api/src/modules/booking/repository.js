@@ -456,6 +456,12 @@ export function createBookingRepository(db) {
         .first();
     },
 
+    async findProcessedEventByAttemptAndKind(trx, paymentAttemptId, kind) {
+      return from(trx, "processed_payment_events")
+        .where({ payment_attempt_id: paymentAttemptId, kind })
+        .first();
+    },
+
     async insertProcessedPaymentEvent(trx, eventRecord) {
       await from(trx, "processed_payment_events").insert({
         event_id: eventRecord.eventId,

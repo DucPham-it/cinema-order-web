@@ -12,6 +12,11 @@ import {
   createShareRouter,
 } from "./modules/catalog/routes.js";
 
+import {
+  bookingPaths,
+  createBookingModule,
+} from "./modules/booking/routes.js";
+
 import { createShowtimesRepository } from "./modules/showtimes/repository.js";
 import { createShowtimesService } from "./modules/showtimes/service.js";
 import {
@@ -26,6 +31,15 @@ import {
   requireOrigin,
 } from "./modules/auth/middleware.js";
 
+import {
+  operationsPaths,
+  createOperationsRouter,
+} from "./modules/operations/routes.js";
+
+import {
+  reportingPaths,
+  createReportingRouter,
+} from "./modules/reporting/routes.js";
 
 import {
   createAuthRepository,
@@ -53,7 +67,7 @@ import {
   createUsersRouter,
 } from "./modules/users/routes.js";
 
-import { validateCoreSecrets } from "./modules/credentials/crypto.js";
+import { createCredentialCrypto, validateCoreSecrets } from "./modules/credentials/crypto.js";
 import { AppError } from "../../../packages/server/http.js";
 import { readServiceKey, readServiceSecret } from "../../../packages/server/service-auth.js";
 import { createPaymentEventRouter, paymentEventPath } from "./modules/payment-events/routes.js";
@@ -72,6 +86,9 @@ const implementedPaths = [
   ...adminCatalogPaths,
   ...adminUsersPaths,
   ...operationsShowtimesPaths,
+  ...bookingPaths,
+  ...operationsPaths,
+  ...reportingPaths,
 ];
 
 const authPaths = [
@@ -89,7 +106,7 @@ const liveSpec = {
   ...contract,
   info: {
     ...contract.info,
-    description: "Core API: Auth, Users, Catalog, Admin và Showtimes.",
+    description: "Core API: Auth, Users, Catalog, Admin, Showtimes, Booking, Tickets, Operations và Reporting.",
   },
   servers: [{ url: "/api/v1" }],
   paths: {
@@ -107,7 +124,14 @@ const liveSpec = {
   },
 };
 
-export function createCoreRoutes({ db, config, handlePaymentEvent, env = process.env }) {
+export function createCoreRoutes({
+  db,
+  config,
+  paymentClient = null,
+  notificationClient = null,
+  handlePaymentEvent,
+  env = process.env,
+}) {
   // Kiểm tra cấu hình bảo mật
   const access = readAccessConfig(env);
   validateCoreSecrets(env);
@@ -184,18 +208,34 @@ export function createCoreRoutes({ db, config, handlePaymentEvent, env = process
   apiRouter.use(createUsersAdminRouter({ service: usersService }));
   apiRouter.use(createCatalogAdminRouter(catalog));
 
-// Showtime operations
-apiRouter.use(
-  "/operations/showtimes",
-  auth.authenticate,
-);
+  // Showtime operations
+  apiRouter.use(
+    "/operations/showtimes",
+    auth.authenticate,
+  );
 
-apiRouter.use(
-  createShowtimesRouter(
-    showtimes,
-    showtimesRepository,
-  ),
-);
+  apiRouter.use(
+    createShowtimesRouter(
+      showtimes,
+      showtimesRepository,
+    ),
+  );
+
+  const bookingModule = createBookingModule({
+    db,
+    auth,
+    env,
+    paymentClient,
+    notificationClient,
+  });
+
+  // Attendees and ticket check-in
+  apiRouter.use(createOperationsRouter({ db, auth, credentials: createCredentialCrypto(env) }));
+
+  // Sales reporting
+  apiRouter.use(createReportingRouter({ db, auth }));
+
+  apiRouter.use(bookingModule.router);
 
   const paymentEventsEnabled = handlePaymentEvent || env.PAYMENT_TO_CORE_API_KEY ||
     env.PAYMENT_WEBHOOK_HMAC_SECRET || env.PAYMENT_SERVICE_PUBLIC_KEY || env.PAYMENT_SERVICE_PUBLIC_KEY_FILE;
@@ -233,6 +273,7 @@ apiRouter.use(
   return {
     apiRouter,
     pageRouter,
+    bookingModule,
     beforeApi: [
       security.globalLimiter,
       ...(paymentEvents ? [paymentEvents] : []),

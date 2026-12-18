@@ -1319,6 +1319,7 @@ export function createBookingService({
         !event.eventId ||
         !event.type ||
         !event.paymentId ||
+        !event.attemptRef ||
         !event.bookingRef ||
         !Number.isSafeInteger(event.amountVnd) ||
         event.amountVnd <= 0 ||
@@ -1361,7 +1362,7 @@ export function createBookingService({
 
           // Strict economic identity check before any bind or mutation
           if (
-            (event.attemptRef && event.attemptRef !== attempt.id) ||
+            event.attemptRef !== attempt.id ||
             event.amountVnd !== attempt.amountVnd ||
             event.amountVnd !== booking.totalVnd
           ) {
@@ -1434,12 +1435,10 @@ export function createBookingService({
           }
 
           if (event.type === "payment.succeeded") {
+            // Consistent duplicate success (same bookingRef/attemptRef/paymentId/amountVnd/currency)
+            // returns 200 no-op even with a new eventId — never issues extra tickets or double refunds.
             if (attempt.status === "succeeded" || attempt.status === "refunded") {
-              throw new AppError(
-                409,
-                "IDENTITY_MISMATCH",
-                "Giao dịch đã được ghi nhận thành công trước đó",
-              );
+              return { status: 200, duplicate: true };
             }
 
             const allSeats = await repository.lockShowtimeSeats(trx, showtimeId);
@@ -1531,7 +1530,7 @@ export function createBookingService({
               !event.refundId ||
               !event.refundRef ||
               !VALID_REFUND_REASONS.has(event.reason) ||
-              attempt.status !== "succeeded"
+              (attempt.status !== "succeeded" && attempt.status !== "refunded")
             ) {
               throw new AppError(
                 409,
@@ -1548,6 +1547,8 @@ export function createBookingService({
               !refundOutbox ||
               refundOutbox.kind !== "payment.refund" ||
               refundOutbox.payload?.bookingId !== booking.id ||
+              (refundOutbox.payload?.attemptRef &&
+                refundOutbox.payload.attemptRef !== attempt.id) ||
               refundOutbox.payload?.reason !== event.reason ||
               refundOutbox.payload?.paymentId !== event.paymentId ||
               refundOutbox.payload?.amountVnd !== event.amountVnd
@@ -1556,6 +1557,34 @@ export function createBookingService({
                 409,
                 "IDENTITY_MISMATCH",
                 "Mã tham chiếu hoặc lý do hoàn tiền không khớp với yêu cầu hoàn tiền ban đầu",
+              );
+            }
+
+            // Duplicate refund.succeeded with a new eventId: allow 200 no-op ONLY if the exact
+            // refund identity matches the already-processed refund.succeeded row; otherwise 409.
+            if (attempt.status === "refunded") {
+              const priorRefund = repository.findProcessedEventByAttemptAndKind
+                ? await repository.findProcessedEventByAttemptAndKind(
+                    trx,
+                    attempt.id,
+                    "refund.succeeded",
+                  )
+                : null;
+              if (
+                priorRefund &&
+                priorRefund.refund_id === event.refundId &&
+                priorRefund.refund_ref === event.refundRef &&
+                priorRefund.reason === event.reason &&
+                priorRefund.payment_id === event.paymentId &&
+                Number(priorRefund.amount_vnd) === event.amountVnd &&
+                priorRefund.currency === event.currency
+              ) {
+                return { status: 200, duplicate: true };
+              }
+              throw new AppError(
+                409,
+                "IDENTITY_MISMATCH",
+                "Sự kiện hoàn tiền trùng lặp không khớp định danh hoàn tiền đã xử lý",
               );
             }
 
@@ -1621,6 +1650,8 @@ export function createBookingService({
               !refundOutbox ||
               refundOutbox.kind !== "payment.refund" ||
               refundOutbox.payload?.bookingId !== booking.id ||
+              (refundOutbox.payload?.attemptRef &&
+                refundOutbox.payload.attemptRef !== attempt.id) ||
               refundOutbox.payload?.reason !== event.reason ||
               refundOutbox.payload?.paymentId !== event.paymentId ||
               refundOutbox.payload?.amountVnd !== event.amountVnd
