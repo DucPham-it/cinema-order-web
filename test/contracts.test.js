@@ -6,6 +6,45 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { z } from "zod";
 import { buildSpecs } from "../packages/contracts/registry/build.mjs";
+import { modules } from "../packages/contracts/registry/modules.mjs";
+
+test("Auth, Users and Notification metadata are live, including the service issuer", () => {
+  const routes = modules.flatMap(module => module.routes.map(route => route.path));
+  for (const path of ["/auth/login", "/me", "/internal/notifications"]) assert.ok(routes.includes(path), path);
+  const spec = JSON.parse(readFileSync("contracts/openapi.notification.json", "utf8"));
+  const op = spec.paths["/internal/notifications"].post;
+  assert.match(op["x-service-auth"], /cinema-services/);
+  assert.match(op["x-service-auth"], /notifications:send/);
+});
+
+test("registry preserves matching documentation without replacing owner validation or security", () => {
+  const previous = {
+    operationId: "list", description: "List", security: [{ bearerAuth: [] }],
+    "x-permissions": "staff", "x-error-codes": { 409: ["CONFLICT"] },
+    parameters: [
+      { in: "query", name: "page", example: 2 },
+      { in: "header", name: "X-Example", example: "valid" },
+      { in: "query", name: "Removed", example: true },
+    ],
+    responses: { 200: { headers: { "X-Count": { schema: { type: "integer" } } } }, 409: { description: "Conflict" } },
+  };
+  const baseline = { core: { openapi: "3.1.0", paths: { "/items": { get: previous } } } };
+  const route = { path: "/items", method: "get", operation: { security: [] }, retainBaselineErrors: true,
+    parameters: { query: { page: z.int().min(1).optional() }, header: { "x-example": z.string() } },
+    responses: { 200: { description: "OK" } } };
+  const generate = () => buildSpecs(baseline, [{ service: "core", routes: [route] }]).core.paths["/items"].get;
+  const op = generate();
+  for (const key of ["operationId", "description", "x-permissions", "x-error-codes"]) assert.deepEqual(op[key], previous[key]);
+  assert.deepEqual(op.responses[200].headers, previous.responses[200].headers);
+  assert.deepEqual(op.parameters.map(p => p.example), [2, "valid"]);
+  assert.equal(op.parameters[0].schema.minimum, 1);
+  assert.equal(op.parameters[0].required, false);
+  assert.deepEqual(op.security, []);
+  route.operation = { operationId: "ownerList", "x-error-codes": { 409: ["OWNER_CODE"] } };
+  assert.deepEqual(generate().security, previous.security);
+  assert.equal(generate().operationId, "ownerList");
+  assert.deepEqual(generate()["x-error-codes"][409], ["OWNER_CODE"]);
+});
 
 test("registry converts Zod metadata and rejects duplicate operations", () => {
   const baseline = { core: { openapi: "3.1.0", paths: {} } };

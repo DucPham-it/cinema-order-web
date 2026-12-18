@@ -231,6 +231,10 @@ npx vitest run services/api/test/booking-contracts.test.js
 
 # Chạy toàn bộ suite Booking + Tickets + Credentials
 npx vitest run services/api/test
+
+# Tuần 3 (W3-N3-AC10, AC11): kiểm chứng collision UNIQUE(ticket_public_code), lookup sau check-in thật & outbox trên PostgreSQL 17
+TEST_DATABASE_URL="postgresql://cinema_test:local-test-only@127.0.0.1:15439/cinema_w3_n3_test" \
+  npx vitest run services/api/test/week3-n3.postgres.test.js
 ```
 
 #### Bảng ca kiểm thử bắt buộc Tuần 2–3 (`W1-N3-AC04`, `AC14`, `AC33`)

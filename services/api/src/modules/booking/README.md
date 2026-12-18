@@ -540,7 +540,7 @@ curl -i -X POST "http://localhost:4010/api/v1/bookings/00000000-0000-4000-8000-0
 
 #### Lệnh chạy Unit & API Integration Tests (Vitest + Supertest)
 ```bash
-# Chạy toàn bộ test Booking, Tickets & Credentials
+# Chạy toàn bộ test Booking, Tickets & Credentials (không cần DB ngoài)
 npx vitest run services/api/test
 
 # Hoặc chạy riêng từng nhóm test của N3
@@ -550,7 +550,13 @@ npx vitest run services/api/test/booking-seed.test.js        # W2-N3-AC04: Seed 
 npx vitest run services/api/test/booking-handoff.test.js     # W2-N3-AC28: N5/N4 handoff fixtures & rule parity
 npx vitest run services/api/test/tickets-issuance.test.js    # W2-N3-AC03, AC23..AC25: Collision, QR visibility, DB-06 outbox worker
 npx vitest run services/api/test/booking-integration.test.js # W2-N3-AC05..AC27: Full API, locking, races, webhooks, cancel
+
+# Tuần 3 (W3-N3-AC01..AC19): chạy tích hợp PostgreSQL 17 + Core HTTP thật trên DB *_test cô lập
+TEST_DATABASE_URL="postgresql://cinema_test:local-test-only@127.0.0.1:15439/cinema_w3_n3_test" \
+  npx vitest run services/api/test/week3-n3.postgres.test.js
 ```
+
+Xem báo cáo kiểm chứng cục bộ Tuần 3 tại [`docs/evidence/w3-n3-local.md`](../../../../../docs/evidence/w3-n3-local.md).
 
 #### Mapping FR / BR → Bộ Kiểm thử Tuần 2–3 (`W1-N3-AC04`, `AC14`, `AC33`)
 

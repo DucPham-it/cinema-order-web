@@ -23,7 +23,9 @@ Each service has its own @asteasolutions/zod-to-openapi registry. OpenApiGenerat
 
 Schemas must be representable by Zod 4 JSON Schema conversion (input and output modes); unsupported transforms fail rather than silently weakening a contract. Supply descriptions/examples/security/headers from the module contract. Include validation tests in the owner's module. N5 does not supply business schemas for N1–N4.
 
-Pending: Auth/Users/Notification (N1), Catalog/Operations (N2), Booking/Tickets (N3), Payment/Webhooks (N4), including raw check-in vs canonical ticket rules. AC05 stays partial until these handoffs and lint/drift evidence are complete.
+The registry loads Auth (8 operations), Users (7) and Notification (1) from N1. For a matching method and path, the generator fills missing operation IDs, descriptions, permission and service-auth metadata, and security requirements from the baseline. An explicit empty security list stays public. Parameter examples match by location and name, ignoring case only for headers. The generator preserves missing response headers and error-code lists only for retained statuses. It never restores removed parameters or overrides the owner's Zod validation.
+
+Catalog/Operations (N2), Booking/Tickets (N3) and Payment/Webhooks (N4) still use the baseline in the published specs. Test each handoff with the owner modules enabled before closing AC05.
 
 ### Booking handoff
 

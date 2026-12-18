@@ -51,19 +51,27 @@ Routes N5: `/login`, `/register`, `/verify-email`, `/resend-verification`, `/for
 
 OpenAPI generator/registry và interface bàn giao: [packages/contracts](packages/contracts/README.md). Hiện các operation chưa được owner chuyển sang Zod vẫn lấy từ baseline W1, nên AC05 chưa hoàn tất. Playwright shared helpers/runner: [tests/e2e](tests/e2e/README.md).
 
-### Compose test riêng — chờ N2 bàn giao runner
+### Compose test riêng của N5
 
-`docker-compose.w2-test.yml` dùng DB `cinema_w2_test` trong tmpfs, mạng nội bộ cho DB và backend, mạng bổ sung cho SPA và Mailpit, không dùng volume demo và không nạp SQL starter. Chỉ mở SPA `127.0.0.1:4180` và Mailpit `127.0.0.1:8026`. Core chạy một process. `initialize` từ chối chạy khi thiếu `W2_MIGRATE_SCRIPT`/`W2_SEED_SCRIPT`, runner phải là file Node trong project do N2 bàn giao; chỉ cho DB host `db`, database `cinema_w2_test`.
+Dùng Node 22, Docker Compose và hai runner của N2 khi chúng đã có trong checkout. Chạy từ thư mục gốc bằng PowerShell.
 
-N5 đã build ảnh backend và web, kiểm tra PostgreSQL 17 và Mailpit riêng. Chưa xác minh ba health endpoint với schema đích hoặc quyền DB. Sau bàn giao N2, cấu hình hai đường dẫn runner và env service do N1/N4 cung cấp trước khi chạy `docker compose -f docker-compose.w2-test.yml up --build --wait`. Không dùng compose này thay môi trường Supabase/production. Role SQL, migration/seed và fixture nghiệp vụ vẫn thuộc owner.
+```powershell
+$env:W2_MIGRATE_SCRIPT = "database/migrate-w3.mjs"
+$env:W2_SEED_SCRIPT = "database/seed-w3.mjs"
+node scripts/w2-compose.mjs
+if ($LASTEXITCODE -eq 0) { npm run test:e2e:compose -- smoke.spec.js }
+```
+
+Script khởi động một project mới `cinema-w2-test` với mật khẩu seed và khóa test ngẫu nhiên. Core và Notification chia sẻ loopback để dùng HTTP nội bộ, cùng issuer `cinema-services`. API, Payment và Notification có healthcheck riêng. PostgreSQL dùng tmpfs, không nạp SQL starter. Chỉ SPA tại `127.0.0.1:4180` và Mailpit tại `127.0.0.1:8026` mở cổng trên máy. Không lưu cấu hình đã nội suy hoặc kết quả docker inspect vào log.
+
+Khi hoàn tất, chạy `docker compose -p cinema-w2-test -f docker-compose.w2-test.yml down` để dừng project test và bỏ DB tạm. Không dùng stack này cho dữ liệu demo hoặc Supabase.
 
 ### CI và coverage của N5
 
 1. Chạy `npm run coverage:api` để chạy cả hai nhóm test trong `npm test`. Vitest dùng V8 để đo các dòng thực thi trong toàn bộ `services/api/src/**/*.js`, kể cả file chưa được import. Các test chạy riêng bằng `node --test` không đóng góp vào số đo này. Chạy tiếp `npm run coverage:check` để kiểm tra báo cáo đủ file và đạt ít nhất 60% số dòng. Báo cáo nằm tại `coverage/api/lcov-report/index.html`. CI lưu artifact `api-coverage`.
-2. CI tạo PostgreSQL 17 tạm thời tại `127.0.0.1:55432/cinema_w2_test`. Khi chưa có hai biến repository `W2_MIGRATE_SCRIPT` và `W2_SEED_SCRIPT`, CI chỉ xác minh kết nối và báo chưa chạy tích hợp DB. Khi N2 bàn giao, đặt cả hai biến thành đường dẫn tương đối đến runner Node. Thiếu một biến hoặc runner lỗi sẽ làm job thất bại. CI chỉ cấp `TEST_DATABASE_URL` cho test sau khi migration và seed đều thành công.
+2. CI tạo PostgreSQL 17 riêng tại `127.0.0.1:55432/cinema_w2_test`. Để trống cả hai biến repository `W2_MIGRATE_SCRIPT` và `W2_SEED_SCRIPT` khi chưa có runner trong checkout. Sau khi N2 bàn giao, đặt cả hai đường dẫn như trên. CI tự tạo khóa seed tạm, chạy migration trước seed và chỉ cấp `TEST_DATABASE_URL`, `NOTIFICATION_TEST_DATABASE_URL` cho test khi cả hai bước đạt. Nếu chỉ đặt một biến hoặc runner lỗi thì job thất bại.
 3. `npm run test:mock` kiểm schema các ví dụ, UUID liên kết phim, suất, ghế, hold và đơn. Playwright kiểm Catalog, Login và SeatMap ở 360, 768 và 1280 px.
-
-CI có job contracts/unit/RTL/build/mock, Playwright và audit. CI chạy npm audit cho cả backend và frontend, chặn từ mức high. DB integration, benchmark N2, HMAC/outbox/webhook và E2E owner sẽ nối sau khi bàn giao. Xem [tiến độ và blocker W2-N5](docs/notes/ac-evidence.md#w2-n5-evidence).
+4. Sau khi có runner và fixture benchmark N2, đặt biến repository `W2_API_PERF=true` để chạy `scripts/ci-api-perf.mjs` sau test backend. Script nạp fixture riêng trên DB test, gọi `scripts/perf/api.mjs` và xuất median/p95 vào job summary, mẫu đo và EXPLAIN vào artifact `api-perf`. Nếu thiếu runner, bật benchmark sẽ làm job thất bại. Không bật trên các nhánh thiếu mã N2. Xem [minh chứng W2-N5](docs/notes/ac-evidence.md#w2-n5-evidence).
 
 ## Chạy local
 

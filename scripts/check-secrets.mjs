@@ -27,11 +27,15 @@ for (const file of readdirSync("apps/web").filter(file => /^\.env(?:\..+)?$/.tes
 }
 if (hasPrivateFrontendVariable(process.env)) findings.push("process environment: private variable exposed with VITE_ prefix");
 const knownValues = sources.flatMap(source => privateNames.map(name => source[name])).filter(Boolean);
+const testCredentials = {
+  checkInCodes: sources.map(source => source.W3_N2_CHECK_IN_CODE).filter(Boolean),
+  seedPasswords: sources.map(source => source.W3_SEED_PASSWORD).filter(Boolean),
+};
 function inspectBundle(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) inspectBundle(path);
-    else if (/\.(html|js|css|map)$/.test(entry.name) && bundleContainsSecret(readFileSync(path, "utf8"), knownValues)) findings.push(`${path}: server credential in bundle`);
+    else if (/\.(html|js|css|map)$/.test(entry.name) && bundleContainsSecret(readFileSync(path, "utf8"), knownValues, testCredentials)) findings.push(`${path}: server credential in bundle`);
   }
 }
 if (existsSync("apps/web/dist")) inspectBundle("apps/web/dist");
