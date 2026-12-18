@@ -23,7 +23,7 @@ function envelope(status, data) {
   return { success: false, statusCode: status, message: "Dữ liệu mô phỏng", error: { code: codes[status], details: [] }, requestId: "booking-fixture" };
 }
 
-async function installBookingFixture(page, { signedIn = false, free = false, cancellationConflict = false } = {}) {
+async function installBookingFixture(page, { signedIn = false, free = false, cancellationConflict = false, bookingGate } = {}) {
   let status = "pending_payment";
   let booked = false;
   let simulatedOutcome;
@@ -62,6 +62,7 @@ async function installBookingFixture(page, { signedIn = false, free = false, can
       expect(req.headers().authorization).toBe(signedIn ? "Bearer customer-fixture" : undefined);
       bookedWithCombo = data.combos.length === 1;
       if (bookedWithCombo) expect(data.combos).toEqual([{ comboId: comboList.items[0].id, quantity: 1 }]);
+      if (bookingGate) await bookingGate;
       booked = true;
       status = free ? "confirmed" : "pending_payment";
       return reply(201, {
@@ -107,8 +108,8 @@ async function installBookingFixture(page, { signedIn = false, free = false, can
   return { seatWasReleased: () => seatWasReleased };
 }
 
-async function selectSeat(page) {
-  await page.goto(mockApp + seatMap);
+async function selectSeat(page, target = mockApp + seatMap) {
+  await page.goto(target);
   await page.getByRole("button", { name: "A1", exact: true }).click();
   await page.getByRole("button", { name: "Giữ ghế" }).click();
   await page.getByRole("link", { name: "Tiếp tục đặt vé" }).click();
@@ -200,6 +201,57 @@ for (const width of [360, 768, 1280]) {
     await checkScreen(page, testInfo, "customer-booking-cancelled");
   });
 }
+
+test("a late booking response leaves the new Guest hold available at SeatMap", async ({ page }) => {
+  const start = new Date();
+  await page.clock.install({ time: start });
+  let finishBooking;
+  const bookingGate = new Promise(resolve => { finishBooking = resolve; });
+  await installBookingFixture(page, { bookingGate });
+
+  const holdB = { ...hold, id: "00000000-0000-4000-8000-000000000099", holdToken: "new-guest-hold-token" };
+  let holdCount = 0;
+  await page.route("**/api/v1/showtimes/*/holds", async route => {
+    const { seatIds } = route.request().postDataJSON();
+    const selectedHold = ++holdCount === 1 ? hold : holdB;
+    const expiresAt = new Date(start.getTime() + (holdCount === 1 ? 60_000 : 360_000)).toISOString();
+    await route.fulfill({ status: 201, json: envelope(201, { ...selectedHold, seatIds, expiresAt }) });
+  });
+
+  await selectSeat(page, seatMap);
+  await fillGuestContact(page);
+  const oldRequest = page.waitForRequest(req => new URL(req.url()).pathname === "/api/v1/bookings");
+  await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
+  expect((await oldRequest).postDataJSON().holdId).toBe(hold.id);
+
+  await page.goBack();
+  const continueBooking = page.getByRole("link", { name: "Tiếp tục đặt vé" });
+  await expect(page.getByRole("heading", { name: "Chọn ghế" })).toBeVisible();
+  await page.clock.setSystemTime(new Date(start.getTime() + 61_000));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(continueBooking).toHaveCount(0);
+  const newSeat = page.getByRole("button", { name: "A2", exact: true });
+  await newSeat.click();
+  await page.getByRole("button", { name: "Giữ ghế" }).click();
+  await expect(continueBooking).toBeVisible();
+  await expect(newSeat).toHaveAttribute("aria-pressed", "true");
+
+  const oldResponse = page.waitForResponse(res => new URL(res.url()).pathname === "/api/v1/bookings");
+  finishBooking();
+  const response = await oldResponse;
+  expect(response.status()).toBe(201);
+  await response.finished();
+
+  await expect(continueBooking).toBeVisible();
+  await continueBooking.click();
+  await fillGuestContact(page);
+  await page.route("**/api/v1/bookings", route => route.fulfill({ status: 409, json: envelope(409) }));
+  const newRequest = page.waitForRequest(req => new URL(req.url()).pathname === "/api/v1/bookings");
+  await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
+  const request = await newRequest;
+  expect(request.postDataJSON()).toMatchObject({ holdId: holdB.id, holdVersion: holdB.version });
+  expect(request.headers()["x-hold-token"]).toBe(holdB.holdToken);
+});
 
 test("Customer sees payment failure after Core resolves the simulation", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 360, height: 900 });

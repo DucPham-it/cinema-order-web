@@ -61,7 +61,7 @@ export function createWebhookQueue({ db, deliver, now = Date.now, log = console 
       }
 
       const sent = status === 200;
-      const retryable = status >= 500 || ["WEBHOOK_TIMEOUT", "WEBHOOK_UNAVAILABLE"].includes(code);
+      const retryable = status === 429 || status >= 500 || ["WEBHOOK_TIMEOUT", "WEBHOOK_UNAVAILABLE"].includes(code);
       const retry = retryable && job.attempts < maxAttempts;
       await rows(db).where({ id: job.id, status: "processing" }).update({
         status: sent ? "sent" : retry ? "pending" : "failed",

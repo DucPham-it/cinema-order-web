@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -55,7 +55,7 @@ function Checkout({ session }) {
   return <CheckoutForm key={hold.id + ":" + hold.version} {...{ hold, remaining, session }}
     onBooked={booking => {
       setOrder({ booking, showtimeId: hold.showtimeId });
-      dispatch({ type: "clear" });
+      dispatch({ type: "booked", hold });
     }} />;
 }
 
@@ -63,6 +63,13 @@ function CheckoutForm({ hold, remaining, session, onBooked }) {
   const [quantities, setQuantities] = useState({});
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
+  const activeHold = useRef(null);
+  useLayoutEffect(() => {
+    activeHold.current = hold;
+    return () => { activeHold.current = null; };
+  }, [hold]);
+
+  const isCurrent = () => activeHold.current === hold && session.isCurrent(session.version);
   const { register, handleSubmit, setError: setFieldError, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(contactSchema),
     defaultValues: { name: session.user?.fullName ?? "", email: session.user?.email ?? "", phone: session.user?.phone ?? "" },
@@ -76,6 +83,7 @@ function CheckoutForm({ hold, remaining, session, onBooked }) {
   });
 
   async function submit(contact) {
+    if (!isCurrent()) return;
     setError("");
     if (Date.parse(hold.expiresAt) <= Date.now()) {
       setError("Đã hết thời gian giữ ghế.");
@@ -87,12 +95,12 @@ function CheckoutForm({ hold, remaining, session, onBooked }) {
         combos: Object.entries(quantities).filter(([, quantity]) => quantity > 0)
           .map(([comboId, quantity]) => ({ comboId, quantity })),
       }, session.user ? undefined : { skipAuth: true, headers: { "X-Hold-Token": hold.holdToken } });
-      if (!session.isCurrent(session.version)) return;
+      if (!isCurrent()) return;
       onBooked(data.data);
       void queryClient.invalidateQueries({ queryKey: ["seatmap", hold.showtimeId] });
       void queryClient.invalidateQueries({ queryKey: ["customer-bookings"] });
     } catch (failure) {
-      if (!session.isCurrent(session.version)) return;
+      if (!isCurrent()) return;
       const details = failure.response?.data?.error?.details ?? [];
       for (const { field } of details) {
         const name = field?.replace(/^contact\./, "");

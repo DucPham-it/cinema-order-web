@@ -13,6 +13,7 @@ export function bookingReducer(state, action) {
     return { hold: null, change: { hold: action.hold, seatIds: action.seatIds } };
   }
   if (action.type === "expired" && (state.hold ?? state.change?.hold) === action.hold) return { hold: null };
+  if (action.type === "booked" && state.hold === action.hold) return { hold: null };
   if (action.type === "clear") return { hold: null };
   return state;
 }
