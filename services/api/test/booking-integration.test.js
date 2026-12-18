@@ -53,6 +53,7 @@ function createTestHarness({
   initialNow = "2026-12-20T10:00:00.000Z",
   paymentClient = null,
   simulationEnabled = true,
+  issueTicketPublicCodeOverride = null,
 } = {}) {
   let currentNow = new Date(initialNow);
   const credentials = createCredentialCrypto(ENV);
@@ -377,6 +378,13 @@ function createTestHarness({
     async findProcessedPaymentEvent(trx, eventId) {
       return trx.processedEvents.find((pe) => pe.event_id === eventId) ?? null;
     },
+    async findProcessedEventByAttemptAndKind(trx, paymentAttemptId, kind) {
+      return (
+        trx.processedEvents.find(
+          (pe) => pe.payment_attempt_id === paymentAttemptId && pe.kind === kind,
+        ) ?? null
+      );
+    },
     async insertProcessedPaymentEvent(trx, rec) {
       trx.processedEvents.push({
         event_id: rec.eventId,
@@ -389,6 +397,7 @@ function createTestHarness({
         refund_ref: rec.refundRef ?? null,
         reason: rec.reason ?? null,
         amount_vnd: rec.amountVnd,
+        currency: rec.currency ?? "VND",
       });
     },
     async lockShowtimeSeats(trx, showtimeId) {
@@ -504,6 +513,13 @@ function createTestHarness({
       trx.outboxEvents.push(ev);
       return ev;
     },
+    async findRefundOutboxById(trx, refundRef) {
+      return (
+        trx.outboxEvents.find(
+          (e) => e.id === refundRef && e.kind === "payment.refund",
+        ) ?? null
+      );
+    },
     async markOutboxSent(outboxId) {
       const ev = state.outboxEvents.find((e) => e.id === outboxId);
       if (ev) ev.status = "sent";
@@ -513,11 +529,23 @@ function createTestHarness({
   const ticketsRepo = {
     db: {},
     async issueTicketsForBooking(trx, { bookingId, seats, issuePublicCode }) {
+      const genCode = issueTicketPublicCodeOverride ?? issuePublicCode;
       const issued = [];
       for (const seat of seats) {
-        let code = issuePublicCode();
-        while (trx.tickets.some((t) => t.ticketPublicCode === code)) {
-          code = issuePublicCode();
+        let code = null;
+        for (let attempt = 0; attempt < 10; attempt++) {
+          const candidate = genCode();
+          if (!trx.tickets.some((t) => t.ticketPublicCode === candidate)) {
+            code = candidate;
+            break;
+          }
+        }
+        if (!code) {
+          throw new AppError(
+            500,
+            "INTERNAL_ERROR",
+            "Không thể cấp mã vé duy nhất sau 10 lần thử",
+          );
         }
         const row = {
           id: randomUUID(),
@@ -1385,5 +1413,512 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
       .get(`/api/v1/bookings/${bFree.body.data.id}`)
       .set("Authorization", bearer("customer", CUSTOMER_2));
     expect(otherDetail.status).toBe(404);
+  });
+
+  it("enforces concurrent idempotency for booking/payment/cancel (AC05), contact validation (AC14), and Guest vs Customer pricing parity (AC15)", async () => {
+    const extPaymentId = randomUUID();
+    const { app, bookingService, getState } = createTestHarness({
+      paymentClient: {
+        async createPayment() {
+          return { status: 201, data: { paymentId: extPaymentId } };
+        },
+      },
+    });
+
+    // 1. Missing required contact fields -> 422 VALIDATION_ERROR (W2-N3-AC14)
+    const holdCust = await request(app)
+      .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .set("Idempotency-Key", "ac05-cust-hold")
+      .send({ seatIds: [SEAT_1] });
+    expect(holdCust.status).toBe(201);
+
+    for (const badContact of [
+      { email: "a@b.test", phone: "0900000000" },
+      { name: "Nguyễn A", phone: "0900000000" },
+      { name: "Nguyễn A", email: "a@b.test" },
+    ]) {
+      const badRes = await request(app)
+        .post("/api/v1/bookings")
+        .set("Authorization", bearer("customer", CUSTOMER_1))
+        .send({
+          holdId: holdCust.body.data.id,
+          holdVersion: 1,
+          combos: [],
+          contact: badContact,
+        });
+      expect(badRes.status).toBe(422);
+      expect(badRes.body.error.code).toBe("VALIDATION_ERROR");
+    }
+
+    // 2. Concurrent POST /bookings with same holdId -> single booking row, both return 201 with same ID (W2-N3-AC05)
+    const bookingPayload = {
+      holdId: holdCust.body.data.id,
+      holdVersion: 1,
+      combos: [{ comboId: COMBO_A, quantity: 1 }],
+      contact: VALID_CONTACT,
+    };
+    const [b1, b2] = await Promise.all([
+      request(app)
+        .post("/api/v1/bookings")
+        .set("Authorization", bearer("customer", CUSTOMER_1))
+        .send(bookingPayload),
+      request(app)
+        .post("/api/v1/bookings")
+        .set("Authorization", bearer("customer", CUSTOMER_1))
+        .send(bookingPayload),
+    ]);
+    expect(b1.status).toBe(201);
+    expect(b2.status).toBe(201);
+    expect(b1.body.data.id).toBe(b2.body.data.id);
+    expect(getState().bookings).toHaveLength(1);
+
+    // 3. Guest checkout for equivalent standard seat + combo gets identical server totals (W2-N3-AC15)
+    const holdGuest = await request(app)
+      .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
+      .set("X-Guest-Session", GUEST_SESSION_1)
+      .set("Idempotency-Key", "ac15-guest-hold")
+      .send({ seatIds: [SEAT_2] });
+    expect(holdGuest.status).toBe(201);
+
+    const bGuest = await request(app)
+      .post("/api/v1/bookings")
+      .set("X-Hold-Token", holdGuest.body.data.holdToken)
+      .send({
+        holdId: holdGuest.body.data.id,
+        holdVersion: 1,
+        combos: [{ comboId: COMBO_A, quantity: 1 }],
+        contact: VALID_CONTACT,
+      });
+    expect(bGuest.status).toBe(201);
+    expect(bGuest.body.data.ticketSubtotalVnd).toBe(b1.body.data.ticketSubtotalVnd);
+    expect(bGuest.body.data.comboSubtotalVnd).toBe(b1.body.data.comboSubtotalVnd);
+    expect(bGuest.body.data.totalVnd).toBe(b1.body.data.totalVnd);
+
+    // 4. Concurrent POST /bookings/:id/payments -> single payment_attempts row (W2-N3-AC05)
+    const bookingId = b1.body.data.id;
+    const [p1, p2] = await Promise.all([
+      request(app)
+        .post(`/api/v1/bookings/${bookingId}/payments`)
+        .set("Authorization", bearer("customer", CUSTOMER_1)),
+      request(app)
+        .post(`/api/v1/bookings/${bookingId}/payments`)
+        .set("Authorization", bearer("customer", CUSTOMER_1)),
+    ]);
+    expect([201, 202]).toContain(p1.status);
+    expect([201, 202]).toContain(p2.status);
+    expect(p1.body.data.paymentId).toBe(p2.body.data.paymentId);
+    expect(getState().paymentAttempts.filter((a) => a.bookingId === bookingId)).toHaveLength(1);
+
+    // Confirm paid booking via webhook
+    await bookingService.handlePaymentEvent({
+      eventId: randomUUID(),
+      type: "payment.succeeded",
+      attemptRef: p1.body.data.paymentId,
+      paymentId: extPaymentId,
+      bookingRef: bookingId,
+      amountVnd: b1.body.data.totalVnd,
+      currency: "VND",
+      occurredAt: "2026-12-20T10:01:00.000Z",
+    });
+
+    // 5. Concurrent POST /bookings/:id/cancellations -> single payment.refund outbox row (W2-N3-AC05)
+    const [c1, c2] = await Promise.all([
+      request(app)
+        .post(`/api/v1/bookings/${bookingId}/cancellations`)
+        .set("Authorization", bearer("customer", CUSTOMER_1)),
+      request(app)
+        .post(`/api/v1/bookings/${bookingId}/cancellations`)
+        .set("Authorization", bearer("customer", CUSTOMER_1)),
+    ]);
+    expect(c1.status).toBe(202);
+    expect(c2.status).toBe(202);
+    expect(c1.body.data.status).toBe("cancellation_pending");
+    expect(c2.body.data.status).toBe("cancellation_pending");
+    const refundOutboxRows = getState().outboxEvents.filter(
+      (o) => o.kind === "payment.refund" && o.payload.bookingId === bookingId,
+    );
+    expect(refundOutboxRows).toHaveLength(1);
+  });
+
+  it("rejects mismatched refundRef, refund reason, attemptRef, and bookingRef with 409 without mutating state (AC22)", async () => {
+    const extPaymentId = randomUUID();
+    const { app, bookingService, getState } = createTestHarness({
+      paymentClient: {
+        async createPayment() {
+          return { status: 201, data: { paymentId: extPaymentId } };
+        },
+      },
+    });
+
+    const hold = await request(app)
+      .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .set("Idempotency-Key", "ac22-mismatch-hold")
+      .send({ seatIds: [SEAT_1] });
+    const booking = await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .send({ holdId: hold.body.data.id, holdVersion: 1, combos: [], contact: VALID_CONTACT });
+    const bookingId = booking.body.data.id;
+
+    const payment = await request(app)
+      .post(`/api/v1/bookings/${bookingId}/payments`)
+      .set("Authorization", bearer("customer", CUSTOMER_1));
+    const attemptId = payment.body.data.paymentId;
+
+    // 1. Wrong attemptRef -> 409 IDENTITY_MISMATCH, booking stays pending_payment, 0 tickets, 0 processedEvents
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "payment.succeeded",
+        attemptRef: randomUUID(),
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:01:00.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+    expect(getState().bookings.find((b) => b.id === bookingId).status).toBe("pending_payment");
+    expect(getState().tickets).toHaveLength(0);
+    expect(getState().processedEvents).toHaveLength(0);
+
+    // 2. Wrong bookingRef -> 409 IDENTITY_MISMATCH, no mutation
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "payment.succeeded",
+        attemptRef: attemptId,
+        paymentId: extPaymentId,
+        bookingRef: randomUUID(),
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:01:00.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+    expect(getState().bookings.find((b) => b.id === bookingId).status).toBe("pending_payment");
+    expect(getState().processedEvents).toHaveLength(0);
+
+    // Confirm and request paid cancellation -> queues payment.refund outbox (reason: booking_cancellation)
+    await bookingService.handlePaymentEvent({
+      eventId: randomUUID(),
+      type: "payment.succeeded",
+      attemptRef: attemptId,
+      paymentId: extPaymentId,
+      bookingRef: bookingId,
+      amountVnd: 95000,
+      currency: "VND",
+      occurredAt: "2026-12-20T10:01:00.000Z",
+    });
+    const cancelRes = await request(app)
+      .post(`/api/v1/bookings/${bookingId}/cancellations`)
+      .set("Authorization", bearer("customer", CUSTOMER_1));
+    expect(cancelRes.status).toBe(202);
+
+    const refundOutbox = getState().outboxEvents.find(
+      (e) => e.kind === "payment.refund" && e.payload.bookingId === bookingId,
+    );
+    const eventsBeforeRefund = getState().processedEvents.length;
+
+    // 3. Random refundRef on refund.succeeded -> 409 IDENTITY_MISMATCH, booking stays cancellation_pending, seat stays sold
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "refund.succeeded",
+        attemptRef: attemptId,
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        refundId: randomUUID(),
+        refundRef: randomUUID(),
+        reason: "booking_cancellation",
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:02:00.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+
+    // 4. Matching refundRef but wrong reason ("late_payment" != "booking_cancellation") -> 409 IDENTITY_MISMATCH
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "refund.succeeded",
+        attemptRef: attemptId,
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        refundId: randomUUID(),
+        refundRef: refundOutbox.id,
+        reason: "late_payment",
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:02:00.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+
+    // 5. Random refundRef on refund.failed -> 409 IDENTITY_MISMATCH
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "refund.failed",
+        attemptRef: attemptId,
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        refundId: randomUUID(),
+        refundRef: randomUUID(),
+        reason: "booking_cancellation",
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:02:00.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+
+    // State completely untouched by all mismatched refund webhooks
+    expect(getState().bookings.find((b) => b.id === bookingId).status).toBe("cancellation_pending");
+    expect(getState().paymentAttempts.find((a) => a.id === attemptId).status).toBe("succeeded");
+    expect(
+      getState().showtimeSeats.find((s) => s.showtimeId === SHOWTIME_PAID && s.seatId === SEAT_1).status,
+    ).toBe("sold");
+    expect(getState().processedEvents).toHaveLength(eventsBeforeRefund);
+  });
+
+  it("serializes concurrent PATCH vs POST hold and PATCH vs DELETE hold preserving seat invariants (AC20)", async () => {
+    const { app, getState } = createTestHarness();
+
+    // 1. Concurrent PATCH (C1 swapping A1->A2) vs POST hold (C2 trying to hold A2)
+    const h1 = await request(app)
+      .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .set("Idempotency-Key", "ac20-race-1")
+      .send({ seatIds: [SEAT_1] });
+    expect(h1.status).toBe(201);
+
+    const [patchRes, postRes] = await Promise.all([
+      request(app)
+        .patch(`/api/v1/holds/${h1.body.data.id}`)
+        .set("Authorization", bearer("customer", CUSTOMER_1))
+        .send({ seatIds: [SEAT_2], expectedVersion: 1 }),
+      request(app)
+        .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
+        .set("Authorization", bearer("customer", CUSTOMER_2))
+        .set("Idempotency-Key", "ac20-race-2")
+        .send({ seatIds: [SEAT_2] }),
+    ]);
+    // Exactly one acquires SEAT_2 (either PATCH 200 + POST 409, or POST 201 + PATCH 409)
+    expect([patchRes.status, postRes.status].sort()).toEqual(
+      patchRes.status === 200 ? [200, 409] : [201, 409],
+    );
+    const seat2 = getState().showtimeSeats.find(
+      (s) => s.showtimeId === SHOWTIME_PAID && s.seatId === SEAT_2,
+    );
+    expect(seat2.status).toBe("held");
+
+    // 2. Concurrent PATCH vs DELETE on same hold (fresh hold on SHOWTIME_FREE)
+    const hFree = await request(app)
+      .post(`/api/v1/showtimes/${SHOWTIME_FREE}/holds`)
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .set("Idempotency-Key", "ac20-race-del")
+      .send({ seatIds: [SEAT_1] });
+    expect(hFree.status).toBe(201);
+
+    const [patchDelRes, delRes] = await Promise.all([
+      request(app)
+        .patch(`/api/v1/holds/${hFree.body.data.id}`)
+        .set("Authorization", bearer("customer", CUSTOMER_1))
+        .send({ seatIds: [SEAT_2], expectedVersion: 1 }),
+      request(app)
+        .delete(`/api/v1/holds/${hFree.body.data.id}`)
+        .set("Authorization", bearer("customer", CUSTOMER_1)),
+    ]);
+    // DELETE always ends hold in released state and leaves both seats available
+    expect(delRes.status).toBe(200);
+    expect([200, 409]).toContain(patchDelRes.status);
+    const freeSeats = getState().showtimeSeats.filter((s) => s.showtimeId === SHOWTIME_FREE);
+    expect(freeSeats.every((s) => s.status === "available")).toBe(true);
+  });
+
+  it("rolls back entire confirmation transaction when ticket public-code collision exhausts 10 attempts (AC24)", async () => {
+    const extPaymentId = randomUUID();
+    const forcedCode = "AAAAA";
+    const { app, bookingService, getState } = createTestHarness({
+      paymentClient: {
+        async createPayment() {
+          return { status: 201, data: { paymentId: extPaymentId } };
+        },
+      },
+      issueTicketPublicCodeOverride: () => forcedCode,
+    });
+
+    // Pre-populate an existing ticket with the same public code so all 10 attempts collide
+    getState().tickets.push({
+      id: randomUUID(),
+      bookingId: randomUUID(),
+      seatId: SEAT_5,
+      seatLabel: "A5",
+      ticketPublicCode: forcedCode,
+      status: "valid",
+    });
+
+    const hold = await request(app)
+      .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .set("Idempotency-Key", "ac24-rollback-hold")
+      .send({ seatIds: [SEAT_1] });
+    const booking = await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .send({ holdId: hold.body.data.id, holdVersion: 1, combos: [], contact: VALID_CONTACT });
+    const bookingId = booking.body.data.id;
+    const payment = await request(app)
+      .post(`/api/v1/bookings/${bookingId}/payments`)
+      .set("Authorization", bearer("customer", CUSTOMER_1));
+    const attemptId = payment.body.data.paymentId;
+
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "payment.succeeded",
+        attemptRef: attemptId,
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:01:00.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 500, code: "INTERNAL_ERROR" });
+
+    // Entire confirmation transaction rolled back: no confirmed booking without tickets
+    expect(getState().bookings.find((b) => b.id === bookingId).status).toBe("pending_payment");
+    expect(getState().paymentAttempts.find((a) => a.id === attemptId).status).toBe("pending");
+    expect(
+      getState().showtimeSeats.find((s) => s.showtimeId === SHOWTIME_PAID && s.seatId === SEAT_1).status,
+    ).toBe("held");
+    expect(getState().tickets.filter((t) => t.bookingId === bookingId)).toHaveLength(0);
+    expect(getState().processedEvents).toHaveLength(0);
+    expect(
+      getState().outboxEvents.filter(
+        (o) => o.kind === "notification.send" && o.payload?.bookingId === bookingId,
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("treats consistent duplicate payment.succeeded and refund.succeeded with new eventId as 200 no-op while rejecting mismatched identity or missing attemptRef (W3-N3-AC02/06/08)", async () => {
+    const extPaymentId = randomUUID();
+    const { app, bookingService, getState } = createTestHarness({
+      paymentClient: {
+        async createPayment() {
+          return { status: 201, data: { paymentId: extPaymentId } };
+        },
+      },
+    });
+
+    const hold = await request(app)
+      .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .set("Idempotency-Key", "w3-dup-success-hold")
+      .send({ seatIds: [SEAT_1] });
+    const booking = await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .send({ holdId: hold.body.data.id, holdVersion: 1, combos: [], contact: VALID_CONTACT });
+    const bookingId = booking.body.data.id;
+    const pay = await request(app)
+      .post(`/api/v1/bookings/${bookingId}/payments`)
+      .set("Authorization", bearer("customer", CUSTOMER_1));
+    const attemptId = pay.body.data.paymentId;
+
+    // Missing attemptRef -> 409 IDENTITY_MISMATCH
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "payment.succeeded",
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:01:00.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+
+    // First payment.succeeded confirms booking
+    await bookingService.handlePaymentEvent({
+      eventId: randomUUID(),
+      type: "payment.succeeded",
+      attemptRef: attemptId,
+      paymentId: extPaymentId,
+      bookingRef: bookingId,
+      amountVnd: 95000,
+      currency: "VND",
+      occurredAt: "2026-12-20T10:01:00.000Z",
+    });
+
+    // Duplicate payment.succeeded with NEW eventId + consistent identity -> 200 no-op, still 1 ticket
+    const dupPay = await bookingService.handlePaymentEvent({
+      eventId: randomUUID(),
+      type: "payment.succeeded",
+      attemptRef: attemptId,
+      paymentId: extPaymentId,
+      bookingRef: bookingId,
+      amountVnd: 95000,
+      currency: "VND",
+      occurredAt: "2026-12-20T10:01:05.000Z",
+    });
+    expect(dupPay).toEqual({ status: 200, duplicate: true });
+    expect(getState().tickets).toHaveLength(1);
+
+    // Cancel and complete refund.succeeded
+    await request(app)
+      .post(`/api/v1/bookings/${bookingId}/cancellations`)
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .expect(202);
+    const refundOutbox = getState().outboxEvents.find(
+      (o) => o.kind === "payment.refund" && o.payload.bookingId === bookingId,
+    );
+    const refundId = randomUUID();
+    await bookingService.handlePaymentEvent({
+      eventId: randomUUID(),
+      type: "refund.succeeded",
+      attemptRef: attemptId,
+      paymentId: extPaymentId,
+      bookingRef: bookingId,
+      refundId,
+      refundRef: refundOutbox.id,
+      reason: "booking_cancellation",
+      amountVnd: 95000,
+      currency: "VND",
+      occurredAt: "2026-12-20T10:02:00.000Z",
+    });
+
+    // Duplicate refund.succeeded with NEW eventId + SAME refundId -> 200 no-op
+    const dupRefund = await bookingService.handlePaymentEvent({
+      eventId: randomUUID(),
+      type: "refund.succeeded",
+      attemptRef: attemptId,
+      paymentId: extPaymentId,
+      bookingRef: bookingId,
+      refundId,
+      refundRef: refundOutbox.id,
+      reason: "booking_cancellation",
+      amountVnd: 95000,
+      currency: "VND",
+      occurredAt: "2026-12-20T10:02:05.000Z",
+    });
+    expect(dupRefund).toEqual({ status: 200, duplicate: true });
+
+    // Duplicate refund.succeeded with NEW eventId + DIFFERENT refundId -> 409 IDENTITY_MISMATCH
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "refund.succeeded",
+        attemptRef: attemptId,
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        refundId: randomUUID(),
+        refundRef: refundOutbox.id,
+        reason: "booking_cancellation",
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:02:10.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
   });
 });

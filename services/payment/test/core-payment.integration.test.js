@@ -124,8 +124,8 @@ describe.skipIf(!coreUrl || !paymentUrl)("Core Booking and Payment over HTTP wit
         return response;
       },
     });
-    const routes = createCoreRoutes({ db: coreDb, config: { webOrigin: "https://cinema.example.test" }, env, bookingClients: { paymentClient } });
-    bookingOutbox = routes.bookingOutbox;
+    const routes = createCoreRoutes({ db: coreDb, config: { webOrigin: "https://cinema.example.test" }, env, paymentClient });
+    bookingOutbox = routes.bookingModule.outboxWorker;
     coreOrigin = await serve(createApp({ ...routes, serviceName: "core", logLevel: "silent" }));
     queue = createWebhookQueue({
       db: paymentDb, log: { warn() {} },
@@ -209,7 +209,17 @@ describe.skipIf(!coreUrl || !paymentUrl)("Core Booking and Payment over HTTP wit
       expect(await signedEvent(delivery.body, options)).toBe(401);
     }
     for (const mismatch of [{ amountVnd: 1 }, { attemptRef: randomUUID() }]) {
-      expect(await signedEvent({ ...delivery.body, ...mismatch })).toBe(409);
+      const eventId = randomUUID();
+      const body = { ...delivery.body, ...mismatch, eventId };
+      // Give the fixture priority over the genuine event without modifying its payload.
+      await paymentRows("webhook_deliveries").insert({
+        event_id: eventId, payment_id: paid.id, body,
+        status: "pending", next_attempt_at: new Date(0),
+      });
+      expect(await queue.runNext()).toBe(true);
+      expect(deliveries.at(-1)).toEqual({ status: 409, requestId: eventId, received: eventId });
+      expect(await paymentRows("webhook_deliveries").where({ event_id: eventId }).first())
+        .toMatchObject({ status: "failed", attempts: 1, last_error_code: "HTTP_409" });
     }
     expect(await core("/bookings/lookup", { body: { bookingCode: booking.bookingCode } }))
       .toMatchObject({ status: "pending_payment" });

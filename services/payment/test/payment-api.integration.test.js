@@ -200,7 +200,39 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
     expect(calls.filter(call => call.body.paymentId === abandoned.id)).toHaveLength(0);
   });
 
-  it("stops sending when Core returns 5xx on all four delivery attempts", async () => {
+  it("retries a rate-limited webhook with the same event ID and bytes", async () => {
+    const paid = (await create(createInput(time))).body.data;
+    expect((await simulate(paid.id, "succeeded")).status).toBe(202);
+    const calls = [];
+    const queue = createWebhookQueue({
+      db, now, log: logger,
+      deliver: createWebhookSender({
+        url: "http://localhost/api/v1" + callback, apiKey, privateKey: keys.privateKey, issuer, secret, now,
+        async fetchImpl(_url, { body }) {
+          calls.push(body);
+          return new Response(null, { status: calls.length === 1 ? 429 : 200 });
+        },
+      }),
+    });
+    const readDelivery = () => rows("webhook_deliveries").where({ payment_id: paid.id }).first();
+
+    expect(await queue.runNext()).toBe(true);
+    const pending = await readDelivery();
+    expect(pending).toMatchObject({ status: "pending", attempts: 1, last_error_code: "HTTP_429" });
+    expect(pending.next_attempt_at.getTime()).toBe(time + retryDelays[0]);
+    expect(await queue.runNext()).toBe(false);
+
+    time += retryDelays[0];
+    expect(await queue.runNext()).toBe(true);
+    expect(await readDelivery()).toMatchObject({
+      event_id: pending.event_id, status: "sent", attempts: 2, last_error_code: null,
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[1].equals(calls[0])).toBe(true);
+    expect(JSON.parse(calls[1]).eventId).toBe(pending.event_id);
+  });
+
+  it.each([429, 503])("stops sending when Core returns %i on all four delivery attempts", async status => {
     const paid = (await create(createInput(time))).body.data;
     expect((await simulate(paid.id, "succeeded")).status).toBe(202);
     const calls = [];
@@ -208,7 +240,7 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
       db, now, log: logger,
       async deliver(bytes) {
         calls.push(bytes.toString());
-        return 503;
+        return status;
       },
     });
 
@@ -220,7 +252,7 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
 
     expect(await queue.runNext()).toBe(true);
     const delivery = await rows("webhook_deliveries").where({ payment_id: paid.id }).first();
-    expect(delivery).toMatchObject({ status: "failed", attempts: 4, last_error_code: "HTTP_503" });
+    expect(delivery).toMatchObject({ status: "failed", attempts: 4, last_error_code: "HTTP_" + status });
     expect(calls).toHaveLength(4);
     expect(new Set(calls).size).toBe(1);
     expect(JSON.parse(calls[0])).toMatchObject({

@@ -12,6 +12,11 @@ import {
   createShareRouter,
 } from "./modules/catalog/routes.js";
 
+import {
+  bookingPaths,
+  createBookingModule,
+} from "./modules/booking/routes.js";
+
 import { createShowtimesRepository } from "./modules/showtimes/repository.js";
 import { createShowtimesService } from "./modules/showtimes/service.js";
 import {
@@ -26,6 +31,15 @@ import {
   requireOrigin,
 } from "./modules/auth/middleware.js";
 
+import {
+  operationsPaths,
+  createOperationsRouter,
+} from "./modules/operations/routes.js";
+
+import {
+  reportingPaths,
+  createReportingRouter,
+} from "./modules/reporting/routes.js";
 
 import {
   createAuthRepository,
@@ -53,12 +67,9 @@ import {
   createUsersRouter,
 } from "./modules/users/routes.js";
 
-import { validateCoreSecrets } from "./modules/credentials/crypto.js";
-import { AppError } from "../../../packages/server/http.js";
+import { createCredentialCrypto, validateCoreSecrets } from "./modules/credentials/crypto.js";
 import { readServiceKey, readServiceSecret } from "../../../packages/server/service-auth.js";
 import { createPaymentEventRouter, paymentEventPath } from "./modules/payment-events/routes.js";
-import { createBookingModule } from "./modules/booking/routes.js";
-import { bookingTicketRoutes } from "../../../packages/contracts/schemas/booking-tickets.js";
 import { createEmailActions } from "./modules/auth/email-actions.js";
 import { createHttpSecurity } from "./middleware/http-security.js";
 
@@ -74,6 +85,9 @@ const implementedPaths = [
   ...adminCatalogPaths,
   ...adminUsersPaths,
   ...operationsShowtimesPaths,
+  ...bookingPaths,
+  ...operationsPaths,
+  ...reportingPaths,
 ];
 
 const authPaths = [
@@ -91,7 +105,7 @@ const liveSpec = {
   ...contract,
   info: {
     ...contract.info,
-    description: "Core API: Auth, Users, Catalog, Admin và Showtimes.",
+    description: "Core API: Auth, Users, Catalog, Admin, Showtimes, Booking, Tickets, Operations và Reporting.",
   },
   servers: [{ url: "/api/v1" }],
   paths: {
@@ -109,7 +123,14 @@ const liveSpec = {
   },
 };
 
-export function createCoreRoutes({ db, config, bookingClients, handlePaymentEvent, env = process.env }) {
+export function createCoreRoutes({
+  db,
+  config,
+  paymentClient = null,
+  notificationClient = null,
+  handlePaymentEvent,
+  env = process.env,
+}) {
   // Kiểm tra cấu hình bảo mật
   const access = readAccessConfig(env);
   validateCoreSecrets(env);
@@ -186,43 +207,47 @@ export function createCoreRoutes({ db, config, bookingClients, handlePaymentEven
   apiRouter.use(createUsersAdminRouter({ service: usersService }));
   apiRouter.use(createCatalogAdminRouter(catalog));
 
-// Showtime operations
-apiRouter.use(
-  "/operations/showtimes",
-  auth.authenticate,
-);
+  // Showtime operations
+  apiRouter.use(
+    "/operations/showtimes",
+    auth.authenticate,
+  );
 
-apiRouter.use(
-  createShowtimesRouter(
-    showtimes,
-    showtimesRepository,
-  ),
-);
+  apiRouter.use(
+    createShowtimesRouter(
+      showtimes,
+      showtimesRepository,
+    ),
+  );
 
-  const booking = bookingClients ? createBookingModule({ db, auth, env, ...bookingClients }) : null;
-  if (booking) apiRouter.use(booking.router);
-  const paymentHandler = handlePaymentEvent ?? booking?.handlePaymentEvent;
+  const bookingModule = createBookingModule({
+    db,
+    auth,
+    env,
+    paymentClient,
+    notificationClient,
+  });
 
-  const paymentEventsEnabled = paymentHandler || env.PAYMENT_TO_CORE_API_KEY ||
+  // Attendees and ticket check-in
+  apiRouter.use(createOperationsRouter({ db, auth, credentials: createCredentialCrypto(env) }));
+
+  // Sales reporting
+  apiRouter.use(createReportingRouter({ db, auth }));
+
+  apiRouter.use(bookingModule.router);
+
+  const paymentEventsEnabled = handlePaymentEvent || env.PAYMENT_TO_CORE_API_KEY ||
     env.PAYMENT_WEBHOOK_HMAC_SECRET || env.PAYMENT_SERVICE_PUBLIC_KEY || env.PAYMENT_SERVICE_PUBLIC_KEY_FILE;
   const paymentEvents = paymentEventsEnabled ? createPaymentEventRouter({
     issuer: env.SERVICE_TOKEN_ISSUER || "cinema-services",
     apiKey: readServiceSecret(env, "PAYMENT_TO_CORE_API_KEY"),
     publicKey: readServiceKey(env, "PAYMENT_SERVICE_PUBLIC_KEY"),
     secret: readServiceSecret(env, "PAYMENT_WEBHOOK_HMAC_SECRET"),
-    handlePaymentEvent: paymentHandler ?? (() => {
-      throw new AppError(500, "BOOKING_UNAVAILABLE", "Chưa thể xử lý sự kiện thanh toán");
-    }),
+    handlePaymentEvent: handlePaymentEvent ?? bookingModule.handlePaymentEvent,
   }) : null;
-  const spec = { ...liveSpec, paths: { ...liveSpec.paths } };
-  if (booking) {
-    for (const { path, method } of bookingTicketRoutes) {
-      if (contract.paths[path]?.[method]) {
-        spec.paths[path] = { ...spec.paths[path], [method]: contract.paths[path][method] };
-      }
-    }
-  }
-  if (paymentEvents) spec.paths[paymentEventPath] = contract.paths[paymentEventPath];
+  const spec = paymentEvents ? {
+    ...liveSpec, paths: { ...liveSpec.paths, [paymentEventPath]: contract.paths[paymentEventPath] },
+  } : liveSpec;
 
   // Swagger and share pages
   const pageRouter = createShareRouter(catalog, config.webOrigin);
@@ -245,7 +270,7 @@ apiRouter.use(
   return {
     apiRouter,
     pageRouter,
-    bookingOutbox: booking?.outboxWorker,
+    bookingModule,
     beforeApi: [
       security.globalLimiter,
       ...(paymentEvents ? [paymentEvents] : []),

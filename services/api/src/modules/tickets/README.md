@@ -1,8 +1,8 @@
 # Tickets Module — Phát hành Vé điện tử, Mã QR & Soát vé
 
-> **Task ID:** `W1-N3` · **Owner thiết kế Tuần 1:** N3 · **Nhánh:** `docs/booking-contract` · **Review:** N2 (tồn ghế & check-in), N4 (trạng thái thanh toán & email vé), N1 (quyền & credential)
+> **Task ID:** `W1-N3` / `W2-N3` · **Owner:** N3 (Issuance/Lookup) · **Nhánh:** `feat/booking-and-tickets` · **Review:** N2 (tồn ghế & check-in), N4 (trạng thái thanh toán & email vé), N1 (quyền & credential)
 >
-> **Phạm vi Tuần 1:** Tài liệu thiết kế, đối chiếu OpenAPI 3.1 (`v0.2.0`), đối chiếu baseline SQL/seed và smoke mock. Chưa cài đặt helper mã hóa, migration đích hay API check-in thực tế (thực hiện từ Tuần 2).
+> **Trạng thái Tuần 2 (`W2-N3`):** N3 đã triển khai đầy đủ Tickets issuance/lookup (`services/api/src/modules/tickets/{repository,service,routes}.js`), xử lý collision `UNIQUE(ticket_public_code)` (tối đa 10 lần), tái tạo `qrToken` canonical 8 ký tự qua helper N1 (`modules/credentials/crypto.js`), và immutable `ticket_issued` outbox. API `POST /ticket-check-ins` và `GET /operations/showtimes/:showtimeId/attendees` thuộc sở hữu N2 (`modules/operations/`).
 
 ---
 
@@ -214,9 +214,30 @@ curl -i http://localhost:4010/api/v1/operations/showtimes/00000000-0000-4000-800
 curl -i "http://localhost:4010/api/v1/operations/showtimes/00000000-0000-4000-8000-000000000009/attendees?__status=403"
 ```
 
-### 4.2. Kế hoạch Kiểm thử Tuần 2–3 (Unit, Integration & Concurrency — `W1-N3-AC04`, `AC14`, `AC33`)
+### 4.2. Triển khai Tuần 2 & Lệnh chạy Kiểm thử (`W2-N3-AC01`, `AC03`, `AC23..AC25`)
 
-> Lệnh chạy thực tế dự kiến ở Tuần 2–3: `npm test -- services/api/test/tickets.test.js` (Vitest + Supertest trên PostgreSQL test riêng).
+#### Cấu trúc mã nguồn Tickets (N3 sở hữu)
+- `services/api/src/modules/tickets/repository.js` — Chèn `tickets` bằng `INSERT ... ON CONFLICT (ticket_public_code) DO NOTHING RETURNING *`, truy vấn vé theo `bookingId`/`ticketIds`, chuyển `valid → void` khi hủy đơn.
+- `services/api/src/modules/tickets/service.js` — Phát hành 1 vé/ghế với tối đa 10 lần thử collision (`MAX_PUBLIC_CODE_ATTEMPTS = 10`, rollback toàn bộ transaction confirm nếu hết lượt, không nuốt lỗi constraint khác), tái tạo `qrToken` canonical 8 ký tự chỉ khi `booking.status === "confirmed"` và `ticket.status === "valid"` (ngược lại `null`), và dựng lại payload `ticket_issued` bất biến cho Notification outbox.
+- `services/api/src/modules/tickets/routes.js` — Export rỗng (`ticketsPaths = []`, `createTicketsRouter`); xem vé phục vụ qua Booking lookup/detail (`modules/booking/routes.js`), còn check-in & attendees do N2 sở hữu tại `modules/operations/`.
+
+#### Lệnh chạy Kiểm thử (Vitest)
+```bash
+# Chạy unit & outbox worker tests của Tickets Module
+npx vitest run services/api/test/tickets-issuance.test.js
+
+# Chạy kiểm thử hợp đồng canonical QR & privacy boundaries
+npx vitest run services/api/test/booking-contracts.test.js
+
+# Chạy toàn bộ suite Booking + Tickets + Credentials
+npx vitest run services/api/test
+
+# Tuần 3 (W3-N3-AC10, AC11): kiểm chứng collision UNIQUE(ticket_public_code), lookup sau check-in thật & outbox trên PostgreSQL 17
+TEST_DATABASE_URL="postgresql://cinema_test:local-test-only@127.0.0.1:15439/cinema_w3_n3_test" \
+  npx vitest run services/api/test/week3-n3.postgres.test.js
+```
+
+#### Bảng ca kiểm thử bắt buộc Tuần 2–3 (`W1-N3-AC04`, `AC14`, `AC33`)
 
 | Nhóm kiểm thử | Ca kiểm thử bắt buộc | Owner thực hiện (T2–T3) | Kết quả kỳ vọng |
 |---|---|---|---|
@@ -227,4 +248,4 @@ curl -i "http://localhost:4010/api/v1/operations/showtimes/00000000-0000-4000-80
 | **Check-in & Scope** (`API-06`, `AC11`, `AC32`) | Đúng rạp & trong cửa sổ `starts_at ± 30m` & `< ends_at` → `201`; sai rạp / sai mã / sai chữ ký → cùng `404`; quét lại mã đã dùng → `409 TICKET_ALREADY_USED`; vé `void` → `409 TICKET_NOT_VALID`; ngoài cửa sổ → `409 CHECK_IN_WINDOW_CLOSED` | N2 (API) · N3 (fixture) | Đúng 1 bản ghi `ticket_check_ins` cho mỗi vé |
 | **Concurrency & Rate Limit** (`DB-05`, `SEC-06`) | 2 request check-in cùng vé song song (1 `201`, 1 `409`); check-in đua với cancel `confirmed` (1 thắng, 1 `409`); >5 request lỗi `422`/`404` song song cùng staff trong 5 phút (đúng 5 `422`/`404`, còn lại `429`, không mutate DB) | N2 · N3 · N1 | Không tạo 2 check-in, không vừa `checked_in` vừa `cancelled`, không bypass ngưỡng 5 lỗi |
 
-Theo dõi tiến độ nghiệm thu tại [`docs/notes/ac-evidence.md`](../../../../../docs/notes/ac-evidence.md#w1-n3-evidence) và [`docs/notes/requirement-traceability.md`](../../../../../docs/notes/requirement-traceability.md).
+Theo dõi tiến độ nghiệm thu tại [`docs/notes/ac-evidence.md`](../../../../../docs/notes/ac-evidence.md#w2-n3-evidence) và [`docs/notes/requirement-traceability.md`](../../../../../docs/notes/requirement-traceability.md).

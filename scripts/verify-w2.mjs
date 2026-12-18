@@ -1,10 +1,16 @@
 // Reproducible local evidence; never deploys or accesses a demo/cloud database.
 import { spawnSync, execFileSync } from "node:child_process";
-import { readdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
+import { stripVTControlCharacters } from "node:util";
 
+const npm = process.env.npm_execpath;
+if (!npm) throw new Error("Use npm run verify:w2 to run the same scripts as CI.");
+
+// Use the root test selection (including owner suites) instead of guessing
+// which test runner a file belongs to from its directory.
 const checks = [
-  ["unit-tooling", ["--test", ...readdirSync("test").filter(name => name.endsWith(".test.js")).sort().map(name => `test/${name}`)]],
-  ["api-vitest", ["node_modules/vitest/vitest.mjs", "run", "services/api/test"]],
+  ["coverage:api", [npm, "run", "coverage:api"]],
+  ["coverage:check", [npm, "run", "coverage:check"]],
   ["openapi-drift", ["packages/contracts/scripts/generate-openapi.mjs", "--check"]],
   ["openapi-lint", ["node_modules/@redocly/cli/bin/cli.js", "lint"]],
   ["rtl", ["apps/web/node_modules/vitest/vitest.mjs", "run", "--root", "apps/web"]],
@@ -23,10 +29,17 @@ const report = {
   scope: "N5 local tooling/shared UI/mock. Not real Auth/Booking/check-in, DB/cloud/performance acceptance.",
   checks: [],
 };
+const clean = value => stripVTControlCharacters(value ?? "")
+  .replaceAll(process.cwd(), ".").replaceAll(process.cwd().replaceAll("\\", "/"), ".");
 for (const [name, args] of checks) {
+  if (name === "coverage:check" && !report.checks.some(c => c.name === "coverage:api" && c.exitCode === 0)) {
+    process.stdout.write("Skipping coverage:check because no fresh report was generated.\n");
+    continue;
+  }
   process.stdout.write(`Running ${name}\n`);
-  const result = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 120000, env: { ...process.env, REDOCLY_TELEMETRY: "off" }, maxBuffer: 4 * 1024 * 1024 });
-  report.checks.push({ name, command: ["node", ...args].join(" "), exitCode: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "", ...(result.error ? { error: result.error.message } : {}) });
+  const result = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 300000, env: { ...process.env, REDOCLY_TELEMETRY: "off" }, maxBuffer: 4 * 1024 * 1024 });
+  const command = args[0] === npm ? `npm run ${name}` : ["node", ...args].join(" ");
+  report.checks.push({ name, command, exitCode: result.status, stdout: clean(result.stdout), stderr: clean(result.stderr), ...(result.error ? { error: clean(result.error.message) } : {}) });
   process.stdout.write(`${name}: ${result.status === 0 ? "PASS" : "FAIL"}\n`);
 }
 report.finishedAt = new Date().toISOString();

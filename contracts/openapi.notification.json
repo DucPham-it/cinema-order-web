@@ -15,11 +15,17 @@
     "/internal/notifications": {
       "post": {
         "operationId": "post_internal_notifications",
-        "summary": "Đưa email vào hàng gửi theo mẫu",
+        "summary": "Submit a templated email notification",
         "tags": [
           "internal"
         ],
         "x-permissions": "Core service · notifications:send",
+        "security": [
+          {
+            "serviceKey": [],
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -29,340 +35,18 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9._:-]{1,128}$"
             },
-            "description": "UUID Core outbox event ổn định qua retry/restart; email mới có ID mới.",
+            "description": "Stable Core outbox event UUID across retries and restarts. A new email event uses a new ID.",
             "example": "00000000-0000-4000-8000-000000000018"
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Đã gửi. Cùng key và payload trả lại kết quả đã lưu.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "success": {
-                      "const": true
-                    },
-                    "statusCode": {
-                      "const": 200
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 500
-                    },
-                    "data": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "status": {
-                          "const": "sent"
-                        },
-                        "providerMessageId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "minLength": 1,
-                          "maxLength": 255
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "status",
-                        "providerMessageId"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "statusCode",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "success": true,
-                  "statusCode": 200,
-                  "message": "OK",
-                  "data": {
-                    "id": "00000000-0000-4000-8000-000000000018",
-                    "status": "sent",
-                    "providerMessageId": "demo-provider-message-id"
-                  }
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "Cùng yêu cầu đang được xử lý. Dùng lại key và payload khi kiểm tra trạng thái.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "success": {
-                      "const": true
-                    },
-                    "statusCode": {
-                      "const": 202
-                    },
-                    "message": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 500
-                    },
-                    "data": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "status": {
-                          "const": "processing"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "status"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "success",
-                    "statusCode",
-                    "message",
-                    "data"
-                  ]
-                },
-                "example": {
-                  "success": true,
-                  "statusCode": 202,
-                  "message": "OK",
-                  "data": {
-                    "id": "00000000-0000-4000-8000-000000000018",
-                    "status": "processing"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "JSON không hợp lệ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 400,
-                  "message": "JSON không hợp lệ",
-                  "error": {
-                    "code": "INVALID_JSON",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Cần thông tin xác thực hợp lệ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 401,
-                  "message": "Cần thông tin xác thực hợp lệ",
-                  "error": {
-                    "code": "UNAUTHENTICATED",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Không có quyền thực hiện thao tác",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 403,
-                  "message": "Không có quyền thực hiện thao tác",
-                  "error": {
-                    "code": "FORBIDDEN",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Không tìm thấy tài nguyên",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 404,
-                  "message": "Không tìm thấy tài nguyên",
-                  "error": {
-                    "code": "NOT_FOUND",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "IDEMPOTENCY_MISMATCH khi cùng key có payload khác. DELIVERY_RETRY_EXHAUSTED khi đã hết lượt hoặc hết thời hạn retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 409,
-                  "message": "Xung đột trạng thái",
-                  "error": {
-                    "code": "IDEMPOTENCY_MISMATCH",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "Nội dung gửi quá lớn",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 413,
-                  "message": "Nội dung gửi quá lớn",
-                  "error": {
-                    "code": "BODY_TOO_LARGE",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dữ liệu không hợp lệ",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 422,
-                  "message": "Dữ liệu không hợp lệ",
-                  "error": {
-                    "code": "VALIDATION_ERROR",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Quá nhiều yêu cầu",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 429,
-                  "message": "Quá nhiều yêu cầu",
-                  "error": {
-                    "code": "RATE_LIMITED",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Lỗi hệ thống",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 500,
-                  "message": "Lỗi hệ thống",
-                  "error": {
-                    "code": "INTERNAL_ERROR",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Nhà cung cấp email báo lỗi gửi (MAIL_DELIVERY_FAILED). Thử lại với cùng Idempotency-Key và payload theo chính sách retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
-                "example": {
-                  "success": false,
-                  "statusCode": 503,
-                  "message": "Gửi email thất bại; retry cùng key/payload",
-                  "error": {
-                    "code": "MAIL_DELIVERY_FAILED",
-                    "details": []
-                  },
-                  "requestId": "req_demo"
-                }
-              }
-            }
-          }
+        "description": "Supports verify_email, reset_password and ticket_issued. Ticket QR tokens must contain exactly eight canonical characters. Email text displays the token in 4-4 format. Core uses the outbox event UUID as Idempotency-Key and preserves the complete payload across retries. Authenticate the caller and validate the request before performing deduplication. Deduplicate using a unique idempotency key and a short database transaction with row locking. Compare template, normalized recipient, bookingId and ordered seatLabels for ticket notifications. Different metadata returns 409 IDEMPOTENCY_MISMATCH. Matching metadata returns 200 for sent jobs or 202 for processing jobs. Retry using the same provider key. Provider delivery failures return 503. Do not hash the complete request payload or persist raw QR tokens, booking codes or action URLs. Changes limited to credentials are not detected by Notification. Core is responsible for immutable payloads. Allow one initial delivery attempt and three retries with backoff intervals of 5, 30 and 120 seconds. Recover processing jobs to pending before listening, preserving attempt counts and identity. Run one active process without leases, fencing or advisory locks. The provider replay window is 23 hours. SMTP does not guarantee exactly-once delivery. Notification must not receive Core credential secrets or generate ticket signatures.",
+        "x-error-codes": {
+          "409": [
+            "IDEMPOTENCY_MISMATCH",
+            "DELIVERY_RETRY_EXHAUSTED"
+          ]
         },
-        "security": [
-          {
-            "serviceKey": [],
-            "bearerAuth": []
-          }
-        ],
+        "x-service-auth": "Core gửi X-API-Key và Authorization: Bearer <service_jwt>. Notification so sánh API key theo thời gian cố định và xác minh chữ ký JWT Ed25519 (EdDSA) bằng khóa công khai của Core. JWT phải có iss khớp SERVICE_TOKEN_ISSUER dùng chung (mặc định cinema-services), aud cinema-notification, scope notifications:send và thời hạn tối đa 60 giây tính từ iat đến exp.",
         "requestBody": {
           "required": true,
           "content": {
@@ -371,7 +55,6 @@
                 "oneOf": [
                   {
                     "type": "object",
-                    "additionalProperties": false,
                     "properties": {
                       "template": {
                         "type": "string",
@@ -382,63 +65,72 @@
                       },
                       "recipient": {
                         "type": "string",
+                        "maxLength": 254,
                         "format": "email",
-                        "maxLength": 254
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                       },
                       "data": {
                         "type": "object",
-                        "additionalProperties": false,
                         "properties": {
                           "actionUrl": {
                             "type": "string",
+                            "maxLength": 2048,
                             "format": "uri",
-                            "maxLength": 2048
+                            "description": "HTTP(S) action URL. The service must validate MAIL_ACTION_ORIGIN and reject userinfo."
                           }
                         },
                         "required": [
                           "actionUrl"
-                        ]
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
                       "template",
                       "recipient",
                       "data"
-                    ]
+                    ],
+                    "additionalProperties": false
                   },
                   {
                     "type": "object",
-                    "additionalProperties": false,
                     "properties": {
                       "template": {
+                        "type": "string",
                         "const": "ticket_issued"
                       },
                       "recipient": {
                         "type": "string",
+                        "maxLength": 254,
                         "format": "email",
-                        "maxLength": 254
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                       },
                       "data": {
                         "type": "object",
-                        "additionalProperties": false,
                         "properties": {
                           "bookingId": {
                             "type": "string",
-                            "format": "uuid"
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                           },
                           "bookingCode": {
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "minLength": 32,
-                            "maxLength": 512
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 32,
+                                "maxLength": 512
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "tickets": {
+                            "minItems": 1,
+                            "maxItems": 8,
                             "type": "array",
                             "items": {
                               "type": "object",
-                              "additionalProperties": false,
                               "properties": {
                                 "seatLabel": {
                                   "type": "string",
@@ -450,30 +142,31 @@
                                   "minLength": 8,
                                   "maxLength": 8,
                                   "pattern": "^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$",
-                                  "description": "Canonical 8 ký tự; UI/email hiển thị nhóm 4-4, QR chứa canonical. Ví dụ K7M9Q3XA (K7M9-Q3XA) chỉ minh họa định dạng hoặc fixture mock, không đảm bảo chữ ký HMAC hợp lệ."
+                                  "description": "Canonical 8-character ticket token. Formatted, lowercase and whitespace-containing tokens are not accepted."
                                 }
                               },
                               "required": [
                                 "seatLabel",
                                 "qrToken"
-                              ]
-                            },
-                            "minItems": 1,
-                            "maxItems": 8
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
                           "bookingId",
                           "bookingCode",
                           "tickets"
-                        ]
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
                       "template",
                       "recipient",
                       "data"
-                    ]
+                    ],
+                    "additionalProperties": false
                   }
                 ]
               },
@@ -494,14 +187,972 @@
             }
           }
         },
-        "description": "Notification nhận 3 template verify_email/reset_password/ticket_issued; QR canonical 8 ký tự, email chữ 4-4. Core dùng UUID outbox event làm Idempotency-Key, giữ payload bất biến qua retry/restart. Notification xác thực và validate schema trước dedup, UNIQUE key + transaction/lock; so sánh template, recipient đã normalize, bookingId và seatLabels theo thứ tự (ticket_issued). Metadata khác 409 IDEMPOTENCY_MISMATCH; cùng metadata replay 200 sent/202 processing, retry hợp lệ dùng cùng provider key; provider fail 503. Không hash toàn payload, không lưu raw QR/bookingCode/actionUrl; không phát hiện thay đổi chỉ ở credential, Core producer chịu trách nhiệm bất biến payload. Core retry đầu + 3 cùng ID/payload; Notification claim job bằng UNIQUE + transaction khóa hàng ngắn, processing trả 202; startup reset processing → pending giữ attempts/identity trước listen, một process thực sự hoạt động, không lease/fencing/advisory lock; provider replay window23h, không đảm bảo exactly-once SMTP. Notification không giữ Core secrets, không tự ký mã.",
-        "x-error-codes": {
-          "409": [
-            "IDEMPOTENCY_MISMATCH",
-            "DELIVERY_RETRY_EXHAUSTED"
-          ]
-        },
-        "x-service-auth": "X-API-Key timing-safe + Ed25519 JWT EdDSA, iss cinema-core/cinema-payment, aud receiver, iat/exp<=60s, scope operation."
+        "responses": {
+          "200": {
+            "description": "Delivery completed. A matching replay returns the stored result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "statusCode": {
+                      "type": "number",
+                      "const": 200
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "sent"
+                        },
+                        "providerMessageId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 255
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "providerMessageId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": true,
+                  "statusCode": 200,
+                  "message": "OK",
+                  "data": {
+                    "id": "00000000-0000-4000-8000-000000000018",
+                    "status": "sent",
+                    "providerMessageId": "demo-provider-message-id"
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The matching request is still being processed. Reuse the same key and payload to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "statusCode": {
+                      "type": "number",
+                      "const": 202
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "const": "processing"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": true,
+                  "statusCode": 202,
+                  "message": "OK",
+                  "data": {
+                    "id": "00000000-0000-4000-8000-000000000018",
+                    "status": "processing"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 400,
+                  "message": "JSON không hợp lệ",
+                  "error": {
+                    "code": "INVALID_JSON",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Cần thông tin xác thực hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 401,
+                  "message": "Cần thông tin xác thực hợp lệ",
+                  "error": {
+                    "code": "UNAUTHENTICATED",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Không có quyền thực hiện thao tác",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 403,
+                  "message": "Không có quyền thực hiện thao tác",
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy tài nguyên",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "Không tìm thấy tài nguyên",
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_MISMATCH when the same key is used with different non-credential metadata. DELIVERY_RETRY_EXHAUSTED when retry attempts or the provider replay window are exhausted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 409,
+                  "message": "Xung đột trạng thái",
+                  "error": {
+                    "code": "IDEMPOTENCY_MISMATCH",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Nội dung gửi quá lớn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 413,
+                  "message": "Nội dung gửi quá lớn",
+                  "error": {
+                    "code": "BODY_TOO_LARGE",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Dữ liệu không hợp lệ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 422,
+                  "message": "Dữ liệu không hợp lệ",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Quá nhiều yêu cầu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 429,
+                  "message": "Quá nhiều yêu cầu",
+                  "error": {
+                    "code": "RATE_LIMITED",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 500,
+                  "message": "Lỗi hệ thống",
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Email provider delivery failed. Retry with the same Idempotency-Key and immutable payload.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 503,
+                  "message": "Gửi email thất bại; retry cùng key/payload",
+                  "error": {
+                    "code": "MAIL_DELIVERY_FAILED",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -518,74 +1169,6 @@
         "name": "X-API-Key"
       }
     },
-    "schemas": {
-      "ErrorResponse": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "success": {
-            "const": false
-          },
-          "statusCode": {
-            "type": "integer",
-            "minimum": 400,
-            "maximum": 599
-          },
-          "message": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          },
-          "error": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "code": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 80
-              },
-              "details": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "field": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
-                    },
-                    "code": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 80
-                    }
-                  },
-                  "required": []
-                },
-                "minItems": 0
-              }
-            },
-            "required": [
-              "code",
-              "details"
-            ]
-          },
-          "requestId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128
-          }
-        },
-        "required": [
-          "success",
-          "statusCode",
-          "message",
-          "error",
-          "requestId"
-        ]
-      }
-    }
+    "schemas": {}
   }
 }

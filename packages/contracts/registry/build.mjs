@@ -14,7 +14,7 @@ function jsonSchema(schema, io) {
 function trimSharedDefaults(spec) {
   if (!spec?.components) return;
   const unused = new Set(["refreshCookie", "holdToken", "bookingCode", "webhookSignature"]);
-  let usesPagination = false;
+  const schemas = new Set(["Pagination", "User", "ErrorResponse"]);
   function visit(value) {
     if (!value || typeof value !== "object") return;
     if (Array.isArray(value.security)) {
@@ -26,14 +26,38 @@ function trimSharedDefaults(spec) {
       if (typeof child === "string") {
         // Includes local $refs and discriminator mappings.
         const [, group, name] = /^#\/components\/(schemas|securitySchemes)\/([^/]+)/.exec(child) ?? [];
-        if (group === "schemas" && name === "Pagination") usesPagination = true;
+        if (group === "schemas") schemas.delete(name);
         if (group === "securitySchemes") unused.delete(name);
       } else visit(child);
     }
   }
   visit(spec);
-  if (!usesPagination) delete spec.components.schemas?.Pagination;
+  for (const name of schemas) delete spec.components.schemas?.[name];
   for (const name of unused) delete spec.components.securitySchemes?.[name];
+}
+
+// Preserve documentation on matching operations without reviving removed
+// parameters, schemas or response statuses. Explicit security: [] is public.
+function inheritMetadata(operation, baseline) {
+  if (!baseline) return;
+  for (const key of ["operationId", "description", "security", "x-permissions", "x-service-auth"]) {
+    if (operation[key] == null && baseline[key] != null) operation[key] = baseline[key];
+  }
+  for (const parameter of operation.parameters ?? []) {
+    if (!parameter.name || parameter.example !== undefined || parameter.examples) continue;
+    const match = baseline.parameters?.find(p => p.name && p.in === parameter.in &&
+      (p.in === "header" ? p.name.toLowerCase() === parameter.name.toLowerCase() : p.name === parameter.name));
+    if (match?.example !== undefined) parameter.example = match.example;
+  }
+  for (const [status, response] of Object.entries(operation.responses)) {
+    const headers = baseline.responses?.[status]?.headers;
+    if (headers && !response.headers) response.headers = headers;
+    const codes = baseline["x-error-codes"]?.[status];
+    if (codes) {
+      operation["x-error-codes"] ??= {};
+      operation["x-error-codes"][status] ??= codes;
+    }
+  }
 }
 
 // Baseline operations are a temporary bridge, replaced one at a time by owner metadata.
@@ -56,7 +80,15 @@ export function buildSpecs(baselines, modules) {
       for (const [location, shape] of Object.entries(route.parameters ?? {})) {
         if (!["path", "query", "header", "cookie"].includes(location)) throw new Error(`Invalid parameter location: ${location}`);
         for (const [name, schema] of Object.entries(shape)) {
-          operation.parameters.push({ name, in: location, required: location === "path" || !schema.isOptional(), schema: jsonSchema(schema, "input") });
+          // Only HTTP header names are case-insensitive. Keep the owner's Zod
+          // schema and required flag even when reusing a baseline example.
+          const source = route.parameterExamples?.find(p => p.in === location &&
+            (location === "header" ? p.name.toLowerCase() === name.toLowerCase() : p.name === name));
+          operation.parameters.push({
+            name, in: location, required: location === "path" || !schema.isOptional(),
+            schema: jsonSchema(schema, "input"),
+            ...(source?.example !== undefined ? { example: structuredClone(source.example) } : {}),
+          });
         }
       }
       if (!operation.parameters.length) delete operation.parameters;
@@ -75,6 +107,7 @@ export function buildSpecs(baselines, modules) {
         };
       }
       if (!Object.keys(operation.responses).length) throw new Error(`Missing responses: ${key}`);
+      inheritMetadata(operation, result[module.service].paths[route.path]?.[method]);
       registry.registerPath({ ...operation, method, path: route.path });
     }
   }
@@ -86,6 +119,7 @@ export function buildSpecs(baselines, modules) {
       spec.paths[path] = { ...spec.paths[path], ...item };
     }
   }
+  if (registries.has("core")) trimSharedDefaults(result.core);
   trimSharedDefaults(result.payment);
   trimSharedDefaults(result.notification);
   return result;

@@ -62,6 +62,17 @@ export function createNotificationClient({ env = process.env, fetchImpl = fetch 
       };
     }
 
+    if (response.status === 409) {
+      const body = await response.json().catch(() => null);
+      const code = body?.error?.code;
+      return {
+        status: "failed",
+        code: code === "IDEMPOTENCY_MISMATCH" || code === "DELIVERY_RETRY_EXHAUSTED"
+          ? code
+          : "NOTIFICATION_HTTP_409",
+      };
+    }
+
     await response.body?.cancel().catch(() => {});
     if (response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status)) {
       return { status: "failed", code: `NOTIFICATION_HTTP_${response.status}` };

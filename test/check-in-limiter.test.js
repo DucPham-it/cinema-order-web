@@ -1,6 +1,6 @@
 
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { Router } from "express";
 import request from "supertest";
 import { z } from "zod";
@@ -219,6 +219,82 @@ test("Check-in isolates accounts and expires the five-minute window", async () =
     (await submit(ACCOUNT_A, "ok")).status,
     200,
   );
+});
+
+test("Restarting the check-in limiter resets the account failure count", async () => {
+  const beforeRestart = setup();
+
+  for (let i = 0; i < 5; i++) {
+    await beforeRestart.submit(ACCOUNT_A, "invalid").expect(404);
+  }
+  await beforeRestart.submit(ACCOUNT_A, "ok").expect(429);
+
+  const afterRestart = setup();
+
+  await afterRestart.submit(ACCOUNT_A, "ok").expect(200);
+  for (let i = 0; i < 5; i++) {
+    await afterRestart.submit(ACCOUNT_A, "invalid").expect(404);
+  }
+  await afterRestart.submit(ACCOUNT_A, "ok").expect(429);
+});
+
+test.each([
+  { state: "idle", holdLock: false },
+  { state: "locked", holdLock: true },
+])("Check-in cleans up an expired entry for a $state account", async ({ holdLock }) => {
+  vi.useFakeTimers();
+  const mapSet = vi.spyOn(Map.prototype, "set");
+
+  try {
+    const limiter = createCheckInLimiter();
+    const req = { user: { sub: ACCOUNT_A, role: "staff" } };
+    const invalid = new AppError(404, "NOT_FOUND", "Unknown ticket");
+    const conflict = new AppError(409, "TICKET_ALREADY_USED", "Ticket already used");
+    const failCheckIn = limiter.wrap(async () => {
+      throw invalid;
+    });
+
+    await assert.rejects(failCheckIn(req), invalid);
+
+    // Capture the limiter's private maps without adding a production test API.
+    const [locks, entries] = mapSet.mock.contexts.filter(
+      (_, index) => mapSet.mock.calls[index][0] === ACCOUNT_A,
+    );
+    mapSet.mockRestore();
+
+    assert.equal(locks.has(ACCOUNT_A), false);
+    assert.equal(entries.has(ACCOUNT_A), true);
+
+    let finishCheckIn;
+    let pendingCheckIn;
+    if (holdLock) {
+      const operation = new Promise((resolve) => {
+        finishCheckIn = resolve;
+      });
+      const holdCheckIn = limiter.wrap(async () => {
+        await operation;
+        throw conflict;
+      });
+      pendingCheckIn = assert.rejects(holdCheckIn(req), conflict);
+    }
+
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    const hasLockAtExpiry = locks.has(ACCOUNT_A);
+    const hasEntryAtExpiry = entries.has(ACCOUNT_A);
+
+    if (holdLock) {
+      finishCheckIn();
+      await pendingCheckIn;
+    }
+
+    assert.equal(hasLockAtExpiry, holdLock);
+    assert.equal(hasEntryAtExpiry, holdLock);
+    assert.equal(locks.has(ACCOUNT_A), false);
+    assert.equal(entries.has(ACCOUNT_A), false);
+  } finally {
+    mapSet.mockRestore();
+    vi.useRealTimers();
+  }
 });
 
 test("Check-in denies unauthenticated and non-operations accounts", async () => {

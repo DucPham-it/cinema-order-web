@@ -456,6 +456,12 @@ export function createBookingRepository(db) {
         .first();
     },
 
+    async findProcessedEventByAttemptAndKind(trx, paymentAttemptId, kind) {
+      return from(trx, "processed_payment_events")
+        .where({ payment_attempt_id: paymentAttemptId, kind })
+        .first();
+    },
+
     async insertProcessedPaymentEvent(trx, eventRecord) {
       await from(trx, "processed_payment_events").insert({
         event_id: eventRecord.eventId,
@@ -655,6 +661,20 @@ export function createBookingRepository(db) {
         .ignore()
         .returning("*");
       return inserted ?? null;
+    },
+
+    async findRefundOutboxById(trx, refundRef) {
+      const row = await from(trx, "outbox_events")
+        .where({ id: refundRef, kind: "payment.refund" })
+        .first();
+      if (!row) return null;
+      return {
+        id: row.id,
+        kind: row.kind,
+        dedupKey: row.dedup_key,
+        payload: row.payload,
+        status: row.status,
+      };
     },
 
     async recoverProcessingOutbox() {

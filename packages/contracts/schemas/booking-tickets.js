@@ -251,6 +251,14 @@ export const createHoldHeadersSchema = z.object({
   "x-guest-session": guestSessionHeaderSchema.optional(),
 });
 
+export const holdOwnerHeadersSchema = z.object({
+  "X-Hold-Token": credentialTokenSchema.optional(),
+});
+
+export const bookingOwnerHeadersSchema = z.object({
+  "X-Booking-Code": credentialTokenSchema.optional(),
+});
+
 export const createHoldBodySchema = z
   .object({
     seatIds: uniqueSeatIdsSchema,
@@ -408,6 +416,7 @@ export const bookingTicketRoutes = Object.freeze([
     permissions: "Customer chủ hold / Guest X-Hold-Token",
     request: {
       params: holdIdParamSchema,
+      headers: holdOwnerHeadersSchema,
       body: updateHoldBodySchema,
     },
     responses: {
@@ -433,6 +442,7 @@ export const bookingTicketRoutes = Object.freeze([
     permissions: "Customer chủ hold / Guest X-Hold-Token",
     request: {
       params: holdIdParamSchema,
+      headers: holdOwnerHeadersSchema,
     },
     responses: {
       200: holdReleasedSchema,
@@ -449,6 +459,7 @@ export const bookingTicketRoutes = Object.freeze([
     tags: ["booking"],
     permissions: "Customer chủ hold / Guest X-Hold-Token",
     request: {
+      headers: holdOwnerHeadersSchema,
       body: createBookingBodySchema,
     },
     responses: {
@@ -516,6 +527,7 @@ export const bookingTicketRoutes = Object.freeze([
     permissions: "Customer chủ đơn / Guest X-Booking-Code",
     request: {
       params: bookingIdParamSchema,
+      headers: bookingOwnerHeadersSchema,
     },
     responses: {
       201: paymentInitiatedSchema,
@@ -534,6 +546,7 @@ export const bookingTicketRoutes = Object.freeze([
     permissions: "Customer chủ đơn / Guest X-Booking-Code",
     request: {
       params: bookingPaymentParamsSchema,
+      headers: bookingOwnerHeadersSchema,
       body: simulatePaymentBodySchema,
     },
     responses: {
@@ -556,6 +569,7 @@ export const bookingTicketRoutes = Object.freeze([
     permissions: "Customer chủ đơn / Guest X-Booking-Code",
     request: {
       params: bookingIdParamSchema,
+      headers: bookingOwnerHeadersSchema,
     },
     responses: {
       200: bookingCancelledSchema,

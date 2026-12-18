@@ -3,6 +3,12 @@ import { createBrowserRouter, isRouteErrorResponse, Link, Navigate, Outlet, useR
 import { useSession } from "./providers.jsx";
 import { Button } from "../components/ui/button.jsx";
 
+// N4 ships the route manifest separately. Keep its pages lazy and omit links
+// when building the shared SPA without the manifest.
+const manifests = import.meta.glob("../features/checkout/booking-routes.js", { eager: true });
+const bookingRoutes = manifests["../features/checkout/booking-routes.js"]?.bookingRoutes ?? [];
+const hasRoute = path => bookingRoutes.some(route => route.path === path);
+
 function Layout() {
   const session = useSession();
   const [logoutError, setLogoutError] = useState(false);
@@ -11,6 +17,8 @@ function Layout() {
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
       <header><nav className="container site-nav" aria-label="Điều hướng chính"><Link to="/">Cinema</Link>
         <div className="nav-links">
+          {hasRoute("lookup") && <Link to="/lookup">Tra cứu đặt chỗ</Link>}
+          {session.ready && session.user?.role === "customer" && hasRoute("me/bookings") && <Link to="/me/bookings">Vé của tôi</Link>}
           {!session.ready ? <span className="session-loading" role="status">Đang kiểm tra phiên…</span> : session.user ? <>
             <Link to="/profile">Hồ sơ</Link><Link to="/account/password">Đổi mật khẩu</Link>
             {session.user.role === "admin" && <><Link to="/admin/users/new">Tạo nhân viên</Link><Link to="/admin/users/password">Reset nhân viên</Link></>}
@@ -63,7 +71,11 @@ export const router = createBrowserRouter([{
     { path: "resend-verification", lazy: auth("ResendVerificationPage") },
     { path: "forgot-password", lazy: auth("ForgotPasswordPage") },
     { path: "reset-password", lazy: auth("ResetPasswordPage") },
-    { path: "showtimes/:showtimeId/seats", lazy: async () => ({ Component: (await import("../features/seatmap/page.jsx")).SeatMapPage }) },
+    ...bookingRoutes,
+    { path: "showtimes/:showtimeId/seats", lazy: async () => {
+      const { SeatMapPage } = await import("../features/seatmap/page.jsx");
+      return { Component: () => <SeatMapPage checkoutEnabled={hasRoute("checkout")} /> };
+    } },
     { Component: RequireSession, children: [
       { path: "profile", lazy: auth("ProfilePage") },
       { path: "account/password", lazy: auth("PasswordPage") },

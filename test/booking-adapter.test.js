@@ -4,6 +4,21 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { bookingModule } from "../packages/contracts/registry/booking.mjs";
 import { buildSpecs } from "../packages/contracts/registry/build.mjs";
+import { bookingTicketRoutes } from "../packages/contracts/schemas/booking-tickets.js";
+import { checkExamples, checkLinks } from "../scripts/lib/mock-examples.mjs";
+
+test("the Booking handoff preserves valid parameter examples including mixed-case headers", () => {
+  const core = JSON.parse(readFileSync("packages/contracts/baseline/openapi.core.json", "utf8"));
+  const built = buildSpecs({ core }, [bookingModule(bookingTicketRoutes, core)]).core;
+  const path = "/showtimes/{showtimeId}/holds";
+  for (const param of core.paths[path].post.parameters) {
+    const generated = built.paths[path].post.parameters.find(p =>
+      p.in === param.in && p.name.toLowerCase() === param.name.toLowerCase());
+    assert.deepEqual(generated.example, param.example, param.name);
+  }
+  assert.equal(checkExamples(built).parameters, checkExamples(core).parameters);
+  checkLinks(built);
+});
 
 test("booking registry preserves guest credentials, envelope, payload and errors", () => {
   const core = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));

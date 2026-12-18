@@ -6,8 +6,14 @@ const SessionContext = createContext(null);
 const BookingContext = createContext(null);
 
 export function bookingReducer(state, action) {
-  if (action.type === "confirmed") return { ...state, hold: action.hold };
-  if (action.type === "expired" && state.hold === action.hold) return { ...state, hold: null };
+  if (action.type === "confirmed") return { hold: action.hold };
+  // A PATCH can commit even if its response is lost. Keep the retry data
+  // across navigation, but never expose an unverified version to Checkout.
+  if (action.type === "changingSeats" && state.hold === action.hold) {
+    return { hold: null, change: { hold: action.hold, seatIds: action.seatIds } };
+  }
+  if (action.type === "expired" && (state.hold ?? state.change?.hold) === action.hold) return { hold: null };
+  if (action.type === "booked" && state.hold === action.hold) return { hold: null };
   if (action.type === "clear") return { hold: null };
   return state;
 }
@@ -22,8 +28,8 @@ export function AppProviders({ children }) {
   const [booking, dispatch] = useReducer(bookingReducer, { hold: null });
   // A hold can outlive the SeatMap route. Recheck the absolute deadline when
   // a background tab resumes, and ignore timers belonging to an older hold.
+  const hold = booking.hold ?? booking.change?.hold;
   useEffect(() => {
-    const { hold } = booking;
     if (!hold) return;
     const deadline = Date.parse(hold.expiresAt);
     let timer;
@@ -41,7 +47,7 @@ export function AppProviders({ children }) {
       window.removeEventListener("focus", checkExpiry);
       document.removeEventListener("visibilitychange", checkExpiry);
     };
-  }, [booking.hold]);
+  }, [hold]);
 
   const guestId = useRef(null);
   function guestSession() {
