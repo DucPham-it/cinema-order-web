@@ -30,7 +30,7 @@ Bộ test vận hành các route Express bằng Supertest, kiểm thao tác đ�
 
 ## Tích hợp Tuần 3
 
-Core luôn mount các route Booking/Tickets. Cấu hình `PAYMENT_BASE_URL` bật Payment client và Booking outbox worker. Webhook dùng handler Booking của Core; khi bật Payment, cấu hình đầy đủ thông tin xác thực theo cả hai hướng. Core cần khóa riêng Ed25519 của Core và khóa công khai của Payment. Payment cần khóa riêng Ed25519 của Payment và khóa công khai của Core. Hai bên dùng chung `SERVICE_TOKEN_ISSUER`, cặp API key theo đúng hướng gọi và `PAYMENT_WEBHOOK_HMAC_SECRET` riêng cho webhook. Dùng file PEM hoặc biến môi trường tương ứng. URL service cần dùng HTTPS ở môi trường production.
+Core luôn mount các route Booking/Tickets. Core yêu cầu `PAYMENT_BASE_URL` khi khởi động để tạo Payment client cho Booking và outbox worker. Webhook dùng handler Booking của Core; khi bật Payment, cấu hình đầy đủ thông tin xác thực theo cả hai hướng. Core cần khóa riêng Ed25519 của Core và khóa công khai của Payment. Payment cần khóa riêng Ed25519 của Payment và khóa công khai của Core. Hai bên dùng chung `SERVICE_TOKEN_ISSUER`, cặp API key theo đúng hướng gọi và `PAYMENT_WEBHOOK_HMAC_SECRET` riêng cho webhook. Dùng file PEM hoặc biến môi trường tương ứng. URL service cần dùng HTTPS ở môi trường production.
 
 - Kiểm tra `GET /health` của Core và Payment trả 200 trước khi đặt vé. Payment tự phục hồi các delivery `processing` trước khi nhận request. Core khởi động Auth outbox và Booking outbox trên hai tập job riêng.
 - Smoke có phí chạy tới khi webhook trả 200 và hàng delivery thành `sent`. Đối chiếu `X-Request-Id` trên từng lượt REST. Webhook sử dụng event ID làm request ID ổn định qua các lần retry.

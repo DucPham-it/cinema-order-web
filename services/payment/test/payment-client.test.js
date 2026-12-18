@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
-import { createPaymentClient } from "../../api/src/modules/payment-events/payment-client.js";
+import { createPaymentClient } from "../../api/src/modules/booking/payment-client.js";
 
 const env = {
   PAYMENT_BASE_URL: "http://127.0.0.1:3001/api/v1",
@@ -19,7 +19,7 @@ it("does not bind a Payment id to another Booking reference", async () => {
   const client = createPaymentClient({ env, fetchImpl: async () => reply(201, {
     ...booking, bookingRef: randomUUID(), id: paymentId, status: "pending",
   }) });
-  await expect(client.createPayment(booking)).rejects.toMatchObject({ status: 503, code: "PAYMENT_UNAVAILABLE" });
+  await expect(client.createPayment(booking)).rejects.toMatchObject({ status: 502, code: "PAYMENT_INVALID_RESPONSE" });
 });
 
 it("does not treat Payment outages as an accepted simulation", async () => {
@@ -34,6 +34,6 @@ it("sends only the refund contract and refuses a different reference in the resp
   const refund = { refundRef: randomUUID(), amountVnd: 95_000, reason: "booking_cancellation" };
   const fetchImpl = vi.fn(async () => reply(202, { refundId: randomUUID(), refundRef: randomUUID(), status: "pending" }));
   const client = createPaymentClient({ env, fetchImpl });
-  await expect(client.createRefund({ ...refund, bookingRef: booking.bookingRef, paymentId })).rejects.toMatchObject({ status: 503 });
+  await expect(client.createRefund({ ...refund, bookingRef: booking.bookingRef, paymentId })).rejects.toMatchObject({ status: 502, code: "PAYMENT_INVALID_RESPONSE" });
   expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual(refund);
 });

@@ -1,5 +1,6 @@
 # Separate from the existing demo Compose. No starter SQL, persistent volume, or cloud DB.
 name: cinema-w2-test
+
 x-backend: &backend
   build: .
   networks: [test]
@@ -7,10 +8,15 @@ x-backend: &backend
     initialize:
       condition: service_completed_successfully
   healthcheck: &service-health
-    test: [CMD, node, -e, "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+    test:
+      - CMD
+      - node
+      - -e
+      - "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
     interval: 5s
     timeout: 3s
     retries: 20
+
 services:
   db:
     image: postgres:17
@@ -25,6 +31,7 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
   initialize:
     build: .
     command: [node, scripts/w2-db-handoff.mjs]
@@ -40,6 +47,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
   api:
     <<: *backend
     command: [node, services/api/src/server.js]
@@ -53,15 +61,16 @@ services:
       TICKET_SECRET: ${TICKET_SECRET:-}
       CORE_OUTBOX_KEY: ${CORE_OUTBOX_KEY:-}
       NOTIFICATION_BASE_URL: http://127.0.0.1:3002/api/v1
-      PAYMENT_BASE_URL: http://payment:3001/api/v1
-      PAYMENT_SIMULATION_ENABLED: "true"
-      CORE_TO_PAYMENT_API_KEY: ${CORE_TO_PAYMENT_API_KEY:-}
-      PAYMENT_TO_CORE_API_KEY: ${PAYMENT_TO_CORE_API_KEY:-}
-      PAYMENT_WEBHOOK_HMAC_SECRET: ${PAYMENT_WEBHOOK_HMAC_SECRET:-}
-      PAYMENT_SERVICE_PUBLIC_KEY: ${PAYMENT_SERVICE_PUBLIC_KEY:-}
       SERVICE_TOKEN_ISSUER: cinema-services
       CORE_TO_NOTIFICATION_API_KEY: ${CORE_TO_NOTIFICATION_API_KEY:-}
       CORE_SERVICE_PRIVATE_KEY: ${CORE_SERVICE_PRIVATE_KEY:-}
+      PAYMENT_BASE_URL: http://payment:3001/api/v1
+      CORE_TO_PAYMENT_API_KEY: ${CORE_TO_PAYMENT_API_KEY:-}
+      PAYMENT_TO_CORE_API_KEY: ${PAYMENT_TO_CORE_API_KEY:-}
+      PAYMENT_SERVICE_PUBLIC_KEY: ${PAYMENT_SERVICE_PUBLIC_KEY:-}
+      PAYMENT_WEBHOOK_HMAC_SECRET: ${PAYMENT_WEBHOOK_HMAC_SECRET:-}
+      PAYMENT_SIMULATION_ENABLED: "true"
+
   payment:
     <<: *backend
     command: [node, services/payment/src/server.js]
@@ -70,13 +79,14 @@ services:
       PORT: 3001
       DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
       CORE_BASE_URL: http://api:3000/api/v1
-      PAYMENT_SIMULATION_ENABLED: "true"
-      SERVICE_TOKEN_ISSUER: cinema-services
       CORE_TO_PAYMENT_API_KEY: ${CORE_TO_PAYMENT_API_KEY:-}
       CORE_SERVICE_PUBLIC_KEY: ${CORE_SERVICE_PUBLIC_KEY:-}
       PAYMENT_TO_CORE_API_KEY: ${PAYMENT_TO_CORE_API_KEY:-}
-      PAYMENT_WEBHOOK_HMAC_SECRET: ${PAYMENT_WEBHOOK_HMAC_SECRET:-}
       PAYMENT_SERVICE_PRIVATE_KEY: ${PAYMENT_SERVICE_PRIVATE_KEY:-}
+      PAYMENT_WEBHOOK_HMAC_SECRET: ${PAYMENT_WEBHOOK_HMAC_SECRET:-}
+      SERVICE_TOKEN_ISSUER: cinema-services
+      PAYMENT_SIMULATION_ENABLED: "true"
+
   notification:
     # Core permits plain HTTP only on loopback. Share the test network
     # namespace while keeping separate containers and health checks.
@@ -96,10 +106,12 @@ services:
       CORE_TO_NOTIFICATION_API_KEY: ${CORE_TO_NOTIFICATION_API_KEY:-}
       CORE_SERVICE_PUBLIC_KEY: ${CORE_SERVICE_PUBLIC_KEY:-}
       SERVICE_TOKEN_ISSUER: cinema-services
+
   mailpit:
     image: axllent/mailpit:v1
     networks: [test, local]
     ports: ['127.0.0.1:8026:8025']
+
   web:
     build: ./apps/web
     networks: [test, local]
@@ -111,6 +123,7 @@ services:
         condition: service_healthy
       notification:
         condition: service_healthy
+
 networks:
   local: {}
   test:
