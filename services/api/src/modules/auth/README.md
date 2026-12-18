@@ -15,28 +15,37 @@ Module hỗ trợ:
 - Đặt lại mật khẩu.
 - Admin tạo trực tiếp tài khoản Staff/Manager active với mật khẩu ban đầu được hash bằng bcrypt.
 - Xác thực JWT và kiểm tra quyền theo vai trò, rạp và chủ sở hữu tài nguyên.
+- Mã hóa và lưu sự kiện gửi email xác thực/đặt lại mật khẩu vào Auth outbox.
+- Tự động xử lý Auth outbox, gửi yêu cầu đến Notification Service và hỗ trợ retry/recovery khi xảy ra lỗi.
 
 ### Trạng thái triển khai
 
 **Đã triển khai hiện tại:**
 
-- `readAccessConfig()` kiểm tra cấu hình JWT.
-- `createAuthMiddleware()` cung cấp `authenticate`, `optionalAuthenticate` và `issueAccessToken`.
-- Middleware `authorize()`, `cinemaScope()`, `assertCinemaScope()` và `scopeToCinema()`.
-- Middleware kiểm tra Origin cho Refresh/Logout.
+- `readAccessConfig()` kiểm tra cấu hình JWT và `createAuthMiddleware()` cung cấp `authenticate`, `optionalAuthenticate`, `issueAccessToken`.
+- Middleware `authorize()`, `cinemaScope()`, `assertCinemaScope()` và `scopeToCinema()` để kiểm soát role/cinema scope.
+- JWT access authentication, kiểm tra `iss`, `aud`, `exp`, `auth_version` và trạng thái tài khoản hiện hành.
+- Middleware kiểm tra Origin đối với Refresh/Logout.
+- Core HTTP security, rate limiting và Check-in account limiter.
 - Credential HMAC helpers cho Hold/Booking và Ticket.
-- Core HTTP rate limiting và Check-in account limiter.
-- Tích hợp JWT/role/cinema scope vào Showtime Operations.
-- Đăng ký, xác thực email và đặt lại mật khẩu cho Customer. Core ghi yêu cầu gửi email vào outbox.
-- Đăng nhập, xoay vòng refresh token, thu hồi phiên và đăng xuất.
-- Xác thực cho [GET/PUT `/me` và PUT `/me/password`](../users/README.md) trong module Users.
+- Đăng ký Customer, xác thực email, yêu cầu gửi lại email xác thực và đặt lại mật khẩu.
+- Đăng nhập, refresh token rotation, phát hiện reuse, thu hồi refresh family và logout.
+- Xác thực cho GET/PUT `/me` và PUT `/me/password` thuộc [Users Module](../users/README.md).
 - Phân quyền Admin cho danh sách tài khoản, tạo Staff/Manager, cập nhật quyền và đặt lại mật khẩu nhân viên.
+- Staff/Manager được Admin tạo trực tiếp ở trạng thái active, đăng nhập được mà không cần email verification dành cho Customer.
+- Mã hóa email action bằng AES-256-GCM và ghi sự kiện `notification.send` vào `outbox_events`.
+- Auth outbox worker xử lý các email `verify_email` và `reset_password`, kiểm tra token còn hợp lệ trước khi gửi, thực hiện retry và startup recovery.
+- Notification client gọi REST API bằng `X-API-Key`, Service JWT Ed25519 và `Idempotency-Key`.
+- Tích hợp JWT/role/cinema scope vào Showtime Operations.
 
-**Chưa triển khai hiện tại:**
+**Giới hạn nghiệm thu:**
 
-- Worker chuyển email từ outbox của Auth đến Notification Service.
+- Unit test và API test với mock không thay thế PostgreSQL integration test.
+- Các luồng Auth có phụ thuộc PostgreSQL và Notification phải được kiểm tra trên môi trường tích hợp riêng.
+- Khi thiếu `TEST_DATABASE_URL` hoặc `NOTIFICATION_TEST_DATABASE_URL`, những integration test tương ứng sẽ bị skip.
+- Việc có implementation không đồng nghĩa toàn bộ E2E và nghiệm thu tích hợp đã hoàn tất.
 
-Các luồng nghiệp vụ mô tả bên dưới là chính sách theo API/Database Contract, chưa phải tất cả đều đã được triển khai.
+Các quy tắc nghiệp vụ chi tiết tiếp tục tuân theo API Contract và Database Contract.
 
 ### 1.1. Các nhóm người dùng
 
@@ -486,7 +495,31 @@ N1 backend/test/E2E, N5 form mock T2 và API thật T3.
 ### 3.9. Tích hợp Notification Service
 
 Auth chỉ sử dụng Notification Service cho **Customer** verification `verify_email` và password reset `reset_password`. Auth/Core tạo token ngẫu nhiên, lưu hash, bảo vệ actionUrl trong outbox bằng AES-256-GCM với CORE_OUTBOX_KEY ngẫu nhiên (base64 decode đúng 32 byte, Core-only, độc lập với các khóa khác), envelope `{iv,ciphertext,tag}` base64, IV mới 12 byte mỗi lần mã hóa, tag 16 byte, AAD `cinema:email-action:v1:<outboxId>:<template>`, không keyring/version/rotation. Validate khóa lúc startup, giữ cố định qua restart/deploy khi còn job cần retry, giải mã xác minh tag/AAD, lỗi không gửi email; retry cùng link, xóa envelope khi sent/expired, không log secret/token/plaintext. Auth/Core quản lý expiry/replay; Notification nhận qua REST xác thực để gửi thư. Không gửi email kích hoạt Staff/Manager. Notification còn template `ticket_issued` do Booking/Tickets Core phát hành, không phải Auth.
+**Xác thực giao tiếp Core → Notification**
 
+Core gửi `POST /api/v1/internal/notifications` với ba header:
+
+- `X-API-Key`: Sử dụng `CORE_TO_NOTIFICATION_API_KEY`.
+- `Authorization: Bearer <service_jwt>`: JWT do Core ký bằng private key Ed25519.
+- `Idempotency-Key`: UUID của sự kiện Auth outbox.
+
+Các claim Service JWT:
+
+| Claim | Giá trị |
+|---|---|
+| `iss` | `SERVICE_TOKEN_ISSUER`, mặc định `cinema-services` |
+| `aud` | `cinema-notification` |
+| `scope` | `notifications:send` |
+| `iat`, `exp` | Thời hạn tối đa 60 giây |
+
+Notification xác minh chữ ký bằng public key tương ứng của Core và so sánh API key theo thời gian cố định.
+
+**Phân biệt hai loại JWT:**
+
+- **User Access JWT:** HS256, `JWT_ISSUER` mặc định `cinema-core`, `JWT_AUDIENCE` mặc định `cinema-web`, thời hạn 15 phút.
+- **Service JWT:** Ed25519/EdDSA, `SERVICE_TOKEN_ISSUER` mặc định `cinema-services`, audience `cinema-notification`, thời hạn tối đa 60 giây.
+
+Hai loại JWT có mục đích, cấu hình và thuật toán ký khác nhau; không sử dụng thay thế cho nhau.
 Đối chiếu request/response và payload ở [Notification OpenAPI](../../../../../contracts/openapi.notification.json).
 
 ## 4. Kiểm thử
@@ -534,8 +567,12 @@ Kết quả kỳ vọng:
 
 Mock chỉ trả response mẫu từ OpenAPI, không thực hiện xác thực, kiểm tra mật khẩu hoặc phân quyền thực tế.
 
+Mock API chỉ phục vụ kiểm tra contract, response mẫu và lỗi HTTP giả lập. Mock không xác thực JWT thật, không kiểm tra mật khẩu, không thực hiện transaction và không truy vấn PostgreSQL.
 
-Các kiểm thử nghiệp vụ, phân quyền và bảo mật sẽ được triển khai khi Auth Module có implementation thực tế.
+Auth Module hiện đã có implementation và các bộ kiểm thử riêng cho schema, logic nghiệp vụ, phân quyền, session, HTTP security và PostgreSQL integration.
+
+Các bài smoke mock trong mục này được giữ lại làm minh chứng kiểm thử contract Tuần 1, không thay thế các bài kiểm thử Auth API thật ở Tuần 2.
+
 
 Kết quả nghiệm thu theo dõi tại [Bảng minh chứng AC](../../../../../docs/notes/ac-evidence.md)
 
@@ -552,10 +589,47 @@ npm test
 Chạy riêng từng bộ test:
 
 ```bash
+# JWT, HTTP security và middleware
 npx vitest run test/core-security.test.js
+
+# Giới hạn check-in theo tài khoản
 npx vitest run test/check-in-limiter.test.js
+
+# Phân quyền và cinema scope
 npx vitest run test/showtimes.scope.test.js
+
+# Credential HMAC và cấu hình secret
 npx vitest run services/api/test/credentials.test.js
+
+# Shared Zod schema, Auth/Users route metadata
+npx vitest run services/api/test/auth-users-schema.test.js
+
+# Login và Profile API với mock repository
+npx vitest run services/api/test/auth-login-profile.test.js
+
+# Quyền quản lý tài khoản Admin
+npx vitest run services/api/test/users-admin.test.js
+
+# Mã hóa email action và outbox
+npx vitest run services/api/test/auth-email-actions.test.js
+
+# PostgreSQL integration
+npx vitest run --no-file-parallelism services/api/test/auth-postgres.integration.test.js
+```
+
+**Kiểm tra contract và coverage:**
+
+```bash
+npm run contracts:check
+npm run contracts:lint
+npm run coverage:api
+npm run coverage:check
+```
+
+**Chạy toàn bộ kiểm thử repository:**
+
+```bash
+npm test
 ```
 
 **Các trường hợp đã kiểm thử:**
@@ -572,17 +646,27 @@ npx vitest run services/api/test/credentials.test.js
 - Concurrent requests cùng tài khoản được xử lý tuần tự.
 - Credential HMAC và cấu hình các khóa bí mật được kiểm thử.
 
-**Giới hạn:**
+**Phạm vi và giới hạn kiểm thử:**
 
-Các bài test hiện tại sử dụng mock database hoặc mock operation. Cần tiếp tục kiểm thử với PostgreSQL thật khi database baseline đáp ứng Database Contract.
+- Unit test kiểm tra shared Zod schema, validation, credentials và logic nghiệp vụ Auth/Users.
+- API test sử dụng Supertest và mock repository để kiểm tra HTTP status, authentication, authorization và response.
+- PostgreSQL integration test kiểm tra transaction, refresh rotation, session revocation, email verification, password reset, quản lý tài khoản và các trường hợp cạnh tranh.
+- Một số integration test Auth outbox yêu cầu đồng thời `TEST_DATABASE_URL` và `NOTIFICATION_TEST_DATABASE_URL`.
+- Database test phải là PostgreSQL local riêng, tên database kết thúc bằng `_test`.
+- Khi thiếu cấu hình database test, các bài kiểm thử phụ thuộc database sẽ bị skip và không được xem là đã nghiệm thu thành công.
+- Kết quả PASS/SKIP phải được ghi nhận theo lần chạy thực tế.
 
-Check-in account limiter đã triển khai dưới dạng `createCheckInLimiter().wrap(operation)` nhưng chưa được kết nối vào endpoint Check-in nghiệp vụ.
+Check-in account limiter đã được tích hợp vào
+Check-in endpoint thuộc Operations Module tại PR #29.
 
-Khi N2 triển khai Check-in, cần bảo đảm thứ tự: xác thực JWT → kiểm tra role → IP limiter → account limiter → thao tác check-in.
-
+PR #29 đã merge vào main. Việc mount Operations
+Router vào Core API và kiểm thử tích hợp PostgreSQL
+được thực hiện tại PR #34, hiện đang chờ merge.
 ### 4.3. Worker Auth outbox → Notification
 
-`npm start` khởi động worker Auth cùng Core. Worker chỉ nhận `notification.send` của
+Khi khởi động Core bằng `node --env-file=.env.core --watch services/api/src/server.js` (local) hoặc `npm start` (với biến môi trường đã được cấu hình), Auth outbox worker được khởi tạo và chạy cùng Core Service.
+
+Core thực hiện startup recovery trước khi mở HTTP listener. Worker bắt đầu xử lý sau khi HTTP server đã sẵn sàng và dừng khi Core thực hiện graceful shutdown. Worker chỉ nhận `notification.send` của
 `verify_email` và `reset_password`. Trước khi mở HTTP listener, Core đưa các job Auth
 `processing` về `pending`, giữ UUID, payload, lịch chạy và số lượt đã ghi nhận.
 Chạy một process Core và dừng process cũ trước khi khởi động process mới.
