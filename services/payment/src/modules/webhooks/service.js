@@ -45,7 +45,7 @@ export function createWebhookQueue({ db, deliver, now = Date.now, log = console 
       });
       if (!job) return false;
       if (job.exhausted) {
-        log.warn({ eventId: job.event_id, attempts: job.attempts }, "Webhook attempts exhausted during recovery");
+        log.warn({ requestId: job.event_id, eventId: job.event_id, attempts: job.attempts }, "Webhook attempts exhausted during recovery");
         return true;
       }
 
@@ -70,7 +70,7 @@ export function createWebhookQueue({ db, deliver, now = Date.now, log = console 
         last_error_code: sent ? null : code,
         ...(retry && { next_attempt_at: new Date(now() + retryDelays[job.attempts - 1]) }),
       });
-      if (!sent) log.warn({ eventId: job.event_id, attempts: job.attempts, code }, "Webhook delivery failed");
+      if (!sent) log.warn({ requestId: job.event_id, eventId: job.event_id, attempts: job.attempts, code }, "Webhook delivery failed");
       return true;
     },
   };

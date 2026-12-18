@@ -36,7 +36,21 @@ try {
       for (const file of ["seed-users.sql", "seed-auth.sql", "seed-notification.sql"]) {
         await connection.query((await load(file)).replace(/^(BEGIN|COMMIT);\s*$/gm, ""));
       }
-      await seedBookingAndTickets(trx);
+      const { paymentAttempts } = await seedBookingAndTickets(trx);
+      // Seed captured payments before the Core refund worker can claim a cancellation.
+      // Reseeding must never reset an already refunded payment to succeeded.
+      const captured = paymentAttempts.filter(attempt => attempt.status === "succeeded");
+      await trx.withSchema("cinema_payment").table("payments").insert(captured.map(attempt => ({
+        id: attempt.external_payment_id,
+        booking_ref: attempt.booking_id,
+        attempt_ref: attempt.id,
+        amount_vnd: attempt.amount_vnd,
+        currency: "VND",
+        status: attempt.status,
+        created_at: attempt.created_at,
+        outcome_at: attempt.created_at,
+        expires_at: new Date(Date.parse(attempt.created_at) + 300_000),
+      }))).onConflict("id").ignore();
     } finally {
       await trx.client.releaseConnection(connection);
     }
