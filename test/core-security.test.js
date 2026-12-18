@@ -1,6 +1,6 @@
 
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { Router } from "express";
 import request from "supertest";
 import { SignJWT } from "jose";
@@ -8,6 +8,7 @@ import { readConfig } from "../packages/server/config.js";
 import { createApp, send } from "../packages/server/http.js";
 import { createCoreRoutes } from "../services/api/src/app.js";
 import { createIpLimiter } from "../services/api/src/middleware/http-security.js";
+import { OpenApiGeneratorV3 } from "@asteasolutions/zod-to-openapi";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const CINEMA_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -116,6 +117,7 @@ function coreApp(user) {
         ...routes,
       }),
       conditions,
+      apiRouter: routes.apiRouter,
     };
   } finally {
     for (const [key, value] of Object.entries(original)) {
@@ -512,3 +514,46 @@ test("Core rejects oversized JSON with 413", async () => {
     "BODY_TOO_LARGE",
   );
 });
+
+
+test("W3-N1-AC17: Core rejects oversized login body safely", async () => {
+  const { app, conditions, apiRouter } = coreApp(null);
+  const routerSpy = vi.spyOn(apiRouter, "handle");
+  const secret = "SECRET_MUST_NOT_BE_EXPOSED";
+
+  const res = await request(app)
+    .post("/api/v1/auth/login")
+    .set("Origin", WEB_ORIGIN)
+    .send({
+      email: "customer@example.com",
+      password: secret,
+      payload: "x".repeat(110_000),
+    });
+
+  // 1. Request vượt giới hạn bị từ chối
+  assert.equal(res.status, 413);
+
+  assert.equal(
+    res.body.error.code,
+    "BODY_TOO_LARGE",
+  );
+
+  // 2. Có request ID
+  assert.ok(res.headers["x-request-id"]);
+
+  assert.equal(
+    res.body.requestId,
+    res.headers["x-request-id"],
+  );
+
+  // 3. Không trả lại thông tin nhạy cảm
+  assert.equal(res.text.includes(secret), false);
+
+  // 4. Không phát sinh truy vấn where trên fake DB
+  assert.equal(conditions.length, 0);
+
+  assert.equal(routerSpy.mock.calls.length, 0);
+
+  routerSpy.mockRestore();
+});
+
