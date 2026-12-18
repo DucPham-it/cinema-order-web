@@ -12,6 +12,11 @@ import {
   createShareRouter,
 } from "./modules/catalog/routes.js";
 
+import {
+  bookingPaths,
+  createBookingModule,
+} from "./modules/booking/routes.js";
+
 import { createShowtimesRepository } from "./modules/showtimes/repository.js";
 import { createShowtimesService } from "./modules/showtimes/service.js";
 import {
@@ -26,6 +31,15 @@ import {
   requireOrigin,
 } from "./modules/auth/middleware.js";
 
+import {
+  operationsPaths,
+  createOperationsRouter,
+} from "./modules/operations/routes.js";
+
+import {
+  reportingPaths,
+  createReportingRouter,
+} from "./modules/reporting/routes.js";
 
 import {
   createAuthRepository,
@@ -69,6 +83,9 @@ const implementedPaths = [
   ...adminCatalogPaths,
   ...adminUsersPaths,
   ...operationsShowtimesPaths,
+  ...bookingPaths,
+  ...operationsPaths,
+  ...reportingPaths,
 ];
 
 const authPaths = [
@@ -86,7 +103,7 @@ const liveSpec = {
   ...contract,
   info: {
     ...contract.info,
-    description: "Core API: Auth, Users, Catalog, Admin và Showtimes.",
+    description: "Core API: Auth, Users, Catalog, Admin, Showtimes, Booking, Tickets, Operations và Reporting.",
   },
   servers: [{ url: "/api/v1" }],
   paths: {
@@ -104,7 +121,12 @@ const liveSpec = {
   },
 };
 
-export function createCoreRoutes({ db, config }) {
+export function createCoreRoutes({ 
+  db, 
+  config,
+  paymentClient = null,
+  notificationClient = null 
+}) {
   // Kiểm tra cấu hình bảo mật
   readAccessConfig();
   validateCoreSecrets();
@@ -193,6 +215,21 @@ apiRouter.use(
     showtimesRepository,
   ),
 );
+  
+const bookingModule = createBookingModule({
+  db,
+  auth,
+  paymentClient,
+  notificationClient,
+});
+
+// Attendees and ticket check-in
+apiRouter.use(createOperationsRouter({ db, auth }));
+
+// Sales reporting
+apiRouter.use(createReportingRouter({ db, auth }));
+
+apiRouter.use(bookingModule.router);
 
   // Swagger and share pages
   const pageRouter = createShareRouter(catalog, config.webOrigin);
@@ -215,6 +252,7 @@ apiRouter.use(
   return {
     apiRouter,
     pageRouter,
+    bookingModule,
     beforeApi: [
       security.globalLimiter,
       security.compress,

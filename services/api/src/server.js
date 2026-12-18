@@ -1,10 +1,18 @@
 import { readConfig } from "../../../packages/server/config.js";
-import { databaseProbe, openDatabase } from "../../../packages/server/db.js";
-import { createApp, listen } from "../../../packages/server/http.js";
+import {
+  databaseProbe,
+  openDatabase,
+} from "../../../packages/server/db.js";
+import {
+  createApp,
+  listen,
+} from "../../../packages/server/http.js";
+
 import { createCoreRoutes } from "./app.js";
 import { createNotificationClient } from "./modules/auth/notification-client.js";
 import { createAuthOutboxRepository } from "./modules/auth/outbox-repository.js";
 import { createAuthOutboxWorker } from "./modules/auth/outbox-worker.js";
+import { createBookingOutboxRunner } from "./modules/booking/outbox-runner.js";
 
 const settings = {
   name: "core",
@@ -17,27 +25,87 @@ const settings = {
 };
 
 let db;
+
 try {
   const config = readConfig(settings);
   const sendNotification = createNotificationClient();
+
+  // Chưa nối Payment Client thật.
+  // Chỉ thay null khi đã hoàn thiện client và ghép webhook vào Core.
+  const paymentClient = null;
+
   db = openDatabase(config.database);
+
+  const {
+    bookingModule,
+    ...coreRoutes
+  } = createCoreRoutes({
+    db,
+    config,
+    paymentClient,
+    notificationClient: sendNotification,
+  });
+
   const app = createApp({
     serviceName: settings.name,
-    probe: databaseProbe(db, settings.schema, settings.healthTable),
+    probe: databaseProbe(
+      db,
+      settings.schema,
+      settings.healthTable,
+    ),
     webOrigin: config.webOrigin,
     logLevel: config.logLevel,
     trustProxyHops: config.trustProxyHops,
-    ...createCoreRoutes({ db, config }),
+    ...coreRoutes,
   });
 
-  const repository = createAuthOutboxRepository(db);
-  const worker = createAuthOutboxWorker({ repository, sendNotification });
-  // Startup recovery assumes the previous Core process has stopped.
-  await repository.recover();
-  const server = listen(app, db, config.port, { beforeDestroy: worker.stop });
-  server.once("listening", worker.start);
+  // Auth outbox: email xác thực và đặt lại mật khẩu.
+  const authOutboxRepository = createAuthOutboxRepository(db);
+
+  const authWorker = createAuthOutboxWorker({
+    repository: authOutboxRepository,
+    sendNotification,
+  });
+
+  // Chỉ tạo runner hoạt động khi đã có Payment Client.
+  const bookingRunner = paymentClient
+    ? createBookingOutboxRunner({
+        worker: bookingModule.outboxWorker,
+      })
+    : null;
+
+  // Startup recovery giả định tiến trình Core cũ đã dừng.
+  // Hoàn tất recovery trước khi server nhận request.
+  await authOutboxRepository.recover();
+
+  if (bookingRunner) {
+    await bookingModule.outboxWorker.recoverOnStartup();
+  } else {
+    console.warn(
+      "Booking outbox is disabled: Payment client is not configured.",
+    );
+  }
+
+  const server = listen(app, db, config.port, {
+    beforeDestroy: async () => {
+      await Promise.all([
+        authWorker.stop(),
+        bookingRunner?.stop(),
+      ]);
+    },
+  });
+
+  // Chỉ đăng ký một callback khởi động các worker.
+  server.once("listening", () => {
+    authWorker.start();
+    bookingRunner?.start();
+  });
 } catch {
   await db?.destroy().catch(() => {});
-  console.error("Core startup failed. Check service configuration and database migrations.");
+
+  console.error(
+    "Core startup failed. Check service configuration and database migrations.",
+  );
+
   process.exitCode = 1;
 }
