@@ -1,22 +1,29 @@
 # Payment Service
 
-## Chức năng
-
-Core yêu cầu thu tiền vé theo đơn. Payment mô phỏng kết quả giao dịch, xử lý hoàn tiền và thông báo kết quả về Core bằng webhook. Core quản lý đơn, kho ghế và vé. Các dịch vụ trao đổi tham chiếu qua REST.
-
-## Endpoint
+Payment nhận yêu cầu từ Core để mô phỏng thu tiền, hoàn toàn phần và gửi kết quả qua webhook. Core quản lý đơn, ghế và vé.
 
 | POST dưới `/api/v1` | Caller → receiver | Scope | Thành công |
 |---|---|---|---|
-| `/internal/payments` | Core → Payment | `payments:create` | 201, giao dịch pending |
-| `/internal/payments/{paymentId}/simulations` | Core → Payment | `payments:simulate` | 202, đã nhận kết quả mô phỏng |
-| `/internal/payments/{paymentId}/refunds` | Core → Payment | `payments:refund` | 202, đã nhận yêu cầu hoàn |
-| `/internal/payment-events` | Payment → Core | `payment-events:write` | 200, đã tiếp nhận event |
+| `/internal/payments` | Core → Payment | `payments:create` | 201, DTO hiện tại |
+| `/internal/payments/{paymentId}/simulations` | Core → Payment | `payments:simulate` | 202, đã tiếp nhận |
+| `/internal/payments/{paymentId}/refunds` | Core → Payment | `payments:refund` | 202, đã tiếp nhận |
+| `/internal/payment-events` | Payment → Core | `payment-events:write` | 200, Core đã tiếp nhận |
 
-## Bảng dữ liệu
+## Cấu hình và dữ liệu
 
-Schema `cinema_payment` sở hữu `payments`, `refunds` và `webhook_deliveries`. Hai bảng nghiệp vụ lưu key/hash của yêu cầu tạo. Delivery lưu event cần chuyển tới Core. [Payments](src/modules/payments/README.md) · [Refunds](src/modules/refunds/README.md) · [Webhooks](src/modules/webhooks/README.md)
+Payment cần `PAYMENT_DATABASE_URL`, `CORE_BASE_URL`, `CORE_TO_PAYMENT_API_KEY`, `CORE_SERVICE_PUBLIC_KEY` hoặc file khóa tương ứng, `PAYMENT_TO_CORE_API_KEY`, `PAYMENT_SERVICE_PRIVATE_KEY` hoặc file khóa tương ứng, và `PAYMENT_WEBHOOK_HMAC_SECRET`. Dùng cùng `SERVICE_TOKEN_ISSUER` cho hai bên. Đặt `PAYMENT_SIMULATION_ENABLED=true` trong môi trường demo cần mô phỏng. API công bố Swagger UI tại `/docs` và OpenAPI tại `/openapi.json`.
+
+Ba bảng `payments`, `refunds`, `webhook_deliveries` thuộc `cinema_payment`. Chạy Payment bằng baseline W2 theo [Database Contract](../../docs/design/database-contract.md#4-payment--schema-riêng). SQL starter có cấu trúc tuần trước. N2 tích hợp seed và baseline, N5 cấu hình Compose. Vận hành một tiến trình Payment và dừng tiến trình cũ trước khi khởi động bản mới để phục hồi queue đúng DB-06.
+
+[Payments](src/modules/payments/README.md) · [Refunds](src/modules/refunds/README.md) · [Webhooks](src/modules/webhooks/README.md) · [Jobs](src/modules/jobs/README.md)
 
 ## Kiểm thử
 
-Smoke test kiểm request mẫu và response HTTP qua mock Payment trên cổng 4011. Starter Payment hiện cung cấp health/readiness. Kiểm thử tích hợp với DB test và Core mock bao gồm tạo đồng thời, timeout, sự kiện trùng và đối soát theo API-03/API-04, SEC-07 và QA-01/02. [Lệnh smoke](../../docs/evidence/payment-notification-smoke.md#chạy-smoke-local)
+Từ thư mục gốc, chạy lệnh dưới đây với PostgreSQL loopback và một database trống `cinema_payment_test`. Bộ test tự tạo schema, chạy seed và dọn schema do chính bộ test tạo. Thay URL ví dụ bằng thông tin kết nối của database kiểm thử riêng.
+
+```bash
+PAYMENT_TEST_DATABASE_URL=postgresql://cinema_test@127.0.0.1:55442/cinema_payment_test \
+  npx vitest run services/payment/test packages/contracts/test/payment-schema.test.js
+```
+
+Bộ test vận hành các route Express bằng Supertest, kiểm thao tác đồng thời trên DB, chữ ký webhook và lưu trạng thái delivery. Seed bàn giao cho N2 ở [payment-seed.js](test/fixtures/payment-seed.js). N5 có thể đăng ký các schema và metadata qua `paymentModules` với baseline Core và Payment.

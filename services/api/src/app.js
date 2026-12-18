@@ -67,7 +67,10 @@ import {
   createUsersRouter,
 } from "./modules/users/routes.js";
 
-import { validateCoreSecrets } from "./modules/credentials/crypto.js";
+import { createCredentialCrypto, validateCoreSecrets } from "./modules/credentials/crypto.js";
+import { AppError } from "../../../packages/server/http.js";
+import { readServiceKey, readServiceSecret } from "../../../packages/server/service-auth.js";
+import { createPaymentEventRouter, paymentEventPath } from "./modules/payment-events/routes.js";
 import { createEmailActions } from "./modules/auth/email-actions.js";
 import { createHttpSecurity } from "./middleware/http-security.js";
 
@@ -121,19 +124,21 @@ const liveSpec = {
   },
 };
 
-export function createCoreRoutes({ 
-  db, 
+export function createCoreRoutes({
+  db,
   config,
   paymentClient = null,
-  notificationClient = null 
+  notificationClient = null,
+  handlePaymentEvent,
+  env = process.env,
 }) {
   // Kiểm tra cấu hình bảo mật
-  readAccessConfig();
-  validateCoreSecrets();
+  const access = readAccessConfig(env);
+  validateCoreSecrets(env);
 
   const apiRouter = Router();
   const security = createHttpSecurity();
-  const auth = createAuthMiddleware({ db });
+  const auth = createAuthMiddleware({ db, access, env });
 
   // Rate limiting
   apiRouter.post("/auth/login", security.loginLimiter);
@@ -173,7 +178,7 @@ export function createCoreRoutes({
   const authService = createAuthService({
     repository: authRepository,
     issueAccessToken: auth.issueAccessToken,
-    emailActions: createEmailActions({ webOrigin: config.webOrigin }),
+    emailActions: createEmailActions({ webOrigin: config.webOrigin, env }),
   });
 
   const usersService = createUsersService({
@@ -203,45 +208,61 @@ export function createCoreRoutes({
   apiRouter.use(createUsersAdminRouter({ service: usersService }));
   apiRouter.use(createCatalogAdminRouter(catalog));
 
-// Showtime operations
-apiRouter.use(
-  "/operations/showtimes",
-  auth.authenticate,
-);
+  // Showtime operations
+  apiRouter.use(
+    "/operations/showtimes",
+    auth.authenticate,
+  );
 
-apiRouter.use(
-  createShowtimesRouter(
-    showtimes,
-    showtimesRepository,
-  ),
-);
-  
-const bookingModule = createBookingModule({
-  db,
-  auth,
-  paymentClient,
-  notificationClient,
-});
+  apiRouter.use(
+    createShowtimesRouter(
+      showtimes,
+      showtimesRepository,
+    ),
+  );
 
-// Attendees and ticket check-in
-apiRouter.use(createOperationsRouter({ db, auth }));
+  const bookingModule = createBookingModule({
+    db,
+    auth,
+    env,
+    paymentClient,
+    notificationClient,
+  });
 
-// Sales reporting
-apiRouter.use(createReportingRouter({ db, auth }));
+  // Attendees and ticket check-in
+  apiRouter.use(createOperationsRouter({ db, auth, credentials: createCredentialCrypto(env) }));
 
-apiRouter.use(bookingModule.router);
+  // Sales reporting
+  apiRouter.use(createReportingRouter({ db, auth }));
+
+  apiRouter.use(bookingModule.router);
+
+  const paymentEventsEnabled = handlePaymentEvent || env.PAYMENT_TO_CORE_API_KEY ||
+    env.PAYMENT_WEBHOOK_HMAC_SECRET || env.PAYMENT_SERVICE_PUBLIC_KEY || env.PAYMENT_SERVICE_PUBLIC_KEY_FILE;
+  const paymentEvents = paymentEventsEnabled ? createPaymentEventRouter({
+    issuer: env.SERVICE_TOKEN_ISSUER || "cinema-services",
+    apiKey: readServiceSecret(env, "PAYMENT_TO_CORE_API_KEY"),
+    publicKey: readServiceKey(env, "PAYMENT_SERVICE_PUBLIC_KEY"),
+    secret: readServiceSecret(env, "PAYMENT_WEBHOOK_HMAC_SECRET"),
+    handlePaymentEvent: handlePaymentEvent ?? (() => {
+      throw new AppError(500, "BOOKING_UNAVAILABLE", "Chưa thể xử lý sự kiện thanh toán");
+    }),
+  }) : null;
+  const spec = paymentEvents ? {
+    ...liveSpec, paths: { ...liveSpec.paths, [paymentEventPath]: contract.paths[paymentEventPath] },
+  } : liveSpec;
 
   // Swagger and share pages
   const pageRouter = createShareRouter(catalog, config.webOrigin);
 
   pageRouter.get("/openapi.json", (_req, res) => {
-    res.json(liveSpec);
+    res.json(spec);
   });
 
   pageRouter.use(
     "/docs",
     swaggerUi.serve,
-    swaggerUi.setup(liveSpec, {
+    swaggerUi.setup(spec, {
       swaggerOptions: {
         validatorUrl: null,
         supportedSubmitMethods: ["get"],
@@ -255,6 +276,7 @@ apiRouter.use(bookingModule.router);
     bookingModule,
     beforeApi: [
       security.globalLimiter,
+      ...(paymentEvents ? [paymentEvents] : []),
       security.compress,
       cookieParser(),
     ],
