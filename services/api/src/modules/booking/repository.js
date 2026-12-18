@@ -657,6 +657,20 @@ export function createBookingRepository(db) {
       return inserted ?? null;
     },
 
+    async findRefundOutboxById(trx, refundRef) {
+      const row = await from(trx, "outbox_events")
+        .where({ id: refundRef, kind: "payment.refund" })
+        .first();
+      if (!row) return null;
+      return {
+        id: row.id,
+        kind: row.kind,
+        dedupKey: row.dedup_key,
+        payload: row.payload,
+        status: row.status,
+      };
+    },
+
     async recoverProcessingOutbox() {
       const result = await db.raw(
         `UPDATE cinema_core.outbox_events

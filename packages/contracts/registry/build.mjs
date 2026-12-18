@@ -80,7 +80,15 @@ export function buildSpecs(baselines, modules) {
       for (const [location, shape] of Object.entries(route.parameters ?? {})) {
         if (!["path", "query", "header", "cookie"].includes(location)) throw new Error(`Invalid parameter location: ${location}`);
         for (const [name, schema] of Object.entries(shape)) {
-          operation.parameters.push({ name, in: location, required: location === "path" || !schema.isOptional(), schema: jsonSchema(schema, "input") });
+          // Only HTTP header names are case-insensitive. Keep the owner's Zod
+          // schema and required flag even when reusing a baseline example.
+          const source = route.parameterExamples?.find(p => p.in === location &&
+            (location === "header" ? p.name.toLowerCase() === name.toLowerCase() : p.name === name));
+          operation.parameters.push({
+            name, in: location, required: location === "path" || !schema.isOptional(),
+            schema: jsonSchema(schema, "input"),
+            ...(source?.example !== undefined ? { example: structuredClone(source.example) } : {}),
+          });
         }
       }
       if (!operation.parameters.length) delete operation.parameters;
