@@ -66,12 +66,25 @@ Các API nghiệp vụ sử dụng prefix `/api/v1`.
 - **Catalog:** API danh mục phim, thể loại, cụm rạp, combo, suất chiếu và sơ đồ ghế; các API quản trị Catalog đã được tích hợp.
 - **Showtime Operations:** API vận hành suất chiếu, xác thực và phân quyền theo vai trò/phạm vi rạp.
 
-**Chưa tích hợp đầy đủ:**
+**Đã bàn giao module, đang chờ tích hợp vào Core main:**
 
-- Quy trình Hold/Booking và điều phối thanh toán.
-- Phát hành vé điện tử, soát vé QR và các endpoint Ticket nghiệp vụ.
-- Reporting API.
-- Các luồng liên dịch vụ còn lại, phụ thuộc vào việc bàn giao và tích hợp module của các thành viên.
+- Booking/Tickets: PR #27 đã merge vào main.
+  PR #33 đã thực hiện mount router, tích hợp Auth
+  middleware, rate limiter và chuẩn bị vòng đời
+  Booking Outbox Worker; đang chờ merge.
+
+- Operations/Reporting: PR #29 đã merge vào main.
+  PR #34 đã thực hiện mount router, tích hợp
+  authorization và Check-in account limiter;
+  đang chờ merge.
+
+**Chưa hoàn tất tích hợp liên dịch vụ:**
+
+- Core Payment Client và Payment Webhook Receiver,
+  phụ thuộc PR #24.
+- Kích hoạt Booking Outbox Worker.
+- Nghiệm thu luồng Booking → Payment → Webhook
+  → Ticket → Notification trên môi trường thực tế.
 
 **Lưu ý về trạng thái nghiệm thu:**
 
@@ -401,7 +414,11 @@ Các bài kiểm thử được phân chia theo mục đích:
 - API test dùng mock không thay thế PostgreSQL integration test.
 - Integration test bị skip không chứng minh nghiệp vụ đã hoạt động trên database thật.
 - Việc đăng ký route không chứng minh endpoint đã xử lý đúng mọi tình huống nghiệp vụ.
-- Các module Booking, Ticket, Reporting và Payment integration cần được kiểm tra sau khi owner bàn giao và tích hợp vào Core.
+- Booking/Tickets và Operations/Reporting đã được
+  owner bàn giao. Cần tiếp tục kiểm thử hồi quy sau
+  khi PR #33 và #34 được merge vào Core main.
+- Payment integration và các luồng liên dịch vụ
+  cần được nghiệm thu trên môi trường tích hợp thực tế.
 - Các luồng Auth email cần kiểm tra cùng Notification Service và database test riêng.
 - Kết quả kiểm thử, coverage và CI phải có minh chứng tương ứng trong PR hoặc bảng AC Evidence.
 

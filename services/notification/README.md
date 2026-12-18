@@ -13,7 +13,7 @@ Service hỗ trợ ba loại email:
 |---|---|
 | `verify_email` | Gửi liên kết xác thực email Customer. |
 | `reset_password` | Gửi liên kết đặt lại mật khẩu Customer. |
-| `ticket_issued` | Gửi vé điện tử, ảnh QR PNG và mã vé 8 ký tự. |
+| `ticket_issued` | Gửi vé điện tử, ảnh QR PNG chứa mã canonical 8 ký tự và mã chữ hiển thị theo định dạng `XXXX-XXXX`. |
 
 Notification không trực tiếp quản lý tài khoản, đặt lại mật khẩu hoặc phát hành vé. Các nghiệp vụ này thuộc Core Service.
 
@@ -27,7 +27,14 @@ Notification không trực tiếp quản lý tài khoản, đặt lại mật kh
 6. Kết quả được cập nhật vào `notification_jobs`.
 
 Notification chỉ lưu metadata cần thiết, không lưu raw action URL, QR token hoặc booking code.
+Đối với template `ticket_issued`:
 
+- QR chứa chuỗi canonical gồm đúng 8 ký tự.
+- Mã chữ hiển thị theo định dạng `XXXX-XXXX`.
+- Metadata đối chiếu idempotency gồm
+  `bookingId` và `seatLabels` theo đúng thứ tự.
+- Không lưu raw QR token hoặc booking code
+  trong Notification database.
 
 ## API nội bộ và bảo mật
 

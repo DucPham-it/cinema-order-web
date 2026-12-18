@@ -656,8 +656,12 @@ npm test
 - Khi thiếu cấu hình database test, các bài kiểm thử phụ thuộc database sẽ bị skip và không được xem là đã nghiệm thu thành công.
 - Kết quả PASS/SKIP phải được ghi nhận theo lần chạy thực tế.
 
-Check-in account limiter đã có implementation nhưng chưa được tích hợp vào endpoint Check-in nghiệp vụ. Việc tích hợp và kiểm thử Check-in hoàn chỉnh thuộc module Operations.
+Check-in account limiter đã được tích hợp vào
+Check-in endpoint thuộc Operations Module tại PR #29.
 
+PR #29 đã merge vào main. Việc mount Operations
+Router vào Core API và kiểm thử tích hợp PostgreSQL
+được thực hiện tại PR #34, hiện đang chờ merge.
 ### 4.3. Worker Auth outbox → Notification
 
 Khi khởi động Core bằng `node --env-file=.env.core --watch services/api/src/server.js` (local) hoặc `npm start` (với biến môi trường đã được cấu hình), Auth outbox worker được khởi tạo và chạy cùng Core Service.
