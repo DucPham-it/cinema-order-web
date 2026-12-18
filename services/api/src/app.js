@@ -244,9 +244,7 @@ export function createCoreRoutes({
     apiKey: readServiceSecret(env, "PAYMENT_TO_CORE_API_KEY"),
     publicKey: readServiceKey(env, "PAYMENT_SERVICE_PUBLIC_KEY"),
     secret: readServiceSecret(env, "PAYMENT_WEBHOOK_HMAC_SECRET"),
-    handlePaymentEvent: handlePaymentEvent ?? (() => {
-      throw new AppError(500, "BOOKING_UNAVAILABLE", "Chưa thể xử lý sự kiện thanh toán");
-    }),
+    handlePaymentEvent: handlePaymentEvent ?? bookingModule.handlePaymentEvent,
   }) : null;
   const spec = paymentEvents ? {
     ...liveSpec, paths: { ...liveSpec.paths, [paymentEventPath]: contract.paths[paymentEventPath] },
