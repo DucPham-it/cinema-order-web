@@ -557,3 +557,99 @@ test("W3-N1-AC17: Core rejects oversized login body safely", async () => {
   routerSpy.mockRestore();
 });
 
+  test("W3-N1-AC19: Core compression and security headers", async () => {
+  const { app, apiRouter } = coreApp(null);
+
+  const payload = {
+    items: [{ title: "A".repeat(3000) }],
+  };
+
+  const routerSpy = vi
+    .spyOn(apiRouter, "handle")
+    .mockImplementation((_req, res) => {
+      res.status(200).json(payload);
+    });
+
+  try {
+    // Case 1: Identity
+    const identity = await request(app)
+      .get("/api/v1/movies")
+      .set("Accept-Encoding", "identity");
+
+    assert.equal(identity.status, 200);
+    assert.equal(identity.headers["content-encoding"], undefined);
+
+    // Case 2: Gzip
+    const gzip = await request(app)
+      .get("/api/v1/movies")
+      .set("Accept-Encoding", "gzip");
+
+    assert.equal(gzip.status, 200);
+    assert.equal(gzip.headers["content-encoding"], "gzip");
+    assert.match(gzip.headers.vary, /Accept-Encoding/i);
+
+    // Nội dung sau giải nén phải giống bản gốc
+    assert.deepEqual(gzip.body, identity.body);
+
+    // Case 3: Authorization
+    const authorized = await request(app)
+      .get("/api/v1/movies")
+      .set("Accept-Encoding", "gzip")
+      .set("Authorization", "Bearer test-token");
+
+    assert.equal(authorized.status, 200);
+    assert.equal(authorized.headers["content-encoding"], undefined);
+
+    // Case 4: Cookie
+    const cookie = await request(app)
+      .get("/api/v1/movies")
+      .set("Accept-Encoding", "gzip")
+      .set("Cookie", "session=test-cookie");
+
+    assert.equal(cookie.status, 200);
+    assert.equal(cookie.headers["content-encoding"], undefined);
+
+    // Case 5: Response dưới 1024 bytes
+    const smallPayload = { items: [] };
+
+    routerSpy.mockImplementation((_req, res) => {
+      res.status(200).json(smallPayload);
+    });
+
+    const small = await request(app)
+      .get("/api/v1/movies")
+      .set("Accept-Encoding", "gzip");
+
+    assert.equal(small.status, 200);
+    assert.equal(small.headers["content-encoding"], undefined);
+
+    // Security và cache headers
+    for (const res of [identity, gzip, authorized, cookie, small]) {
+      assert.equal(res.headers["cache-control"], "no-store");
+
+      assert.equal(
+        res.headers["x-content-type-options"],
+        "nosniff",
+      );
+
+      assert.equal(
+        res.headers["x-frame-options"],
+        "SAMEORIGIN",
+      );
+
+      assert.equal(
+        res.headers["referrer-policy"],
+        "no-referrer",
+      );
+
+      assert.ok(res.headers["content-security-policy"]);
+      assert.ok(res.headers["strict-transport-security"]);
+      assert.ok(res.headers["x-request-id"]);
+
+      assert.equal(res.headers["x-powered-by"], undefined);
+    }
+  } finally {
+    routerSpy.mockRestore();
+  }
+});
+
