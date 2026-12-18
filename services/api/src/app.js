@@ -31,6 +31,15 @@ import {
   requireOrigin,
 } from "./modules/auth/middleware.js";
 
+import {
+  operationsPaths,
+  createOperationsRouter,
+} from "./modules/operations/routes.js";
+
+import {
+  reportingPaths,
+  createReportingRouter,
+} from "./modules/reporting/routes.js";
 
 import {
   createAuthRepository,
@@ -75,6 +84,8 @@ const implementedPaths = [
   ...adminUsersPaths,
   ...operationsShowtimesPaths,
   ...bookingPaths,
+  ...operationsPaths,
+  ...reportingPaths,
 ];
 
 const authPaths = [
@@ -92,8 +103,7 @@ const liveSpec = {
   ...contract,
   info: {
     ...contract.info,
-    description:
-  "Core API: Auth, Users, Catalog, Admin, Showtimes, Booking và Tickets.",
+    description: "Core API: Auth, Users, Catalog, Admin, Showtimes, Booking, Tickets, Operations và Reporting.",
   },
   servers: [{ url: "/api/v1" }],
   paths: {
@@ -212,6 +222,12 @@ const bookingModule = createBookingModule({
   paymentClient,
   notificationClient,
 });
+
+// Attendees and ticket check-in
+apiRouter.use(createOperationsRouter({ db, auth }));
+
+// Sales reporting
+apiRouter.use(createReportingRouter({ db, auth }));
 
 apiRouter.use(bookingModule.router);
 
