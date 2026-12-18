@@ -1,10 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { paymentEvent } from "../../../../../packages/contracts/schemas/payment.js";
 import { serviceToken } from "../../../../../packages/server/service-auth.js";
 import { webhookSignature } from "../../../../../packages/server/webhook-signature.js";
 import { maxAttempts, paymentTable, retryDelays } from "../payments/repository.js";
 
 export function createWebhookSender({ url, apiKey, privateKey, issuer, secret, timeoutMs = 3000, now = Date.now, fetchImpl = fetch }) {
-  return async body => {
+  return async (body, requestId = randomUUID()) => {
     const seconds = Math.floor(now() / 1000);
     const timestamp = String(seconds);
     const token = await serviceToken({ privateKey, issuer, audience: "cinema-core", scope: "payment-events:write", seconds });
@@ -13,7 +14,7 @@ export function createWebhookSender({ url, apiKey, privateKey, issuer, secret, t
       method: "POST", body, redirect: "manual", signal: AbortSignal.timeout(timeoutMs),
       headers: {
         "Content-Type": "application/json", Authorization: "Bearer " + token, "X-API-Key": apiKey,
-        "X-Webhook-Timestamp": timestamp, "X-Webhook-Signature": webhookSignature(secret, timestamp, body),
+        "X-Request-Id": requestId, "X-Webhook-Timestamp": timestamp, "X-Webhook-Signature": webhookSignature(secret, timestamp, body),
       },
     });
     if (response.body) await response.body.cancel();
@@ -53,7 +54,7 @@ export function createWebhookQueue({ db, deliver, now = Date.now, log = console 
       try {
         // Zod reconstructs field order after PostgreSQL JSONB storage on every attempt.
         const body = Buffer.from(JSON.stringify(paymentEvent.parse(job.body)));
-        status = await deliver(body);
+        status = await deliver(body, job.event_id);
         code = "HTTP_" + status;
       } catch (error) {
         code = error.name === "ZodError" ? "INVALID_STORED_EVENT" :

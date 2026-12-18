@@ -68,7 +68,6 @@ import {
 } from "./modules/users/routes.js";
 
 import { createCredentialCrypto, validateCoreSecrets } from "./modules/credentials/crypto.js";
-import { AppError } from "../../../packages/server/http.js";
 import { readServiceKey, readServiceSecret } from "../../../packages/server/service-auth.js";
 import { createPaymentEventRouter, paymentEventPath } from "./modules/payment-events/routes.js";
 import { createEmailActions } from "./modules/auth/email-actions.js";

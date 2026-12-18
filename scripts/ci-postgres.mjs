@@ -15,13 +15,19 @@ try {
   assert.equal(info.name, "cinema_w2_test");
   assert.equal(info.role, "cinema_test");
   assert.equal(Math.floor(info.version / 10000), 17);
-  // Payment creates and drops its own schema inside a separate test database.
-  await db.query("CREATE DATABASE cinema_payment_test");
-  const paymentUrl = new URL(url);
-  paymentUrl.pathname = "/cinema_payment_test";
-  if (process.env.GITHUB_ENV) appendFileSync(process.env.GITHUB_ENV,
-    `PAYMENT_TEST_DATABASE_URL=${paymentUrl.href}\n`);
-  console.log("PostgreSQL 17 test connection verified. Payment test database created.");
+  // Payment suites own the schemas in their dedicated test databases.
+  const paymentDatabases = {
+    PAYMENT_TEST_DATABASE_URL: "cinema_payment_test",
+    W3_CORE_TEST_DATABASE_URL: "cinema_w3_core_test",
+    W3_PAYMENT_TEST_DATABASE_URL: "cinema_w3_payment_test",
+  };
+  for (const [variable, database] of Object.entries(paymentDatabases)) {
+    await db.query(`CREATE DATABASE "${database}"`);
+    const testUrl = new URL(url);
+    testUrl.pathname = `/${database}`;
+    if (process.env.GITHUB_ENV) appendFileSync(process.env.GITHUB_ENV, `${variable}=${testUrl.href}\n`);
+  }
+  console.log("PostgreSQL 17 test connection verified. Payment test databases created.");
 } finally {
   await db.end();
 }

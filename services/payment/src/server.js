@@ -5,7 +5,7 @@ import { readConfig } from "../../../packages/server/config.js";
 import { databaseProbe, openDatabase } from "../../../packages/server/db.js";
 import { createApp, listen } from "../../../packages/server/http.js";
 import { readServiceKey, readServiceSecret } from "../../../packages/server/service-auth.js";
-import { startQueue } from "./modules/jobs/worker.js";
+import { startQueueWorker } from "../../../packages/server/queue-worker.js";
 import { createPaymentRouter } from "./modules/payments/routes.js";
 import { createPaymentService } from "./modules/payments/service.js";
 import { createRefundService } from "./modules/refunds/service.js";
@@ -33,7 +33,7 @@ const outbound = {
 
 const db = openDatabase(config.database);
 const refunds = createRefundService({ db });
-const queue = createWebhookQueue({ db, deliver: createWebhookSender(outbound) });
+const webhookQueue = createWebhookQueue({ db, deliver: createWebhookSender(outbound) });
 const apiRouter = createPaymentRouter({
   ...inbound, simulationEnabled, payments: createPaymentService({ db }), refunds,
 });
@@ -46,7 +46,7 @@ pageRouter.use("/docs", swaggerUi.serve, swaggerUi.setup(spec, {
 }));
 
 try {
-  await queue.recover();
+  await webhookQueue.recover();
   const app = createApp({
     serviceName: "payment", logLevel: config.logLevel,
     probe: databaseProbe(db, "cinema_payment", "payments"), apiRouter, pageRouter,
@@ -56,7 +56,7 @@ try {
     beforeDestroy: () => Promise.all(stoppers.map(stop => stop())),
   });
   server.once("listening", () => {
-    stoppers.push(startQueue(refunds.runNext), startQueue(queue.runNext));
+    stoppers.push(startQueueWorker(refunds.runNext), startQueueWorker(webhookQueue.runNext));
   });
 } catch (error) {
   await db.destroy().catch(() => {});

@@ -1,8 +1,9 @@
-import { createPrivateKey } from "node:crypto";
+import { createPrivateKey, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { SignJWT } from "jose";
 import { z } from "zod";
 import { AppError } from "../../../../../packages/server/http.js";
+import { currentRequestId } from "../../../../../packages/server/request-context.js";
 
 const uuid = z.uuid().toLowerCase();
 const amountVnd = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
@@ -101,6 +102,7 @@ export function createPaymentClient({
       base.protocol !== "https:" &&
       !(
         base.protocol === "http:" &&
+        env.NODE_ENV !== "production" &&
         localHosts.has(base.hostname)
       )
     ) ||
@@ -202,6 +204,7 @@ export function createPaymentClient({
             Accept: "application/json",
             Authorization: `Bearer ${token}`,
             "X-API-Key": apiKey,
+            "X-Request-Id": currentRequestId() ?? randomUUID(),
             ...(
               idempotencyKey
                 ? { "Idempotency-Key": idempotencyKey }

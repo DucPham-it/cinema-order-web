@@ -29,7 +29,7 @@ Mỗi task có **Được review bởi** và **Chịu trách nhiệm review**, c
 | [W3-N1](task-briefs/tuan-3.md#w3-n1) | N1 | `feat/auth-integration` | [26 AC](ac-evidence.md#w3-n1-evidence) | — | — | Chưa xác minh |
 | [W3-N2](task-briefs/tuan-3.md#w3-n2) | N2 | `feat/sales-reporting` | [17 AC](ac-evidence.md#w3-n2-evidence) | — | — | Chưa xác minh |
 | [W3-N3](task-briefs/tuan-3.md#w3-n3) | N3 | `feat/checkout-integration` | [21 AC](ac-evidence.md#w3-n3-evidence) | — | — | Chưa xác minh |
-| [W3-N4](task-briefs/tuan-3.md#w3-n4) | N4 | `feat/payment-email-integration` | [17 AC](ac-evidence.md#w3-n4-evidence) | — | — | Chưa xác minh |
+| [W3-N4](task-briefs/tuan-3.md#w3-n4) | N4 | `feat/payment-email-integration` | [17 AC](ac-evidence.md#w3-n4-evidence) | — | [Core–Payment W3](../evidence/w3-n4.md) | HTTP Core–Payment, PostgreSQL 17 và 6 luồng SPA đã đạt local; còn Compose, inbox demo, Render và review chéo. |
 | [W3-N5](task-briefs/tuan-3.md#w3-n5) | N5 | `test/primary-user-journeys` | [26 AC](ac-evidence.md#w3-n5-evidence) | — | — | Chưa xác minh |
 
 ## 2. Truy vết từng yêu cầu

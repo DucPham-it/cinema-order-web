@@ -38,11 +38,13 @@ async function credentials(scope, audience = "cinema-payment", seconds = realNow
 
 describe("Core webhook adapter", () => {
   it("validates service audience, scope, timestamp, raw bytes and delegates event dedup", async () => {
+    // Keep the signed timestamp and verifier on one clock across HTTP round trips.
+    const time = realNow();
     const events = new Map();
     const app = createApp({
       serviceName: "core", logLevel: "silent", apiRouter: (_req, _res, next) => next(),
       beforeApi: [createPaymentEventRouter({
-        apiKey, publicKey: keys.publicKey, secret, issuer,
+        apiKey, publicKey: keys.publicKey, secret, issuer, now: () => time * 1000,
         handlePaymentEvent(event) {
           const previous = events.get(event.eventId);
           if (previous && JSON.stringify(previous) !== JSON.stringify(event)) {
@@ -57,7 +59,6 @@ describe("Core webhook adapter", () => {
       ...identity, eventId: randomUUID(), paymentId: randomUUID(), occurredAt: expiresAt, type: "payment.succeeded",
     };
     const body = JSON.stringify(event, null, 2);
-    const time = realNow();
     const post = async (sent = body, signed = sent, timestamp = time, audience = "cinema-core", scope = "payment-events:write") =>
       request(app).post(project(callback)).set(await credentials(scope, audience))
         .set("Content-Type", "application/json").set("X-Webhook-Timestamp", String(timestamp))
@@ -68,6 +69,8 @@ describe("Core webhook adapter", () => {
     expect(events.size).toBe(1);
     expect((await post(JSON.stringify({ ...event, amountVnd: 1 }))).status).toBe(409);
     expect((await post(body + " ", body)).status).toBe(401);
+    expect((await post(body, body, time - 300)).status).toBe(200);
+    expect((await post(body, body, time + 300)).status).toBe(200);
     expect((await post(body, body, time - 301)).status).toBe(401);
     expect((await post(body, body, time + 301)).status).toBe(401);
     expect((await post(body, body, time, "cinema-payment")).status).toBe(401);
