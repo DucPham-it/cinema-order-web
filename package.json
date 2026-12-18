@@ -13,7 +13,7 @@
     "start": "node services/api/src/server.js",
     "start:payment": "node services/payment/src/server.js",
     "start:notification": "node services/notification/src/server.js",
-    "test": "node --test test/db-handoff.test.js test/secret-hygiene.test.js test/contracts.test.js test/booking-adapter.test.js test/n5-compose.test.js test/mock-forms.test.js test/mock-examples.test.js && vitest run --no-file-parallelism test/check-in-limiter.test.js test/core-security.test.js test/notification.test.js test/server.test.js test/showtimes.scope.test.js services/api/test packages/contracts/test services/notification/test",
+    "test": "node --test test/db-handoff.test.js test/secret-hygiene.test.js test/contracts.test.js test/booking-adapter.test.js test/n5-compose.test.js test/mock-forms.test.js test/mock-examples.test.js test/payment-event-adapter.test.js && vitest run --no-file-parallelism test/check-in-limiter.test.js test/core-security.test.js test/notification.test.js test/server.test.js test/showtimes.scope.test.js services/api/test services/payment/test packages/contracts/test services/notification/test",
     "demo:email": "node --env-file-if-exists=.env scripts/demo-email.mjs",
     "contracts:generate": "node packages/contracts/scripts/generate-openapi.mjs",
     "contracts:check": "node packages/contracts/scripts/generate-openapi.mjs --check",

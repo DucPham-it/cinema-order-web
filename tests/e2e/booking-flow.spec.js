@@ -1,0 +1,268 @@
+import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+const { paths } = JSON.parse(readFileSync("contracts/openapi.core.json"));
+const example = (path, method, status) => paths[path][method].responses[status].content["application/json"].example.data;
+const showtime = example("/showtimes/{showtimeId}", "get", 200);
+const booking = example("/bookings/{bookingId}", "get", 200);
+const createdBooking = example("/bookings", "post", 201);
+const hold = example("/showtimes/{showtimeId}/holds", "post", 201);
+const comboList = example("/cinemas/{cinemaId}/combos", "get", 200);
+const payment = example("/bookings/{bookingId}/payments", "post", 201);
+const code = createdBooking.bookingCode;
+const mockApp = "/test/booking-mock.html#";
+const seatMap = "/showtimes/" + showtime.id + "/seats";
+const customer = {
+  id: "00000000-0000-4000-8000-000000000020", role: "customer",
+  fullName: "Nguyễn Linh", email: "linh@example.test", phone: "0900000000",
+};
+
+function envelope(status, data) {
+  if (status < 400) return { success: true, statusCode: status, message: "OK", data };
+  const codes = { 401: "UNAUTHORIZED", 404: "NOT_FOUND", 409: "CANCELLATION_CONFLICT" };
+  return { success: false, statusCode: status, message: "Dữ liệu mô phỏng", error: { code: codes[status], details: [] }, requestId: "booking-fixture" };
+}
+
+async function installBookingFixture(page, { signedIn = false, free = false, cancellationConflict = false, bookingGate } = {}) {
+  let status = "pending_payment";
+  let booked = false;
+  let simulatedOutcome;
+  let previousAttempt = false;
+  let seatWasReleased = false;
+
+  const seats = example("/showtimes/{showtimeId}/seats", "get", 200);
+  const prices = (includeCombo = true) => free
+    ? { seats: booking.seats.map(seat => ({ ...seat, priceVnd: 0 })), combos: [], totalVnd: 0, ticketSubtotalVnd: 0, comboSubtotalVnd: 0 }
+    : includeCombo ? {} : { combos: [], totalVnd: booking.ticketSubtotalVnd, comboSubtotalVnd: 0 };
+  let bookedWithCombo = false;
+
+  await page.route("**/api/v1/**", async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname.replace("/api/v1", "");
+    const reply = (httpStatus, data) => route.fulfill({ status: httpStatus, json: envelope(httpStatus, data) });
+
+    if (path === "/auth/refresh") return signedIn ? reply(200, { accessToken: "customer-fixture" }) : reply(401);
+    if (path === "/me") return reply(200, customer);
+    if (path === seatMap) {
+      if (status === "cancelled") seatWasReleased = true;
+      const seatStatus = { confirmed: "sold", pending_payment: "held" }[status] ?? "available";
+      return reply(200, { ...seats, seats: seats.seats.map((seat, index) => ({
+        ...seat, status: index === 0 && booked ? seatStatus : "available",
+      })) });
+    }
+    if (path.endsWith("/holds")) return reply(201, {
+      ...hold, expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(), holdToken: signedIn ? null : hold.holdToken,
+    });
+    if (path === "/showtimes/" + showtime.id) return reply(200, showtime);
+    if (path.endsWith("/combos")) return reply(200, comboList);
+    if (path === "/bookings") {
+      const data = req.postDataJSON();
+      expect(data).toMatchObject({ holdId: hold.id, holdVersion: hold.version });
+      expect(req.headers()["x-hold-token"]).toBe(signedIn ? undefined : hold.holdToken);
+      expect(req.headers().authorization).toBe(signedIn ? "Bearer customer-fixture" : undefined);
+      bookedWithCombo = data.combos.length === 1;
+      if (bookedWithCombo) expect(data.combos).toEqual([{ comboId: comboList.items[0].id, quantity: 1 }]);
+      if (bookingGate) await bookingGate;
+      booked = true;
+      status = free ? "confirmed" : "pending_payment";
+      return reply(201, {
+        ...createdBooking, ...prices(bookedWithCombo), status, paymentRequired: !free,
+        bookingCode: signedIn ? null : code, tickets: free ? booking.tickets : [],
+      });
+    }
+    if (path.endsWith("/payments") || path.endsWith("/simulations")) {
+      expect(req.headers()["x-booking-code"]).toBe(signedIn ? undefined : code);
+      expect(req.headers().authorization).toBe(signedIn ? "Bearer customer-fixture" : undefined);
+      if (path.endsWith("/payments")) return reply(201, payment);
+      simulatedOutcome = req.postDataJSON().outcome;
+      expect(["succeeded", "failed"]).toContain(simulatedOutcome);
+      return reply(202, { paymentId: payment.paymentId, status: "processing" });
+    }
+    if (path === "/bookings/lookup" || path === "/bookings/" + booking.id) {
+      if (path.endsWith("/lookup") && req.postDataJSON().bookingCode !== code) return reply(404);
+      const current = status;
+      if (simulatedOutcome && current === "pending_payment") {
+        status = simulatedOutcome === "succeeded" ? "confirmed" : "payment_failed";
+      }
+      const details = path.endsWith("/lookup") ? example("/bookings/lookup", "post", 200) : booking;
+      return reply(200, { ...details, ...prices(bookedWithCombo), status: current, tickets: current === "confirmed" ? booking.tickets : [] });
+    }
+    if (path === "/me/bookings") {
+      const history = example(path, "get", 200);
+      return reply(200, {
+        ...history, items: [{ ...history.items[0], status, totalVnd: prices(bookedWithCombo).totalVnd ?? booking.totalVnd }],
+      });
+    }
+    if (path.endsWith("/cancellations")) {
+      expect(req.headers()["x-booking-code"]).toBe(signedIn ? undefined : code);
+      if (cancellationConflict && !previousAttempt) {
+        previousAttempt = true;
+        return reply(409);
+      }
+      status = "cancelled";
+      return reply(200, { id: booking.id, status });
+    }
+    return route.fallback();
+  });
+
+  return { seatWasReleased: () => seatWasReleased };
+}
+
+async function selectSeat(page, target = mockApp + seatMap) {
+  await page.goto(target);
+  await page.getByRole("button", { name: "A1", exact: true }).click();
+  await page.getByRole("button", { name: "Giữ ghế" }).click();
+  await page.getByRole("link", { name: "Tiếp tục đặt vé" }).click();
+}
+
+async function fillGuestContact(page) {
+  await page.getByLabel("Họ tên").fill("Nguyễn Linh");
+  await page.getByLabel("Email").fill("linh@example.test");
+  await page.getByLabel("Số điện thoại").fill("0900000000");
+}
+
+async function checkScreen(page, testInfo, name) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+  await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+}
+
+for (const width of [360, 768, 1280]) {
+  test(`Guest selects a combo, pays and copies a ticket at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: value => { window.copiedTicket = value; return Promise.resolve(); } },
+    }));
+    await installBookingFixture(page);
+    await selectSeat(page);
+    await fillGuestContact(page);
+    await page.getByRole("spinbutton", { name: /Combo Bắp Nước/ }).fill("1");
+    const submit = page.getByRole("button", { name: "Xác nhận đặt vé" });
+    await submit.focus();
+    await expect(submit).toBeFocused();
+    await checkScreen(page, testInfo, "guest-checkout");
+    await submit.press("Enter");
+    await expect(page.getByText(/160[.]000/)).toBeVisible();
+    await page.getByRole("button", { name: "Tạo giao dịch" }).click();
+    await page.getByRole("button", { name: "Mô phỏng thành công" }).click();
+    await expect(page.getByText("Đang chờ máy chủ xác nhận kết quả…")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toBeVisible();
+    await checkScreen(page, testInfo, "payment-confirmed");
+
+    await page.getByRole("link", { name: "Tra cứu", exact: true }).click();
+    await page.getByLabel("Mã đặt chỗ").fill(code);
+    await page.getByRole("button", { name: "Tra cứu" }).click();
+    await expect(page.getByText("K7M9-Q3XA")).toBeVisible();
+    await page.getByRole("button", { name: "Sao chép mã vé" }).click();
+    expect(await page.evaluate(() => window.copiedTicket)).toBe("K7M9-Q3XA");
+    await checkScreen(page, testInfo, "guest-ticket");
+  });
+
+  test(`Guest handles a cancellation conflict and sees the seat become available at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    const fixture = await installBookingFixture(page, { cancellationConflict: true });
+    await selectSeat(page);
+    await fillGuestContact(page);
+    await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
+    await page.getByRole("link", { name: "Tra cứu", exact: true }).click();
+    await page.getByLabel("Mã đặt chỗ").fill(code);
+    await page.getByRole("button", { name: "Tra cứu" }).click();
+    await page.getByRole("button", { name: "Hủy đặt chỗ" }).click();
+    await page.getByRole("button", { name: "Xác nhận hủy" }).click();
+    await expect(page.getByRole("alert")).toContainText("Dữ liệu đã thay đổi");
+    await expect(page.getByText("Chờ thanh toán")).toBeVisible();
+    await checkScreen(page, testInfo, "guest-cancellation-conflict");
+    await page.getByRole("button", { name: "Xác nhận hủy" }).click();
+    await expect(page.getByText("Đã hủy")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toHaveCount(0);
+    await page.goto(mockApp + seatMap);
+    await expect(page.getByRole("button", { name: "A1", exact: true })).toBeEnabled();
+    expect(fixture.seatWasReleased()).toBe(true);
+  });
+
+  test(`Customer books for free and cancels from booking history at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await installBookingFixture(page, { signedIn: true, free: true });
+    await selectSeat(page);
+    await expect(page.getByLabel("Email")).toHaveValue(customer.email);
+    await checkScreen(page, testInfo, "customer-checkout");
+    await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
+    await expect(page.getByText("Đã xác nhận")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tạo giao dịch" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Lịch sử" }).click();
+    const order = page.getByRole("link", { name: "Đơn " + booking.id });
+    await expect(order).toBeVisible();
+    await checkScreen(page, testInfo, "customer-booking-history");
+    await order.click();
+    await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toBeVisible();
+    await page.getByRole("button", { name: "Hủy đặt chỗ" }).click();
+    await page.getByRole("button", { name: "Xác nhận hủy" }).click();
+    await expect(page.getByText("Đã hủy")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toHaveCount(0);
+    await checkScreen(page, testInfo, "customer-booking-cancelled");
+  });
+}
+
+test("a late booking response leaves the new Guest hold available at SeatMap", async ({ page }) => {
+  const start = new Date();
+  await page.clock.install({ time: start });
+  let finishBooking;
+  const bookingGate = new Promise(resolve => { finishBooking = resolve; });
+  await installBookingFixture(page, { bookingGate });
+
+  const holdB = { ...hold, id: "00000000-0000-4000-8000-000000000099", holdToken: "new-guest-hold-token" };
+  let holdCount = 0;
+  await page.route("**/api/v1/showtimes/*/holds", async route => {
+    const { seatIds } = route.request().postDataJSON();
+    const selectedHold = ++holdCount === 1 ? hold : holdB;
+    const expiresAt = new Date(start.getTime() + (holdCount === 1 ? 60_000 : 360_000)).toISOString();
+    await route.fulfill({ status: 201, json: envelope(201, { ...selectedHold, seatIds, expiresAt }) });
+  });
+
+  await selectSeat(page, seatMap);
+  await fillGuestContact(page);
+  const oldRequest = page.waitForRequest(req => new URL(req.url()).pathname === "/api/v1/bookings");
+  await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
+  expect((await oldRequest).postDataJSON().holdId).toBe(hold.id);
+
+  await page.goBack();
+  const continueBooking = page.getByRole("link", { name: "Tiếp tục đặt vé" });
+  await expect(page.getByRole("heading", { name: "Chọn ghế" })).toBeVisible();
+  await page.clock.setSystemTime(new Date(start.getTime() + 61_000));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(continueBooking).toHaveCount(0);
+  const newSeat = page.getByRole("button", { name: "A2", exact: true });
+  await newSeat.click();
+  await page.getByRole("button", { name: "Giữ ghế" }).click();
+  await expect(continueBooking).toBeVisible();
+  await expect(newSeat).toHaveAttribute("aria-pressed", "true");
+
+  const oldResponse = page.waitForResponse(res => new URL(res.url()).pathname === "/api/v1/bookings");
+  finishBooking();
+  const response = await oldResponse;
+  expect(response.status()).toBe(201);
+  await response.finished();
+
+  await expect(continueBooking).toBeVisible();
+  await continueBooking.click();
+  await fillGuestContact(page);
+  await page.route("**/api/v1/bookings", route => route.fulfill({ status: 409, json: envelope(409) }));
+  const newRequest = page.waitForRequest(req => new URL(req.url()).pathname === "/api/v1/bookings");
+  await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
+  const request = await newRequest;
+  expect(request.postDataJSON()).toMatchObject({ holdId: holdB.id, holdVersion: holdB.version });
+  expect(request.headers()["x-hold-token"]).toBe(holdB.holdToken);
+});
+
+test("Customer sees payment failure after Core resolves the simulation", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await installBookingFixture(page, { signedIn: true });
+  await selectSeat(page);
+  await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
+  await page.getByRole("button", { name: "Tạo giao dịch" }).click();
+  await page.getByRole("button", { name: "Mô phỏng thất bại" }).click();
+  await expect(page.getByText("Đang chờ máy chủ xác nhận kết quả…")).toBeVisible();
+  await expect(page.getByText("Thanh toán thất bại", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mô phỏng thành công" })).toHaveCount(0);
+  await checkScreen(page, testInfo, "customer-payment-failed");
+});

@@ -254,12 +254,15 @@ describe("W2-N3-AC04: Booking & Tickets seed module", () => {
 
     const result = await worker.runOnce();
     expect(result).toEqual({ outcome: "sent", jobId: refundJobRow.id });
-    expect(createRefund).toHaveBeenCalledWith({
-      refundRef: refundJobRow.id,
-      paymentId: matchingAttempt.external_payment_id,
-      bookingRef: matchingAttempt.booking_id,
-      amountVnd: 170000,
-      reason: "booking_cancellation",
-    });
+    expect(createRefund).toHaveBeenCalledWith(
+      {
+        refundRef: refundJobRow.id,
+        paymentId: matchingAttempt.external_payment_id,
+        bookingRef: matchingAttempt.booking_id,
+        amountVnd: 170000,
+        reason: "booking_cancellation",
+      },
+      { signal: expect.any(AbortSignal) },
+    );
   });
 });

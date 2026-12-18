@@ -452,13 +452,16 @@ describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and
     expect(result).toEqual({ outcome: "sent", jobId: OUTBOX_ID });
     expect(attempt.externalPaymentId).toBe(externalPaymentId);
     expect(job.status).toBe("sent");
-    expect(createPayment).toHaveBeenCalledWith({
-      attemptRef: attemptId,
-      bookingRef: BOOKING_ID,
-      amountVnd: 160000,
-      currency: "VND",
-      expiresAt: "2026-12-20T10:05:00.000Z",
-    });
+    expect(createPayment).toHaveBeenCalledWith(
+      {
+        attemptRef: attemptId,
+        bookingRef: BOOKING_ID,
+        amountVnd: 160000,
+        currency: "VND",
+        expiresAt: "2026-12-20T10:05:00.000Z",
+      },
+      { signal: expect.any(AbortSignal) },
+    );
 
     // 409 PAYMENT_CONFLICT is terminal without retrying
     job = { ...job, status: "pending", attempts: 0, lastErrorCode: null };

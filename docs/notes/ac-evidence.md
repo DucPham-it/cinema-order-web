@@ -281,22 +281,22 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
 
-| [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment | REP-07 | — | — | Chưa xác minh |
-| [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker tuần tự, retry tối đa 4 lượt, recovery | DB-06 | — | — | Chưa xác minh |
-| [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03) | Payment event schema/identity/idempotency | API-04, DB-02, API-03 | — | — | Chưa xác minh |
-| [W2-N4-AC04](task-briefs/tuan-2.md#w2-n4-ac04) | Caller service JWT/API key/HMAC auth | SEC-07 | — | — | Chưa xác minh |
-| [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05) | Payment Core mock 200/409 và delivery evidence | API-04, DB-06 | — | — | Chưa xác minh |
-| [W2-N4-AC06](task-briefs/tuan-2.md#w2-n4-ac06) | Payment timeout/5xx retry giữ eventId/refund identity | API-04, DB-06 | — | — | Chưa xác minh |
-| [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07) | Refund retry identity, duplicate/stale/restart | DB-06, API-04, API-03 | — | — | Chưa xác minh |
-| [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08) | Raw-body HMAC/shared transport, event dedup | SEC-07, SEC-06, DB-06, API-04 | — | — | Chưa xác minh |
-| [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09) | Unit/schema/API integration signature/negative; seed Payment/Refund/Webhook | SEC-07, QA-01, QA-02, API-03, DB-02, DB-01 | — | — | Chưa xác minh |
-| [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10) | Shared Zod/metadata Payment/Webhooks | TECH-09, API-04, API-12 | — | — | Chưa xác minh |
-| [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11) | Core receiver webhook transport adapter | API-04, SEC-06, DB-03, DB-06 | — | — | Chưa xác minh |
-| [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12) | Checkout/Payment mock Guest/Customer | API-03, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
-| [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13) | Guest lookup/cancellation pending mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
-| [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14) | Customer booking history/detail/free cancellation mock | API-03, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
-| [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15) | Ticket QR 4-4/copy mock | API-05, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | — | Chưa xác minh |
-| [W2-N4-AC16](task-briefs/tuan-2.md#w2-n4-ac16) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
+| [W2-N4-AC01](task-briefs/tuan-2.md#w2-n4-ac01) | README Payment | REP-07 | — | Lệnh test và cấu hình đã có trong README Payment/Jobs/Payments/Refunds/Webhooks. [Chi tiết](../evidence/w2-n4.md) | Đạt local |
+| [W2-N4-AC02](task-briefs/tuan-2.md#w2-n4-ac02) | Worker tuần tự, retry tối đa 4 lượt, recovery | DB-06 | — | Test worker tuần tự, recovery giữ attempts, dừng ở lượt 4. [Chi tiết](../evidence/w2-n4.md) | Đạt local |
+| [W2-N4-AC03](task-briefs/tuan-2.md#w2-n4-ac03) | Payment event schema/identity/idempotency | API-04, DB-02, API-03 | — | Test 4 event schema và request tạo đồng thời; replay cùng business identity. [Chi tiết](../evidence/w2-n4.md) | Đạt local |
+| [W2-N4-AC04](task-briefs/tuan-2.md#w2-n4-ac04) | Caller service JWT/API key/HMAC auth | SEC-07 | — | Supertest kiểm issuer/audience/scope/API key, HMAC và timestamp. [Chi tiết](../evidence/w2-n4.md) | Đạt local |
+| [W2-N4-AC05](task-briefs/tuan-2.md#w2-n4-ac05) | Payment Core mock 200/409 và delivery evidence | API-04, DB-06 | — | Core mock 200 ghi sent, 409 ghi failed và giữ nguyên định danh. [Chi tiết](../evidence/w2-n4.md) | Đạt local |
+| [W2-N4-AC06](task-briefs/tuan-2.md#w2-n4-ac06) | Payment timeout/5xx retry giữ eventId/refund identity | API-04, DB-06 | — | Core mock timeout/503 giữ event ID/bytes và ký lại timestamp. Đã kiểm 200 sau retry và dừng đúng lượt thứ 4 khi 503 liên tục. [Chi tiết](../evidence/w2-n4.md) | Đạt local |
+| [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07) | Refund retry identity, duplicate/stale/restart | DB-06, API-04, API-03 | — | Refund mô phỏng lỗi hết 4 lượt và phát refund.failed; replay giữ refundRef, DB terminal. [Chi tiết](../evidence/w2-n4.md) | Đạt local |
+| [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08) | Raw-body HMAC/shared transport, event dedup | SEC-07, SEC-06, DB-06, API-04 | — | Core adapter xác minh raw bytes và giao dedup cho Booking. Test dùng handler fixture. [Chi tiết](../evidence/w2-n4.md) | Đạt với mock |
+| [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09) | Unit/schema/API integration signature/negative; seed Payment/Refund/Webhook | SEC-07, QA-01, QA-02, API-03, DB-02, DB-01 | — | Vitest/Supertest với DB Payment riêng, seed đã chạy lặp; chờ N2 ghép seed và baseline PG17. [Chi tiết](../evidence/w2-n4.md) | Một phần |
+| [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10) | Shared Zod/metadata Payment/Webhooks | TECH-09, API-04, API-12 | — | Schema và route metadata đã kiểm với generator; chờ N5 đăng ký module. [Chi tiết](../evidence/w2-n4.md) | Một phần |
+| [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11) | Core receiver webhook transport adapter | API-04, SEC-06, DB-03, DB-06 | — | Core gắn route trước JSON parser và truyền event đã xác thực. Chờ nối handler N3 thật. [Chi tiết](../evidence/w2-n4.md) | Một phần |
+| [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12) | Checkout/Payment mock Guest/Customer | API-03, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | RTL và Playwright mock Checkout/Payment, 202, đơn miễn phí và 409. [Chi tiết](../evidence/w2-n4.md) | Đạt với mock |
+| [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13) | Guest lookup/cancellation pending mock | API-03, QA-03, TECH-05, QA-07 | — | RTL và Playwright mock tra cứu/hủy, kiểm độ dài mã theo contract, 404/409, phản hồi đến muộn và ghế được nhả. [Chi tiết](../evidence/w2-n4.md) | Đạt với mock |
+| [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14) | Customer booking history/detail/free cancellation mock | API-03, QA-03, TECH-05, QA-07 | — | RTL và Playwright mock lịch sử, chi tiết, hủy miễn phí, 401/404/409. [Chi tiết](../evidence/w2-n4.md) | Đạt với mock |
+| [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15) | Ticket QR 4-4/copy mock | API-05, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | RTL kiểm đầu vào bộ tạo QR là mã canonical, clipboard dùng mã 4-4 và ẩn mã theo trạng thái vé. Playwright kiểm hiển thị và sao chép. [Chi tiết](../evidence/w2-n4.md) | Đạt với mock |
+| [W2-N4-AC16](task-briefs/tuan-2.md#w2-n4-ac16) | Review chéo theo phạm vi được giao | REP-07 | — | Đã đối chiếu code của PR #16, #19, #22 tại các SHA ghi trong minh chứng. Chờ ghi review GitHub. [Chi tiết](../evidence/w2-n4.md) | Một phần |
 
 <a name="w2-n5-evidence"></a>
 

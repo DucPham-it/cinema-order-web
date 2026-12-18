@@ -8,7 +8,7 @@ export const CANONICAL_QR_TOKEN_REGEX = /^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/;
 export const IDEMPOTENCY_KEY_REGEX = /^[A-Za-z0-9._:-]{1,128}$/;
 export const CONTACT_PHONE_REGEX = /^\+?[0-9]{8,15}$/;
 
-export const uuidSchema = z.string().uuid();
+export const uuidSchema = z.guid().toLowerCase();
 export const isoDateTimeSchema = z.string().datetime({ offset: true });
 export const vndAmountSchema = z.number().int().min(0).max(MAX_SAFE_VND);
 export const int32PositiveSchema = z.number().int().min(1).max(MAX_INT32);
