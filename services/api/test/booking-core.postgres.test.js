@@ -665,6 +665,52 @@ function paymentOutbox(bookingId) {
     });
 
 
+    test("W3-N1-AC09: rejects tampered JWT payload", async () => {
+      const [header, payload, signature] =
+        customerTokens[0].split(".");
+
+      const claims = JSON.parse(
+        Buffer.from(payload, "base64url").toString("utf8"),
+      );
+
+      // Modify the subject without re-signing the JWT.
+      claims.sub = fixtures.customers[1].id;
+
+      const tamperedPayload = Buffer.from(
+        JSON.stringify(claims),
+      ).toString("base64url");
+
+      const tamperedToken =
+        `${header}.${tamperedPayload}.${signature}`;
+
+      const response = await api.get("/api/v1/me")
+        .set("Authorization", `Bearer ${tamperedToken}`)
+        .expect(401);
+
+      expect(response.body.error.code)
+        .toBe("UNAUTHENTICATED");
+    });
+
+    test("W3-N1-AC09: rejects unsigned JWT with alg none", async () => {
+      const [, payload] = customerTokens[0].split(".");
+
+      const header = Buffer.from(
+        JSON.stringify({
+          alg: "none",
+          typ: "JWT",
+        }),
+      ).toString("base64url");
+
+      const unsignedToken = `${header}.${payload}.`;
+
+      const response = await api.get("/api/v1/me")
+        .set("Authorization", `Bearer ${unsignedToken}`)
+        .expect(401);
+
+      expect(response.body.error.code)
+        .toBe("UNAUTHENTICATED");
+    });
+
 
     test("W3-N1-AC02: real JWT role and cinema scope", async () => {
       const suffix = randomUUID();
