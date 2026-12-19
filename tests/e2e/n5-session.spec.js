@@ -279,3 +279,247 @@ test("mock shared cookie from tab B cannot replay tab A's password change", asyn
   await expect(other.getByLabel("Mật khẩu hiện tại")).toBeVisible();
   expect(await context.cookies()).toContainEqual(expect.objectContaining({ name: "refresh_token", value: "B" }));
 });
+
+
+for (const delayed of [false, true]) {
+  test(
+    `A cannot retry logout against B after offline logout and quota failure (storage events blocked: ${delayed})`,
+    async ({ page, context }) => {
+      const other = await context.newPage();
+
+      const key = "cinema.pendingLogout";
+
+      const logout = tab =>
+        tab.getByRole("button", {
+          name: "Đăng xuất",
+          exact: true,
+        });
+
+      const retry = page.getByRole("button", {
+        name: "Thử lại đăng xuất",
+      });
+
+      const profile = other.getByRole("link", {
+        name: "Hồ sơ",
+      });
+
+      const idB = "00000000-0000-4000-8000-000000000002";
+
+      const cookie = value =>
+        "refresh_token=" + value +
+        "; Path=/api/v1/auth; HttpOnly; SameSite=Strict";
+
+      const attempts = [];
+      const identities = [];
+
+      // Simulate localStorage quota failure in tab A.
+      await page.addInitScript(block => {
+        const original = Storage.prototype.setItem;
+
+        Storage.prototype.setItem = function (name, value) {
+          if (this === localStorage) {
+            throw new DOMException(
+              "Full",
+              "QuotaExceededError"
+            );
+          }
+
+          return original.call(this, name, value);
+        };
+
+        if (block) {
+          window.addEventListener(
+            "storage",
+            event => event.stopImmediatePropagation(),
+            true
+          );
+        }
+      }, delayed);
+
+      for (const [tab, account] of [
+        [page, "A"],
+        [other, "B"],
+      ]) {
+        await tab.route(
+          "**/api/v1/auth/login",
+          route => {
+            const body = example("/auth/login", "post", 200);
+
+            body.data.accessToken = "token-" + account;
+
+            if (account === "B") {
+              body.data.user.id = idB;
+            }
+
+            return route.fulfill({
+              json: body,
+              headers: {
+                "Set-Cookie": cookie(account),
+              },
+            });
+          }
+        );
+
+        await tab.route(
+          "**/api/v1/auth/refresh",
+          async route => {
+            const header =
+              await route.request().headerValue("cookie");
+
+            const owner = header?.match(
+              /(?:^|;\s*)refresh_token=([AB])(?:;|$)/
+            )?.[1];
+
+            if (!owner) {
+              return route.fulfill({
+                status: 401,
+                json: example("/auth/refresh", "post", 401),
+              });
+            }
+
+            const body = example(
+              "/auth/refresh",
+              "post",
+              200
+            );
+
+            body.data.accessToken = "token-" + owner;
+
+            return route.fulfill({ json: body });
+          }
+        );
+
+        await tab.route("**/api/v1/me", route => {
+          const auth = route.request().headers().authorization;
+
+          identities.push(auth);
+
+          const body = example("/me", "get", 200);
+
+          if (auth === "Bearer token-B") {
+            body.data.id = idB;
+          }
+
+          return route.fulfill({ json: body });
+        });
+
+        await tab.route(
+          "**/api/v1/auth/logout",
+          async route => {
+            if (tab === page) {
+              attempts.push(
+                await route.request().headerValue("cookie")
+              );
+
+              if (attempts.length === 1) {
+                return route.abort("internetdisconnected");
+              }
+            }
+
+            return route.fulfill({
+              json: example("/auth/logout", "post", 200),
+              headers: {
+                "Set-Cookie": cookie("") + "; Max-Age=0",
+              },
+            });
+          }
+        );
+      }
+
+      async function enter(tab, account) {
+        await tab.goto("/login");
+
+        await tab.getByLabel("Email", {
+          exact: true,
+        }).fill(account + "@example.test");
+
+        await tab.getByLabel("Mật khẩu", {
+          exact: true,
+        }).fill("demo-pass-123");
+
+        await tab.getByRole("button", {
+          name: "Đăng nhập",
+          exact: true,
+        }).click();
+
+        await expect(logout(tab)).toBeVisible();
+      }
+
+      // Tab A logs in and fails to log out.
+      await enter(page, "A");
+
+      await logout(page).click();
+
+      await expect(retry).toBeVisible();
+
+      await page.reload();
+
+      await expect(retry).toBeVisible();
+
+      const pending = () =>
+        page.evaluate(
+          k => sessionStorage.getItem(k),
+          key
+        );
+
+      expect(await pending()).toBeTruthy();
+
+      // Tab B restores account A.
+      await other.goto("/login");
+
+      await expect(profile).toBeVisible();
+
+      expect(identities.at(-1)).toBe("Bearer token-A");
+
+      // Tab B logs out and signs in as account B.
+      await logout(other).click();
+
+      await expect.poll(() =>
+        other.evaluate(
+          k => localStorage.getItem(k),
+          key
+        )
+      ).toBeNull();
+
+      await expect(
+        other.getByRole("link", {
+          name: "Đăng nhập",
+          exact: true,
+        })
+      ).toBeVisible();
+
+      await enter(other, "B");
+
+      // Retry even when tab A missed the storage event.
+      if (delayed) {
+        await retry.click();
+      }
+
+      await expect(retry).toHaveCount(0);
+
+      await expect.poll(pending).toBeNull();
+
+      // Only the original failed logout request is allowed.
+      expect(attempts).toEqual([
+        expect.stringContaining("refresh_token=A"),
+      ]);
+
+      // Account B's refresh cookie must survive.
+      expect(await context.cookies()).toContainEqual(
+        expect.objectContaining({
+          name: "refresh_token",
+          value: "B",
+        })
+      );
+
+      identities.length = 0;
+
+      // Account B must remain authenticated after reload.
+      await other.reload();
+
+      await expect(profile).toBeVisible();
+
+      expect(identities.at(-1)).toBe("Bearer token-B");
+    }
+  );
+}

@@ -1,6 +1,10 @@
 import axios from "axios";
-import { beginLogout, finishLogout, readLogoutIntent } from "./logout-intent.js";
-
+import {
+  beginLogout,
+  finishLogout,
+  publishLogin,
+  readLogoutIntent,
+} from "./logout-intent.js";
 export function createApiClient({ adapter } = {}) {
   const baseURL = import.meta.env.VITE_API_BASE_URL || "/api/v1";
   const api = axios.create({ baseURL, timeout: 8000, ...(adapter ? { adapter } : {}) });
@@ -58,6 +62,7 @@ export function createApiClient({ adapter } = {}) {
       if (typeof session?.accessToken !== "string" || !session.accessToken || !session.user?.id) {
         throw new Error("Invalid login session");
       }
+      publishLogin();
       finishLogout(pendingLogout);
       return session;
     });
@@ -68,19 +73,32 @@ export function createApiClient({ adapter } = {}) {
   }
 
   async function logout({ retry = false } = {}) {
-    clearSession();
-    if (retry && !readLogoutIntent()) return;
-    const intent = beginLogout();
-    await writeSession(async () => {
-      if (readLogoutIntent() !== intent) return;
-      try {
-        await sessionApi.post("/auth/logout");
-      } catch (error) {
-        if (error.response?.status !== 401 || error.response?.data?.error?.code !== "UNAUTHENTICATED") throw error;
+  clearSession();
+
+  const intent = retry
+    ? readLogoutIntent()
+    : beginLogout();
+
+  if (!intent) return;
+
+  await writeSession(async () => {
+    // Recheck after acquiring the cross-tab Web Lock.
+    if (readLogoutIntent() !== intent) return;
+
+    try {
+      await sessionApi.post("/auth/logout");
+    } catch (error) {
+      if (
+        error.response?.status !== 401 ||
+        error.response?.data?.error?.code !== "UNAUTHENTICATED"
+      ) {
+        throw error;
       }
-      finishLogout(intent);
-    });
-  }
+    }
+
+    finishLogout(intent);
+  });
+}
 
   function restoreSession() {
     if (readLogoutIntent()) return Promise.resolve(null);

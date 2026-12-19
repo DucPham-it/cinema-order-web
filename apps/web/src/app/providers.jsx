@@ -1,7 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { clearSession, login, logout, restoreSession, onSessionExpired } from "../api/client.js";
-import { logoutIntentKey, readLogoutIntent } from "../api/logout-intent.js";
+import {
+  loginVersionKey,
+  logoutIntentKey,
+  readLogoutIntent,
+} from "../api/logout-intent.js";
 
 const SessionContext = createContext(null);
 const BookingContext = createContext(null);
@@ -84,11 +88,34 @@ export function AppProviders({ children }) {
   useEffect(() => {
     const unsubscribe = onSessionExpired(resetSessionState);
     function syncLogout(event) {
-      if (event.key !== logoutIntentKey && event.key !== null) return;
-      if (event.newValue && event.newValue !== loginLogoutIntent.current) forgetSession();
-      const pending = readLogoutIntent();
-      setLogoutStatus(status => pending ? (status === "pending" ? status : "failed") : "idle");
+    // Another tab successfully logged in.
+    if (event.key === loginVersionKey) {
+      if (!readLogoutIntent()) {
+        setLogoutStatus("idle");
+      }
+
+      return;
     }
+
+    if (event.key !== logoutIntentKey && event.key !== null) {
+      return;
+    }
+
+    if (
+      event.newValue &&
+      event.newValue !== loginLogoutIntent.current
+    ) {
+      forgetSession();
+    }
+
+    const pending = readLogoutIntent();
+
+    setLogoutStatus(status =>
+      pending
+        ? (status === "pending" ? status : "failed")
+        : "idle"
+    );
+  }
     window.addEventListener("storage", syncLogout);
     let active = true;
     const epoch = sessionEpoch.current;

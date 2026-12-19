@@ -10,13 +10,6 @@ import {
   verifyCredentialHash,
 } from "../src/modules/credentials/crypto.js";
 
-import {
-  createCredentialCrypto,
-  validateCoreSecrets,
-  normalizeQrTokenInput,
-  verifyCredentialHash,
-} from "../src/modules/credentials/crypto.js";
-
 const env = {
   CORE_CREDENTIAL_KEY:
     Buffer.alloc(32, 1).toString("base64"),
