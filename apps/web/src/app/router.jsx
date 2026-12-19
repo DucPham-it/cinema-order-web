@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { createBrowserRouter, isRouteErrorResponse, Link, Navigate, Outlet, useRouteError } from "react-router";
 import { useSession } from "./providers.jsx";
 import { Button } from "../components/ui/button.jsx";
@@ -11,7 +10,6 @@ const hasRoute = path => bookingRoutes.some(route => route.path === path);
 
 function Layout() {
   const session = useSession();
-  const [logoutError, setLogoutError] = useState(false);
   return (
     <>
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
@@ -23,12 +21,16 @@ function Layout() {
             <Link to="/profile">Hồ sơ</Link><Link to="/account/password">Đổi mật khẩu</Link>
             {session.user.role === "admin" && <><Link to="/admin/users/new">Tạo nhân viên</Link><Link to="/admin/users/password">Reset nhân viên</Link></>}
             {["admin", "staff", "manager"].includes(session.user.role) && <Link to="/operations/check-in">Soát vé</Link>}
-            <Button variant="outline" onClick={async () => { setLogoutError(false); try { await session.signOut(); } catch { setLogoutError(true); } }}>Đăng xuất</Button>
+            <Button variant="outline" onClick={session.signOut}>Đăng xuất</Button>
           </> : <><Link to="/login">Đăng nhập</Link><Link to="/register">Đăng ký</Link></>}
         </div>
       </nav></header>
       {import.meta.env.VITE_DATA_SOURCE === "mock" && <div className="mock-banner" role="note">Dữ liệu mô phỏng · Không dùng vé hoặc tài khoản thật</div>}
-      {logoutError && <p role="alert">Đã xóa phiên trên thiết bị, nhưng chưa xác nhận đăng xuất với máy chủ. Vui lòng thử lại khi có kết nối.</p>}
+      {session.logoutStatus === "pending" && <p className="container" role="status">Đang đăng xuất…</p>}
+      {session.ready && session.logoutStatus === "failed" && <div className="container">
+        <p role="alert">Đã xóa phiên trên thiết bị, nhưng chưa xác nhận đăng xuất với máy chủ.</p>
+        <Button variant="outline" onClick={session.signOut}>Thử lại đăng xuất</Button>
+      </div>}
       <main id="main-content" tabIndex={-1} className="container"><Outlet /></main>
     </>
   );

@@ -188,6 +188,108 @@ it("logout revokes the cookie after an already-dispatched login finishes", async
   expect(calls).toEqual(["/auth/login", "/auth/logout"]);
 });
 
+it.each([
+  { readsBlocked: false, writesBlocked: true },
+  { readsBlocked: true, writesBlocked: true },
+  { readsBlocked: true, writesBlocked: false },
+])("keeps a failed logout across reload (localStorage reads blocked: $readsBlocked, writes blocked: $writesBlocked)", async ({ readsBlocked, writesBlocked }) => {
+  const key = "cinema.pendingLogout";
+  const local = localStorage;
+  const { getItem, setItem } = Storage.prototype;
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (name) {
+    if (readsBlocked && this === local) throw new DOMException("Storage is disabled", "SecurityError");
+    return getItem.call(this, name);
+  });
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (name, value) {
+    if (writesBlocked && this === local) throw new DOMException("Storage is full", "QuotaExceededError");
+    setItem.call(this, name, value);
+  });
+  try {
+    vi.resetModules();
+    const { createApiClient: createBeforeReload } = await import("./client.js");
+    const beforeReload = createBeforeReload({ adapter: async () => { throw new Error("Offline"); } });
+    await expect(beforeReload.logout()).rejects.toThrow("Offline");
+    expect(sessionStorage.getItem(key)).toBeTruthy();
+
+    vi.resetModules();
+    const { createApiClient: createAfterReload } = await import("./client.js");
+    const adapter = vi.fn(async config => response(config));
+    const afterReload = createAfterReload({ adapter });
+    await expect(afterReload.restoreSession()).resolves.toBeNull();
+    expect(adapter).not.toHaveBeenCalled();
+
+    await afterReload.logout({ retry: true });
+    expect(adapter).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ url: "/auth/logout" }));
+    expect(sessionStorage.getItem(key)).toBeNull();
+  } finally {
+    sessionStorage.removeItem(key);
+  }
+});
+
+it("uses RAM when neither storage can persist a logout intent", async () => {
+  const offline = new Error("Offline");
+  const adapter = vi.fn(async () => { throw offline; });
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("Storage is full", "QuotaExceededError");
+  });
+  vi.resetModules();
+  const { createApiClient: createClient } = await import("./client.js");
+  const client = createClient({ adapter });
+  await expect(client.logout()).rejects.toBe(offline);
+  await expect(client.restoreSession()).resolves.toBeNull();
+  expect(adapter).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ url: "/auth/logout" }));
+  adapter.mockImplementationOnce(async config => response(config));
+  await client.logout({ retry: true });
+  expect(adapter).toHaveBeenCalledTimes(2);
+  await expect(client.restoreSession()).rejects.toBe(offline);
+  expect(adapter).toHaveBeenLastCalledWith(expect.objectContaining({ url: "/auth/refresh" }));
+});
+
+it("preserves a pending logout until login returns a valid session", async () => {
+  vi.resetModules();
+  const { createApiClient: createClient } = await import("./client.js");
+  const { logoutIntentKey } = await import("./logout-intent.js");
+  const adapter = vi.fn()
+    .mockRejectedValueOnce(new Error("Offline"))
+    .mockImplementationOnce(async config => response(config, { data: { user: { id: "A" } } }))
+    .mockImplementationOnce(async config => response(config, { data: { accessToken: "new", user: { id: "A" } } }));
+  const client = createClient({ adapter });
+  try {
+    await expect(client.logout()).rejects.toThrow("Offline");
+    const pending = localStorage.getItem(logoutIntentKey);
+    expect(pending).toBeTruthy();
+    await expect(client.login({})).rejects.toThrow("Invalid login session");
+    expect(localStorage.getItem(logoutIntentKey)).toBe(pending);
+    await expect(client.login({})).resolves.toEqual({ id: "A" });
+    expect(localStorage.getItem(logoutIntentKey)).toBeNull();
+  } finally {
+    localStorage.removeItem(logoutIntentKey);
+  }
+});
+
+it("clears only the confirmed logout intent when another tab publishes a new one", async () => {
+  vi.resetModules();
+  const { beginLogout, finishLogout, logoutIntentKey, readLogoutIntent } = await import("./logout-intent.js");
+  const local = localStorage;
+  const { setItem } = Storage.prototype;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (name, value) {
+    if (this === local) throw new DOMException("Storage is full", "QuotaExceededError");
+    setItem.call(this, name, value);
+  });
+  try {
+    const pending = beginLogout();
+    expect(sessionStorage.getItem(logoutIntentKey)).toBe(pending);
+    setItem.call(local, logoutIntentKey, "other-tab-intent");
+    expect(readLogoutIntent()).toBe("other-tab-intent");
+    finishLogout(pending);
+    expect(readLogoutIntent()).toBe("other-tab-intent");
+    expect(sessionStorage.getItem(logoutIntentKey)).toBeNull();
+  } finally {
+    localStorage.removeItem(logoutIntentKey);
+    sessionStorage.removeItem(logoutIntentKey);
+  }
+});
+
 it.each(["different account", "missing ID", "profile rejected"])("blocks both pending writes when refresh returns %s", async scenario => {
   const expired = vi.fn();
   const writes = [];

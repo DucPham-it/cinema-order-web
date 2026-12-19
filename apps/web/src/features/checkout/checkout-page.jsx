@@ -28,6 +28,7 @@ export function CheckoutPage() {
 function CheckoutContent({ session }) {
   const { hold, dispatch } = useBooking();
   const [order, setOrder] = useState(null);
+  const [submission, setSubmission] = useState(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!hold || order) return;
@@ -46,20 +47,31 @@ function CheckoutContent({ session }) {
       : <section className="panel"><BookingSummary booking={order.booking} /><TicketList booking={order.booking} /></section>}
   </div>;
 
+  // The hold can expire locally while Core is returning a successful booking.
+  // Keep that submission mounted until the response arrives.
+  const checkoutHold = hold ?? submission?.hold;
+  const isPending = checkoutHold && submission?.hold === checkoutHold;
   const remaining = hold ? Math.max(0, Math.ceil((Date.parse(hold.expiresAt) - now) / 1000)) : 0;
-  if (!hold || remaining <= 0) return <section className="panel">
+  if (!checkoutHold || (remaining <= 0 && !isPending)) return <section className="panel">
     <h1>Đặt vé</h1><p>Chưa có ghế đang giữ hoặc đã hết thời gian giữ ghế.</p>
+    {submission?.expiredError && <p role="alert" className="field-error">{submission.expiredError}</p>}
     <Link to={hold ? "/showtimes/" + hold.showtimeId + "/seats" : "/"} className="underline">Chọn ghế</Link>
   </section>;
 
-  return <CheckoutForm key={hold.id + ":" + hold.version} {...{ hold, remaining, session }}
+  return <CheckoutForm key={checkoutHold.id + ":" + checkoutHold.version}
+    hold={checkoutHold} remaining={remaining} session={session}
+    onSubmitting={() => setSubmission({ hold: checkoutHold })}
+    onSettled={expiredError => setSubmission(current => {
+      if (current?.hold !== checkoutHold) return current;
+      return expiredError ? { expiredError } : null;
+    })}
     onBooked={booking => {
-      setOrder({ booking, showtimeId: hold.showtimeId });
-      dispatch({ type: "booked", hold });
+      setOrder({ booking, showtimeId: checkoutHold.showtimeId });
+      dispatch({ type: "booked", hold: checkoutHold });
     }} />;
 }
 
-function CheckoutForm({ hold, remaining, session, onBooked }) {
+function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBooked }) {
   const [quantities, setQuantities] = useState({});
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
@@ -89,6 +101,8 @@ function CheckoutForm({ hold, remaining, session, onBooked }) {
       setError("Đã hết thời gian giữ ghế.");
       return;
     }
+    onSubmitting();
+    let expiredError;
     try {
       const { data } = await api.post("/bookings", {
         holdId: hold.id, holdVersion: hold.version, contact,
@@ -108,13 +122,18 @@ function CheckoutForm({ hold, remaining, session, onBooked }) {
           setFieldError(name, { type: "server", message: "Máy chủ từ chối thông tin này. Vui lòng kiểm tra lại." });
         }
       }
-      setError(requestMessage(failure));
+      const message = requestMessage(failure);
+      if (Date.parse(hold.expiresAt) <= Date.now()) expiredError = message;
+      setError(message);
+    } finally {
+      onSettled(expiredError);
     }
   }
 
   return <section className="panel form-panel">
     <h1>Thông tin đặt vé</h1>
-    <p>Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
+    {remaining > 0 ? <p>Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
+      : <p role="status">Đã hết thời gian giữ ghế. Đang chờ kết quả đặt vé…</p>}
     <form noValidate onSubmit={handleSubmit(submit)} className="mt-4 grid gap-4">
       <Field name="name" label="Họ tên" register={register} errors={errors} autoComplete="name" disabled={isSubmitting} />
       <Field name="email" label="Email" type="email" register={register} errors={errors} autoComplete="email" disabled={isSubmitting} />
@@ -136,7 +155,7 @@ function CheckoutForm({ hold, remaining, session, onBooked }) {
       </fieldset>
       <p>Tổng tiền do máy chủ xác nhận sau khi tạo đơn.</p>
       {error && <p role="alert" className="field-error">{error}</p>}
-      <div><Button disabled={isSubmitting}>{isSubmitting ? "Đang tạo đơn…" : "Xác nhận đặt vé"}</Button></div>
+      <div><Button disabled={isSubmitting || remaining <= 0}>{isSubmitting ? "Đang tạo đơn…" : "Xác nhận đặt vé"}</Button></div>
     </form>
   </section>;
 }

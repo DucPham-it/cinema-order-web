@@ -1,6 +1,6 @@
 
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { Router } from "express";
 import request from "supertest";
 import { SignJWT } from "jose";
@@ -8,6 +8,7 @@ import { readConfig } from "../packages/server/config.js";
 import { createApp, send } from "../packages/server/http.js";
 import { createCoreRoutes } from "../services/api/src/app.js";
 import { createIpLimiter } from "../services/api/src/middleware/http-security.js";
+import { OpenApiGeneratorV3 } from "@asteasolutions/zod-to-openapi";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const CINEMA_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -116,6 +117,7 @@ function coreApp(user) {
         ...routes,
       }),
       conditions,
+      apiRouter: routes.apiRouter,
     };
   } finally {
     for (const [key, value] of Object.entries(original)) {
@@ -511,4 +513,174 @@ test("Core rejects oversized JSON with 413", async () => {
     res.body.error.code,
     "BODY_TOO_LARGE",
   );
+});
+
+
+test("W3-N1-AC17: Core rejects oversized login body safely", async () => {
+  const { app, conditions, apiRouter } = coreApp(null);
+  const routerSpy = vi.spyOn(apiRouter, "handle");
+  const secret = "SECRET_MUST_NOT_BE_EXPOSED";
+
+  const res = await request(app)
+    .post("/api/v1/auth/login")
+    .set("Origin", WEB_ORIGIN)
+    .send({
+      email: "customer@example.com",
+      password: secret,
+      payload: "x".repeat(110_000),
+    });
+
+  // 1. Request vượt giới hạn bị từ chối
+  assert.equal(res.status, 413);
+
+  assert.equal(
+    res.body.error.code,
+    "BODY_TOO_LARGE",
+  );
+
+  // 2. Có request ID
+  assert.ok(res.headers["x-request-id"]);
+
+  assert.equal(
+    res.body.requestId,
+    res.headers["x-request-id"],
+  );
+
+  // 3. Không trả lại thông tin nhạy cảm
+  assert.equal(res.text.includes(secret), false);
+
+  // 4. Không phát sinh truy vấn where trên fake DB
+  assert.equal(conditions.length, 0);
+
+  assert.equal(routerSpy.mock.calls.length, 0);
+
+  routerSpy.mockRestore();
+});
+
+  test("W3-N1-AC19: Core compression and security headers", async () => {
+  const { app, apiRouter } = coreApp(null);
+
+  const payload = {
+    items: [{ title: "A".repeat(3000) }],
+  };
+
+  const routerSpy = vi
+    .spyOn(apiRouter, "handle")
+    .mockImplementation((_req, res) => {
+      res.status(200).json(payload);
+    });
+
+  try {
+    // Case 1: Identity
+    const identity = await request(app)
+      .get("/api/v1/movies")
+      .set("Accept-Encoding", "identity");
+
+    assert.equal(identity.status, 200);
+    assert.equal(identity.headers["content-encoding"], undefined);
+
+    // Case 2: Gzip
+    const gzip = await request(app)
+      .get("/api/v1/movies")
+      .set("Accept-Encoding", "gzip");
+
+    assert.equal(gzip.status, 200);
+    assert.equal(gzip.headers["content-encoding"], "gzip");
+    assert.match(gzip.headers.vary, /Accept-Encoding/i);
+
+    // Nội dung sau giải nén phải giống bản gốc
+    assert.deepEqual(gzip.body, identity.body);
+
+    // Case 3: Authorization
+    const authorized = await request(app)
+      .get("/api/v1/movies")
+      .set("Accept-Encoding", "gzip")
+      .set("Authorization", "Bearer test-token");
+
+    assert.equal(authorized.status, 200);
+    assert.equal(authorized.headers["content-encoding"], undefined);
+
+    // Case 4: Cookie
+    const cookie = await request(app)
+      .get("/api/v1/movies")
+      .set("Accept-Encoding", "gzip")
+      .set("Cookie", "session=test-cookie");
+
+    assert.equal(cookie.status, 200);
+    assert.equal(cookie.headers["content-encoding"], undefined);
+
+    // Case 5: Response dưới 1024 bytes
+    const smallPayload = { items: [] };
+
+    routerSpy.mockImplementation((_req, res) => {
+      res.status(200).json(smallPayload);
+    });
+
+    const small = await request(app)
+      .get("/api/v1/movies")
+      .set("Accept-Encoding", "gzip");
+
+    assert.equal(small.status, 200);
+    assert.equal(small.headers["content-encoding"], undefined);
+
+    // Security và cache headers
+    for (const res of [identity, gzip, authorized, cookie, small]) {
+      assert.equal(res.headers["cache-control"], "no-store");
+
+      assert.equal(
+        res.headers["x-content-type-options"],
+        "nosniff",
+      );
+
+      assert.equal(
+        res.headers["x-frame-options"],
+        "SAMEORIGIN",
+      );
+
+      assert.equal(
+        res.headers["referrer-policy"],
+        "no-referrer",
+      );
+
+      assert.ok(res.headers["content-security-policy"]);
+      assert.ok(res.headers["strict-transport-security"]);
+      assert.ok(res.headers["x-request-id"]);
+
+      assert.equal(res.headers["x-powered-by"], undefined);
+    }
+  } finally {
+    routerSpy.mockRestore();
+  }
+});
+
+test("W3-N1-AC18: Login IP limiter blocks the 11th request", async () => {
+  const { app, apiRouter, conditions } = coreApp(null);
+
+  const routerSpy = vi.spyOn(apiRouter, "handle");
+
+  const attempt = () =>
+    request(app)
+      .post("/api/v1/auth/login")
+      .set("Origin", WEB_ORIGIN)
+      .send({});
+
+  try {
+    for (let i = 0; i < 10; i++) {
+      const res = await attempt();
+      assert.equal(res.status, 422);
+    }
+
+    const before = conditions.length;
+
+    const blocked = await attempt();
+
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.body.error.code, "RATE_LIMITED");
+    assert.ok(Number(blocked.headers["retry-after"]) > 0);
+    assert.ok(blocked.headers["x-request-id"]);
+    assert.equal(blocked.headers["cache-control"], "no-store");
+    assert.equal(conditions.length, before);
+  } finally {
+    routerSpy.mockRestore();
+  }
 });
