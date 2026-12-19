@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -165,4 +165,39 @@ test("W2 evidence validates each Payment DB and requires the paired W3 targets",
       assert.throws(() => enabledTestDatabases({ ...env, [key]: value }), /disposable/);
     if (key.startsWith("W3_")) assert.throws(() => enabledTestDatabases({ [key]: env[key] }), /both W3/);
   }
+});
+
+test("a failed DB preflight replaces stale PASS reports without exposing the URL", t => {
+  const root = mkdtempSync(join(tmpdir(), "n5-preflight-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, "docs/evidence");
+  mkdirSync(dir, { recursive: true });
+  mkdirSync(join(root, "coverage/api"), { recursive: true });
+  writeFileSync(join(root, coverageFile), "{}");
+  const report = name => join(dir, "w2-n5-" + name + ".json");
+  for (const name of ["checks", "api-coverage"])
+    writeFileSync(report(name), JSON.stringify({ runId: "old", passed: true, status: "verified" }));
+  const verify = fileURLToPath(new URL("../scripts/verify-w2.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [verify], { cwd: root, encoding: "utf8", env: {
+    ...process.env, npm_execpath: "unused", TEST_DATABASE_URL: "invalid-private-marker",
+    GIT_DIR: execFileSync("git", ["rev-parse", "--absolute-git-dir"], { encoding: "utf8" }).trim(),
+  } });
+  assert.equal(result.status, 1);
+  const checks = JSON.parse(readFileSync(report("checks")));
+  const coverage = JSON.parse(readFileSync(report("api-coverage")));
+  assert.notEqual(checks.runId, "old");
+  assert.equal(checks.runId, coverage.runId);
+  assert.equal(checks.passed, false);
+  assert.equal(checks.checks[0].name, "preflight");
+  assert.equal(coverage.status, "unavailable");
+  assert.equal(coverage.summary, null);
+  assert.throws(() => readFileSync(join(root, coverageFile)), { code: "ENOENT" });
+  assert.doesNotMatch(JSON.stringify([checks, coverage, result.stderr, result.stdout]), /private-marker/);
+});
+
+test("mock evidence separates distinct responses from HTTP request counts", () => {
+  const result = checkResult("mock-examples", "npm run test:mock", {
+    status: 0, stdout: "PASS 2 mock response examples across 3 services (6 HTTP requests);",
+  });
+  assert.deepEqual(result.metrics, { responses: 2, httpRequests: 6 });
 });

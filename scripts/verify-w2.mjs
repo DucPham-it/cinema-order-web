@@ -5,11 +5,9 @@ import { randomUUID } from "node:crypto";
 import { checkResult, coverageFile, enabledTestDatabases, saveEvidence } from "./lib/w2-evidence.mjs";
 
 const npm = process.env.npm_execpath;
-if (!npm) throw new Error("Use npm run verify:w2 to run the same scripts as CI.");
 
 // Use the root test selection (including owner suites) instead of guessing
 // which test runner a file belongs to from its directory.
-const enabled = enabledTestDatabases(process.env);
 const checks = [
   ["coverage:api", [npm, "run", "coverage:api"]],
   ["coverage:check", [npm, "run", "coverage:check"]],
@@ -31,11 +29,20 @@ const report = {
   browserChannel: ["msedge", "chrome"].includes(process.env.PLAYWRIGHT_CHANNEL)
     ? process.env.PLAYWRIGHT_CHANNEL : process.env.PLAYWRIGHT_CHANNEL ? "custom" : "bundled Chromium",
   scope: "Local tooling, API suites, shared UI and mock browser checks. No cloud deployment or live payment.",
-  databaseSuitesEnabled: enabled,
+  databaseSuitesEnabled: [],
   checks: [],
 };
 // A failed or misconfigured run cannot reuse a previous Vitest summary.
-rmSync(coverageFile, { force: true });
+try {
+  rmSync(coverageFile, { force: true });
+  if (!npm) throw new Error("Use npm run verify:w2 to run the same scripts as CI.");
+  report.databaseSuitesEnabled = enabledTestDatabases(process.env);
+} catch (error) {
+  report.checks.push({ name: "preflight", command: "npm run verify:w2", exitCode: 1 });
+  report.finishedAt = new Date().toISOString();
+  saveEvidence(report);
+  throw error;
+}
 for (const [name, args] of checks) {
   if (name === "coverage:check" && !report.checks.some(c => c.name === "coverage:api" && c.exitCode === 0)) {
     process.stdout.write("Skipping coverage:check because no fresh report was generated.\n");

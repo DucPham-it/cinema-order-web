@@ -58,6 +58,7 @@ export function checkResult(name, command, result) {
   }
   if (name === "mock-examples") {
     count("responses", /PASS (\d+) mock response examples/);
+    count("httpRequests", /\((\d+) HTTP requests\)/);
     for (const key of ["requests", "parameters"]) {
       const values = [...text.matchAll(new RegExp(key + ": (\\d+)", "g"))];
       if (values.length) metrics[key] = values.reduce((sum, m) => sum + Number(m[1]), 0);
