@@ -1,7 +1,7 @@
 {
-  "runId": "7cb5662e-0801-44d4-ba72-d525bbe05311",
-  "startedAt": "2026-12-19T09:00:06.578Z",
-  "baseSha": "23cab18bbb88fc0592efaf9de59497274721f95d",
+  "runId": "698f2e01-f40b-4393-b520-e8f4fa4d94ca",
+  "startedAt": "2026-12-19T11:53:56.795Z",
+  "baseSha": "96d63840e0ec9f36560a8cbfaffbec63aabe1888",
   "branch": "feat/w2-n5-registry-evidence",
   "revision": "uncommitted W2-N5 working tree on baseSha; this is not a CI run",
   "node": "v22.24.0",
@@ -20,7 +20,7 @@
       "command": "npm run coverage:api",
       "exitCode": 0,
       "metrics": {
-        "node_pass": 39,
+        "node_pass": 46,
         "node_fail": 0,
         "node_skipped": 0,
         "total": 726,
@@ -34,7 +34,7 @@
       "command": "npm run coverage:check",
       "exitCode": 0,
       "metrics": {
-        "node_pass": 10,
+        "node_pass": 12,
         "node_fail": 0,
         "node_skipped": 0
       }
@@ -81,6 +81,7 @@
       "exitCode": 0,
       "metrics": {
         "responses": 703,
+        "httpRequests": 743,
         "requests": 44,
         "parameters": 94
       }
@@ -100,7 +101,7 @@
       }
     }
   ],
-  "finishedAt": "2026-12-19T09:02:44.752Z",
+  "finishedAt": "2026-12-19T11:57:34.354Z",
   "coverage": {
     "total": 2478,
     "covered": 2099,

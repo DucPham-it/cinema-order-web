@@ -1,9 +1,9 @@
 {
-  "runId": "7cb5662e-0801-44d4-ba72-d525bbe05311",
-  "startedAt": "2026-12-19T09:00:06.578Z",
-  "finishedAt": "2026-12-19T09:02:44.752Z",
-  "baseSha": "23cab18bbb88fc0592efaf9de59497274721f95d",
-  "base": "23cab18",
+  "runId": "698f2e01-f40b-4393-b520-e8f4fa4d94ca",
+  "startedAt": "2026-12-19T11:53:56.795Z",
+  "finishedAt": "2026-12-19T11:57:34.354Z",
+  "baseSha": "96d63840e0ec9f36560a8cbfaffbec63aabe1888",
+  "base": "96d6384",
   "databaseSuitesEnabled": [
     "TEST_DATABASE_URL",
     "NOTIFICATION_TEST_DATABASE_URL",
@@ -36,9 +36,9 @@
       },
       "branches": {
         "total": 1730,
-        "covered": 1360,
+        "covered": 1361,
         "skipped": 0,
-        "pct": 78.61
+        "pct": 78.67
       },
       "branchesTrue": {
         "total": 0,
@@ -354,9 +354,9 @@
       },
       "branches": {
         "total": 50,
-        "covered": 40,
+        "covered": 41,
         "skipped": 0,
-        "pct": 80
+        "pct": 82
       }
     },
     "services/api/src/modules/auth/password.js": {
