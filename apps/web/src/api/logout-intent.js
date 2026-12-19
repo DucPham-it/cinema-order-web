@@ -1,40 +1,49 @@
 export const logoutIntentKey = "cinema.pendingLogout";
 
 let memoryIntent = null;
-let storageBlocked = false;
 
 export function readLogoutIntent() {
-  if (storageBlocked) return memoryIntent;
+  return readStorageIntent("localStorage") ?? readStorageIntent("sessionStorage") ?? memoryIntent;
+}
+
+function readStorageIntent(storageName) {
   try {
-    return localStorage.getItem(logoutIntentKey) ?? sessionStorage.getItem(logoutIntentKey);
+    return globalThis[storageName].getItem(logoutIntentKey);
   } catch {
-    return memoryIntent;
+    return undefined;
+  }
+}
+
+function storeIntent(storageName, intent) {
+  // A marker is only useful after a reload if the storage can also be read.
+  if (readStorageIntent(storageName) === undefined) return false;
+  try {
+    globalThis[storageName].setItem(logoutIntentKey, intent);
+    return true;
+  } catch {
+    return false;
   }
 }
 
 export function beginLogout() {
   const intent = readLogoutIntent() ?? crypto.randomUUID();
-  memoryIntent = intent;
-  try {
-    localStorage.setItem(logoutIntentKey, intent);
-  } catch {
-    storageBlocked = true;
+  if (storeIntent("localStorage", intent)) {
+    removeStorageIntent("sessionStorage", intent);
+    memoryIntent = null;
+  } else {
+    memoryIntent = storeIntent("sessionStorage", intent) ? null : intent;
   }
-  clearLegacyIntent();
   return intent;
 }
 
 export function finishLogout(intent) {
-  if (!intent || readLogoutIntent() !== intent) return;
-  memoryIntent = null;
-  try {
-    localStorage.removeItem(logoutIntentKey);
-  } catch {
-    storageBlocked = true;
-  }
-  clearLegacyIntent();
+  if (!intent) return;
+  removeStorageIntent("localStorage", intent);
+  removeStorageIntent("sessionStorage", intent);
+  if (memoryIntent === intent) memoryIntent = null;
 }
 
-function clearLegacyIntent() {
-  try { sessionStorage.removeItem(logoutIntentKey); } catch { /* Storage may be disabled. */ }
+function removeStorageIntent(storageName, intent) {
+  if (readStorageIntent(storageName) !== intent) return;
+  try { globalThis[storageName].removeItem(logoutIntentKey); } catch { /* Storage may be disabled. */ }
 }

@@ -52,6 +52,67 @@ test("Customer stays signed out after reloading and can retry logout from the UI
   await expect(retry).toHaveCount(0);
 });
 
+test("Customer can retry logout after reload when localStorage writes run out of quota", async ({ page, context }) => {
+  const key = "cinema.pendingLogout";
+  const logoutEndpoint = "**/api/v1/auth/logout";
+  const validCookie = "active-session";
+  let refreshRequests = 0;
+
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === window.localStorage) throw new DOMException("Storage is full", "QuotaExceededError");
+      return setItem.call(this, key, value);
+    };
+  });
+  await page.route("**/api/v1/auth/refresh", async route => {
+    refreshRequests += 1;
+    const cookie = await route.request().headerValue("cookie");
+    const status = cookie?.includes(`refresh_token=${validCookie}`) ? 200 : 401;
+    await route.fulfill({ status, json: example("/auth/refresh", "post", status) });
+  });
+  await respond(page, "**/api/v1/me", "/me", "get", 200);
+  await page.route(logoutEndpoint, route => route.abort("internetdisconnected"), { times: 1 });
+  await signIn(page, "customer");
+  await context.addCookies([{
+    name: "refresh_token", value: validCookie, domain: new URL(page.url()).hostname,
+    path: "/api/v1/auth", httpOnly: true, sameSite: "Strict",
+  }]);
+
+  const failed = page.waitForEvent("requestfailed", { predicate: request => request.url().endsWith("/auth/logout") });
+  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  expect((await failed).failure()?.errorText).toContain("ERR_INTERNET_DISCONNECTED");
+  const retry = page.getByRole("button", { name: "Thử lại đăng xuất" });
+  await expect(retry).toBeVisible();
+  const readIntent = () => page.evaluate(name => sessionStorage.getItem(name), key);
+  const pending = await readIntent();
+  expect(pending).toMatch(/^[0-9a-f-]{36}$/);
+  expect(await page.evaluate(name => localStorage.getItem(name), key)).toBeNull();
+  expect(await context.cookies()).toContainEqual(expect.objectContaining({ name: "refresh_token", value: validCookie }));
+
+  const refreshesBeforeReload = refreshRequests;
+  await page.reload();
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole("link", { name: "Đăng nhập", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Hồ sơ" })).toHaveCount(0);
+  expect(refreshRequests).toBe(refreshesBeforeReload);
+  expect(await readIntent()).toBe(pending);
+
+  await page.route(logoutEndpoint, async route => {
+    expect(await route.request().headerValue("cookie")).toContain(`refresh_token=${validCookie}`);
+    await route.fulfill({
+      json: example("/auth/logout", "post", 200),
+      headers: { "Set-Cookie": "refresh_token=; Max-Age=0; Path=/api/v1/auth; HttpOnly; SameSite=Strict" },
+    });
+  });
+  const result = page.waitForResponse(response => response.url().endsWith("/auth/logout"));
+  await retry.click();
+  expect((await result).status()).toBe(200);
+  await expect.poll(readIntent).toBeNull();
+  await expect(retry).toHaveCount(0);
+  expect((await context.cookies()).some(cookie => cookie.name === "refresh_token")).toBe(false);
+});
+
 test("Pending logout is shared across tabs and an unauthenticated retry completes it", async ({ page, context, browser, baseURL }) => {
   await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 401);
   await signIn(page, "customer");

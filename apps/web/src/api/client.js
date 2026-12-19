@@ -50,17 +50,21 @@ export function createApiClient({ adapter } = {}) {
       const currentLogout = readLogoutIntent();
       return started === revision && (!currentLogout || currentLogout === pendingLogout);
     }
-    const { data } = await writeSession(async () => {
+    const { accessToken: token, user } = await writeSession(async () => {
       if (!loginIsCurrent()) throw new axios.CanceledError("Login cancelled before dispatch");
-      const response = await sessionApi.post("/auth/login", credentials);
+      const { data } = await sessionApi.post("/auth/login", credentials);
       if (!loginIsCurrent()) throw new axios.CanceledError("Session changed during login");
+      const session = data?.data;
+      if (typeof session?.accessToken !== "string" || !session.accessToken || !session.user?.id) {
+        throw new Error("Invalid login session");
+      }
       finishLogout(pendingLogout);
-      return response;
+      return session;
     });
     if (started !== revision || readLogoutIntent()) throw new axios.CanceledError("Session changed during login");
-    userId = data.data.user.id;
-    setAccessToken(data.data.accessToken);
-    return data.data.user;
+    userId = user.id;
+    setAccessToken(token);
+    return user;
   }
 
   async function logout({ retry = false } = {}) {
