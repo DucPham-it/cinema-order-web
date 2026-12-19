@@ -12,6 +12,10 @@ import { BookingSummary, formatVnd } from "../bookings/booking-summary.jsx";
 import { TicketList } from "../tickets/ticket-list.jsx";
 import { PaymentPanel } from "../payment/payment-panel.jsx";
 
+const millisecondsPerSecond = 1_000;
+const comboPageSize = 100;
+const maxComboQuantity = 2_147_483_647;
+const bookingsPath = "/bookings";
 const contactSchema = z.object({
   name: z.string().trim().min(1, "Nhập họ tên.").max(100),
   email: z.email("Nhập email hợp lệ.").max(254),
@@ -26,12 +30,19 @@ export function CheckoutPage() {
 }
 
 function CheckoutContent({ session }) {
-  const { hold, dispatch } = useBooking();
+  const { hold: activeHold, dispatch } = useBooking();
+  const [submittedHold, setSubmittedHold] = useState(null);
+  // Core can commit before expiry while the response is still in transit.
+  const expiredDuringSubmit = submittedHold && Date.parse(submittedHold.expiresAt) <= Date.now();
+  const hold = activeHold ?? (expiredDuringSubmit ? submittedHold : null);
+  useLayoutEffect(() => {
+    if (submittedHold && hold !== submittedHold) setSubmittedHold(null);
+  }, [hold, submittedHold]);
   const [order, setOrder] = useState(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!hold || order) return;
-    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const tick = setInterval(() => setNow(Date.now()), millisecondsPerSecond);
     return () => clearInterval(tick);
   }, [hold, order]);
 
@@ -46,20 +57,23 @@ function CheckoutContent({ session }) {
       : <section className="panel"><BookingSummary booking={order.booking} /><TicketList booking={order.booking} /></section>}
   </div>;
 
-  const remaining = hold ? Math.max(0, Math.ceil((Date.parse(hold.expiresAt) - now) / 1000)) : 0;
-  if (!hold || remaining <= 0) return <section className="panel">
+  const remaining = activeHold
+    ? Math.max(0, Math.ceil((Date.parse(activeHold.expiresAt) - now) / millisecondsPerSecond))
+    : 0;
+  if (!hold || (remaining <= 0 && hold !== submittedHold)) return <section className="panel">
     <h1>Đặt vé</h1><p>Chưa có ghế đang giữ hoặc đã hết thời gian giữ ghế.</p>
     <Link to={hold ? "/showtimes/" + hold.showtimeId + "/seats" : "/"} className="underline">Chọn ghế</Link>
   </section>;
 
   return <CheckoutForm key={hold.id + ":" + hold.version} {...{ hold, remaining, session }}
+    onSubmitting={setSubmittedHold}
     onBooked={booking => {
       setOrder({ booking, showtimeId: hold.showtimeId });
       dispatch({ type: "booked", hold });
     }} />;
 }
 
-function CheckoutForm({ hold, remaining, session, onBooked }) {
+function CheckoutForm({ hold, remaining, session, onSubmitting, onBooked }) {
   const [quantities, setQuantities] = useState({});
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
@@ -77,45 +91,50 @@ function CheckoutForm({ hold, remaining, session, onBooked }) {
   const combos = useQuery({
     queryKey: ["checkout-combos", hold.showtimeId],
     queryFn: async ({ signal }) => {
-      const { data } = await api.get("/showtimes/" + hold.showtimeId, { signal });
-      return (await api.get("/cinemas/" + data.data.cinemaId + "/combos", { signal, params: { pageSize: 100 } })).data.data.items;
+      const { data: showtimeResponse } = await api.get("/showtimes/" + hold.showtimeId, { signal });
+      return (await api.get("/cinemas/" + showtimeResponse.data.cinemaId + "/combos", { signal, params: { pageSize: comboPageSize } })).data.data.items;
     },
   });
 
-  async function submit(contact) {
+  async function submitBooking(contact) {
     if (!isCurrent()) return;
     setError("");
     if (Date.parse(hold.expiresAt) <= Date.now()) {
       setError("Đã hết thời gian giữ ghế.");
       return;
     }
+    onSubmitting(hold);
     try {
-      const { data } = await api.post("/bookings", {
+      const { data: bookingResponse } = await api.post(bookingsPath, {
         holdId: hold.id, holdVersion: hold.version, contact,
         combos: Object.entries(quantities).filter(([, quantity]) => quantity > 0)
           .map(([comboId, quantity]) => ({ comboId, quantity })),
       }, session.user ? undefined : { skipAuth: true, headers: { "X-Hold-Token": hold.holdToken } });
       if (!isCurrent()) return;
-      onBooked(data.data);
+      onBooked(bookingResponse.data);
       void queryClient.invalidateQueries({ queryKey: ["seatmap", hold.showtimeId] });
       void queryClient.invalidateQueries({ queryKey: ["customer-bookings"] });
     } catch (failure) {
       if (!isCurrent()) return;
-      const details = failure.response?.data?.error?.details ?? [];
-      for (const { field } of details) {
-        const name = field?.replace(/^contact\./, "");
+      const details = failure.response?.data?.error?.details;
+      for (const detail of Array.isArray(details) ? details : []) {
+        if (typeof detail?.field !== "string") continue;
+        const name = detail.field.replace(/^contact\./, "");
         if (["name", "email", "phone"].includes(name)) {
           setFieldError(name, { type: "server", message: "Máy chủ từ chối thông tin này. Vui lòng kiểm tra lại." });
         }
       }
       setError(requestMessage(failure));
+    } finally {
+      if (isCurrent()) onSubmitting(null);
     }
   }
 
   return <section className="panel form-panel">
     <h1>Thông tin đặt vé</h1>
-    <p>Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
-    <form noValidate onSubmit={handleSubmit(submit)} className="mt-4 grid gap-4">
+    {remaining > 0 ? <p>Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
+      : <p role="status">Đang chờ kết quả đặt vé…</p>}
+    <form noValidate onSubmit={handleSubmit(submitBooking)} className="mt-4 grid gap-4">
       <Field name="name" label="Họ tên" register={register} errors={errors} autoComplete="name" disabled={isSubmitting} />
       <Field name="email" label="Email" type="email" register={register} errors={errors} autoComplete="email" disabled={isSubmitting} />
       <Field name="phone" label="Số điện thoại" type="tel" register={register} errors={errors} autoComplete="tel" disabled={isSubmitting} />
@@ -126,11 +145,11 @@ function CheckoutForm({ hold, remaining, session, onBooked }) {
         {combos.data?.length === 0 && <p>Rạp chưa có combo.</p>}
         {combos.data?.map(combo => <label key={combo.id} className="flex flex-wrap items-center justify-between gap-2">
           <span>{combo.name} · {formatVnd(combo.priceVnd)}</span>
-          <input type="number" min="0" max="2147483647" step="1" value={quantities[combo.id] ?? 0} className="w-24"
+          <input type="number" min="0" max={maxComboQuantity} step="1" value={quantities[combo.id] ?? 0} className="w-24"
             onChange={event => {
               const quantity = event.target.valueAsNumber;
               setQuantities(previous => ({ ...previous, [combo.id]:
-                Number.isInteger(quantity) && quantity > 0 ? Math.min(quantity, 2147483647) : 0 }));
+                Number.isInteger(quantity) && quantity > 0 ? Math.min(quantity, maxComboQuantity) : 0 }));
             }} />
         </label>)}
       </fieldset>

@@ -266,3 +266,46 @@ it("shows loading and empty states for Customer booking detail", async () => {
   await act(async () => { finish(response(null)); });
   expect(await screen.findByText("Chưa có thông tin đặt chỗ.")).toBeVisible();
 });
+
+it.each(["expired", "rejected after expiry", "replaced", "cleared"])("handles a late booking response when the hold was %s", async reason => {
+  const { promise, resolve, reject } = Promise.withResolvers();
+  api.post.mockReturnValueOnce(promise);
+  const queries = new QueryClient();
+  const checkout = () => <QueryClientProvider client={queries}>
+    <MemoryRouter><CheckoutPage /></MemoryRouter>
+  </QueryClientProvider>;
+  const { rerender } = render(checkout());
+  fillCheckout();
+  expect(await screen.findByRole("button", { name: "Đang tạo đơn…" })).toBeDisabled();
+  const submittedHold = fixture.booking.hold;
+  fixture.booking.hold = reason === "replaced" ? { ...submittedHold, id: "hold-2" } : null;
+  if (reason !== "cleared") vi.spyOn(Date, "now").mockReturnValue(Date.parse(submittedHold.expiresAt) + 1);
+  if (fixture.booking.hold) fixture.booking.hold.expiresAt = new Date(Date.now() + 60_000).toISOString();
+  rerender(checkout());
+  if (reason === "expired" || reason === "rejected after expiry") {
+    expect(screen.getByText("Đang chờ kết quả đặt vé…")).toBeVisible();
+  }
+  await act(async () => {
+    if (reason === "rejected after expiry") reject(failure(409));
+    else resolve(response(dto({ bookingCode: code, paymentRequired: false })));
+  });
+  if (reason === "expired") {
+    expect(await screen.findByText(code)).toBeVisible();
+    expect(screen.getByText("Đã xác nhận")).toBeVisible();
+  } else {
+    expect(screen.queryByText(code)).toBeNull();
+    expect(fixture.booking.dispatch).not.toHaveBeenCalled();
+    if (reason === "replaced") expect(screen.getByRole("button", { name: "Xác nhận đặt vé" })).toBeEnabled();
+    else expect(screen.getByText(/Chưa có ghế đang giữ/)).toBeVisible();
+  }
+  expect(api.post).toHaveBeenCalledTimes(1);
+});
+
+it("keeps Checkout usable when validation details are malformed", async () => {
+  api.post.mockRejectedValueOnce({ response: { status: 422, data: { error: { details: {} } } } });
+  show(<CheckoutPage />);
+  fillCheckout();
+  expect(await screen.findByText(/Dữ liệu không hợp lệ/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Xác nhận đặt vé" })).toBeEnabled();
+  expect(fixture.booking.dispatch).not.toHaveBeenCalled();
+});

@@ -1,11 +1,28 @@
 import { randomUUID } from "node:crypto";
-import { paymentEvent } from "../../../../../packages/contracts/schemas/payment.js";
+import { paymentEvent, paymentEventDto } from "../../../../../packages/contracts/schemas/payment.js";
 import { serviceToken } from "../../../../../packages/server/service-auth.js";
 import { webhookSignature } from "../../../../../packages/server/webhook-signature.js";
 import { paymentTable } from "../payments/repository.js";
 import { maxDeliveryAttempts, retryDelaysMs } from "../jobs/retry-policy.js";
+import { defaultWebhookTimeoutMs } from "./config.js";
 
-export function createWebhookSender({ url, apiKey, privateKey, issuer, secret, timeoutMs = 3000, now = Date.now, fetchImpl = fetch }) {
+class InvalidAcknowledgement extends Error {}
+
+async function verifyCoreAcknowledgement(response) {
+  let envelope;
+  try {
+    envelope = await response.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new InvalidAcknowledgement();
+    throw error;
+  }
+  if (envelope?.success !== true || envelope.statusCode !== response.status ||
+      !paymentEventDto.safeParse(envelope.data).success) {
+    throw new InvalidAcknowledgement();
+  }
+}
+
+export function createWebhookSender({ url, apiKey, privateKey, issuer, secret, timeoutMs = defaultWebhookTimeoutMs, now = Date.now, fetchImpl = fetch }) {
   return async (body, requestId = randomUUID()) => {
     const seconds = Math.floor(now() / 1000);
     const timestamp = String(seconds);
@@ -18,9 +35,31 @@ export function createWebhookSender({ url, apiKey, privateKey, issuer, secret, t
         "X-Request-Id": requestId, "X-Webhook-Timestamp": timestamp, "X-Webhook-Signature": webhookSignature(secret, timestamp, body),
       },
     });
-    if (response.body) await response.body.cancel();
+    if (response.status === 200) {
+      await verifyCoreAcknowledgement(response);
+    } else {
+      // A closed response stream must not turn a terminal HTTP error into a retry.
+      await response.body?.cancel().catch(() => {});
+    }
     return response.status;
   };
+}
+
+async function deliverStoredEvent(job, deliver) {
+  const parsed = paymentEvent.safeParse(job.body);
+  if (!parsed.success || parsed.data.eventId !== job.event_id || parsed.data.paymentId !== job.payment_id) {
+    return { sent: false, retryable: false, code: "INVALID_STORED_EVENT" };
+  }
+  try {
+    // Schema order keeps the signed bytes stable across JSONB round trips.
+    const status = await deliver(Buffer.from(JSON.stringify(parsed.data)), job.event_id);
+    return { sent: status === 200, retryable: status === 429 || status >= 500, code: "HTTP_" + status };
+  } catch (error) {
+    let code = "WEBHOOK_UNAVAILABLE";
+    if (error instanceof InvalidAcknowledgement) code = "WEBHOOK_INVALID_ACK";
+    else if (error?.name === "TimeoutError") code = "WEBHOOK_TIMEOUT";
+    return { sent: false, retryable: true, code };
+  }
 }
 
 export function createWebhookQueue({ db, deliver, now = Date.now, log = console }) {
@@ -50,20 +89,7 @@ export function createWebhookQueue({ db, deliver, now = Date.now, log = console 
         return true;
       }
 
-      let status;
-      let code;
-      try {
-        // Zod reconstructs field order after PostgreSQL JSONB storage on every attempt.
-        const body = Buffer.from(JSON.stringify(paymentEvent.parse(job.body)));
-        status = await deliver(body, job.event_id);
-        code = "HTTP_" + status;
-      } catch (error) {
-        code = error.name === "ZodError" ? "INVALID_STORED_EVENT" :
-          error.name === "TimeoutError" ? "WEBHOOK_TIMEOUT" : "WEBHOOK_UNAVAILABLE";
-      }
-
-      const sent = status === 200;
-      const retryable = status === 429 || status >= 500 || ["WEBHOOK_TIMEOUT", "WEBHOOK_UNAVAILABLE"].includes(code);
+      const { sent, retryable, code } = await deliverStoredEvent(job, deliver);
       const retry = retryable && job.attempts < maxDeliveryAttempts;
       await rows(db).where({ id: job.id, status: "processing" }).update({
         status: sent ? "sent" : retry ? "pending" : "failed",
