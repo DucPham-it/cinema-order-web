@@ -56,8 +56,9 @@ jobs:
       - name: Backend and tooling tests with API line coverage
         shell: bash
         run: |
-          npm run coverage:api | tee "$RUNNER_TEMP/api-tests.log"
-          grep -E 'Tests +[0-9]+ passed|^# (pass|fail|skipped) ' "$RUNNER_TEMP/api-tests.log" >> "$GITHUB_STEP_SUMMARY" || true
+          set -o pipefail
+          NO_COLOR=1 npm run coverage:api | tee "$RUNNER_TEMP/api-tests.log"
+          grep -E 'Tests +[0-9]+ passed|^# (pass|fail|skipped) |\.test\.js .*skipped' "$RUNNER_TEMP/api-tests.log" >> "$GITHUB_STEP_SUMMARY" || true
           npm run coverage:check
       - name: Benchmark N2 API on the initialized test database
         if: vars.W2_API_PERF == 'true'

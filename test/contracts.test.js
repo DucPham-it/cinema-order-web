@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { z } from "zod";
 import { buildSpecs } from "../packages/contracts/registry/build.mjs";
-import { modules } from "../packages/contracts/registry/modules.mjs";
+import { baselines, modules } from "../packages/contracts/registry/modules.mjs";
 
 test("Auth, Users and Notification metadata are live, including the service issuer", () => {
   const routes = modules.flatMap(module => module.routes.map(route => route.path));
@@ -123,6 +123,15 @@ test("generator is deterministic and drift check fails on an edited spec", () =>
     const failure = run("--check");
     assert.equal(failure.status, 1);
     assert.match(failure.stderr, /SPEC DRIFT: core/);
+    writeFileSync(path, first);
+    const payment = join(directory, "openapi.payment.json");
+    const edited = JSON.parse(readFileSync(payment, "utf8"));
+    delete edited.paths["/internal/payments/{paymentId}/refunds"];
+    writeFileSync(payment, JSON.stringify(edited, null, 2) + "\n");
+    const paymentFailure = run("--check");
+    assert.equal(paymentFailure.status, 1);
+    assert.match(paymentFailure.stderr, /SPEC DRIFT: payment/);
+    assert.doesNotMatch(paymentFailure.stderr, /SPEC DRIFT: core/);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
@@ -137,4 +146,120 @@ test("Redocly fails nonzero for an unresolved schema reference", () => {
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stdout + result.stderr, /resolve|Missing/);
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("published operations keep owner permissions, parameters, errors and check-in examples", () => {
+  const paths = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8")).paths;
+  const routes = modules.flatMap(m => m.routes);
+  for (const [method, path, status] of [
+    ["get", "/operations/showtimes/{showtimeId}/attendees", 200],
+    ["post", "/ticket-check-ins", 201],
+    ["get", "/operations/reports/sales", 200],
+  ]) {
+    const owner = routes.find(r => r.method === method && r.path === path);
+    const op = paths[path][method];
+    assert.equal(op.operationId, owner.operation.operationId);
+    assert.deepEqual(op.security, [{ bearerAuth: [] }]);
+    assert.equal(op["x-permissions"], owner.operation["x-permissions"]);
+    assert.ok(op.responses[status].content["application/json"].example);
+    for (const code of [401, 403, 404, 422, 429]) assert.ok(op.responses[code]);
+    for (const p of op.parameters ?? []) assert.notEqual(p.example, undefined, p.name);
+  }
+  const checkIn = paths["/ticket-check-ins"].post;
+  assert.ok(checkIn["x-error-codes"][409].includes("TICKET_ALREADY_USED"));
+  const input = checkIn.requestBody.content["application/json"];
+  const raw = input.schema.properties.qrToken;
+  assert.deepEqual([raw.minLength, raw.maxLength], [8, 64]);
+  assert.equal(raw.pattern, undefined);
+  assert.match(input.example.qrToken, /[a-z].*\s-\s/);
+  assert.equal(paths["/operations/showtimes/{showtimeId}/attendees"].get.parameters[0].name, "showtimeId");
+  const query = paths["/operations/reports/sales"].get.parameters;
+  for (const name of ["fromDate", "toDate"]) assert.ok(query.some(p => p.name === name && p.required));
+  assert.equal(query.length, 7);
+});
+
+test("Ticket responses and Notification retain canonical QR schemas after Operations registration", () => {
+  for (const service of ["core", "notification"]) {
+    const { paths, components } = JSON.parse(readFileSync("contracts/openapi." + service + ".json", "utf8"));
+    const tokens = [];
+    function visit(value) {
+      if (!value || typeof value !== "object") return;
+      if (value.$ref === "#/components/schemas/Ticket") return visit(components.schemas.Ticket);
+      if (value.properties?.qrToken) tokens.push(value.properties.qrToken);
+      for (const child of Object.values(value)) visit(child);
+    }
+    visit(service === "core" ? paths["/bookings/lookup"].post.responses[200] : paths["/internal/notifications"].post.requestBody);
+    assert.ok(tokens.length, service);
+    for (const token of tokens) {
+      const schema = token.anyOf?.find(s => s.type === "string") ?? token;
+      assert.deepEqual([schema.minLength, schema.maxLength], [8, 8]);
+      assert.match("K7M9Q3XA", new RegExp(schema.pattern));
+      assert.doesNotMatch("k7m9q3xa", new RegExp(schema.pattern));
+    }
+  }
+});
+
+test("Booking retains public header spelling and a referenced nullable Ticket schema", () => {
+  const { paths, components } = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+  const headers = paths["/showtimes/{showtimeId}/holds"].post.parameters.filter(p => p.in === "header");
+  for (const name of ["Idempotency-Key", "X-Guest-Session"])
+    assert.equal(headers.filter(p => p.name === name).length, 1);
+  const created = paths["/bookings"].post.responses[201].content["application/json"].schema;
+  assert.equal(created.properties.data.properties.tickets.items.$ref, "#/components/schemas/Ticket");
+  assert.deepEqual(components.schemas.Ticket.properties.qrToken.type, ["string", "null"]);
+});
+
+test("N4 routes use owner schemas in the correct service and retain HTTP contracts", () => {
+  const published = buildSpecs(baselines, modules);
+  const root = "/internal/payments";
+  for (const [service, path, status] of [
+    ["payment", root, 201],
+    ["payment", root + "/{paymentId}/simulations", 202],
+    ["payment", root + "/{paymentId}/refunds", 202],
+    ["core", "/internal/payment-events", 200],
+  ]) {
+    const routes = modules.filter(m => m.service === service).flatMap(m => m.routes)
+      .filter(r => r.path === path && r.method === "post");
+    assert.equal(routes.length, 1, path);
+    const op = published[service].paths[path].post;
+    const original = baselines[service].paths[path].post;
+    for (const other of Object.keys(published).filter(key => key !== service))
+      assert.equal(published[other].paths[path], undefined);
+    for (const key of ["operationId", "security", "x-service-auth", "x-permissions", "x-error-codes"])
+      assert.deepEqual(op[key], original[key], path + " " + key);
+    assert.deepEqual(Object.keys(op.responses), Object.keys(original.responses));
+    for (const [code, response] of Object.entries(original.responses))
+      if (Number(code) >= 400) assert.deepEqual(op.responses[code], response);
+    const { $schema, ...input } = z.toJSONSchema(routes[0].body, { io: "input", target: "draft-2020-12" });
+    assert.deepEqual(op.requestBody.content["application/json"].schema, input);
+    const success = op.responses[status].content["application/json"];
+    assert.ok(routes[0].responses[status].schema.safeParse(success.example).success);
+    assert.equal(success.schema.properties.statusCode.const, status);
+    if (path.includes("{paymentId}")) {
+      const param = op.parameters.find(p => p.name === "paymentId");
+      assert.deepEqual([param.in, param.required, param.schema.format], ["path", true, "uuid"]);
+    }
+  }
+});
+
+test("published Payment and Core preserve named scenarios and webhook authentication", () => {
+  for (const [service, path, names] of [
+    ["core", "/internal/payment-events", ["payment.succeeded", "payment.failed", "refund.succeeded", "refund.failed"]],
+    ["payment", "/internal/payments/{paymentId}/simulations", ["succeeded", "failed"]],
+  ]) {
+    const spec = JSON.parse(readFileSync("contracts/openapi." + service + ".json", "utf8"));
+    const op = spec.paths[path].post;
+    const media = op.requestBody.content["application/json"];
+    assert.ok(!("example" in media));
+    assert.deepEqual(Object.keys(media.examples).sort(), names.sort());
+    assert.deepEqual(media.examples, baselines[service].paths[path].post.requestBody.content["application/json"].examples);
+    if (service === "core") {
+      const timestamp = op.parameters.find(p => p.name === "X-Webhook-Timestamp");
+      assert.deepEqual([timestamp.in, timestamp.required, timestamp.schema.type, timestamp.schema.minimum],
+        ["header", true, "integer", 0]);
+      assert.ok(timestamp.description);
+      assert.equal(spec.components.securitySchemes.webhookSignature.name, "X-Webhook-Signature");
+      assert.deepEqual(op.security, [{ serviceKey: [], bearerAuth: [], webhookSignature: [] }]);
+    }
+  }
 });

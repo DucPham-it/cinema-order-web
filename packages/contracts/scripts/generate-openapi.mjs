@@ -2,12 +2,9 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSpecs, services } from "../registry/build.mjs";
-import { modules } from "../registry/modules.mjs";
+import { baselines, modules } from "../registry/modules.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const baselines = Object.fromEntries(services.map(service => [service,
-  JSON.parse(readFileSync(new URL(`../baseline/openapi.${service}.json`, import.meta.url), "utf8")),
-]));
 const specs = buildSpecs(baselines, modules);
 const args = process.argv.slice(2);
 const directoryIndex = args.indexOf("--output");
