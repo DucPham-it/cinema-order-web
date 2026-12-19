@@ -1,4 +1,5 @@
 import axios from "axios";
+import { beginLogout, finishLogout, readLogoutIntent } from "./logout-intent.js";
 
 export function createApiClient({ adapter } = {}) {
   const baseURL = import.meta.env.VITE_API_BASE_URL || "/api/v1";
@@ -17,10 +18,13 @@ export function createApiClient({ adapter } = {}) {
     return () => expiryListeners.delete(listener);
   }
 
-  // Browser Set-Cookie applies independently of our RAM guards. Serialize these
-  // requests so an older refresh/login cannot overwrite the next session cookie.
+  // Set-Cookie applies independently of our in-memory guards. Wait for each
+  // response before another tab can send a request with the shared cookie.
   function writeSession(action) {
-    const result = sessionWrites.then(action);
+    const result = sessionWrites.then(() => {
+      const locks = globalThis.navigator?.locks;
+      return locks ? locks.request("cinema-auth-cookie", action) : action();
+    });
     sessionWrites = result.catch(() => {});
     return result;
   }
@@ -41,26 +45,45 @@ export function createApiClient({ adapter } = {}) {
   async function login(credentials) {
     clearSession();
     const started = revision;
-    const { data } = await writeSession(() => {
-      if (started !== revision) throw new axios.CanceledError("Login cancelled before dispatch");
-      return sessionApi.post("/auth/login", credentials);
+    const pendingLogout = readLogoutIntent();
+    function loginIsCurrent() {
+      const currentLogout = readLogoutIntent();
+      return started === revision && (!currentLogout || currentLogout === pendingLogout);
+    }
+    const { data } = await writeSession(async () => {
+      if (!loginIsCurrent()) throw new axios.CanceledError("Login cancelled before dispatch");
+      const response = await sessionApi.post("/auth/login", credentials);
+      if (!loginIsCurrent()) throw new axios.CanceledError("Session changed during login");
+      finishLogout(pendingLogout);
+      return response;
     });
-    if (started !== revision) throw new axios.CanceledError("Session changed during login");
+    if (started !== revision || readLogoutIntent()) throw new axios.CanceledError("Session changed during login");
     userId = data.data.user.id;
     setAccessToken(data.data.accessToken);
     return data.data.user;
   }
 
-  async function logout() {
+  async function logout({ retry = false } = {}) {
     clearSession();
-    await writeSession(() => sessionApi.post("/auth/logout"));
+    if (retry && !readLogoutIntent()) return;
+    const intent = beginLogout();
+    await writeSession(async () => {
+      if (readLogoutIntent() !== intent) return;
+      try {
+        await sessionApi.post("/auth/logout");
+      } catch (error) {
+        if (error.response?.status !== 401 || error.response?.data?.error?.code !== "UNAUTHENTICATED") throw error;
+      }
+      finishLogout(intent);
+    });
   }
 
   function restoreSession() {
+    if (readLogoutIntent()) return Promise.resolve(null);
     if (refreshInFlight) return refreshInFlight;
     const started = revision;
     const expectedId = userId;
-    const flight = writeSession(() => started === revision ? sessionApi.post("/auth/refresh") : null)
+    const flight = writeSession(() => started === revision && !readLogoutIntent() ? sessionApi.post("/auth/refresh") : null)
       .then(async response => {
         if (!response || started !== revision) return null;
         // Cookies are shared across tabs. Keep the candidate token private until
@@ -75,7 +98,7 @@ export function createApiClient({ adapter } = {}) {
           if (started === revision && accessToken) expireSession();
           throw error;
         }
-        if (started !== revision) return null;
+        if (started !== revision || readLogoutIntent()) return null;
         if (!profile?.id || (accessToken && profile.id !== expectedId)) {
           if (accessToken) expireSession();
           throw new axios.CanceledError("Refresh identity mismatch");
