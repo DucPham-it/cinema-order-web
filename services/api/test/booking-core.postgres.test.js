@@ -443,6 +443,73 @@ function paymentOutbox(bookingId) {
   });
 
   describe("Core security", () => {
+
+    test.each(["staff", "manager", "admin"])(
+      "W3-N1-AC03: %s cannot hold seats or checkout",
+      async (role) => {
+        const user = await insert(db, "users", {
+          role,
+          cinema_id: role === "admin" ? null : fixtures.cinema.id,
+          email: `${role}-ac03-${randomUUID()}@example.test`,
+          full_name: `AC03 ${role}`,
+          password_hash: "integration-fixture",
+          email_verified_at: null,
+        });
+
+        try {
+          const auth = createAuthMiddleware({ db });
+          const token = await auth.issueAccessToken(user);
+
+          // Confirm the JWT is valid.
+          await api.get("/api/v1/me")
+            .set("Authorization", `Bearer ${token}`)
+            .expect(200);
+
+          // Operational roles cannot hold seats.
+          const deniedHold = await createHold(
+            fixtures.seats[0].id,
+            { token },
+          ).expect(403);
+
+          expect(deniedHold.body.error.code).toBe("FORBIDDEN");
+
+          expect(await seatState()).toMatchObject(availableSeat);
+
+          expect(
+            await table("seat_holds")
+              .where({ showtime_id: showtime.id }),
+          ).toHaveLength(0);
+
+          // Create a valid hold as a guest.
+          const {
+            body: { data: hold },
+          } = await createHold().expect(201);
+
+          // Operational roles cannot checkout.
+          const deniedBooking = await createBooking(
+            hold,
+            { token },
+          ).expect(403);
+
+          expect(deniedBooking.body.error.code).toBe("FORBIDDEN");
+
+          // Ensure denied requests do not modify booking state.
+          expect(
+            await table("bookings")
+              .where({ hold_id: hold.id }),
+          ).toHaveLength(0);
+
+          expect(await seatState()).toMatchObject({
+            status: "held",
+            hold_id: hold.id,
+            booking_id: null,
+          });
+        } finally {
+          await table("users").where({ id: user.id }).delete();
+        }
+      },
+    );
+
     test("W3-N1-AC18: Concurrent staff check-ins are limited per account on real Core", async () => {
       const staff = await insert(db, "users", {
         role: "staff",
