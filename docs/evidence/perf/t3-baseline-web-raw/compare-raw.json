@@ -1,0 +1,456 @@
+{
+  "csr": {
+    "url": "http://localhost:4180/movies/33333333-3333-3333-3333-333333333333",
+    "cold": [
+      {
+        "status": 200,
+        "ttfbMs": 1.5,
+        "domContentLoadedMs": 601.3999999761581,
+        "fcpMs": 628,
+        "lcpMs": 728,
+        "headingMs": 686.6000000238419,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "100 phút · P",
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": true,
+        "transferredBytes": 490775,
+        "cachedRequests": 2,
+        "requestCount": 12,
+        "assets": [
+          {
+            "url": "http://localhost:4180/assets/index-C1uP5RqA.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/index-DR_Sw-ce.css",
+            "type": "Stylesheet",
+            "mimeType": "text/css",
+            "contentType": "text/css",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/pages-_GQqLJo9.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/useQuery-BoYEJqf3.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "ttfbMs": 2.600000023841858,
+        "domContentLoadedMs": 361.90000009536743,
+        "fcpMs": 408,
+        "lcpMs": 476,
+        "headingMs": 449.7000000476837,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "100 phút · P",
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": true,
+        "transferredBytes": 490775,
+        "cachedRequests": 2,
+        "requestCount": 12,
+        "assets": [
+          {
+            "url": "http://localhost:4180/assets/index-C1uP5RqA.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/index-DR_Sw-ce.css",
+            "type": "Stylesheet",
+            "mimeType": "text/css",
+            "contentType": "text/css",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/pages-_GQqLJo9.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/useQuery-BoYEJqf3.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "ttfbMs": 1.600000023841858,
+        "domContentLoadedMs": 372.8000000715256,
+        "fcpMs": 416,
+        "lcpMs": 484,
+        "headingMs": 459.10000002384186,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "100 phút · P",
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": true,
+        "transferredBytes": 490775,
+        "cachedRequests": 2,
+        "requestCount": 12,
+        "assets": [
+          {
+            "url": "http://localhost:4180/assets/index-C1uP5RqA.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/index-DR_Sw-ce.css",
+            "type": "Stylesheet",
+            "mimeType": "text/css",
+            "contentType": "text/css",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/pages-_GQqLJo9.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/useQuery-BoYEJqf3.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          }
+        ]
+      }
+    ],
+    "warm": [
+      {
+        "status": 200,
+        "ttfbMs": 1.600000023841858,
+        "domContentLoadedMs": 18.300000071525574,
+        "fcpMs": 60,
+        "lcpMs": 60,
+        "headingMs": 63.300000071525574,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "100 phút · P",
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": true,
+        "transferredBytes": 6906,
+        "cachedRequests": 7,
+        "requestCount": 12,
+        "assets": [
+          {
+            "url": "http://localhost:4180/assets/index-C1uP5RqA.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/index-DR_Sw-ce.css",
+            "type": "Stylesheet",
+            "mimeType": "text/css",
+            "contentType": "text/css",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/pages-_GQqLJo9.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/useQuery-BoYEJqf3.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "ttfbMs": 1.5,
+        "domContentLoadedMs": 14.700000047683716,
+        "fcpMs": 36,
+        "lcpMs": 88,
+        "headingMs": 59.800000071525574,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "100 phút · P",
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": true,
+        "transferredBytes": 6906,
+        "cachedRequests": 7,
+        "requestCount": 12,
+        "assets": [
+          {
+            "url": "http://localhost:4180/assets/index-C1uP5RqA.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/index-DR_Sw-ce.css",
+            "type": "Stylesheet",
+            "mimeType": "text/css",
+            "contentType": "text/css",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/pages-_GQqLJo9.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/useQuery-BoYEJqf3.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "status": 200,
+        "ttfbMs": 1.399999976158142,
+        "domContentLoadedMs": 15.100000023841858,
+        "fcpMs": 48,
+        "lcpMs": 48,
+        "headingMs": 52.60000002384186,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "100 phút · P",
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": true,
+        "transferredBytes": 6906,
+        "cachedRequests": 7,
+        "requestCount": 12,
+        "assets": [
+          {
+            "url": "http://localhost:4180/assets/index-C1uP5RqA.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/index-DR_Sw-ce.css",
+            "type": "Stylesheet",
+            "mimeType": "text/css",
+            "contentType": "text/css",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/pages-_GQqLJo9.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          },
+          {
+            "url": "http://localhost:4180/assets/useQuery-BoYEJqf3.js",
+            "type": "Script",
+            "mimeType": "application/javascript",
+            "contentType": "application/javascript",
+            "status": 200
+          }
+        ]
+      }
+    ],
+    "medianCold": {
+      "ttfbMs": 1.600000023841858,
+      "fcpMs": 416,
+      "lcpMs": 484,
+      "domContentLoadedMs": 372.8000000715256,
+      "headingMs": 459.10000002384186,
+      "transferredBytes": 490775
+    },
+    "medianWarm": {
+      "ttfbMs": 1.5,
+      "fcpMs": 48,
+      "lcpMs": 60,
+      "domContentLoadedMs": 15.100000023841858,
+      "headingMs": 59.800000071525574,
+      "transferredBytes": 6906
+    }
+  },
+  "ssr": {
+    "url": "http://localhost:4180/share/movies/33333333-3333-3333-3333-333333333333",
+    "cold": [
+      {
+        "status": 200,
+        "ttfbMs": 5.600000023841858,
+        "domContentLoadedMs": 350,
+        "fcpMs": 376,
+        "lcpMs": 376,
+        "headingMs": 336.90000009536743,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": false,
+        "transferredBytes": 2355,
+        "cachedRequests": 0,
+        "requestCount": 2,
+        "assets": []
+      },
+      {
+        "status": 200,
+        "ttfbMs": 4.5,
+        "domContentLoadedMs": 352,
+        "fcpMs": 364,
+        "lcpMs": 364,
+        "headingMs": 339.60000002384186,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": false,
+        "transferredBytes": 2355,
+        "cachedRequests": 0,
+        "requestCount": 2,
+        "assets": []
+      },
+      {
+        "status": 200,
+        "ttfbMs": 5.799999952316284,
+        "domContentLoadedMs": 350,
+        "fcpMs": 364,
+        "lcpMs": 364,
+        "headingMs": 340.10000002384186,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": false,
+        "transferredBytes": 2355,
+        "cachedRequests": 0,
+        "requestCount": 2,
+        "assets": []
+      }
+    ],
+    "warm": [
+      {
+        "status": 200,
+        "ttfbMs": 4.600000023841858,
+        "domContentLoadedMs": 13.199999928474426,
+        "fcpMs": 48,
+        "lcpMs": 48,
+        "headingMs": 12.199999928474426,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": false,
+        "transferredBytes": 1603,
+        "cachedRequests": 1,
+        "requestCount": 2,
+        "assets": []
+      },
+      {
+        "status": 200,
+        "ttfbMs": 5.199999928474426,
+        "domContentLoadedMs": 14.5,
+        "fcpMs": 36,
+        "lcpMs": 36,
+        "headingMs": 14.099999904632568,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": false,
+        "transferredBytes": 1603,
+        "cachedRequests": 1,
+        "requestCount": 2,
+        "assets": []
+      },
+      {
+        "status": 200,
+        "ttfbMs": 5.600000023841858,
+        "domContentLoadedMs": 17.399999976158142,
+        "fcpMs": 52,
+        "lcpMs": 52,
+        "headingMs": 16.299999952316284,
+        "heading": "Phim perf benchmark",
+        "paragraphs": [
+          "Synopsis perf benchmark"
+        ],
+        "hasPoster": false,
+        "hasShowtimes": false,
+        "transferredBytes": 1603,
+        "cachedRequests": 1,
+        "requestCount": 2,
+        "assets": []
+      }
+    ],
+    "medianCold": {
+      "ttfbMs": 5.600000023841858,
+      "fcpMs": 364,
+      "lcpMs": 364,
+      "domContentLoadedMs": 350,
+      "headingMs": 339.60000002384186,
+      "transferredBytes": 2355
+    },
+    "medianWarm": {
+      "ttfbMs": 5.199999928474426,
+      "fcpMs": 48,
+      "lcpMs": 48,
+      "domContentLoadedMs": 14.5,
+      "headingMs": 14.099999904632568,
+      "transferredBytes": 1603
+    }
+  },
+  "comparability": {
+    "sameMovieId": "33333333-3333-3333-3333-333333333333",
+    "ssrSourceHeading": "Phim perf benchmark",
+    "sameTitle": true,
+    "sameSynopsis": true,
+    "warnings": [],
+    "note": "The real SSR share page is simpler than the interactive CSR movie page; poster/showtimes presence can differ. This does not prove SSR is universally faster.",
+    "csrHasPoster": false,
+    "ssrHasPoster": false,
+    "csrHasShowtimes": true,
+    "ssrHasShowtimes": false
+  }
+}

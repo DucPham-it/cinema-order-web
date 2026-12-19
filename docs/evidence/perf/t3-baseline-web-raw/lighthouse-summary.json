@@ -1,0 +1,54 @@
+{
+  "test": "PERF-HOME-01",
+  "url": "http://localhost:4180/",
+  "runs": [
+    {
+      "rawFile": "lighthouse/home-1.json",
+      "lighthouseVersion": "12.8.2",
+      "chromeUserAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/143.0.0.0 Safari/537.36",
+      "score": 99,
+      "fcpMs": 680.8387500000001,
+      "lcpMs": 749.5420000000001,
+      "ttfbMs": 1.7069999999999936,
+      "cls": 0,
+      "transferredBytes": 487305
+    },
+    {
+      "rawFile": "lighthouse/home-2.json",
+      "lighthouseVersion": "12.8.2",
+      "chromeUserAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/143.0.0.0 Safari/537.36",
+      "score": 99,
+      "fcpMs": 681.6700000000001,
+      "lcpMs": 751.0720000000001,
+      "ttfbMs": 1.7160000000000082,
+      "cls": 0,
+      "transferredBytes": 487305
+    },
+    {
+      "rawFile": "lighthouse/home-3.json",
+      "lighthouseVersion": "12.8.2",
+      "chromeUserAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/143.0.0.0 Safari/537.36",
+      "score": 99,
+      "fcpMs": 690.15375,
+      "lcpMs": 764.2459999999998,
+      "ttfbMs": 1.7639999999999532,
+      "cls": 0,
+      "transferredBytes": 487305
+    }
+  ],
+  "median": {
+    "score": 99,
+    "fcpMs": 681.6700000000001,
+    "lcpMs": 751.0720000000001,
+    "ttfbMs": 1.7160000000000082,
+    "cls": 0,
+    "transferredBytes": 487305
+  },
+  "medianScore": 99,
+  "thresholdScore": 80,
+  "passed": true,
+  "browserPath": "C:\\Users\\MSI\\AppData\\Local\\ms-playwright\\chromium-1200\\chrome-win64\\chrome.exe",
+  "preset": "desktop",
+  "throttlingMethod": "simulate",
+  "coldBrowser": true
+}
