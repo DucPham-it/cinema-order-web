@@ -5,6 +5,10 @@ import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { seedEnv } from "./lib/test-env.mjs";
 
+const { W2_MIGRATE_SCRIPT: migrate, W2_SEED_SCRIPT: seed, W2_API_PERF: perf } = process.env;
+if (Boolean(migrate) !== Boolean(seed)) throw new Error("Set both W2_MIGRATE_SCRIPT and W2_SEED_SCRIPT or neither");
+if (perf && !["true", "false"].includes(perf)) throw new Error("W2_API_PERF must be true or false");
+if (perf === "true" && !migrate) throw new Error("API benchmark requires migration and seed runners");
 if (process.env.CI !== "true") throw new Error("Requires an isolated CI runner");
 const url = "postgresql://cinema_test:local-test-only@127.0.0.1:55432/cinema_w2_test";
 const db = new Client({ connectionString: url, connectionTimeoutMillis: 5000 });
@@ -32,11 +36,10 @@ try {
   await db.end();
 }
 
-if (!process.env.W2_MIGRATE_SCRIPT && !process.env.W2_SEED_SCRIPT) {
-  if (process.env.W2_API_PERF === "true") throw new Error("API benchmark requires migration and seed runners");
-  console.log("::notice::N2 runners pending. Core and Notification DB integration tests not enabled.");
+if (!migrate) {
+  console.log("::warning::Core and Notification DB integration skipped. Migration and seed runners are not configured.");
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-    "Core and Notification DB integration skipped. Set both W2_MIGRATE_SCRIPT and W2_SEED_SCRIPT after handoff.\n");
+    "Core and Notification DB integration skipped. Set both W2_MIGRATE_SCRIPT and W2_SEED_SCRIPT to enable PostgreSQL tests.\n");
 } else {
   execFileSync(process.execPath, ["scripts/w2-db-handoff.mjs"], {
     env: { ...process.env, ...seedEnv(), NODE_ENV: "test", DATABASE_URL: url }, stdio: "inherit",
@@ -44,5 +47,10 @@ if (!process.env.W2_MIGRATE_SCRIPT && !process.env.W2_SEED_SCRIPT) {
   // Enable DB suites only after BOTH migration and seed succeeded.
   if (process.env.GITHUB_ENV) appendFileSync(process.env.GITHUB_ENV,
     `TEST_DATABASE_URL=${url}\nNOTIFICATION_TEST_DATABASE_URL=${url}\n`);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+    "PostgreSQL 17 migration and seed passed. Core and Notification DB tests enabled.\n");
   console.log("Migration and seed completed.");
+}
+if (perf !== "true" && process.env.GITHUB_STEP_SUMMARY) {
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, "API benchmark skipped (W2_API_PERF is not true).\n");
 }

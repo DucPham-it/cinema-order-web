@@ -1,4 +1,5 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 export const services = ["core", "payment", "notification"];
@@ -14,7 +15,11 @@ function jsonSchema(schema, io) {
 function trimSharedDefaults(spec) {
   if (!spec?.components) return;
   const unused = new Set(["refreshCookie", "holdToken", "bookingCode", "webhookSignature"]);
-  const schemas = new Set(["Pagination", "User", "ErrorResponse"]);
+  const schemas = new Set([
+    "Pagination", "User", "ErrorResponse", "Hold", "BookingSummary",
+    "BookingDetail", "GuestBookingDetail", "OperationsBookingDetail",
+    "Contact", "BookedSeat", "BookedCombo", "Ticket", "ReportMetrics", "ReportRow",
+  ]);
   function visit(value) {
     if (!value || typeof value !== "object") return;
     if (Array.isArray(value.security)) {
@@ -22,11 +27,14 @@ function trimSharedDefaults(spec) {
         for (const name of Object.keys(requirement)) unused.delete(name);
       }
     }
-    for (const child of Object.values(value)) {
+    // Follow candidate schemas only from live references. An unused BookingDetail
+    // must not keep its unused nested Ticket and seat definitions alive.
+    for (const [key, child] of Object.entries(value)) {
+      if (value === spec.components.schemas && schemas.has(key)) continue;
       if (typeof child === "string") {
         // Includes local $refs and discriminator mappings.
         const [, group, name] = /^#\/components\/(schemas|securitySchemes)\/([^/]+)/.exec(child) ?? [];
-        if (group === "schemas") schemas.delete(name);
+        if (group === "schemas" && schemas.delete(name)) visit(spec.components.schemas?.[name]);
         if (group === "securitySchemes") unused.delete(name);
       } else visit(child);
     }
@@ -44,10 +52,15 @@ function inheritMetadata(operation, baseline) {
     if (operation[key] == null && baseline[key] != null) operation[key] = baseline[key];
   }
   for (const parameter of operation.parameters ?? []) {
-    if (!parameter.name || parameter.example !== undefined || parameter.examples) continue;
+    if (!parameter.name) continue;
     const match = baseline.parameters?.find(p => p.name && p.in === parameter.in &&
       (p.in === "header" ? p.name.toLowerCase() === parameter.name.toLowerCase() : p.name === parameter.name));
-    if (match?.example !== undefined) parameter.example = match.example;
+    if (match && parameter.in === "header") {
+      parameter.name = match.name;
+      if (match.description) parameter.description ??= match.description;
+    }
+    if (parameter.example === undefined && !parameter.examples && match?.example !== undefined)
+      parameter.example = match.example;
   }
   for (const [status, response] of Object.entries(operation.responses)) {
     const headers = baseline.responses?.[status]?.headers;
@@ -58,6 +71,28 @@ function inheritMetadata(operation, baseline) {
       operation["x-error-codes"][status] ??= codes;
     }
   }
+}
+
+// Publish the generated Booking ticket once. Operations has a different ticket DTO.
+function shareBookingTicket(spec) {
+  const ticket = spec.paths["/bookings"]?.post?.responses?.[201]?.content?.["application/json"]
+    ?.schema?.properties?.data?.properties?.tickets?.items;
+  const variants = ticket?.properties?.qrToken?.anyOf;
+  if (variants?.length !== 2 || !variants.some(v => v.type === "null")) return;
+  const token = variants.find(v => v.type === "string");
+  if (!token) return;
+  const component = structuredClone(ticket);
+  component.properties.qrToken = { ...token, type: ["string", "null"] };
+  spec.components.schemas.Ticket = component;
+  function visit(schema) {
+    if (!schema || typeof schema !== "object") return;
+    if (isDeepStrictEqual(schema.items, ticket)) schema.items = { $ref: "#/components/schemas/Ticket" };
+    for (const child of Object.values(schema)) visit(child);
+  }
+  for (const item of Object.values(spec.paths))
+    for (const operation of Object.values(item))
+      for (const response of Object.values(operation.responses ?? {}))
+        visit(response.content?.["application/json"]?.schema);
 }
 
 // Baseline operations are a temporary bridge, replaced one at a time by owner metadata.
@@ -92,9 +127,12 @@ export function buildSpecs(baselines, modules) {
         }
       }
       if (!operation.parameters.length) delete operation.parameters;
-      if (route.body) operation.request = { body: {
-        required: true, content: { "application/json": { schema: jsonSchema(route.body, "input"), ...(route.bodyExample !== undefined ? { example: route.bodyExample } : {}) } },
-      } };
+      if (route.body) {
+        const media = { schema: jsonSchema(route.body, "input") };
+        if (route.bodyExamples) media.examples = structuredClone(route.bodyExamples);
+        else if (route.bodyExample !== undefined) media.example = route.bodyExample;
+        operation.request = { body: { required: true, content: { "application/json": media } } };
+      }
       operation.responses = route.retainBaselineErrors
         ? Object.fromEntries(Object.entries(result[module.service].paths[route.path][method].responses)
           .filter(([code]) => /^[45]/.test(code)))
@@ -119,6 +157,7 @@ export function buildSpecs(baselines, modules) {
       spec.paths[path] = { ...spec.paths[path], ...item };
     }
   }
+  if (registered.has("core:post:/bookings")) shareBookingTicket(result.core);
   if (registries.has("core")) trimSharedDefaults(result.core);
   trimSharedDefaults(result.payment);
   trimSharedDefaults(result.notification);

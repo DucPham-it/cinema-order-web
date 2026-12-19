@@ -94,3 +94,30 @@ test("handoff runners receive only the isolated URL even when service-specific c
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("CI rejects incomplete runner pairs and invalid benchmark switches before connecting", () => {
+  for (const [migrate, seed, perf, message] of [
+    ["migration.js", "", "", /Set both/], ["", "seed.js", "", /Set both/],
+    ["", "", "true", /requires migration/], ["", "", "yes", /must be true or false/],
+  ]) {
+    const result = spawnSync(process.execPath, ["scripts/ci-postgres.mjs"], {
+      encoding: "utf8", env: { ...process.env, CI: "true", W2_MIGRATE_SCRIPT: migrate, W2_SEED_SCRIPT: seed, W2_API_PERF: perf },
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, message);
+  }
+});
+
+test("handoff propagates a seed failure after a successful migration", t => {
+  const dir = mkdtempSync(join(realpathSync("test"), ".db-runner-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const runner = name => relative(process.cwd(), join(dir, name + ".mjs"));
+  writeFileSync(runner("migrate"), "console.log('migrated')");
+  writeFileSync(runner("seed"), "process.exit(9)");
+  const result = spawnSync(process.execPath, ["scripts/w2-db-handoff.mjs"], {
+    encoding: "utf8", env: { ...process.env, W2_MIGRATE_SCRIPT: runner("migrate"),
+      W2_SEED_SCRIPT: runner("seed"), DATABASE_URL: "postgresql://db/cinema_w2_test" },
+  });
+  assert.equal(result.stdout.trim(), "migrated");
+  assert.equal(result.status, 9);
+});
