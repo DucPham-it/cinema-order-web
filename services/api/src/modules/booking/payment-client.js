@@ -1,45 +1,12 @@
-import { createPrivateKey } from "node:crypto";
+import { createPrivateKey, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { SignJWT } from "jose";
-import { z } from "zod";
+import {
+  paymentCreate, paymentDto, paymentParams, refundCreate, refundDto,
+  simulationCreate, simulationDto,
+} from "../../../../../packages/contracts/schemas/payment.js";
 import { AppError } from "../../../../../packages/server/http.js";
-
-const uuid = z.uuid().toLowerCase();
-const amountVnd = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
-
-const createBody = z.strictObject({
-  attemptRef: uuid,
-  bookingRef: uuid,
-  amountVnd,
-  currency: z.literal("VND"),
-  expiresAt: z.iso.datetime({ offset: true }),
-});
-
-const paymentResponse = createBody.extend({
-  id: uuid,
-  status: z.enum(["pending", "succeeded", "failed", "refunded"]),
-});
-
-const simulationBody = z.strictObject({
-  outcome: z.enum(["succeeded", "failed"]),
-});
-
-const simulationResponse = z.object({
-  id: uuid,
-  status: z.literal("processing"),
-});
-
-const refundBody = z.strictObject({
-  refundRef: uuid,
-  amountVnd,
-  reason: z.enum(["booking_cancellation", "late_payment"]),
-});
-
-const refundResponse = z.object({
-  refundId: uuid,
-  refundRef: uuid,
-  status: z.enum(["pending", "succeeded", "failed"]),
-});
+import { currentRequestId } from "../../../../../packages/server/request-context.js";
 
 function invalidResponse() {
   return new AppError(
@@ -101,6 +68,7 @@ export function createPaymentClient({
       base.protocol !== "https:" &&
       !(
         base.protocol === "http:" &&
+        env.NODE_ENV !== "production" &&
         localHosts.has(base.hostname)
       )
     ) ||
@@ -202,6 +170,7 @@ export function createPaymentClient({
             Accept: "application/json",
             Authorization: `Bearer ${token}`,
             "X-API-Key": apiKey,
+            "X-Request-Id": currentRequestId() ?? randomUUID(),
             ...(
               idempotencyKey
                 ? { "Idempotency-Key": idempotencyKey }
@@ -299,7 +268,7 @@ export function createPaymentClient({
 
   return Object.freeze({
     async createPayment(input, { signal } = {}) {
-      const body = createBody.parse(input);
+      const body = paymentCreate.parse(input);
 
       const result = await post({
         scope: "payments:create",
@@ -314,7 +283,7 @@ export function createPaymentClient({
       }
 
       const data = parseResponse(
-        paymentResponse,
+        paymentDto,
         result.data,
       );
 
@@ -342,8 +311,8 @@ export function createPaymentClient({
       { paymentId, outcome },
       { signal } = {},
     ) {
-      const id = uuid.parse(paymentId);
-      const body = simulationBody.parse({ outcome });
+      const id = paymentParams.parse({ paymentId }).paymentId;
+      const body = simulationCreate.parse({ outcome });
 
       const result = await post({
         suffix: `/${id}/simulations`,
@@ -358,7 +327,7 @@ export function createPaymentClient({
       }
 
       const data = parseResponse(
-        simulationResponse,
+        simulationDto,
         result.data,
       );
 
@@ -379,11 +348,11 @@ export function createPaymentClient({
       { paymentId, refundRef, amountVnd, reason },
       { signal } = {},
     ) {
-      const id = uuid.parse(paymentId);
+      const id = paymentParams.parse({ paymentId }).paymentId;
 
       // bookingRef is deliberately NOT sent:
       // Payment validates a strict body.
-      const body = refundBody.parse({
+      const body = refundCreate.parse({
         refundRef,
         amountVnd,
         reason,
@@ -403,7 +372,7 @@ export function createPaymentClient({
       }
 
       const data = parseResponse(
-        refundResponse,
+        refundDto,
         result.data,
       );
 

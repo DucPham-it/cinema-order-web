@@ -1,9 +1,9 @@
-import { randomUUID } from "node:crypto";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { ZodError } from "zod";
+import { resolveRequestId, withRequestId } from "./request-context.js";
 
 export class AppError extends Error {
   constructor(status, code, message, details = []) {
@@ -63,9 +63,9 @@ export function createApp({
 
   app.set("trust proxy", trustProxyHops);
   app.disable("x-powered-by");
-  app.use(pinoHttp(
+    app.use(pinoHttp(
     {
-      genReqId: () => randomUUID(),
+      genReqId: resolveRequestId,
       serializers: {
         req: ({ id, method }) => ({ id, method }),
         res: ({ statusCode }) => ({ statusCode }),
@@ -78,7 +78,7 @@ export function createApp({
   app.use((req, res, next) => {
     res.set("X-Request-Id", req.id);
     res.set("Cache-Control", "no-store");
-    next();
+    withRequestId(req.id, next);
   });
   app.use(helmet());
   if (webOrigin) app.use(cors({ origin: webOrigin, credentials: true }));
