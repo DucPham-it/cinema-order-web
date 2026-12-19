@@ -378,17 +378,18 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W3-N1-AC01](task-briefs/tuan-3.md#w3-n1-ac01) | Logout/revocation sau Core API thật | API-10, SEC-02, SEC-05, SEC-01 | — | — | Chưa xác minh |
-| [W3-N1-AC02](task-briefs/tuan-3.md#w3-n1-ac02) | Role, scope, 401/403/404, Staff GET | SEC-03, API-06, FR-STAFF | — | — | Chưa xác minh |
-| [W3-N1-AC03](task-briefs/tuan-3.md#w3-n1-ac03) | Vận hành không checkout Customer | SEC-03, API-03 | — | — | Chưa xác minh |
+| [W3-N1-AC01](task-briefs/tuan-3.md#w3-n1-ac01) | Logout/revocation sau Core API thật | API-10, SEC-02, SEC-05, SEC-01 | 342fe07 | `auth-postgres.integration.test.js` (49/49 passed). PostgreSQL 17 local: logout xóa refresh cookie, thu hồi refresh family, từ chối refresh token cũ và request thiếu/sai Origin. | Đạt API/DB, chờ UI N5 |
+| [W3-N1-AC02](task-briefs/tuan-3.md#w3-n1-ac02) | Role, scope, 401/403/404, Staff GET | SEC-03, API-06, FR-STAFF | 605c507 | `booking-core.postgres.test.js` (28/28 passed), `core-security.test.js` (20/20 passed), `showtimes.scope.test.js` (11/11 passed). JWT thật và PostgreSQL 17 local: Guest 401, Customer 403, Staff/Manager chỉ đọc suất thuộc rạp mình, truy vấn rạp khác trả 403, Staff không có quyền ghi, Manager thao tác tài nguyên rạp khác trả 404. Snapshot showtimes không thay đổi sau các request bị từ chối. | Pass |
+| [W3-N1-AC03](task-briefs/tuan-3.md#w3-n1-ac03) | Vận hành không checkout Customer | SEC-03, API-03 | 8f2afa0 | `booking-core.postgres.test.js` (27/27 passed). JWT thật và PostgreSQL 17 local: Staff/Manager/Admin gọi API giữ ghế và checkout đều trả 403 FORBIDDEN. Không tạo hold/booking trái phép, trạng thái ghế và hold không thay đổi sau request bị từ chối. | Pass |
 | [W3-N1-AC04](task-briefs/tuan-3.md#w3-n1-ac04) | Phối hợp N5 verify/reset/profile UI | API-10, API-05, SEC-02, SEC-03, FR-CUSTOMER, QA-07 | — | — | Chưa xác minh |
 | [W3-N1-AC05](task-briefs/tuan-3.md#w3-n1-ac05) | Refresh HTTPS và same-origin | SEC-05 | — | — | Chưa xác minh |
-| [W3-N1-AC06](task-briefs/tuan-3.md#w3-n1-ac06) | Direct Staff provisioning và đổi/reset mật khẩu regression | API-10, DB-09, SEC-02, SEC-03, QA-02 | — | — | Chưa xác minh |
-| [W3-N1-AC07](task-briefs/tuan-3.md#w3-n1-ac07) | Từ chối promotion Customer | API-10, DB-09 | — | — | Chưa xác minh |
-| [W3-N1-AC08](task-briefs/tuan-3.md#w3-n1-ac08) | User DTO privacy | API-10, SEC-08 | — | — | Chưa xác minh |
-| [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09) | Bộ ca JWT, Origin, IDOR, refresh reuse | SEC-01, SEC-02, SEC-03, SEC-05, QA-02, SEC-08, SEC-09 | — | — | Chưa xác minh |
+| [W3-N1-AC06](task-briefs/tuan-3.md#w3-n1-ac06) | Direct Staff provisioning và đổi/reset mật khẩu regression | API-10, DB-09, SEC-02, SEC-03, QA-02 | 342fe07 | `auth-postgres.integration.test.js` (49/49 passed). Hồi quy tạo Staff/Manager active trực tiếp, kiểm role/cinema scope, email trùng, password bcrypt, đổi/reset mật khẩu, thu hồi phiên, auth_version, transaction rollback và refresh race. Customer verify/reset vẫn hoạt động. | Đạt hồi quy cục bộ |
+| [W3-N1-AC07](task-briefs/tuan-3.md#w3-n1-ac07) | Từ chối promotion Customer | API-10, DB-09 | 342fe07 | `auth-postgres.integration.test.js` (49/49 passed). PostgreSQL integration xác minh từ chối chuyển Customer thành tài khoản vận hành. | Pass |
+| [W3-N1-AC08](task-briefs/tuan-3.md#w3-n1-ac08) | User DTO privacy | API-10, SEC-08 | 342fe07 | `auth-postgres.integration.test.js` (49/49 passed), `core-security.test.js` (20/20 passed). Kiểm User DTO, hồ sơ cá nhân và quản lý tài khoản; response không trả password_hash hoặc refresh token thô trong JSON. | Pass |
+| [W3-N1-AC09](task-briefs/tuan-3.md#w3-n1-ac09) | Bộ ca JWT, Origin, IDOR, refresh reuse | SEC-01, SEC-02, SEC-03, SEC-05, QA-02, SEC-08, SEC-09 | 46774b2 | `booking-core.postgres.test.js` (30/30 passed), `auth-postgres.integration.test.js` (49/49 passed), `core-security.test.js` (20/20 passed), `showtimes.scope.test.js` (11/11 passed). Kiểm JWT tampered payload, alg none, invalid signature, expired, sai issuer/audience, auth_version, refresh rotation/reuse, reset/lock, Origin, IDOR, cinema scope và DTO privacy. | Đạt kiểm thử cục bộ |
 | [W3-N1-AC10](task-briefs/tuan-3.md#w3-n1-ac10) | CI Auth/security trên DB test | QA-02 | — | — | Chưa xác minh |
-| [W3-N1-AC11](task-briefs/tuan-3.md#w3-n1-ac11) | Evidence không lộ cookie/token | SEC-08, SEC-09 | — | — | Chưa xác minh |
+
+| [W3-N1-AC11](task-briefs/tuan-3.md#w3-n1-ac11) | Evidence không lộ cookie/token | SEC-08, SEC-09 | 46774b2 | `npm run check:secrets` passed: targeted tracked-file/bundle secret checks. Minh chứng Auth Integration chỉ ghi test case, HTTP status, số lượng test và kết quả; không chứa giá trị cookie, JWT, refresh token hoặc secret thực tế. Không bao gồm kiểm tra cấu hình cloud. | Pass |
 | [W3-N1-AC12](task-briefs/tuan-3.md#w3-n1-ac12) | Tài khoản demo đúng role | REP-07 | — | — | Chưa xác minh |
 | [W3-N1-AC13](task-briefs/tuan-3.md#w3-n1-ac13) | E2E Customer đăng ký/verify/login | API-10, DB-09, QA-04, FR-CUSTOMER | — | — | Chưa xác minh |
 | [W3-N1-AC14](task-briefs/tuan-3.md#w3-n1-ac14) | E2E Admin create, Staff login/refresh/đổi/reset mật khẩu | API-10, SEC-03, QA-04, FR-ADMIN, FR-STAFF, SEC-02 | — | — | Chưa xác minh |
