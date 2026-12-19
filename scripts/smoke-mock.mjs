@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
-import { checkExamples, checkLinks } from "./lib/mock-examples.mjs";
+import { checkExamples, checkLinks, checkOperationLinks } from "./lib/mock-examples.mjs";
 
 const child = spawn(process.execPath, ["scripts/mock.mjs"], { stdio: ["ignore", "pipe", "pipe"] });
 let output = "";
@@ -20,7 +20,10 @@ try {
   for (const [service, port] of Object.entries({ core: 4010, payment: 4011, notification: 4012 })) {
     const spec = JSON.parse(readFileSync(`contracts/openapi.${service}.json`, "utf8"));
     console.log(service, checkExamples(spec));
-    if (service === "core") checkLinks(spec);
+    if (service === "core") {
+      checkLinks(spec);
+      checkOperationLinks(spec);
+    }
     for (const [path, operations] of Object.entries(spec.paths)) {
       for (const [method, operation] of Object.entries(operations)) {
         for (const [status, response] of Object.entries(operation.responses ?? {})) {
@@ -41,11 +44,14 @@ try {
     }
   }
   const cors = await fetch("http://127.0.0.1:4010/api/v1/holds/mock", {
-    method: "OPTIONS", headers: { Origin: "http://localhost:5173", "Access-Control-Request-Method": "PATCH", "Access-Control-Request-Headers": "X-Hold-Token" },
+    method: "OPTIONS", headers: { Origin: "http://localhost:5173", "Access-Control-Request-Method": "PATCH", "Access-Control-Request-Headers": "Content-Type, X-Hold-Token, X-Guest-Session, Idempotency-Key" },
   });
   assert.equal(cors.status, 204);
   assert.equal(cors.headers.get("access-control-allow-origin"), "http://localhost:5173");
   assert.match(cors.headers.get("access-control-allow-methods"), /\bPATCH\b/);
+  const allowed = cors.headers.get("access-control-allow-headers")?.toLowerCase().split(",").map(h => h.trim());
+  for (const name of ["content-type", "x-hold-token", "x-guest-session", "idempotency-key"])
+    assert.ok(allowed?.includes(name), "Missing preflight header: " + name);
   console.log(`PASS ${count} mock response examples across 3 services; PATCH/CORS preflight. Not API business evidence.`);
 } finally {
   child.kill();

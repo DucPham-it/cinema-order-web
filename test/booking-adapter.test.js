@@ -3,9 +3,51 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { bookingModule } from "../packages/contracts/registry/booking.mjs";
+import { modules } from "../packages/contracts/registry/modules.mjs";
 import { buildSpecs } from "../packages/contracts/registry/build.mjs";
 import { bookingTicketRoutes } from "../packages/contracts/schemas/booking-tickets.js";
 import { checkExamples, checkLinks } from "../scripts/lib/mock-examples.mjs";
+
+test("the active Core registry publishes all N3 operations with owner inputs and guest headers", () => {
+  const core = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+  const baseline = JSON.parse(readFileSync("packages/contracts/baseline/openapi.core.json", "utf8"));
+  const routes = modules.filter(module => module.service === "core").flatMap(module => module.routes);
+  assert.ok(bookingTicketRoutes.length > 0);
+  for (const { method, path, operationId, request, responses } of bookingTicketRoutes) {
+    const matches = routes.filter(route => route.method === method && route.path === path);
+    assert.equal(matches.length, 1, method + " " + path);
+    const op = core.paths[path][method];
+    assert.equal(op.operationId, operationId);
+    assert.deepEqual(op.security, baseline.paths[path][method].security);
+    if (request.body) {
+      assert.equal(matches[0].body, request.body);
+      request.body.parse(op.requestBody.content["application/json"].example);
+    }
+    for (const [name, schema] of Object.entries(request.headers?.shape ?? {})) {
+      const param = op.parameters.find(p => p.in === "header" && p.name.toLowerCase() === name.toLowerCase());
+      assert.ok(param, path + " " + name);
+      assert.equal(param.required, !schema.isOptional());
+    }
+    for (const [status, dto] of Object.entries(responses)) {
+      const json = op.responses[status].content["application/json"];
+      assert.equal(json.example.statusCode, Number(status));
+      dto.parse(json.example.data);
+    }
+  }
+});
+
+test("Booking keeps the generated Ticket and prunes only unused DTOs", () => {
+  const core = JSON.parse(readFileSync("packages/contracts/baseline/openapi.core.json", "utf8"));
+  const registered = [bookingModule(bookingTicketRoutes, core)];
+  const { schemas } = buildSpecs({ core }, registered).core.components;
+  assert.ok(schemas.Ticket.properties.qrToken);
+  for (const name of ["Hold", "BookingDetail"]) assert.equal(schemas[name], undefined, name);
+  core.paths["/other"] = { get: { responses: { 200: { description: "Other consumer",
+    content: { "application/json": { schema: { $ref: "#/components/schemas/BookingDetail" } } } } } } };
+  const kept = buildSpecs({ core }, registered).core.components.schemas;
+  assert.ok(kept.BookingDetail && kept.Ticket && kept.BookedSeat);
+  assert.equal(kept.GuestBookingDetail, undefined);
+});
 
 test("the Booking handoff preserves valid parameter examples including mixed-case headers", () => {
   const core = JSON.parse(readFileSync("packages/contracts/baseline/openapi.core.json", "utf8"));

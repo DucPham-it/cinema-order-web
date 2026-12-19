@@ -8,6 +8,14 @@ export function checkExamples(spec) {
   const validators = new Map();
   const counts = { requests: 0, responses: 0, parameters: 0 };
   function check(media, label, kind) {
+    if (media?.examples) {
+      assert.equal(media.example, undefined, label + " mixes example and examples");
+      for (const [name, entry] of Object.entries(media.examples)) {
+        assert.ok(entry?.value !== undefined, label + " missing example value: " + name);
+        check({ schema: media.schema, example: entry.value }, label + " " + name, kind);
+      }
+      return;
+    }
     if (media?.example === undefined) return;
     assert.ok(media.schema, label + " missing schema");
     const key = JSON.stringify(media.schema);
@@ -64,4 +72,25 @@ export function checkLinks({ paths }) {
   assert.equal(lookup.showtimeId, show.id);
   assert.equal(lookup.showtime.id, show.id);
   assert.equal(lookup.totalVnd, order.totalVnd);
+}
+
+export function checkOperationLinks({ paths }) {
+  const show = paths["/showtimes"].get.responses[200].content["application/json"].example.data.items[0];
+  const lookup = paths["/bookings/lookup"].post.responses[200].content["application/json"].example.data;
+  const filters = paths["/operations/reports/sales"].get.parameters;
+  for (const name of ["cinemaId", "movieId"])
+    assert.equal(filters.find(p => p.name === name)?.example, show[name], "Sales filter mismatch: " + name);
+  const checkIn = "/ticket-check-ins";
+  const op = paths[checkIn].post;
+  const token = op.requestBody.content["application/json"].example.qrToken.replace(/[\s-]/g, "").toUpperCase();
+  const ticket = lookup.tickets.find(item => item.qrToken === token);
+  assert.ok(ticket, "Check-in request does not identify a lookup ticket");
+  const checked = op.responses[201].content["application/json"].example.data;
+  assert.equal(checked.ticketId, ticket.id, "Check-in and lookup ticket IDs differ");
+  assert.equal(checked.seatLabel, ticket.seatLabel);
+  for (const status of [404, 409, 422, 429]) {
+    const error = paths[checkIn].post.responses[status]?.content?.["application/json"]?.example;
+    assert.equal(error?.statusCode, status, "Missing check-in error example " + status);
+    assert.ok(error.error.code);
+  }
 }
