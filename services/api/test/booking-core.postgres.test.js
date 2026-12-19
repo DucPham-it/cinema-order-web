@@ -664,6 +664,191 @@ function paymentOutbox(bookingId) {
       }
     });
 
+
+
+    test("W3-N1-AC02: real JWT role and cinema scope", async () => {
+      const suffix = randomUUID();
+
+      // Create isolated fixtures for another cinema.
+      const other = await db.transaction(async (trx) => {
+        const cinema = await insert(trx, "cinemas", {
+          name: `AC02 Cinema B ${suffix}`,
+          address: "Test",
+        });
+
+        const auditorium = await insert(trx, "auditoriums", {
+          cinema_id: cinema.id,
+          name: "Room B",
+        });
+
+        const show = await insert(trx, "showtimes", {
+          movie_id: fixtures.movie.id,
+          auditorium_id: auditorium.id,
+          format: "2D",
+          status: "draft",
+          starts_at: trx.raw(
+            "clock_timestamp() + interval '4 hours'",
+          ),
+          ends_at: trx.raw(
+            "clock_timestamp() + interval '5 hours 30 minutes'",
+          ),
+        });
+
+        const users = [];
+
+        for (const role of ["staff", "manager"]) {
+          users.push(await insert(trx, "users", {
+            role,
+            cinema_id: fixtures.cinema.id,
+            email: `${role}-ac02-${suffix}@example.test`,
+            full_name: `AC02 ${role}`,
+            password_hash: "integration-fixture",
+            email_verified_at: null,
+          }));
+        }
+
+        return { cinema, auditorium, show, users };
+      });
+
+      try {
+        const auth = createAuthMiddleware({ db });
+        const path = "/api/v1/operations/showtimes";
+
+        const before = await table("showtimes")
+          .whereIn("id", [showtime.id, other.show.id])
+          .orderBy("id");
+
+        // Guest: 401.
+        await api.get(path).expect(401);
+
+        // Customer: 403.
+        await api.get(path)
+          .set("Authorization", `Bearer ${customerTokens[0]}`)
+          .expect(403);
+
+        const [staffToken, managerToken] = await Promise.all(
+          other.users.map((user) => auth.issueAccessToken(user)),
+        );
+
+        for (const token of [staffToken, managerToken]) {
+          // Default list must be scoped to Cinema A.
+          const allowed = await api.get(path)
+            .set("Authorization", `Bearer ${token}`)
+            .expect(200);
+
+          const items = allowed.body.data.items;
+
+          expect(items.length).toBeGreaterThan(0);
+
+          expect(items.some(
+            (item) => item.id === showtime.id,
+          )).toBe(true);
+
+          expect(items.every(
+            (item) => item.cinemaId === fixtures.cinema.id,
+          )).toBe(true);
+
+          expect(items.some(
+            (item) => item.id === other.show.id,
+          )).toBe(false);
+
+          // Explicitly requesting Cinema B is forbidden.
+          await api.get(path)
+            .query({ cinemaId: other.cinema.id })
+            .set("Authorization", `Bearer ${token}`)
+            .expect(403);
+        }
+
+        const body = {
+          movieId: fixtures.movie.id,
+          auditoriumId: fixtures.auditorium.id,
+          startsAt: new Date(
+            Date.now() + 86400000,
+          ).toISOString(),
+          format: "2D",
+        };
+
+        // Staff cannot create or edit showtimes.
+        await api.post(path)
+          .set("Authorization", `Bearer ${staffToken}`)
+          .send(body)
+          .expect(403);
+
+        await api.put(`${path}/${showtime.id}`)
+          .set("Authorization", `Bearer ${staffToken}`)
+          .send(body)
+          .expect(403);
+
+        await api.delete(`${path}/${showtime.id}`)
+          .set("Authorization", `Bearer ${staffToken}`)
+          .expect(403);
+
+        await api.put(`${path}/${showtime.id}/status`)
+          .set("Authorization", `Bearer ${staffToken}`)
+          .send({ status: "started" })
+          .expect(403);
+
+        // Manager cannot create at Cinema B.
+        await api.post(path)
+          .set("Authorization", `Bearer ${managerToken}`)
+          .send({
+            ...body,
+            auditoriumId: other.auditorium.id,
+          })
+          .expect(404);
+
+        // Manager cannot move a showtime to Cinema B.
+        await api.put(`${path}/${showtime.id}`)
+          .set("Authorization", `Bearer ${managerToken}`)
+          .send({
+            ...body,
+            auditoriumId: other.auditorium.id,
+          })
+          .expect(404);
+
+        // Manager cannot modify another cinema's showtime.
+        await api.put(`${path}/${other.show.id}`)
+          .set("Authorization", `Bearer ${managerToken}`)
+          .send(body)
+          .expect(404);
+
+        await api.delete(`${path}/${other.show.id}`)
+          .set("Authorization", `Bearer ${managerToken}`)
+          .expect(404);
+
+        await api.put(`${path}/${other.show.id}/status`)
+          .set("Authorization", `Bearer ${managerToken}`)
+          .send({ status: "on_sale" })
+          .expect(404);
+
+        // Verify denied requests did not modify showtimes.
+        const after = await table("showtimes")
+          .whereIn("id", [showtime.id, other.show.id])
+          .orderBy("id");
+
+        expect(after).toEqual(before);
+      } finally {
+        await db.transaction(async (trx) => {
+          await table("users", trx)
+            .whereIn("id", other.users.map((user) => user.id))
+            .delete();
+
+          await table("showtimes", trx)
+            .where({ auditorium_id: other.auditorium.id })
+            .delete();
+
+          await table("auditoriums", trx)
+            .where({ id: other.auditorium.id })
+            .delete();
+
+          await table("cinemas", trx)
+            .where({ id: other.cinema.id })
+            .delete();
+        });
+      }
+    });
+
+
     test("rejects a JWT with an invalid signature (401)", async () => {
       const response = await createHold(fixtures.seats[0].id, { token: invalidToken }).expect(401);
       expect(response.body.error.code).toBe("UNAUTHENTICATED");
