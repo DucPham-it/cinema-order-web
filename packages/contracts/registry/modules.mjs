@@ -31,7 +31,11 @@ const operations = {
     const ticket = lookup.tickets.find(item => item.qrToken === token);
     if (!ticket) throw new Error("Check-in example needs a matching booking ticket");
     const success = route.responses[201];
-    const example = { ...success.example, data: { ...success.example.data, ticketId: ticket.id, seatLabel: ticket.seatLabel } };
+    const checkedInAt = new Date(Date.parse(lookup.showtime.startsAt) - 15 * 60 * 1000).toISOString();
+    const example = {
+      ...success.example,
+      data: { ...success.example.data, ticketId: ticket.id, seatLabel: ticket.seatLabel, checkedInAt },
+    };
     return { ...route, responses: { ...route.responses, 201: { ...success, example } } };
   }),
 };
