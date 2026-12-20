@@ -1852,7 +1852,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     });
 
     // Duplicate payment.succeeded with NEW eventId + consistent identity -> 200 no-op, still 1 ticket
-    const dupPay = await bookingService.handlePaymentEvent({
+    const dupPayEvent = {
       eventId: randomUUID(),
       type: "payment.succeeded",
       attemptRef: attemptId,
@@ -1861,9 +1861,22 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
       amountVnd: 95000,
       currency: "VND",
       occurredAt: "2026-12-20T10:01:05.000Z",
-    });
+    };
+    const dupPay = await bookingService.handlePaymentEvent(dupPayEvent);
     expect(dupPay).toEqual({ status: 200, duplicate: true });
     expect(getState().tickets).toHaveLength(1);
+
+    // Replaying that SAME new eventId with identical payload -> 200 no-op; with mutated payload -> 409 IDEMPOTENCY_MISMATCH
+    expect(await bookingService.handlePaymentEvent(dupPayEvent)).toEqual({
+      status: 200,
+      duplicate: true,
+    });
+    await expect(
+      bookingService.handlePaymentEvent({
+        ...dupPayEvent,
+        occurredAt: "2026-12-20T10:01:09.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDEMPOTENCY_MISMATCH" });
 
     // Cancel and complete refund.succeeded
     await request(app)
@@ -1874,6 +1887,43 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
       (o) => o.kind === "payment.refund" && o.payload.bookingId === bookingId,
     );
     const refundId = randomUUID();
+
+    // Missing attemptRef in refundOutbox.payload MUST be rejected with 409 on both refund.succeeded and refund.failed
+    const savedAttemptRef = refundOutbox.payload.attemptRef;
+    delete refundOutbox.payload.attemptRef;
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "refund.failed",
+        attemptRef: attemptId,
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        refundId,
+        refundRef: refundOutbox.id,
+        reason: "booking_cancellation",
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:01:55.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+    await expect(
+      bookingService.handlePaymentEvent({
+        eventId: randomUUID(),
+        type: "refund.succeeded",
+        attemptRef: attemptId,
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        refundId,
+        refundRef: refundOutbox.id,
+        reason: "booking_cancellation",
+        amountVnd: 95000,
+        currency: "VND",
+        occurredAt: "2026-12-20T10:01:58.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+    getState().outboxEvents.find((o) => o.id === refundOutbox.id).payload.attemptRef =
+      savedAttemptRef;
+
     await bookingService.handlePaymentEvent({
       eventId: randomUUID(),
       type: "refund.succeeded",
@@ -1888,8 +1938,8 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
       occurredAt: "2026-12-20T10:02:00.000Z",
     });
 
-    // Duplicate refund.succeeded with NEW eventId + SAME refundId -> 200 no-op
-    const dupRefund = await bookingService.handlePaymentEvent({
+    // Duplicate refund.succeeded with NEW eventId + SAME refundId -> 200 no-op; replaying that eventId with mutated payload -> 409
+    const dupRefundEvent = {
       eventId: randomUUID(),
       type: "refund.succeeded",
       attemptRef: attemptId,
@@ -1901,8 +1951,15 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
       amountVnd: 95000,
       currency: "VND",
       occurredAt: "2026-12-20T10:02:05.000Z",
-    });
+    };
+    const dupRefund = await bookingService.handlePaymentEvent(dupRefundEvent);
     expect(dupRefund).toEqual({ status: 200, duplicate: true });
+    await expect(
+      bookingService.handlePaymentEvent({
+        ...dupRefundEvent,
+        occurredAt: "2026-12-20T10:02:09.000Z",
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDEMPOTENCY_MISMATCH" });
 
     // Duplicate refund.succeeded with NEW eventId + DIFFERENT refundId -> 409 IDENTITY_MISMATCH
     await expect(
