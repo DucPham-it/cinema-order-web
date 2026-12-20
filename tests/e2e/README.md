@@ -8,14 +8,46 @@ Reports: `test-results/e2e.json`, HTML `playwright-report/`, screenshots/trace o
 
 ## Compose test stack
 
-Use Node 22 and the same browser installation as the mock suite. Configure the two N2 runners and test-only service keys as described in the [root README](../../README.md). Never supply production credentials. Reports and traces can contain request data.
+Use Node 22, Docker Compose, the two project lockfiles and the same browser as the mock suite. Run commands from the repository root in a clean shell. Use only the [disposable test stack](../../README.md#compose-test-riêng-của-n5). Its database is in memory. Do not use demo or cloud credentials.
 
-```sh
-# Requires the N2 runners on disk. This starts a fresh stack with disposable test keys.
-W2_MIGRATE_SCRIPT=database/migrate-w3.mjs W2_SEED_SCRIPT=database/seed-w3.mjs node scripts/w2-compose.mjs
-npm run test:e2e:compose
+For a Catalog smoke test alone, start one fresh stack as shown below and run `npm run test:e2e:compose -- smoke.spec.js`. This uses the default reports in `test-results/compose` and `playwright-report/compose`. Stop that stack before starting the full check.
+
+## Running all Compose suites
+
+Core allows [10 login requests per IP every 15 minutes](../../services/api/src/middleware/http-security.js#L48). Running all specs through the same proxy can trigger HTTP 429 during Staff login. Run two groups in sequence, each with a fresh database and Core process. The commands below use PowerShell. Confirm no other session is using the `cinema-w2-test` project before starting.
+
+```powershell
+$env:W2_MIGRATE_SCRIPT = "database/migrate-w3.mjs"
+$env:W2_SEED_SCRIPT = "database/seed-w3.mjs"
+$env:PLAYWRIGHT_CHANNEL = "msedge" # Omit for bundled Chromium.
+
+foreach ($group in "operations", "booking") {
+  $env:W3_SEED_PASSWORD = node -e "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))"
+  node scripts/w2-compose.mjs
+  if ($LASTEXITCODE -ne 0) { throw "Stack startup failed. Check the project before cleanup." }
+  try {
+    node scripts/w2-compose-check.mjs $group
+    if ($LASTEXITCODE -ne 0) { throw "Compose checks failed for $group" }
+  } finally {
+    Remove-Item Env:W3_SEED_PASSWORD -ErrorAction SilentlyContinue
+    docker compose -p cinema-w2-test -f docker-compose.w2-test.yml down
+  }
+  if ($LASTEXITCODE -ne 0) { throw "Stack cleanup failed" }
+}
 ```
 
-Run the second command only after initialization succeeds. For N2 login tests, export the same disposable seed password before starting Compose and keep it in the Playwright environment. Follow the [Compose instructions](../../README.md#compose-test-riêng-của-n5) for fixture prerequisites, credential checks and recovery. The dedicated config discovers only `tests/e2e-compose/*.spec.js`. It uses `http://localhost:4180`, checks Docker state, the disposable test database, successful initialization, three healthy services and the SPA before testing. It refuses to fall back to mock or demo. The Catalog smoke test blocks external browser requests. Add owner flows in this directory using relative URLs and test accounts only.
+The [N5 runner](../../scripts/w2-compose-check.mjs) checks the project, temporary DB, migration exit code, services and SPA binding before preparing fixtures. It reads the temporary seed password from the initialization container and ignores stale fixture variables in the shell.
 
-Inspect `test-results/compose/results.json`, failure screenshots and traces under `test-results/compose/artifacts` or run `npx playwright show-report playwright-report/compose`. Run `node --test test/n5-compose.test.js` to check guard logic without Docker. After the run, `docker compose -p cinema-w2-test -f docker-compose.w2-test.yml down` stops this project and discards its temporary database.
+- **Operations** uses the [N2 check-in scenario](../../docs/evidence/w3-n2-local.md). The runner requires N3's unused `cinema-booking-seed:ticket:free-customer` on the second demo showtime. In a transaction it moves the first screening to three hours ago and the second to 15 minutes from now, preserving both durations. N1's helper derives the eight-character code inside the test API container. The runner passes `W3_N2_E2E=1` and `W3_N2_CHECK_IN_CODE` to Playwright. Expect one Admin and one Operations test. Start fresh after any check-in attempt because a successful scan consumes the ticket.
+- **Booking** runs [N4's fixture script](../../scripts/seed-booking-e2e-fixtures.mjs) inside the test API container. The runner imports its temporary account and seat settings for six Booking Flow tests, three N1 payment tests and one Catalog smoke test.
+
+Require both summaries from the same checkout:
+
+```text
+operations: 2 passed, 0 failed, 0 skipped, 0 flaky
+booking: 10 passed, 0 failed, 0 skipped, 0 flaky
+```
+
+The runner checks the current Playwright JSON report in memory. Missing or extra tests per file, skips, unexpected outcomes, expected failures, retries and runner errors fail the command. Run `node --test test/n5-compose.test.js` to check these guards without Docker.
+
+Keep failure screenshots and traces in `test-results/closeout-operations` and `test-results/closeout-booking` private. They may contain test credentials. Run the mock suite separately because it cleans the default `test-results` directory.

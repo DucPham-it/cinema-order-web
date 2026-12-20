@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { checkResults } from "../scripts/w2-compose-check.mjs";
 import { checkStack } from "../tests/e2e-compose/readiness.js";
 
 function stack() {
@@ -40,4 +41,36 @@ test("Compose preflight rejects demo, external or persistent DB and exposed web 
   const exposed = stack();
   exposed[5].NetworkSettings.Ports["80/tcp"][0].HostIp = "0.0.0.0";
   assert.throws(() => checkStack(exposed));
+});
+
+test("Compose closeout requires exactly the expected passing specs without retries", () => {
+  const makeReport = (files) => ({
+    stats: { expected: files.length, unexpected: 0, skipped: 0, flaky: 0 },
+    errors: [],
+    suites: [{ specs: files.map(file => ({
+      file, tests: [{ expectedStatus: "passed", results: [{ status: "passed" }] }],
+    })) }],
+  });
+  const operations = () => makeReport(["n2-admin.spec.js", "n2-operations.spec.js"]);
+  const booking = makeReport([
+    ...Array(6).fill("booking-flow.spec.js"),
+    ...Array(3).fill("n1-booking-payment.spec.js"),
+    "smoke.spec.js",
+  ]);
+  assert.equal(checkResults("operations", operations()), 2);
+  assert.equal(checkResults("booking", booking), 10);
+  for (const key of ["unexpected", "flaky", "skipped"]) {
+    const report = operations();
+    report.stats[key] = 1;
+    assert.throws(() => checkResults("operations", report));
+  }
+  assert.throws(() => checkResults("operations", makeReport(["n2-admin.spec.js"])));
+  assert.throws(() => checkResults("operations", makeReport(["n2-admin.spec.js", "n2-admin.spec.js"])));
+  const retry = operations();
+  retry.suites[0].specs[0].tests[0].results.unshift({ status: "failed" });
+  assert.throws(() => checkResults("operations", retry));
+  const failed = operations();
+  failed.suites[0].specs[0].tests[0].expectedStatus = "failed";
+  assert.throws(() => checkResults("operations", failed));
+  assert.throws(() => checkResults("operations", { ...operations(), errors: [{}] }));
 });
