@@ -1,8 +1,8 @@
 {
-  "runId": "698f2e01-f40b-4393-b520-e8f4fa4d94ca",
-  "startedAt": "2026-12-19T11:53:56.795Z",
-  "baseSha": "96d63840e0ec9f36560a8cbfaffbec63aabe1888",
-  "branch": "feat/w2-n5-registry-evidence",
+  "runId": "c31d45b1-1756-4252-809f-12cebc860d49",
+  "startedAt": "2026-12-20T03:49:02.372Z",
+  "baseSha": "b26388023a8f7a4954b52cfea01aa5701c682fc2",
+  "branch": "chore/w2-n5-closeout",
   "revision": "uncommitted W2-N5 working tree on baseSha; this is not a CI run",
   "node": "v22.24.0",
   "browserChannel": "msedge",
@@ -20,11 +20,11 @@
       "command": "npm run coverage:api",
       "exitCode": 0,
       "metrics": {
-        "node_pass": 46,
+        "node_pass": 47,
         "node_fail": 0,
         "node_skipped": 0,
-        "total": 726,
-        "passed": 726,
+        "total": 747,
+        "passed": 747,
         "failed": 0,
         "skipped": 0
       }
@@ -61,8 +61,8 @@
       "command": "node apps/web/node_modules/vitest/vitest.mjs run --root apps/web",
       "exitCode": 0,
       "metrics": {
-        "total": 117,
-        "passed": 117,
+        "total": 122,
+        "passed": 122,
         "failed": 0,
         "skipped": 0
       }
@@ -101,7 +101,7 @@
       }
     }
   ],
-  "finishedAt": "2026-12-19T11:57:34.354Z",
+  "finishedAt": "2026-12-20T03:51:49.296Z",
   "coverage": {
     "total": 2478,
     "covered": 2099,
