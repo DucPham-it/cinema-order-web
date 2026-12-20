@@ -74,3 +74,33 @@ test("Compose closeout requires exactly the expected passing specs without retri
   assert.throws(() => checkResults("operations", failed));
   assert.throws(() => checkResults("operations", { ...operations(), errors: [{}] }));
 });
+
+// Keep the file suite and spec locations from Playwright's JSON reporter.
+function operationsReport(prefix) {
+  return {
+    stats: { expected: 2, unexpected: 0, skipped: 0, flaky: 0 },
+    errors: [],
+    suites: ["n2-admin.spec.js", "n2-operations.spec.js"].map(name => ({
+      title: name, file: prefix + name, line: 0, column: 0,
+      specs: [{
+        title: "passes", file: prefix + name, line: 4, column: 1, ok: true,
+        tests: [{ expectedStatus: "passed", status: "expected", results: [{ retry: 0, status: "passed" }] }],
+      }],
+    })),
+  };
+}
+
+for (const prefix of ["tests/e2e-compose/", "tests\\e2e-compose\\", "./tests/e2e-compose/"]) {
+  test("Compose counts Playwright specs relative to the repository under " + prefix, () => {
+    assert.equal(checkResults("operations", operationsReport(prefix)), 2);
+  });
+}
+
+test("Compose rejects unexpected directories and duplicate specs across path formats", () => {
+  for (const prefix of ["other/", "tests/e2e-compose/nested/", "../"]) {
+    assert.throws(() => checkResults("operations", operationsReport(prefix)));
+  }
+  const report = operationsReport("tests/e2e-compose/");
+  report.suites[1].specs[0].file = "n2-admin.spec.js";
+  assert.throws(() => checkResults("operations", report), /Unexpected Compose spec counts/);
+});

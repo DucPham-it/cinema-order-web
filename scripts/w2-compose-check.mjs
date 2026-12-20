@@ -17,10 +17,13 @@ export function checkResults(group, report) {
   const actual = {};
   function visit(suite) {
     for (const spec of suite.specs) {
+      // Playwright locations can be relative to testDir or the repository root.
+      // Keep other directories intact so a same-named spec cannot count by mistake.
+      const file = spec.file.replaceAll("\\", "/").replace(/^\.\//, "").replace(/^tests\/e2e-compose\//, "");
       for (const test of spec.tests) {
         assert.equal(test.expectedStatus, "passed", spec.title);
         assert.deepEqual(test.results.map(result => result.status), ["passed"], spec.title);
-        actual[spec.file] = (actual[spec.file] ?? 0) + 1;
+        actual[file] = (actual[file] ?? 0) + 1;
       }
     }
     for (const child of suite.suites ?? []) visit(child);
