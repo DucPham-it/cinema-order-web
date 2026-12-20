@@ -1,0 +1,128 @@
+// Offline validation of one service environment at a time. Never print values.
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { readConfig } from "../packages/server/config.js";
+import { readServiceKey, readServiceSecret } from "../packages/server/service-auth.js";
+import { validateCoreSecrets } from "../services/api/src/modules/credentials/crypto.js";
+import { readAccessConfig } from "../services/api/src/modules/auth/middleware.js";
+import { createNotificationClient } from "../services/api/src/modules/auth/notification-client.js";
+import { createPaymentClient } from "../services/api/src/modules/booking/payment-client.js";
+import { readMailConfig } from "../services/notification/src/modules/jobs/mail.js";
+import { readWebhookConfig } from "../services/payment/src/modules/webhooks/config.js";
+import { hasPrivateFrontendVariable } from "./lib/secret-hygiene.mjs";
+
+const profiles = ["core", "payment", "notification", "web"];
+const placeholder = /^(?:change[-_ ]?me|replace[-_ ]?(?:me|with)|your[-_]|example[-_]|placeholder|local-test-only|<|\$\{)/i;
+
+function publicHost(host) {
+  return !placeholder.test(host) && host.includes(".") && !/(?:^|\.)(?:localhost|local|internal|invalid|test|example|example\.com)\.?$/i.test(host)
+    && !/^\d+\.\d+\.\d+\.\d+$/.test(host);
+}
+
+export function checkCloud(profile, env, webConfig) {
+  if (!profiles.includes(profile)) return ["profile (core, payment, notification, web)"];
+  const issues = new Set();
+  const check = (label, validate) => {
+    try { validate(); } catch { issues.add(label); }
+  };
+  function required(key) {
+    const value = env[key]?.trim();
+    if (!value || placeholder.test(value)) issues.add(key);
+  }
+  function endpoint(key, paths) {
+    const url = URL.parse(env[key] ?? "");
+    if (!url || url.protocol !== "https:" || !publicHost(url.hostname) || url.username || url.password ||
+        url.search || url.hash || !paths.includes(url.pathname.replace(/\/+$/, ""))) issues.add(key);
+  }
+  function secret(key) {
+    required(key);
+    if (env[key]?.trim() !== env[key] || env[key]?.length < 32) issues.add(key);
+    check(key, () => readServiceSecret(env, key));
+  }
+  function keyPair(name, privateKey = false) {
+    if (env[name] && env[name + "_FILE"]) issues.add(name);
+    check(name, () => {
+      if (privateKey) return readServiceKey(env, name, true);
+      const file = env[name + "_FILE"];
+      const pem = env[name] || (file && readFileSync(file, "utf8"));
+      // createPublicKey also accepts private material. Check the same bytes we parse.
+      if (/PRIVATE KEY/.test(pem) || (file && pem.includes("\\n"))) throw new Error();
+      return readServiceKey({ [name]: pem }, name);
+    });
+  }
+  if (hasPrivateFrontendVariable(env)) issues.add("private VITE variable");
+  if (profile === "web") {
+    if (env.VITE_DATA_SOURCE && env.VITE_DATA_SOURCE !== "api") issues.add("VITE_DATA_SOURCE");
+    if (env.VITE_API_BASE_URL && env.VITE_API_BASE_URL !== "/api/v1") endpoint("VITE_API_BASE_URL", ["/api/v1"]);
+    check("Vercel API and share rewrites", () => {
+      const config = webConfig ?? JSON.parse(readFileSync(new URL("../apps/web/vercel.json", import.meta.url), "utf8"));
+      const origins = new Set();
+      for (const path of ["/api/v1/:path*", "/share/:path*"]) {
+        const url = new URL(config.rewrites.find(r => r.source === path).destination);
+        if (url.protocol !== "https:" || !publicHost(url.hostname) || url.username || url.password ||
+            url.pathname !== path || url.search || url.hash) throw new Error();
+        origins.add(url.origin);
+      }
+      if (origins.size !== 1) throw new Error();
+    });
+    return [...issues];
+  }
+  if (env.NODE_ENV !== "production") issues.add("NODE_ENV");
+  const databaseKey = profile.toUpperCase() + "_DATABASE_URL";
+  check("database / TLS / port / origin", () => {
+    const { database: { url, sslMode } } = readConfig({
+      databaseKey, defaultPort: 3000, portKey: profile === "core" ? "API_PORT" : profile.toUpperCase() + "_PORT",
+      needsOrigin: profile === "core",
+    }, env);
+    const user = decodeURIComponent(url.username);
+    const role = "cinema_" + profile + "_app";
+    const direct = /^db\.[a-z0-9-]+\.supabase\.co$/.test(url.hostname);
+    const pool = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname);
+    if (sslMode !== "verify-full" || !url.password || placeholder.test(decodeURIComponent(url.password))
+        || !/^\/[\w-]+$/.test(url.pathname) || /_(?:test|local)$/i.test(url.pathname)
+        || url.search || url.hash || !(direct && user === role || pool && user.startsWith(role + ".") && /^[a-z0-9-]+$/.test(user.slice(role.length + 1))))
+      issues.add(databaseKey);
+  });
+  if (profile === "core") {
+    endpoint("WEB_ORIGIN", [""]);
+    endpoint("PAYMENT_BASE_URL", ["", "/api/v1"]);
+    endpoint("NOTIFICATION_BASE_URL", ["/api/v1"]);
+    if (env.COOKIE_SECURE && env.COOKIE_SECURE !== "true") issues.add("COOKIE_SECURE");
+    for (const k of ["CORE_CREDENTIAL_KEY", "CORE_OUTBOX_KEY", "TICKET_SECRET", "JWT_ACCESS_SECRET"]) required(k);
+    check("Core credential, outbox and ticket keys", () => validateCoreSecrets(env));
+    check("JWT settings", () => readAccessConfig(env));
+    check("Core payment client", () => createPaymentClient({ env, timeoutMs: Number(env.DOWNSTREAM_TIMEOUT_MS || 3000) }));
+    check("Core notification client", () => createNotificationClient({ env }));
+    keyPair("CORE_SERVICE_PRIVATE_KEY", true);
+    keyPair("PAYMENT_SERVICE_PUBLIC_KEY");
+  }
+  if (profile === "payment") {
+    endpoint("CORE_BASE_URL", ["", "/api/v1"]);
+    check("webhook endpoint / timeout", () => readWebhookConfig(env));
+    keyPair("PAYMENT_SERVICE_PRIVATE_KEY", true);
+  }
+  if (profile !== "core") keyPair("CORE_SERVICE_PUBLIC_KEY");
+  if (profile !== "payment") secret("CORE_TO_NOTIFICATION_API_KEY");
+  if (profile !== "notification") {
+    // This preflight targets the isolated demo, where both services must opt in.
+    if (env.PAYMENT_SIMULATION_ENABLED !== "true") issues.add("PAYMENT_SIMULATION_ENABLED");
+    for (const k of ["CORE_TO_PAYMENT_API_KEY", "PAYMENT_TO_CORE_API_KEY", "PAYMENT_WEBHOOK_HMAC_SECRET"]) secret(k);
+  }
+  if (profile === "notification") {
+    endpoint("MAIL_ACTION_ORIGIN", [""]);
+    for (const k of ["MAIL_FROM", "RESEND_API_KEY", "MAIL_DEMO_RECIPIENT"]) required(k);
+    check("Resend demo settings", () => readMailConfig(env));
+    if (!/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(env.MAIL_FROM?.match(/<([^<>]+)>$/)?.[1] ?? env.MAIL_FROM ?? "")
+        || /@example\.test/i.test(env.MAIL_FROM)) issues.add("MAIL_FROM");
+    if (/@example\.test$/i.test(env.MAIL_DEMO_RECIPIENT)) issues.add("MAIL_DEMO_RECIPIENT");
+  }
+  return [...issues];
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const issues = checkCloud(process.argv[2], process.env);
+  if (issues.length) {
+    console.error("Missing or invalid configuration: " + issues.join(", "));
+    process.exitCode = 1;
+  } else console.log("PASS offline demo configuration only. No network, database or mail checks.");
+}

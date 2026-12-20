@@ -1,0 +1,480 @@
+{
+  "total": 85,
+  "metadata": 36,
+  "baseline": 49,
+  "totals": {
+    "core": {
+      "metadata": 32,
+      "baseline": 49
+    },
+    "payment": {
+      "metadata": 3,
+      "baseline": 0
+    },
+    "notification": {
+      "metadata": 1,
+      "baseline": 0
+    }
+  },
+  "counts": {
+    "core/auth": {
+      "metadata": 14,
+      "baseline": 0
+    },
+    "core/admin": {
+      "metadata": 1,
+      "baseline": 35
+    },
+    "core/catalog": {
+      "metadata": 0,
+      "baseline": 9
+    },
+    "core/booking": {
+      "metadata": 15,
+      "baseline": 0
+    },
+    "core/operations": {
+      "metadata": 1,
+      "baseline": 5
+    },
+    "core/internal": {
+      "metadata": 1,
+      "baseline": 0
+    },
+    "payment/internal": {
+      "metadata": 3,
+      "baseline": 0
+    },
+    "notification/internal": {
+      "metadata": 1,
+      "baseline": 0
+    }
+  },
+  "operations": [
+    {
+      "key": "core DELETE /admin/auditoriums/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core DELETE /admin/cinemas/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core DELETE /admin/combos/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core DELETE /admin/genres/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core DELETE /admin/movies/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core DELETE /admin/price-rules/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core DELETE /admin/seats/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core DELETE /holds/{holdId}",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core DELETE /operations/showtimes/{showtimeId}",
+      "module": "operations",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/auditoriums",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/auditoriums/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/cinemas",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/cinemas/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/combos",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/combos/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/genres",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/genres/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/movies",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/movies/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/price-rules",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/price-rules/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/seats",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/seats/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /admin/users",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /bookings/{bookingId}",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /cinemas",
+      "module": "catalog",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /cinemas/{cinemaId}/combos",
+      "module": "catalog",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /genres",
+      "module": "catalog",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /me",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /me/bookings",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /movies",
+      "module": "catalog",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /movies/suggestions",
+      "module": "catalog",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /movies/{movieId}",
+      "module": "catalog",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /operations/bookings",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /operations/bookings/{bookingId}",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /operations/reports/sales",
+      "module": "operations",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /operations/showtimes",
+      "module": "operations",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /operations/showtimes/{showtimeId}/attendees",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /showtimes",
+      "module": "catalog",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /showtimes/{showtimeId}",
+      "module": "catalog",
+      "source": "baseline"
+    },
+    {
+      "key": "core GET /showtimes/{showtimeId}/seats",
+      "module": "catalog",
+      "source": "baseline"
+    },
+    {
+      "key": "core PATCH /holds/{holdId}",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /admin/auditoriums",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core POST /admin/cinemas",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core POST /admin/combos",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core POST /admin/genres",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core POST /admin/movies",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core POST /admin/price-rules",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core POST /admin/seats",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core POST /admin/users",
+      "module": "admin",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /auth/email-verification-requests",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /auth/email-verifications",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /auth/login",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /auth/logout",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /auth/password-reset-requests",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /auth/password-resets",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /auth/refresh",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /auth/register",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /bookings",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /bookings/lookup",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /bookings/{bookingId}/cancellations",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /bookings/{bookingId}/payments",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /bookings/{bookingId}/payments/{paymentId}/simulations",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /internal/payment-events",
+      "module": "internal",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /operations/bookings/{bookingId}/cancellations",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /operations/showtimes",
+      "module": "operations",
+      "source": "baseline"
+    },
+    {
+      "key": "core POST /showtimes/{showtimeId}/holds",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /ticket-check-ins",
+      "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core PUT /admin/auditoriums/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core PUT /admin/cinemas/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core PUT /admin/combos/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core PUT /admin/genres/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core PUT /admin/movies/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core PUT /admin/price-rules/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core PUT /admin/seats/{id}",
+      "module": "admin",
+      "source": "baseline"
+    },
+    {
+      "key": "core PUT /admin/users/{userId}/access",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core PUT /admin/users/{userId}/password",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core PUT /me",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core PUT /me/password",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core PUT /operations/showtimes/{showtimeId}",
+      "module": "operations",
+      "source": "baseline"
+    },
+    {
+      "key": "core PUT /operations/showtimes/{showtimeId}/status",
+      "module": "operations",
+      "source": "baseline"
+    },
+    {
+      "key": "notification POST /internal/notifications",
+      "module": "internal",
+      "source": "metadata"
+    },
+    {
+      "key": "payment POST /internal/payments",
+      "module": "internal",
+      "source": "metadata"
+    },
+    {
+      "key": "payment POST /internal/payments/{paymentId}/refunds",
+      "module": "internal",
+      "source": "metadata"
+    },
+    {
+      "key": "payment POST /internal/payments/{paymentId}/simulations",
+      "module": "internal",
+      "source": "metadata"
+    }
+  ]
+}

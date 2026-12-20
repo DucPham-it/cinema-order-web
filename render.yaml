@@ -13,6 +13,34 @@ services:
         sync: false
       - key: WEB_ORIGIN
         sync: false
+      - key: DB_SSL_MODE
+        value: verify-full
+      - key: PAYMENT_BASE_URL
+        sync: false
+      - key: NOTIFICATION_BASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: CORE_CREDENTIAL_KEY
+        sync: false
+      - key: CORE_OUTBOX_KEY
+        sync: false
+      - key: TICKET_SECRET
+        sync: false
+      - key: PAYMENT_SIMULATION_ENABLED
+        sync: false
+      - key: CORE_TO_PAYMENT_API_KEY
+        sync: false
+      - key: PAYMENT_TO_CORE_API_KEY
+        sync: false
+      - key: PAYMENT_WEBHOOK_HMAC_SECRET
+        sync: false
+      - key: CORE_TO_NOTIFICATION_API_KEY
+        sync: false
+      - key: CORE_SERVICE_PRIVATE_KEY
+        sync: false
+      - key: PAYMENT_SERVICE_PUBLIC_KEY
+        sync: false
   - type: web
     name: cinema-payment
     runtime: node
@@ -24,6 +52,22 @@ services:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL_MODE
+        value: verify-full
+      - key: CORE_BASE_URL
+        sync: false
+      - key: PAYMENT_SIMULATION_ENABLED
+        sync: false
+      - key: CORE_TO_PAYMENT_API_KEY
+        sync: false
+      - key: PAYMENT_TO_CORE_API_KEY
+        sync: false
+      - key: PAYMENT_WEBHOOK_HMAC_SECRET
+        sync: false
+      - key: CORE_SERVICE_PUBLIC_KEY
+        sync: false
+      - key: PAYMENT_SERVICE_PRIVATE_KEY
         sync: false
   - type: web
     name: cinema-notification
@@ -51,3 +95,5 @@ services:
         sync: false
       - key: CORE_SERVICE_PUBLIC_KEY
         sync: false
+      - key: DB_SSL_MODE
+        value: verify-full

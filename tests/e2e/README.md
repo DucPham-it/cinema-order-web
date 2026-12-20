@@ -51,3 +51,7 @@ booking: 10 passed, 0 failed, 0 skipped, 0 flaky
 The runner checks the current Playwright JSON report in memory. Missing or extra tests per file, skips, unexpected outcomes, expected failures, retries and runner errors fail the command. Run `node --test test/n5-compose.test.js` to check these guards without Docker.
 
 Keep failure screenshots and traces in `test-results/closeout-operations` and `test-results/closeout-booking` private. They may contain test credentials. Run the mock suite separately because it cleans the default `test-results` directory.
+
+### Local evidence
+
+Each check replaces `test-results/n5-compose/<group>.json` with a running marker and then an allowlisted summary. A finished run must have `health` and `status` set to `passed`. Confirm the two runs refer to the intended checkout. Scan the summaries with `python scripts/check-artifacts.py test-results/n5-compose` before archiving them. Save them before the mock suite cleans the directory. See the [N5 checklist](../../docs/runbooks/n5-cloud-readiness.md).
