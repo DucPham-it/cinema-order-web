@@ -1,4 +1,4 @@
-# Luồng đặt vé W2-N4
+# Luồng đặt vé Guest và Customer (N4)
 
 | Route | Feature |
 |---|---|
@@ -9,9 +9,19 @@
 
 N5 gắn `bookingRoutes` từ [booking-routes.js](booking-routes.js) vào Data Router và thêm liên kết sang `/checkout` sau bước giữ ghế. Các màn hình dùng chung API client, Booking Context, Session Context và TanStack Query. Guest gửi hold token hoặc booking code theo từng endpoint. Mã QR chỉ hiển thị khi đơn `confirmed` và vé `valid`. QR chứa mã canonical. Nút sao chép dùng chuỗi 4-4.
 
+## Theo dõi thanh toán và hủy vé
+
+HTTP 202 chưa xác nhận thanh toán. Nếu Core trả 409 `BOOKING_NOT_PAYABLE` hoặc `PAYMENT_OUTCOME_CONFLICT`, giao diện ngừng nhận thao tác thanh toán và đọc lại đơn. Chỉ trạng thái Core trả về mới quyết định hiển thị vé hay hướng dẫn đặt lại.
+
+[BookingStatusCheck](../bookings/booking-status-check.jsx) đọc ngay sau mô phỏng và chờ 1,5 giây trước lần đọc đầu tiên khi hủy. Các lần kiểm tra tự động giãn dần và có giới hạn để không dùng hết 10 lượt tra cứu Guest/phút/IP. Khi gặp 429, mỗi lần đọc thử lại tối đa hai lần theo `Retry-After` (giây), mặc định 60 giây. Nút **Kiểm tra trạng thái** chỉ đọc đơn, không gửi lại giao dịch hay yêu cầu hủy.
+
+## Kiểm thử
+
 ```bash
 npm --prefix apps/web run test -- src/features/checkout/booking-flow.test.jsx src/features/tickets/ticket-list.test.jsx
 npm run test:e2e -- tests/e2e/booking-flow.spec.js
 ```
 
 E2E dùng [trang kiểm thử Booking](../../../test/booking-mock.html) với SeatMap và providers của N5. Playwright thay response Core bằng fixture để kiểm soát thời hạn giữ ghế, trạng thái xử lý và dữ liệu Customer/Guest.
+
+[Playwright với API thật](../../../../../tests/e2e-compose/booking-flow.spec.js) giải mã ảnh QR và so sánh với mã từ Core, đồng thời kiểm tra Guest tự thấy trạng thái đã hủy. Xem [cách chạy nhóm Booking trên Compose](../../../../../tests/e2e/README.md).

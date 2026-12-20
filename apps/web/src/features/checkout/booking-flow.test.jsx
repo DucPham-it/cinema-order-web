@@ -309,3 +309,119 @@ it("keeps Checkout usable when validation details are malformed", async () => {
   expect(screen.getByRole("button", { name: "Xác nhận đặt vé" })).toBeEnabled();
   expect(fixture.booking.dispatch).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["create", "BOOKING_NOT_PAYABLE", "expired", "Đã hết hạn"],
+  ["simulate", "BOOKING_NOT_PAYABLE", "expired", "Đã hết hạn"],
+  ["simulate", "PAYMENT_OUTCOME_CONFLICT", "confirmed", "Đã xác nhận"],
+])("reads the Core result after %s returns %s", async (step, conflict, status, label) => {
+  api.post.mockResolvedValueOnce(response(dto({ status: "pending_payment", paymentRequired: true, bookingCode: code, tickets: [] })));
+  if (step === "simulate") api.post.mockResolvedValueOnce(response({ paymentId: "payment-1" }));
+  api.post.mockRejectedValueOnce({ response: { status: 409, data: { error: { code: conflict } } } })
+    .mockResolvedValueOnce(response(dto({ status })));
+  show(<CheckoutPage />);
+  fillCheckout();
+  fireEvent.click(await screen.findByText("Tạo giao dịch"));
+  if (step === "simulate") fireEvent.click(await screen.findByText("Mô phỏng thành công"));
+  expect(await screen.findByText(label)).toBeVisible();
+  expect(screen.queryByText("Tạo giao dịch")).toBeNull();
+  expect(screen.queryByText("Mô phỏng thành công")).toBeNull();
+  expect(screen.queryByText("Mô phỏng thất bại")).toBeNull();
+  if (status === "expired") expect(screen.getByText("Chọn ghế cho đơn mới")).toBeVisible();
+  else expect(screen.getByText("K7M9-Q3XA")).toBeVisible();
+});
+
+async function prepareGuestPayment() {
+  const pending = dto({ status: "pending_payment", paymentRequired: true, bookingCode: code, tickets: [] });
+  api.post.mockResolvedValueOnce(response(pending)).mockResolvedValueOnce(response({ paymentId: "payment-1" }))
+    .mockResolvedValueOnce(response({ status: "processing" })).mockResolvedValue(response(pending));
+  show(<CheckoutPage />);
+  fillCheckout();
+  fireEvent.click(await screen.findByText("Tạo giao dịch"));
+  return screen.findByText("Mô phỏng thành công");
+}
+
+it("backs off Guest payment reads, then allows a manual check without resubmitting", async () => {
+  const simulate = await prepareGuestPayment();
+  const reads = () => api.post.mock.calls.filter(([path]) => path === "/bookings/lookup").length;
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(simulate);
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(reads()).toBeGreaterThan(1);
+    expect(reads()).toBeLessThan(10);
+    await act(() => vi.advanceTimersByTimeAsync(180_000));
+    const stopped = reads();
+    await act(() => vi.advanceTimersByTimeAsync(180_000));
+    expect(reads()).toBe(stopped);
+    api.post.mockResolvedValueOnce(response(dto()));
+    fireEvent.click(screen.getByText("Kiểm tra trạng thái"));
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(reads()).toBe(stopped + 1);
+    expect(screen.getByText("Đã xác nhận")).toBeVisible();
+  } finally { vi.useRealTimers(); }
+});
+
+it("waits for Retry-After before checking Guest cancellation again", async () => {
+  api.post.mockResolvedValueOnce(response(dto()))
+    .mockResolvedValueOnce(response({ status: "cancellation_pending" }))
+    .mockRejectedValueOnce({ response: { status: 429, headers: { "retry-after": "9" } } })
+    .mockResolvedValueOnce(response(dto({ status: "cancelled", tickets: [] })));
+  show(<LookupPage />);
+  fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), { target: { value: code } });
+  fireEvent.click(screen.getByText("Tra cứu"));
+  fireEvent.click(await screen.findByText("Hủy đặt chỗ"));
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(screen.getByText("Xác nhận hủy"));
+    await act(() => vi.advanceTimersByTimeAsync(5));
+    expect(screen.getByText("Đang xử lý hủy")).toBeVisible();
+    expect(screen.queryByText("K7M9-Q3XA")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(api.post).toHaveBeenCalledTimes(3);
+    expect(screen.getByText("Kiểm tra trạng thái")).toBeDisabled();
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByText("Đã hủy")).toBeVisible();
+    expect(api.post).toHaveBeenLastCalledWith("/bookings/lookup", { bookingCode: code }, expect.objectContaining({ skipAuth: true }));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(api.post).toHaveBeenCalledTimes(4);
+  } finally { vi.useRealTimers(); }
+});
+
+it("refreshes a Customer cancellation and updates history and seats on completion", async () => {
+  fixture.session.user = { role: "customer" };
+  api.get.mockResolvedValueOnce(response(dto())).mockResolvedValueOnce(response(dto({ status: "cancelled", tickets: [] })));
+  api.post.mockResolvedValueOnce(response({ status: "cancellation_pending" }));
+  const queries = show(<BookingDetailPage />, "/me/bookings/booking-1");
+  fireEvent.click(await screen.findByText("Hủy đặt chỗ"));
+  const invalidate = vi.spyOn(queries, "invalidateQueries");
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(screen.getByText("Xác nhận hủy"));
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(screen.getByText("Đang xử lý hủy")).toBeVisible();
+    invalidate.mockClear();
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.getByText("Đã hủy")).toBeVisible();
+  } finally { vi.useRealTimers(); }
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["customer-bookings"] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["seatmap", "showtime-1"] });
+  expect(screen.queryByText("Kiểm tra trạng thái")).toBeNull();
+});
+
+it("recovers when the first Guest payment lookup is throttled without Retry-After", async () => {
+  const simulate = await prepareGuestPayment();
+  api.post.mockRejectedValueOnce(failure(429)).mockResolvedValueOnce(response(dto()));
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(simulate);
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    await act(() => vi.advanceTimersByTimeAsync(59_900));
+    expect(screen.getByText(/đang giới hạn tra cứu/)).toBeVisible();
+    expect(api.post).toHaveBeenCalledTimes(4);
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(screen.getByText("Đã xác nhận")).toBeVisible();
+    expect(api.post.mock.calls.slice(3).map(([path]) => path)).toEqual(["/bookings/lookup", "/bookings/lookup"]);
+  } finally { vi.useRealTimers(); }
+});

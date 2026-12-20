@@ -1,3 +1,4 @@
+import { expectTicketQr } from "../expect-ticket-qr.js";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -146,6 +147,7 @@ for (const width of [360, 768, 1280]) {
     await page.getByRole("button", { name: "Mô phỏng thành công" }).click();
     await expect(page.getByText("Đang chờ máy chủ xác nhận kết quả…")).toBeVisible();
     await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toBeVisible();
+    await expectTicketQr(page, booking.tickets[0].qrToken);
     await checkScreen(page, testInfo, "payment-confirmed");
 
     await page.getByRole("link", { name: "Tra cứu", exact: true }).click();
