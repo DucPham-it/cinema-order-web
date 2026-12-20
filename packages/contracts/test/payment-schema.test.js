@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { paymentCreate, paymentEvent, refundCreate, simulationCreate } from "../schemas/payment.js";
+import { notificationRequestSchema, notificationTemplateSchema } from "../schemas/notification.js";
 import { paymentModules } from "../schemas/payment.metadata.js";
 import { buildSpecs } from "../registry/build.mjs";
 
@@ -12,6 +13,15 @@ describe("Payment contracts", () => {
     expect(paymentCreate.parse(fixture.createPayment.body)).toEqual(fixture.createPayment.body);
     expect(refundCreate.parse(fixture.createRefund.body)).toEqual(fixture.createRefund.body);
     for (const { body } of Object.values(fixture.webhooks)) expect(paymentEvent.parse(body)).toEqual(body);
+  });
+
+  it("validates the linked email fixtures against the current Notification contract", () => {
+    const { notifications, createPayment } = fixture;
+    expect(Object.keys(notifications).sort()).toEqual([...notificationTemplateSchema.options].sort());
+    for (const [template, payload] of Object.entries(notifications)) {
+      expect(notificationRequestSchema.parse(payload).template).toBe(template);
+    }
+    expect(notifications.ticket_issued.data.bookingId).toBe(createPayment.body.bookingRef);
   });
 
   it.each([

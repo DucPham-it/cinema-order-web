@@ -105,21 +105,14 @@
       "template": "verify_email",
       "recipient": "linh@example.test",
       "data": {
-        "actionUrl": "https://example.test/verify_email?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
+        "actionUrl": "https://example.test/verify-email?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
       }
     },
     "reset_password": {
       "template": "reset_password",
       "recipient": "linh@example.test",
       "data": {
-        "actionUrl": "https://example.test/reset_password?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
-      }
-    },
-    "staff_activation": {
-      "template": "staff_activation",
-      "recipient": "linh@example.test",
-      "data": {
-        "actionUrl": "https://example.test/staff_activation?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
+        "actionUrl": "https://example.test/reset-password?token=demo_abcdefghijklmnopqrstuvwxyz0123456789"
       }
     },
     "ticket_issued": {
@@ -131,7 +124,7 @@
         "tickets": [
           {
             "seatLabel": "A1",
-            "qrToken": "demo_abcdefghijklmnopqrstuvwxyz0123456789"
+            "qrToken": "K7M9Q3XA"
           }
         ]
       }

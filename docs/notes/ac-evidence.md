@@ -122,25 +122,25 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W1-N4-AC01](task-briefs/tuan-1.md#w1-n4-ac01) | README dịch vụ | REP-07 | — | — | Chưa xác minh |
+| [W1-N4-AC01](task-briefs/tuan-1.md#w1-n4-ac01) | README dịch vụ | REP-07 | #12 · `825e94c` | Hai README dịch vụ và bốn README module tại `825e94c` có chức năng, endpoint, bảng dữ liệu và kiểm thử. | Đã ghi minh chứng |
 | [W1-N4-AC02](task-briefs/tuan-1.md#w1-n4-ac02) | README dịch vụ | REP-02, TECH-07 | — | — | Chưa xác minh |
-| [W1-N4-AC03](task-briefs/tuan-1.md#w1-n4-ac03) | Schema event và template | API-04, API-11, REP-03 | — | — | Chưa xác minh |
-| [W1-N4-AC04](task-briefs/tuan-1.md#w1-n4-ac04) | Schema event và template | API-04, DB-06 | — | — | Chưa xác minh |
-| [W1-N4-AC05](task-briefs/tuan-1.md#w1-n4-ac05) | Ví dụ liên dịch vụ | API-04 | — | — | Chưa xác minh |
-| [W1-N4-AC06](task-briefs/tuan-1.md#w1-n4-ac06) | Ví dụ liên dịch vụ | API-04, DB-03 | — | — | Chưa xác minh |
-| [W1-N4-AC07](task-briefs/tuan-1.md#w1-n4-ac07) | Idempotency và xác thực | DB-02, API-04, API-11 | — | — | Chưa xác minh |
-| [W1-N4-AC08](task-briefs/tuan-1.md#w1-n4-ac08) | Idempotency và xác thực | DB-02 | — | — | Chưa xác minh |
-| [W1-N4-AC09](task-briefs/tuan-1.md#w1-n4-ac09) | Idempotency và xác thực | API-04, DB-03 | — | — | Chưa xác minh |
-| [W1-N4-AC10](task-briefs/tuan-1.md#w1-n4-ac10) | Idempotency và xác thực | SEC-07 | — | — | Chưa xác minh |
-| [W1-N4-AC11](task-briefs/tuan-1.md#w1-n4-ac11) | Smoke ba mock | API-03, API-04, API-11, API-12 | — | — | Chưa xác minh |
-| [W1-N4-AC12](task-briefs/tuan-1.md#w1-n4-ac12) | Smoke ba mock | API-03, API-04, API-11, API-12 | — | — | Chưa xác minh |
-| [W1-N4-AC13](task-briefs/tuan-1.md#w1-n4-ac13) | Smoke ba mock | API-11, DB-06 | — | — | Chưa xác minh |
-| [W1-N4-AC14](task-briefs/tuan-1.md#w1-n4-ac14) | Smoke ba mock | API-12, REP-03 | — | — | Chưa xác minh |
-| [W1-N4-AC15](task-briefs/tuan-1.md#w1-n4-ac15) | Projection và retry | API-04, DB-03 | — | — | Chưa xác minh |
-| [W1-N4-AC16](task-briefs/tuan-1.md#w1-n4-ac16) | Projection và retry | API-03, API-04, DB-03 | — | — | Chưa xác minh |
-| [W1-N4-AC17](task-briefs/tuan-1.md#w1-n4-ac17) | Projection và retry | DB-03, DB-06 | — | — | Chưa xác minh |
-| [W1-N4-AC18](task-briefs/tuan-1.md#w1-n4-ac18) | Contract Notification | API-11 | — | — | Chưa xác minh |
-| [W1-N4-AC19](task-briefs/tuan-1.md#w1-n4-ac19) | Contract Notification | API-11, REP-03 | — | — | Chưa xác minh |
+| [W1-N4-AC03](task-briefs/tuan-1.md#w1-n4-ac03) | Schema event và template | API-04, API-11, REP-03 | #12 · `825e94c` | PR #12 có bốn event và bốn ví dụ email. [Fixture hiện tại](../evidence/payment-notification-fixtures.json) kiểm theo schema W3, xem AC18. | Đã ghi minh chứng |
+| [W1-N4-AC04](task-briefs/tuan-1.md#w1-n4-ac04) | Schema event và template | API-04, DB-06 | #12 · `825e94c` | README Refunds tại `825e94c` mô tả hoàn tự động, HTTP 409 và retry cùng `refundRef`. [Minh chứng](../evidence/w4-n4.md) | Đã ghi minh chứng |
+| [W1-N4-AC05](task-briefs/tuan-1.md#w1-n4-ac05) | Ví dụ liên dịch vụ | API-04 | #12 · `825e94c` | [Đối chiếu định danh](../evidence/payment-notification-smoke.md#đối-chiếu-định-danh) giữa đơn, payment, refund và webhook cùng số tiền 160.000 VND. | Đạt mock |
+| [W1-N4-AC06](task-briefs/tuan-1.md#w1-n4-ac06) | Ví dụ liên dịch vụ | API-04, DB-03 | #12 · `825e94c` | [Fixture](../evidence/payment-notification-fixtures.json) có bốn event. README Webhooks tại `825e94c` ghi điều kiện và trạng thái tương ứng. | Đã ghi minh chứng |
+| [W1-N4-AC07](task-briefs/tuan-1.md#w1-n4-ac07) | Idempotency và xác thực | DB-02, API-04, API-11 | #12 · `825e94c` | README Payments, Refunds, Jobs và Webhooks tại `825e94c` phân biệt khóa theo từng thao tác. [Fixture](../evidence/payment-notification-fixtures.json) | Đã ghi minh chứng |
+| [W1-N4-AC08](task-briefs/tuan-1.md#w1-n4-ac08) | Idempotency và xác thực | DB-02 | #12 · `825e94c` | README Refunds, Jobs và Webhooks tại `825e94c` mô tả replay cùng khóa và xử lý payload khác. [Minh chứng](../evidence/w4-n4.md) | Đã ghi minh chứng |
+| [W1-N4-AC09](task-briefs/tuan-1.md#w1-n4-ac09) | Idempotency và xác thực | API-04, DB-03 | #12 · `825e94c` | Phát lại sau khi mất phản hồi từ Core không tạo thêm vé hoặc outbox email. [Minh chứng](../evidence/w4-n4.md) | Đạt local |
+| [W1-N4-AC10](task-briefs/tuan-1.md#w1-n4-ac10) | Idempotency và xác thực | SEC-07 | #12 · `825e94c` | README Webhooks tại `825e94c` ghi các header, JWT, HMAC trên raw body và giới hạn thời gian. [Minh chứng](../evidence/w4-n4.md) | Đạt local |
+| [W1-N4-AC11](task-briefs/tuan-1.md#w1-n4-ac11) | Smoke ba mock | API-03, API-04, API-11, API-12 | #12 · `825e94c` | [Output mock](../evidence/payment-notification-smoke.md#output-thực-tế) ghi lại Payment 4011, Core 4010 và Notification 4012. | Đạt mock |
+| [W1-N4-AC12](task-briefs/tuan-1.md#w1-n4-ac12) | Smoke ba mock | API-03, API-04, API-11, API-12 | #12 · `825e94c` | [Output mock](../evidence/payment-notification-smoke.md#output-thực-tế) trả lần lượt HTTP 201, 200, 200. | Đạt mock |
+| [W1-N4-AC13](task-briefs/tuan-1.md#w1-n4-ac13) | Smoke ba mock | API-11, DB-06 | #12 · `825e94c` | [Output mock](../evidence/payment-notification-smoke.md#output-thực-tế) mô phỏng HTTP 202 processing với cùng khóa. [Test DB](../../services/notification/test/notification-postgres.integration.test.js) kiểm tra dedup. | Đạt mock |
+| [W1-N4-AC14](task-briefs/tuan-1.md#w1-n4-ac14) | Smoke ba mock | API-12, REP-03 | #12 · `825e94c` | [Fixture](../evidence/payment-notification-fixtures.json) dùng dữ liệu giả trong PR #12 (`825e94c`). | Đã ghi minh chứng |
+| [W1-N4-AC15](task-briefs/tuan-1.md#w1-n4-ac15) | Projection và retry | API-04, DB-03 | #12 · `825e94c` | [Fixture](../evidence/payment-notification-fixtures.json) ghi đủ amountVnd, currency, các ID và occurredAt cho cả bốn event. [Schema](../../packages/contracts/schemas/payment.js) | Đã ghi minh chứng |
+| [W1-N4-AC16](task-briefs/tuan-1.md#w1-n4-ac16) | Projection và retry | API-03, API-04, DB-03 | #12 · `825e94c` | README Webhooks tại `825e94c` phân biệt thu thất bại, thu muộn, giao dịch trùng và số tiền lệch cần đối soát. [Tích hợp](../evidence/w3-n4.md) | Đã ghi minh chứng |
+| [W1-N4-AC17](task-briefs/tuan-1.md#w1-n4-ac17) | Projection và retry | DB-03, DB-06 | #12 · `825e94c` | Core lưu processed_payment_events. Payment phục hồi processing về pending, giữ số lượt và ID, tối đa bốn lượt. [Vận hành](../../services/payment/README.md) · [Minh chứng](../evidence/w4-n4.md) | Đạt local |
+| [W1-N4-AC18](task-briefs/tuan-1.md#w1-n4-ac18) | Contract Notification | API-11 | #12 · `825e94c` | Fixture tại `825e94c` lưu bốn ví dụ email tuần 1. [Hợp đồng hiện tại](../../packages/contracts/schemas/notification.js) còn ba template theo W3-N1, đã bỏ `staff_activation`. | Đã ghi minh chứng |
+| [W1-N4-AC19](task-briefs/tuan-1.md#w1-n4-ac19) | Contract Notification | API-11, REP-03 | — | [Test fixture](../../packages/contracts/test/payment-schema.test.js) đối chiếu ba payload email với Zod. [Smoke](../evidence/payment-notification-smoke.md) kiểm HTTP 200 và 202. Chưa đối chiếu toàn bộ ví dụ lỗi tuần 1. | Một phần |
 
 <a name="w1-n5-evidence"></a>
 
@@ -290,13 +290,13 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N4-AC07](task-briefs/tuan-2.md#w2-n4-ac07) | Refund retry identity, duplicate/stale/restart | DB-06, API-04, API-03 | — | Refund mô phỏng lỗi hết 4 lượt và phát refund.failed; replay giữ refundRef, DB terminal. [Chi tiết](../evidence/w2-n4.md) | Đạt local |
 | [W2-N4-AC08](task-briefs/tuan-2.md#w2-n4-ac08) | Raw-body HMAC/shared transport, event dedup | SEC-07, SEC-06, DB-06, API-04 | — | Core adapter xác minh raw bytes và giao dedup cho Booking. Test dùng handler fixture. [Chi tiết](../evidence/w2-n4.md) | Đạt với mock |
 | [W2-N4-AC09](task-briefs/tuan-2.md#w2-n4-ac09) | Unit/schema/API integration signature/negative; seed Payment/Refund/Webhook | SEC-07, QA-01, QA-02, API-03, DB-02, DB-01 | — | Vitest/Supertest với DB Payment riêng; baseline PG17 và seed giao dịch đã thu đã tích hợp trên runner test, giữ trạng thái khi chạy lại. Seed lịch sử refund/webhook có fixture riêng; cần N2 chốt seed demo chung. [Minh chứng W4](../evidence/w4-n4.md) | Một phần |
-| [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10) | Shared Zod/metadata Payment/Webhooks | TECH-09, API-04, API-12 | — | Schema và route metadata đã kiểm với generator; chờ N5 đăng ký module. [Chi tiết](../evidence/w2-n4.md) | Một phần |
+| [W2-N4-AC10](task-briefs/tuan-2.md#w2-n4-ac10) | Shared Zod/metadata Payment/Webhooks | TECH-09, API-04, API-12 | #39 · `238242d` | PR #39 đã tích hợp `paymentModules` vào [registry](../../packages/contracts/registry/modules.mjs). Kiểm tra schema, OpenAPI và mock đạt. [Minh chứng](../evidence/w4-n4.md) | Đạt local |
 | [W2-N4-AC11](task-briefs/tuan-2.md#w2-n4-ac11) | Core receiver webhook transport adapter | API-04, SEC-06, DB-03, DB-06 | — | Core gắn route trước JSON parser, truyền event đã xác thực vào handler Booking N3. Kiểm thử HTTP Core–Payment với PostgreSQL riêng đã đạt từ #36; [minh chứng W4](../evidence/w4-n4.md). | Đạt local |
 | [W2-N4-AC12](task-briefs/tuan-2.md#w2-n4-ac12) | Checkout/Payment mock Guest/Customer | API-03, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | RTL và Playwright mock Checkout/Payment, 202, đơn miễn phí và 409. [Chi tiết](../evidence/w2-n4.md) | Đạt với mock |
 | [W2-N4-AC13](task-briefs/tuan-2.md#w2-n4-ac13) | Guest lookup/cancellation pending mock | API-03, QA-03, TECH-05, QA-07 | — | RTL và Playwright mock tra cứu/hủy, kiểm độ dài mã theo contract, 404/409, phản hồi đến muộn và ghế được nhả. [Chi tiết](../evidence/w2-n4.md) | Đạt với mock |
 | [W2-N4-AC14](task-briefs/tuan-2.md#w2-n4-ac14) | Customer booking history/detail/free cancellation mock | API-03, QA-03, TECH-05, QA-07 | — | RTL và Playwright mock lịch sử, chi tiết, hủy miễn phí, 401/404/409. [Chi tiết](../evidence/w2-n4.md) | Đạt với mock |
 | [W2-N4-AC15](task-briefs/tuan-2.md#w2-n4-ac15) | Ticket QR 4-4/copy mock | API-05, FR-GUEST, FR-CUSTOMER, QA-03, TECH-05, QA-07 | — | RTL kiểm đầu vào bộ tạo QR là mã canonical, clipboard dùng mã 4-4 và ẩn mã theo trạng thái vé. Playwright kiểm hiển thị và sao chép. [Chi tiết](../evidence/w2-n4.md) | Đạt với mock |
-| [W2-N4-AC16](task-briefs/tuan-2.md#w2-n4-ac16) | Review chéo theo phạm vi được giao | REP-07 | — | Đã đối chiếu code của PR #16, #19, #22 tại các SHA ghi trong minh chứng. Chờ ghi review GitHub. [Chi tiết](../evidence/w2-n4.md) | Một phần |
+| [W2-N4-AC16](task-briefs/tuan-2.md#w2-n4-ac16) | Review chéo theo phạm vi được giao | REP-07 | — | Đã đối chiếu ba SHA trong [ghi chú review](../evidence/w2-n4.md). PR #16 và #22 có review duyệt. Chưa xác minh đủ review cho #19. | Một phần |
 
 <a name="w2-n5-evidence"></a>
 
@@ -538,7 +538,7 @@ Nền `cc5accf` đã có [#28](https://github.com/DucPham-it/cinema-order-web/pu
 | [W3-N4-AC13](task-briefs/tuan-3.md#w3-n4-ac13) | Playwright Customer: PATCH/free/pending/cancel/QR/paid | API-02, QA-04, API-03, API-05, FR-CUSTOMER | — | Playwright API thật kiểm PATCH rollback/countdown, free, paid/history/QR/copy, sai chủ 404 và hủy pending nhả ghế. Chờ chạy lại trên Compose. [Minh chứng](../evidence/w3-n4.md) | Đạt local |
 | [W3-N4-AC14](task-briefs/tuan-3.md#w3-n4-ac14) | Checkout/Payment UI Core thật | API-03, API-04, QA-03, QA-04, TECH-05, FR-GUEST, FR-CUSTOMER | — | Checkout/Payment chạy trên SPA local với Core/Payment thật, ca QR và thanh toán thất bại đạt; validation và các trạng thái lỗi có RTL. [Minh chứng](../evidence/w3-n4.md) | Đạt local |
 | [W3-N4-AC15](task-briefs/tuan-3.md#w3-n4-ac15) | Guest lookup/Customer history/Ticket UI Core thật | API-03, API-05, SEC-03, QA-03, QA-04, TECH-05, FR-GUEST, FR-CUSTOMER | — | Guest lookup, Customer history/detail, QR text/copy, sai chủ 404 và mã biến mất sau hủy được kiểm qua API thật; checked_in/void có RTL. [Minh chứng](../evidence/w3-n4.md) | Đạt local |
-| [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16) | RTL/responsive/feature performance N4 | TECH-04, TECH-05, QA-01, QA-03, QA-06, QA-07, REP-02 | — | 117 RTL và kiểm tra responsive mock 360/768/1280; chờ số đo hiệu năng bản triển khai. [Minh chứng](../evidence/w3-n4.md) | Một phần |
+| [W3-N4-AC16](task-briefs/tuan-3.md#w3-n4-ac16) | RTL/responsive/feature performance N4 | TECH-04, TECH-05, QA-01, QA-03, QA-06, QA-07, REP-02 | — | 122 test web, gồm 25 ca Checkout và đặt vé. Mock kiểm tra 360/768/1280. Chờ số đo hiệu năng bản triển khai. [Minh chứng](../evidence/w4-n4.md) | Một phần |
 | [W3-N4-AC17](task-briefs/tuan-3.md#w3-n4-ac17) | Review chéo theo phạm vi được giao | REP-07 | — | — | Chưa xác minh |
 
 <a name="w3-n5-evidence"></a>

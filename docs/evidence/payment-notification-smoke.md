@@ -9,7 +9,7 @@
 | Thanh toán và nhận vé | POST `createPayment.body` đến `/internal/payments`, nhận `createPayment.response` (201). Payment gửi `webhooks["payment.succeeded"].body` đến `/internal/payment-events`. Sau khi xác nhận đơn, Core gửi `notifications.ticket_issued` đến `/internal/notifications`. |
 | Hoàn tiền khi hủy đơn | Lấy `createRefund.pathParams.paymentId` điền vào `/internal/payments/{paymentId}/refunds`. POST `createRefund.body`, nhận `createRefund.response` (202). Khi hoàn tiền thành công, Payment gửi `webhooks["refund.succeeded"].body`. |
 | Thanh toán hoặc hoàn tiền thất bại | Chọn `webhooks["payment.failed"]` hoặc `webhooks["refund.failed"]` làm kết quả thay thế cho lần mô phỏng tương ứng. `fixtureReason` mô tả nguyên nhân cho người chạy thử. Chỉ gửi `body` theo schema Core. Trường `body.reason` của refund mô tả lý do yêu cầu hoàn tiền (`booking_cancellation`). |
-| Email tài khoản | POST lần lượt `notifications.verify_email`, `notifications.reset_password`, `notifications.staff_activation` đến `/internal/notifications`. Mỗi payload có `data.actionUrl` minh họa trên origin `https://example.test`. |
+| Email tài khoản | POST lần lượt `notifications.verify_email`, `notifications.reset_password` đến `/internal/notifications`. Mỗi payload có `data.actionUrl` minh họa trên origin `https://example.test`. |
 
 ## Đối chiếu định danh
 
@@ -26,6 +26,8 @@
 Response tạo Refund theo contract hiện tại trả `data.refundId`, `data.refundRef` và `data.status`. Khi lập webhook, lấy hai ID hoàn tiền từ response này, lấy `paymentId` từ path và đối chiếu số tiền hoàn với giao dịch Payment gốc. Giao dịch gốc cung cấp `bookingRef`, `attemptRef` và `currency`.
 
 ## Kiểm tra lại từ thư mục gốc repo
+
+Chạy `npx vitest run packages/contracts/test/payment-schema.test.js` để đối chiếu payload với Zod, bao gồm ba template email và mã QR vé. Mock chỉ mô phỏng phản hồi HTTP.
 
 ```bash
 python3 - <<'PY'
@@ -54,9 +56,9 @@ for kind, case in f['webhooks'].items():
 assert len({c['body']['eventId'] for c in f['webhooks'].values()}) == 4
 emails = f['notifications']
 assert emails['ticket_issued']['data']['bookingId'] == p['bookingRef']
-for name in ('verify_email', 'reset_password', 'staff_activation'):
+for name in ('verify_email', 'reset_password'):
     assert emails[name]['template'] == name and emails[name]['data']['actionUrl'].startswith('https://example.test/')
-print('OK: Payment, Refund, 4 webhook, 4 email')
+print('OK: Payment, Refund, 4 webhook, 3 email')
 PY
 ```
 
