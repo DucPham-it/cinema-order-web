@@ -1,5 +1,5 @@
 // Offline validation of one service environment at a time. Never print values.
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { readConfig } from "../packages/server/config.js";
 import { readServiceKey, readServiceSecret } from "../packages/server/service-auth.js";
@@ -69,6 +69,13 @@ export function checkCloud(profile, env, webConfig) {
   }
   if (env.NODE_ENV !== "production") issues.add("NODE_ENV");
   const databaseKey = profile.toUpperCase() + "_DATABASE_URL";
+  const urlKey = env[databaseKey] == null ? "DATABASE_URL" : databaseKey;
+  if (env.DB_SSL_CA_FILE) {
+    check("DB_SSL_CA_FILE", () => {
+      const file = env.DB_SSL_CA_FILE;
+      if (!statSync(file).isFile() || !readFileSync(file, "utf8").trim()) throw new Error();
+    });
+  }
   check("database / TLS / port / origin", () => {
     const { database: { url, sslMode } } = readConfig({
       databaseKey, defaultPort: 3000, portKey: profile === "core" ? "API_PORT" : profile.toUpperCase() + "_PORT",
@@ -78,10 +85,13 @@ export function checkCloud(profile, env, webConfig) {
     const role = "cinema_" + profile + "_app";
     const direct = /^db\.[a-z0-9-]+\.supabase\.co$/.test(url.hostname);
     const pool = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname);
+    // openDatabase selects transaction mode only from an explicit URI port.
+    if (url.port && url.port !== "5432" && !(pool && url.port === "6543")) issues.add(urlKey);
+    if (!url.port && env.PGPORT && env.PGPORT !== "5432") issues.add("PGPORT");
     if (sslMode !== "verify-full" || !url.password || placeholder.test(decodeURIComponent(url.password))
         || !/^\/[\w-]+$/.test(url.pathname) || /_(?:test|local)$/i.test(url.pathname)
         || url.search || url.hash || !(direct && user === role || pool && user.startsWith(role + ".") && /^[a-z0-9-]+$/.test(user.slice(role.length + 1))))
-      issues.add(databaseKey);
+      issues.add(urlKey);
   });
   if (profile === "core") {
     endpoint("WEB_ORIGIN", [""]);

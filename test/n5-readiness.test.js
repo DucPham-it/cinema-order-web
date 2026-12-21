@@ -1,5 +1,6 @@
 import test from "node:test";
-import { execFileSync } from "node:child_process";
+import { rootCertificates } from "node:tls";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { composeEnv } from "../scripts/lib/test-env.mjs";
@@ -77,6 +78,54 @@ test("cloud profiles accept isolated settings and reject test targets or unsafe 
       { DATABASE_URL: env.DATABASE_URL.replace("_app", "_other") },
     ]) assert.ok(checkCloud(profile, { ...env, ...change }).length);
   }
+});
+
+test("Supabase ports match direct, session and transaction connections", () => {
+  for (const profile of ["core", "payment", "notification"]) {
+    const env = sample(profile);
+    const key = profile.toUpperCase() + "_DATABASE_URL";
+    const direct = env.DATABASE_URL;
+    const pool = direct.replace("_app:", "_app.project:").replace("db.project.supabase.co", "aws-0-asia.pooler.supabase.com");
+    const withPort = (uri, port) => uri.replace("/postgres", ":" + port + "/postgres");
+    for (const uri of [direct, pool]) {
+      assert.deepEqual(checkCloud(profile, { ...env, DATABASE_URL: withPort(uri, 5432) }), []);
+      for (const port of [0, 5433, 65535]) {
+        assert.deepEqual(checkCloud(profile, { ...env, DATABASE_URL: withPort(uri, port) }), ["DATABASE_URL"]);
+        assert.deepEqual(checkCloud(profile, { ...env, [key]: withPort(uri, port) }), [key]);
+      }
+    }
+    assert.deepEqual(checkCloud(profile, { ...env, DATABASE_URL: withPort(direct, 6543) }), ["DATABASE_URL"]);
+    assert.deepEqual(checkCloud(profile, { ...env, DATABASE_URL: withPort(direct, 5433), [key]: withPort(pool, 6543) }), []);
+    assert.deepEqual(checkCloud(profile, { ...env, PGPORT: "5433" }), ["PGPORT"]);
+    assert.deepEqual(checkCloud(profile, { ...env, PGPORT: "5433", DATABASE_URL: withPort(pool, 5432) }), []);
+  }
+});
+
+test("optional CA file must be readable and nonempty for each backend", t => {
+  const dir = mkdtempSync(join(tmpdir(), "n5-ca-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const ca = join(dir, "demo ca.pem");
+  const empty = join(dir, "empty.pem");
+  writeFileSync(ca, rootCertificates[0]);
+  writeFileSync(empty, "  \n");
+  for (const profile of ["core", "payment", "notification"]) {
+    const env = sample(profile);
+    assert.deepEqual(checkCloud(profile, { ...env, DB_SSL_CA_FILE: ca }), []);
+    for (const file of [join(dir, "missing.pem"), dir, empty]) {
+      assert.deepEqual(checkCloud(profile, { ...env, DB_SSL_CA_FILE: file }), ["DB_SSL_CA_FILE"]);
+    }
+  }
+});
+
+test("preflight CLI reports only the CA variable for a missing file", () => {
+  const cli = fileURLToPath(new URL("../scripts/check-cloud.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [cli, "core"], {
+    env: { ...sample("core"), DB_SSL_CA_FILE: join(tmpdir(), "n5-missing-private-path", "ca.pem") },
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.equal(result.stderr.trim(), "Missing or invalid configuration: DB_SSL_CA_FILE");
 });
 
 test("offline errors contain labels only and reject unsafe mail, service and SPA settings", () => {
