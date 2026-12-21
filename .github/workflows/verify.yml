@@ -41,7 +41,7 @@ jobs:
           npm --prefix apps/web ci
       - name: Check N5 readiness tools and reviewed registry inventory
         run: |
-          node --test test/n5-readiness.test.js
+          node --test test/n5-readiness.test.js test/n5-deployment.test.js
           python3 test/n5-artifacts.py
           python3 scripts/check-artifacts.py docs/evidence/n5-compose
           node packages/contracts/registry/inventory.mjs
@@ -59,6 +59,7 @@ jobs:
         run: |
           node scripts/ci-postgres.mjs
           docker compose -f docker-compose.w2-test.yml config --quiet
+          node scripts/demo-compose.mjs check
       - name: Backend and tooling tests with API line coverage
         shell: bash
         run: |
