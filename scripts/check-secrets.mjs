@@ -23,13 +23,19 @@ const sources = [process.env];
 // Read local config to compare values in memory only. Never log or save them.
 for (const file of readdirSync(".").filter(file => /^\.env(?:\..+)?$/.test(file) && !file.endsWith(".example"))) sources.push(parseEnv(readFileSync(file, "utf8")));
 for (const file of readdirSync("apps/web").filter(file => /^\.env(?:\..+)?$/.test(file))) {
-  if (hasPrivateFrontendVariable(parseEnv(readFileSync(join("apps/web", file), "utf8")))) findings.push(`apps/web/${file}: private variable exposed with VITE_ prefix`);
+  const values = parseEnv(readFileSync(join("apps/web", file), "utf8"));
+  if (!file.endsWith(".example")) sources.push(values);
+  if (hasPrivateFrontendVariable(values)) findings.push(`apps/web/${file}: private variable exposed with VITE_ prefix`);
 }
 if (hasPrivateFrontendVariable(process.env)) findings.push("process environment: private variable exposed with VITE_ prefix");
 const knownValues = sources.flatMap(source => privateNames.map(name => source[name])).filter(Boolean);
+// JS strings and source maps may escape quotes and backslashes in a configured password.
+const seedPasswords = sources.flatMap(source => [source.W3_SEED_PASSWORD, source.DEMO_SEED_PASSWORD])
+  .filter(value => value?.length >= 8)
+  .flatMap(value => [value, JSON.stringify(value).slice(1, -1)]);
 const testCredentials = {
   checkInCodes: sources.map(source => source.W3_N2_CHECK_IN_CODE).filter(Boolean),
-  seedPasswords: sources.map(source => source.W3_SEED_PASSWORD).filter(Boolean),
+  seedPasswords: [...new Set(seedPasswords)],
 };
 function inspectBundle(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {

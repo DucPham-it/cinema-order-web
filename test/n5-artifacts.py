@@ -182,6 +182,35 @@ class ArtifactChecks(unittest.TestCase):
             log.write_text(source)
             self.assertEqual(self.invoke(log).returncode, 1)
 
+    def test_demo_seed_in_logs_and_archives(self):
+        marker = "N5!a2Z@8"
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "report"
+            for payload in [
+                "DEMO_SEED_PASSWORD=" + marker,
+                "debug: DEMO_SEED_PASSWORD='" + marker + "'",
+                json.dumps({"DEMO_SEED_PASSWORD": marker}),
+            ]:
+                target.write_text(payload, encoding="utf-8")
+                result = self.invoke(target, DEMO_SEED_PASSWORD="")
+                self.assertEqual(result.returncode, 1)
+                self.assertFalse(marker.encode() in result.stdout + result.stderr)
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("output.log", "result: " + marker)
+            result = self.invoke(target, DEMO_SEED_PASSWORD=marker)
+            self.assertEqual(result.returncode, 1)
+            self.assertFalse(marker.encode() in result.stdout + result.stderr)
+            target.write_text("Missing DEMO_SEED_PASSWORD\nDEMO_SEED_PASSWORD=\n", encoding="utf-8")
+            self.assertEqual(self.invoke(target, DEMO_SEED_PASSWORD=marker).returncode, 0)
+
+    def test_demo_seed_blocks_both_process_streams(self):
+        marker = "N5!a2Z@8"
+        for stream in ("stdout", "stderr"):
+            child = f"import os,sys; print(os.environ['DEMO_SEED_PASSWORD'], file=sys.{stream})"
+            result = self.invoke("--run", sys.executable, "-c", child, DEMO_SEED_PASSWORD=marker)
+            self.assertEqual(result.returncode, 1)
+            self.assertFalse(marker.encode() in result.stdout + result.stderr)
+
     def test_process(self):
         marker = "fixture-do-not-print"
         result = self.invoke("--run", sys.executable, "-c", "import os; print(os.environ['W3_SEED_PASSWORD'])",
