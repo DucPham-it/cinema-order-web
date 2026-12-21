@@ -44,3 +44,9 @@ The [registry](registry/modules.mjs) loads the same baseline documents used by t
 The adapter maps Zod request objects to path, query and header parameters, wraps success DTOs in the public response envelope and keeps baseline examples, security alternatives and error responses. It requires an existing method, path and success status. The generator removes obsolete W1 Booking components after inlining DTOs and keeps definitions referenced transitively by other consumers.
 
 Run `node --test test/booking-adapter.test.js test/contracts.test.js` after generation. These tests check registration, guest headers, request and response examples, indirect references and detection of spec drift. Run `npm run contracts:lint`, `npm run contracts:check` and `npm run test:mock` before publishing the specs.
+
+## Operation inventory
+
+Run `node packages/contracts/registry/inventory.mjs` from the repository root. The [reviewed snapshot](../../docs/evidence/w2-n5-registry.json) lists each service, method and path, grouped by baseline tag or first URL segment. Metadata coverage counts registered operations, not implemented endpoints. The summary is separate from test coverage.
+
+After an owner delivers route metadata, run `node packages/contracts/registry/inventory.mjs --write` and inspect the diff alongside the generated specs. The check detects lost metadata, removed operations, unknown or duplicate registrations, security requirement changes and lost JSON examples. Explicit contract changes require owner review. Keep the old snapshot until the change has been assessed. Run `node --test test/n5-readiness.test.js` and `npm run contracts:check` before submitting.

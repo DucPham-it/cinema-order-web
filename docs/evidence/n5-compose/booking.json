@@ -1,0 +1,17 @@
+{
+  "group": "booking",
+  "scope": "local disposable Compose",
+  "startedAt": "2026-12-20T04:22:42.907Z",
+  "baseSha": "bec7125bde5deb0369ae5b54032096332bec2164",
+  "dirty": true,
+  "health": "passed",
+  "status": "passed",
+  "stats": {
+    "passed": 10,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "retries": 0
+  },
+  "finishedAt": "2026-12-20T04:23:18.884Z"
+}

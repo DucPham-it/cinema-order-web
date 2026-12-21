@@ -39,6 +39,12 @@ jobs:
         run: |
           npm ci
           npm --prefix apps/web ci
+      - name: Check N5 readiness tools and reviewed registry inventory
+        run: |
+          node --test test/n5-readiness.test.js
+          python3 test/n5-artifacts.py
+          python3 scripts/check-artifacts.py docs/evidence/n5-compose
+          node packages/contracts/registry/inventory.mjs
       - name: Generate, lint and reject OpenAPI drift
         run: |
           npm run contracts:check
@@ -57,21 +63,29 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          NO_COLOR=1 npm run coverage:api | tee "$RUNNER_TEMP/api-tests.log"
+          NO_COLOR=1 python3 scripts/check-artifacts.py --run npm run coverage:api | tee "$RUNNER_TEMP/api-tests.log"
           grep -E 'Tests +[0-9]+ passed|^# (pass|fail|skipped) |\.test\.js .*skipped' "$RUNNER_TEMP/api-tests.log" >> "$GITHUB_STEP_SUMMARY" || true
           npm run coverage:check
       - name: Benchmark N2 API on the initialized test database
         if: vars.W2_API_PERF == 'true'
-        run: node scripts/ci-api-perf.mjs
-      - name: Upload benchmark samples and plans
+        run: python3 scripts/check-artifacts.py --run node scripts/ci-api-perf.mjs
+      - name: Scan perf artifacts
+        id: scan_perf
         if: always() && vars.W2_API_PERF == 'true'
+        run: python3 scripts/check-artifacts.py test-results/api-perf/results.json
+      - name: Upload benchmark samples and plans
+        if: always() && steps.scan_perf.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: api-perf
           path: test-results/api-perf/results.json
           if-no-files-found: warn
-      - name: Upload API coverage
+      - name: Scan coverage artifacts
+        id: scan_coverage
         if: always()
+        run: python3 scripts/check-artifacts.py coverage/api/coverage-summary.json coverage/api/lcov.info coverage/api/lcov-report
+      - name: Upload API coverage
+        if: always() && steps.scan_coverage.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: api-coverage
@@ -80,15 +94,20 @@ jobs:
             coverage/api/lcov.info
             coverage/api/lcov-report/
       - name: Frontend RTL
-        run: npm run test:web
+        run: python3 scripts/check-artifacts.py --run npm run test:web
       - name: Build frontend
-        run: npm --prefix apps/web run build
+        run: python3 scripts/check-artifacts.py --run npm --prefix apps/web run build
       - name: Contract mock smoke (not business API acceptance)
         run: npm run test:mock
       - name: Secret hygiene
+        id: secret_hygiene
         run: npm run check:secrets
-      - name: Upload RTL results and production build
+      - name: Scan frontend artifacts
+        id: scan_frontend
         if: always()
+        run: python3 scripts/check-artifacts.py apps/web/test-results apps/web/dist
+      - name: Upload RTL results and production build
+        if: steps.secret_hygiene.outcome == 'success' && steps.scan_frontend.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: foundation-results
@@ -112,9 +131,13 @@ jobs:
       - run: npm ci
       - run: npm --prefix apps/web ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-      - name: Upload browser results even on failure
+      - run: python3 scripts/check-artifacts.py --run npm run test:e2e
+      - name: Scan browser artifacts
+        id: scan_browser
         if: always()
+        run: python3 scripts/check-artifacts.py playwright-report test-results
+      - name: Upload browser results even on failure
+        if: always() && steps.scan_browser.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-results

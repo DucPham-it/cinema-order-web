@@ -327,6 +327,12 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N5-AC19](task-briefs/tuan-2.md#w2-n5-ac19) | Nghiệm thu UI theo nghiệp vụ | API-02 | `3c4d23f` + local 16/12 | [SeatMap](../../apps/web/src/features/seatmap/page.jsx) cho thử lại cùng key khi POST thiếu dữ liệu hoặc timeout, giữ key và ghế khi retry liên tiếp gặp 429. PATCH 404 xóa hold. PATCH 200 thiếu version hoặc retry gặp 422 sau timeout vẫn khóa Checkout. Lỗi từ chối đổi ghế xác định khôi phục lựa chọn đã xác nhận. [Phản hồi N1](https://github.com/DucPham-it/cinema-order-web/pull/28#issuecomment-7764599575). | Pass mock/local |
 | [W2-N5-AC20](task-briefs/tuan-2.md#w2-n5-ac20) | Review chéo GitHub | REP-07 | `b263880` · 20/12 | N5 đã review [#26](https://github.com/DucPham-it/cinema-order-web/pull/26#pullrequestreview-6342141542) tại `5f64ed1` và [#30](https://github.com/DucPham-it/cinema-order-web/pull/30#pullrequestreview-6351939697) tại `5c9a415`. [Rà soát local #22, #23 và #24](#n5-w2-1612). Đã yêu cầu sửa [#24](https://github.com/DucPham-it/cinema-order-web/pull/24#pullrequestreview-6371590445) tại `0fb50d8` và [#32](https://github.com/DucPham-it/cinema-order-web/pull/32#pullrequestreview-6371215580) tại `a7c6f02`. N5 đã approve [#32](https://github.com/DucPham-it/cinema-order-web/pull/32#pullrequestreview-6383553351) tại `89c3ef1`. [Kiểm tra lại hold và review bổ sung](#n5-w2-2012). | Đã review |
 
+#### N5 · Chuẩn bị cloud và bàn giao metadata ngày 20/12/2026
+
+- AC03 còn mở. [Checklist trước triển khai](../runbooks/n5-cloud-readiness.md) và bộ kiểm tra cấu hình dùng fixture local. Hai rewrite Vercel còn địa chỉ mẫu. Chưa xác minh kết nối Supabase, quyền cloud hoặc triển khai thật.
+- AC05 còn mở. [Thống kê metadata](../evidence/w2-n5-registry.json) ghi nhận Core 32/81, Payment 3/3 và Notification 1/1. Còn 9 Catalog, 5 Operations và 35 Admin dùng baseline, chờ metadata từ N2.
+- AC08 và AC09. Hai stack Compose tách biệt trên nền `bec7125` với thay đổi N5 chưa commit. [Operations](../evidence/n5-compose/operations.json) đạt 2/2 và [Booking](../evidence/n5-compose/booking.json) đạt 10/10, không bỏ qua hoặc retry. Báo cáo tóm tắt local chỉ lưu trạng thái, thời gian, commit nền và số ca.
+
 <a id="n5-w2-2012"></a>
 #### Đối chiếu W2-N5 ngày 20/12/2026
 

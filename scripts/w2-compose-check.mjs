@@ -1,3 +1,5 @@
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
@@ -65,7 +67,7 @@ const prepareTicket = `
   }
 `;
 
-function run(group) {
+function execute(group, ready) {
   assert.ok(Object.hasOwn(groups, group), "Choose operations or booking");
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
@@ -81,6 +83,7 @@ function run(group) {
   assert.ok(ids, "Start a fresh W2 test stack first");
   const containers = JSON.parse(docker(["inspect", ...ids.split(/\s+/)]));
   checkStack(containers);
+  ready();
   const service = name => containers.find(c => c.Config.Labels["com.docker.compose.service"] === name);
   const api = service("api").Id;
   const password = service("initialize").Config.Env.find(v => v.startsWith("W3_SEED_PASSWORD="));
@@ -104,9 +107,66 @@ function run(group) {
     "node_modules/@playwright/test/cli.js", "test", "--config", "playwright.compose.config.js",
     ...Object.keys(groups[group]), "--reporter=json", "--forbid-only", "--output", "test-results/closeout-" + group,
   ], { env, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
-  assert.ok(result.status === 0, "Playwright failed. Inspect local test-results/closeout-" + group);
-  const count = checkResults(group, JSON.parse(result.stdout));
-  console.log(`${group}: ${count} passed, 0 failed, 0 skipped, 0 flaky`);
+  let report;
+  try { report = JSON.parse(result.stdout); } catch { /* Never echo raw Playwright output. */ }
+  return outcome(group, report, result.status);
+}
+
+export function outcome(group, report, exitCode) {
+  const stats = report
+    ? { passed: 0, failed: 0, skipped: 0, flaky: 0, retries: 0 }
+    : { passed: null, failed: null, skipped: null, flaky: null, retries: null };
+  // Playwright "expected" includes expected failures. Count each test once.
+  function visit(suite) {
+    for (const spec of suite.specs ?? []) for (const test of spec.tests ?? []) {
+      const results = test.results ?? [];
+      stats.retries += Math.max(0, results.length - 1);
+      const final = results.at(-1)?.status;
+      if (test.status === "flaky") stats.flaky++;
+      else if (final === "passed") stats.passed++;
+      else if (final === "skipped" || (!results.length && test.status === "skipped")) stats.skipped++;
+      else stats.failed++;
+    }
+    for (const child of suite.suites ?? []) visit(child);
+  }
+  if (report) visit(report);
+  const valid = Number.isInteger(exitCode) && exitCode === 0 && report;
+  if (valid) {
+    try {
+      assert.equal(stats.passed, checkResults(group, report));
+      return { stats, status: "passed" };
+    } catch { /* Invalid counts are a failed run, even if Playwright exited zero. */ }
+  }
+  return { stats, status: "failed" };
+}
+
+function run(group) {
+  assert.ok(Object.hasOwn(groups, group), "Choose operations or booking");
+  const directory = "test-results/n5-compose";
+  const file = directory + "/" + group + ".json";
+  mkdirSync(directory, { recursive: true });
+  const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+  const evidence = {
+    group, scope: "local disposable Compose", startedAt: new Date().toISOString(),
+    baseSha: git("rev-parse", "HEAD"), dirty: Boolean(git("status", "--porcelain")),
+    health: "not verified", status: "running",
+  };
+  const save = () => {
+    const temp = file + "." + process.pid + ".tmp";
+    writeFileSync(temp, JSON.stringify(evidence, null, 2) + "\n", { mode: 0o600 });
+    renameSync(temp, file);
+  };
+  save();
+  let result;
+  try {
+    result = execute(group, () => { evidence.health = "passed"; });
+  } finally {
+    const summary = result ?? outcome(group, null, null);
+    Object.assign(evidence, summary, { finishedAt: new Date().toISOString() });
+    save();
+  }
+  assert.equal(result.status, "passed", "Incomplete Compose checks. See " + file);
+  console.log(group + ": " + result.stats.passed + " passed, 0 failed, 0 skipped, 0 flaky");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run(process.argv[2]);
