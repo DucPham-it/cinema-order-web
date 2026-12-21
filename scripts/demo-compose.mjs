@@ -44,6 +44,7 @@ export function demoModel(runners = defaults) {
   model.services.notification.environment.MAIL_ACTION_ORIGIN = origin;
   web.ports = ["127.0.0.1:4181:80"];
   mailpit.ports = ["127.0.0.1:8027:8025"];
+  for (const service of Object.values(model.services)) service.labels = { "cinema.n5.demo": "disposable" };
   return model;
 }
 
@@ -59,7 +60,7 @@ export function validateDemo(model) {
   for (const [key, service] of Object.entries(s)) {
     const shared = key === "notification";
     const expectedNetworks = shared ? undefined : ports[key] ? ["test", "local"] : ["test"];
-    if (!same(service.networks, expectedNetworks) || !same(service.ports, ports[key]) ||
+    if (service.labels?.["cinema.n5.demo"] !== "disposable" || !same(service.networks, expectedNetworks) || !same(service.ports, ports[key]) ||
         service.network_mode !== (shared ? "service:api" : undefined) ||
         service.volumes || service.volumes_from || (key !== "db" && service.tmpfs) ||
         service.privileged || service.extends || service.env_file)
@@ -79,30 +80,65 @@ export function validateDemo(model) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Resolve the active context once, then pin all project commands to the same local endpoint.
+function localEndpoint(env, docker) {
+  if (env.DOCKER_HOST && env.DOCKER_CONTEXT) return null;
+  const host = env.DOCKER_HOST || docker(["context", "inspect", "--format",
+    "{{.Endpoints.docker.Host}}"]).replace(/\r?\n$/, "");
+  if (/^unix:\/\/\/(?!\/)[^\r\n?#\0]+$/.test(host) ||
+      /^npipe:\/\/\/\/\.\/pipe\/[a-z0-9_.-]+$/i.test(host)) return host;
+  return null;
+}
+
+// Inject the process boundary so regression tests never need a live Docker project.
+export function runDemo(action, source, exec = execFileSync, stat = lstatSync) {
   try {
-    const action = process.argv[2] ?? "check";
+    if (!["check", "up", "down"].includes(action)) return false;
     const runners = action === "down" ? defaults : [
-      process.env.DEMO_MIGRATE_SCRIPT || defaults[0], process.env.DEMO_SEED_SCRIPT || defaults[1],
+      source.DEMO_MIGRATE_SCRIPT || defaults[0], source.DEMO_SEED_SCRIPT || defaults[1],
     ];
     const model = demoModel(runners);
     validateDemo(model);
-    const env = { ...process.env, ...composeEnv(), DEMO_SEED_PASSWORD: process.env.DEMO_SEED_PASSWORD || "" };
-    const docker = (...args) => execFileSync("docker", ["compose", "-p", project, "-f", "-", ...args],
-      { input: JSON.stringify(model), env, encoding: "utf8", stdio: "pipe" });
-    // Never print the rendered model. It contains generated runtime credentials.
-    if (action !== "down") docker("config", "--quiet");
+    const password = source.DEMO_SEED_PASSWORD || "";
+    if (action === "up" && (!runners.every(p => stat(p, { throwIfNoEntry: false })?.isFile()) ||
+        Array.from(password).length < 8 || !password.trim() || Buffer.byteLength(password) > 72)) return false;
+
+    const env = { ...source, ...composeEnv(), DEMO_SEED_PASSWORD: password, COMPOSE_REMOVE_ORPHANS: "0" };
+    const docker = (args, input) => exec("docker", args, { input, env, encoding: "utf8", stdio: "pipe" });
+    const compose = (...args) => docker(["compose", "-p", project, "-f", "-", ...args], JSON.stringify(model));
+    if (action === "check") {
+      compose("config", "--quiet");
+      return true;
+    }
+    const endpoint = localEndpoint(env, docker);
+    if (!endpoint) return false;
+    delete env.DOCKER_CONTEXT;
+    env.DOCKER_HOST = endpoint;
+    if (action === "up") compose("config", "--quiet");
+
+    // Include stopped containers and orphans, including ones outside this Compose file.
+    const labels = docker(["ps", "-a", "--filter", "label=com.docker.compose.project=" + project,
+      "--format", 'owner={{json (.Label "cinema.n5.demo")}}']).replace(/\r?\n$/, "");
     if (action === "up") {
-      if (!runners.every(p => lstatSync(p, { throwIfNoEntry: false })?.isFile()) ||
-          env.DEMO_SEED_PASSWORD.length < 8 || Buffer.byteLength(env.DEMO_SEED_PASSWORD) > 72)
-        throw new Error("handoff");
-      if (docker("ps", "-aq").trim()) throw new Error("existing project");
-      docker("up", "--build", "--wait", "--wait-timeout", "180");
-    } else if (action === "down") docker("down");
-    else if (action !== "check") throw new Error("action");
-    console.log(action === "check" ? "PASS demo configuration only" : "Demo " + action + " completed");
+      if (labels) return false;
+      compose("up", "--build", "--wait", "--wait-timeout", "180");
+    } else {
+      if (!labels || labels.split(/\r?\n/).some(line => line !== 'owner="disposable"')) return false;
+      compose("down");
+    }
+    return true;
   } catch {
-    console.error("Demo stopped. Check Docker, project state, dedicated N2 demo runners and seed password.");
+    // Child-process errors can include rendered environment values.
+    return false;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const action = process.argv[2] ?? "check";
+  if (runDemo(action, process.env)) {
+    console.log(action === "check" ? "PASS demo configuration only" : "Demo " + action + " completed");
+  } else {
+    console.error("Demo stopped. Check Docker, project ownership, dedicated N2 demo runners and seed password.");
     process.exitCode = 1;
   }
 }

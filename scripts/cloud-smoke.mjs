@@ -77,6 +77,30 @@ async function database(profile, env) {
   }
 }
 
+const swaggerAssets = [
+  ["Bundle", "swagger-ui-bundle.js", "SwaggerUIBundle"],
+  ["Preset", "swagger-ui-standalone-preset.js", "SwaggerUIStandalonePreset"],
+  ["Init", "swagger-ui-init.js", "SwaggerUIBundle("],
+];
+
+function validSuccessResponses(spec, operation, expected) {
+  const codes = responses => Object.keys(responses).filter(k => /^2\d\d$/.test(k)).sort();
+  const actual = operation?.responses;
+  if (!actual || Array.isArray(actual) || typeof actual !== "object") return false;
+  const required = codes(expected.responses);
+  if (!required.length || required.join() !== codes(actual).join()) return false;
+  return required.every(code => {
+    let response = actual[code];
+    if (response && Object.hasOwn(response, "$ref")) {
+      const ref = response.$ref;
+      const match = typeof ref === "string" && /^#\/components\/responses\/([\w.-]+)$/.exec(ref);
+      if (!match || !Object.hasOwn(spec.components?.responses ?? {}, match[1])) return false;
+      response = spec.components.responses[match[1]];
+    }
+    return typeof response?.description === "string" && !!response.description.trim();
+  });
+}
+
 export async function httpSmoke(env, request = fetch, config = JSON.parse(file("apps/web/vercel.json"))) {
   const targets = ["CORE", "PAYMENT", "NOTIFICATION", "WEB"].map(key => {
     const value = env[key + "_ORIGIN"];
@@ -94,13 +118,20 @@ export async function httpSmoke(env, request = fetch, config = JSON.parse(file("
       config.rewrites.slice(0, 2).some(r => new URL(r.destination).origin !== core))
     throw new Error("Unexpected rewrites");
   const statuses = {};
-  async function get(label, url, html = false) {
+  async function get(label, url, kind = "envelope") {
+    const html = kind === "html";
     const r = await request(url, { redirect: "error", signal: AbortSignal.timeout(30000) });
     statuses[label] = r.status;
     const mime = r.headers.get("content-type")?.split(";")[0].trim();
+    if (kind === "script") {
+      if (r.status !== 200 || !["application/javascript", "text/javascript"].includes(mime))
+        throw new Error("Invalid Swagger asset");
+      return r.text();
+    }
     if (r.status !== 200 || mime !== (html ? "text/html" : "application/json")) throw new Error("HTTP check failed");
     if (html) return r.text();
     const body = await r.json();
+    if (kind === "spec") return body;
     if (body.success !== true || body.statusCode !== 200) throw new Error("Invalid envelope");
     return body.data;
   }
@@ -108,15 +139,47 @@ export async function httpSmoke(env, request = fetch, config = JSON.parse(file("
     const health = await get(service, targets[index] + "/health");
     if (health.service !== service || health.database !== "ready") throw new Error("Health failed");
   }
-  if (!(await get("spa", web + "/", true)).includes('id="root"')) throw new Error("Missing SPA");
+  // Only Core and Payment currently publish docs. Runtime paths can be a subset of the registry.
+  const { JSDOM, VirtualConsole } = createRequire(new URL("../apps/web/package.json", import.meta.url))("jsdom");
+  for (const [service, origin, path, method] of [
+    ["core", core, "/movies", "get"],
+    ["payment", targets[1], "/internal/payments", "post"],
+  ]) {
+    const docs = origin + "/docs/";
+    const page = await get(service + "Docs", docs, "html");
+    const { window } = new JSDOM(page, { url: docs, virtualConsole: new VirtualConsole() });
+    try {
+      const scripts = Array.from(window.document.scripts, script => script.src);
+      if (!window.document.querySelector("#swagger-ui")) throw new Error("Missing Swagger UI");
+      let previous = -1;
+      for (const [label, filename, marker] of swaggerAssets) {
+        // Fetch only known paths at the validated service origin, never arbitrary script URLs.
+        const asset = docs + filename;
+        const index = scripts.indexOf(asset);
+        if (index <= previous) throw new Error("Missing Swagger UI asset");
+        previous = index;
+        const source = await get(service + label, asset, "script");
+        if (!source.includes(marker)) throw new Error("Invalid Swagger asset");
+      }
+    } finally {
+      window.close();
+    }
+    const spec = await get(service + "Spec", origin + "/openapi.json", "spec");
+    const expected = JSON.parse(file("contracts/openapi." + service + ".json"));
+    const operation = spec?.paths?.[path]?.[method];
+    if (spec?.openapi !== expected.openapi || !/^3\.1\.\d+$/.test(spec.openapi) ||
+        spec.info?.title !== expected.info.title || spec.info.version !== expected.info.version ||
+        operation?.operationId !== expected.paths[path][method].operationId ||
+        !validSuccessResponses(spec, operation, expected.paths[path][method]))
+      throw new Error("Unexpected service contract");
+  }
+  if (!(await get("spa", web + "/", "html")).includes('id="root"')) throw new Error("Missing SPA");
   const catalog = await get("catalog", web + "/api/v1/movies");
   // The public list omits synopsis. Check the demo movie's metadata on its share page.
   const id = Array.isArray(catalog.items) && catalog.items[0]?.id;
   if (typeof id !== "string" ||
       !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)) throw new Error("Missing demo movie");
-  const share = await get("share", web + "/share/movies/" + id, true);
-  // Use the web workspace's existing parser. Never run scripts or load resources.
-  const { JSDOM, VirtualConsole } = createRequire(new URL("../apps/web/package.json", import.meta.url))("jsdom");
+  const share = await get("share", web + "/share/movies/" + id, "html");
   const { window } = new JSDOM(share, { virtualConsole: new VirtualConsole() });
   try {
     const metadata = key => window.document.head.querySelector('meta[property="og:' + key + '"]')?.content.trim();

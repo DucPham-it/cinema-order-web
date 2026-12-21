@@ -11,7 +11,7 @@ import { modules, baselines } from "../packages/contracts/registry/modules.mjs";
 import { buildSpecs } from "../packages/contracts/registry/build.mjs";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { parse } from "yaml";
 import browserConfig from "../playwright.config.js";
 
@@ -29,11 +29,13 @@ test("GitHub Actions PR reports keep commit metadata but omit the patch", (t) =>
   const [head, base = head] = execFileSync("git", ["rev-list", "-2", "HEAD"], {
     cwd: root, encoding: "utf8",
   }).trim().split(/\s+/);
+  const artifact = join(dir, "existing-report.json");
+  writeFileSync(artifact, "preserve");
   const event = join(dir, "event.json");
   writeFileSync(event, JSON.stringify({ pull_request: { number: 1, title: "Fixture", base: { sha: base } } }));
   writeFileSync(join(dir, "playwright.config.js"), `
     import config from "../playwright.config.js";
-    export default { ...config, testDir: ".", webServer: undefined, reporter: [["json"]] };
+    export default { ...config, testDir: ".", outputDir: "./isolated-results", webServer: undefined, reporter: [["json"]] };
   `);
   writeFileSync(join(dir, "report.spec.js"), `
     import { test } from "@playwright/test";
@@ -47,6 +49,10 @@ test("GitHub Actions PR reports keep commit metadata but omit the patch", (t) =>
   });
   const { config, stats } = JSON.parse(output);
   assert.equal(stats.expected, 1);
+  assert.ok(config.projects.length > 0);
+  for (const project of config.projects)
+    assert.equal(resolve(project.outputDir), join(dir, "isolated-results"));
+  assert.equal(readFileSync(artifact, "utf8"), "preserve");
   assert.equal(config.metadata.ci.prBaseHash, base);
   assert.equal(config.metadata.gitCommit.hash, head);
   assert.equal(Object.hasOwn(config.metadata, "gitDiff"), false);
