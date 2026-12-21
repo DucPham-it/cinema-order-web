@@ -53,11 +53,7 @@ class Scanner:
                 self.scan(base64.b64decode(match[1], validate=True), depth + 1)
             text = EMBEDDED.sub("", text)
         text = html.unescape(text).replace('\\"', '"').replace("\\/", "/")
-        # Playwright embeds highlighted source lines in its zipped HTML report.
-        # Ignore this one literal only inside the mock ternary, never in headers.
         text = re.sub(r"(?:\\u001b|\x1b)\[[0-9;]*m", "", text)
-        if depth >= 2:
-            text = text.replace('signedIn ? "Bearer customer-fixture" : undefined', 'mock comparison')
         for key, rule in RULES.items():
             if rule.search(text):
                 self.issues.add(key)

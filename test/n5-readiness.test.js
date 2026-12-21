@@ -10,6 +10,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
+import browserConfig from "../playwright.config.js";
+
+test("Mock browser artifacts retain JSON and HTML results without embedding source snippets", () => {
+  const reporters = new Map(browserConfig.reporter);
+  assert.equal(reporters.get("html").noSnippets, true);
+  assert.equal(reporters.get("json").outputFile, "test-results/e2e.json");
+});
 
 const url = "https://cinema.onrender.com/api/v1";
 function sample(profile) {
