@@ -1,4 +1,6 @@
 import test from "node:test";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { composeEnv } from "../scripts/lib/test-env.mjs";
 import { checkCloud } from "../scripts/check-cloud.mjs";
@@ -16,6 +18,38 @@ test("Mock browser artifacts retain JSON and HTML results without embedding sour
   const reporters = new Map(browserConfig.reporter);
   assert.equal(reporters.get("html").noSnippets, true);
   assert.equal(reporters.get("json").outputFile, "test-results/e2e.json");
+});
+
+test("GitHub Actions PR reports keep commit metadata but omit the patch", (t) => {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const dir = mkdtempSync(join(root, ".n5-report-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // The base must exist locally, even in a shallow Actions checkout.
+  const [head, base = head] = execFileSync("git", ["rev-list", "-2", "HEAD"], {
+    cwd: root, encoding: "utf8",
+  }).trim().split(/\s+/);
+  const event = join(dir, "event.json");
+  writeFileSync(event, JSON.stringify({ pull_request: { number: 1, title: "Fixture", base: { sha: base } } }));
+  writeFileSync(join(dir, "playwright.config.js"), `
+    import config from "../playwright.config.js";
+    export default { ...config, testDir: ".", webServer: undefined, reporter: [["json"]] };
+  `);
+  writeFileSync(join(dir, "report.spec.js"), `
+    import { test } from "@playwright/test";
+    test("metadata only", () => {});
+  `);
+  const output = execFileSync(process.execPath, [join(root, "node_modules/@playwright/test/cli.js"), "test"], {
+    cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, CI: "true", GITHUB_ACTIONS: "true", GITHUB_EVENT_NAME: "pull_request",
+      GITHUB_EVENT_PATH: event, GITHUB_SHA: head, GITHUB_SERVER_URL: "https://github.com",
+      GITHUB_REPOSITORY: "example/fixture", GITHUB_RUN_ID: "1" },
+  });
+  const { config, stats } = JSON.parse(output);
+  assert.equal(stats.expected, 1);
+  assert.equal(config.metadata.ci.prBaseHash, base);
+  assert.equal(config.metadata.gitCommit.hash, head);
+  assert.equal(Object.hasOwn(config.metadata, "gitDiff"), false);
+  assert.equal(browserConfig.captureGitInfo?.diff, false);
 });
 
 const url = "https://cinema.onrender.com/api/v1";
