@@ -269,6 +269,45 @@ function paymentOutbox(bookingId) {
       });
     });
 
+    test("W3-N1-AC18: Hold limiter blocks request 31 without mutating DB", async () => {
+      const firstSeat = fixtures.seats[0].id;
+      const secondSeat = fixtures.seats[1].id;
+
+      // Request 1: giữ ghế thành công
+      const first = await createHold(firstSeat).expect(201);
+
+      // Request 2–30: ghế đã được giữ
+      for (let i = 1; i < 30; i++) {
+        const conflict = await createHold(firstSeat).expect(409);
+        expect(conflict.body.error.code).toBe("SEAT_UNAVAILABLE");
+      }
+
+      const before = await seatState(secondSeat);
+      expect(before).toMatchObject(availableSeat);
+
+      // Request 31: yêu cầu hợp lệ nhưng đã vượt giới hạn
+      const blocked = await createHold(secondSeat).expect(429);
+      expect(blocked.body.error.code).toBe("RATE_LIMITED");
+      expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+      expect(blocked.headers["x-request-id"]).toBeTruthy();
+
+      // Ghế thứ hai không bị thay đổi
+      expect(await seatState(secondSeat)).toEqual(before);
+
+      // Không tạo thêm Hold
+      const holds = await table("seat_holds")
+        .where({ showtime_id: showtime.id })
+        .pluck("id");
+      expect(holds).toEqual([first.body.data.id]);
+
+      // Không tạo Booking
+      const bookings = await table("bookings").where({ showtime_id: showtime.id });
+      expect(bookings).toHaveLength(0);
+
+      // Không trả credential của Hold trước đó
+      expect(blocked.text).not.toContain(first.body.data.holdToken);
+    }, 20000);
+
     test("allows only one of two guests competing for the same seat (201 and 409)", async () => {
       const responses = await Promise.all([createHold(), createHold()]);
       expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
@@ -404,6 +443,458 @@ function paymentOutbox(bookingId) {
   });
 
   describe("Core security", () => {
+
+    test.each(["staff", "manager", "admin"])(
+      "W3-N1-AC03: %s cannot hold seats or checkout",
+      async (role) => {
+        const user = await insert(db, "users", {
+          role,
+          cinema_id: role === "admin" ? null : fixtures.cinema.id,
+          email: `${role}-ac03-${randomUUID()}@example.test`,
+          full_name: `AC03 ${role}`,
+          password_hash: "integration-fixture",
+          email_verified_at: null,
+        });
+
+        try {
+          const auth = createAuthMiddleware({ db });
+          const token = await auth.issueAccessToken(user);
+
+          // Confirm the JWT is valid.
+          await api.get("/api/v1/me")
+            .set("Authorization", `Bearer ${token}`)
+            .expect(200);
+
+          // Operational roles cannot hold seats.
+          const deniedHold = await createHold(
+            fixtures.seats[0].id,
+            { token },
+          ).expect(403);
+
+          expect(deniedHold.body.error.code).toBe("FORBIDDEN");
+
+          expect(await seatState()).toMatchObject(availableSeat);
+
+          expect(
+            await table("seat_holds")
+              .where({ showtime_id: showtime.id }),
+          ).toHaveLength(0);
+
+          // Create a valid hold as a guest.
+          const {
+            body: { data: hold },
+          } = await createHold().expect(201);
+
+          // Operational roles cannot checkout.
+          const deniedBooking = await createBooking(
+            hold,
+            { token },
+          ).expect(403);
+
+          expect(deniedBooking.body.error.code).toBe("FORBIDDEN");
+
+          // Ensure denied requests do not modify booking state.
+          expect(
+            await table("bookings")
+              .where({ hold_id: hold.id }),
+          ).toHaveLength(0);
+
+          expect(await seatState()).toMatchObject({
+            status: "held",
+            hold_id: hold.id,
+            booking_id: null,
+          });
+        } finally {
+          await table("users").where({ id: user.id }).delete();
+        }
+      },
+    );
+
+    test("W3-N1-AC18: Concurrent staff check-ins are limited per account on real Core", async () => {
+      const staff = await insert(db, "users", {
+        role: "staff",
+        cinema_id: fixtures.cinema.id,
+        email: `staff-ac18-${randomUUID()}@example.test`,
+        full_name: "AC18 Staff",
+        password_hash: "integration-fixture",
+        email_verified_at: new Date(),
+      });
+
+      try {
+        const auth = createAuthMiddleware({ db });
+        const token = await auth.issueAccessToken(staff);
+
+        const logs = [];
+        const logStream = {
+          write(chunk) {
+            logs.push(chunk.toString());
+          },
+        };
+
+        const loggedApi = request(createApp({
+          serviceName: "ac18-security-test",
+          logLevel: "info",
+          logStream,
+          webOrigin,
+          ...createCoreRoutes({
+            db,
+            config: { webOrigin },
+          }),
+        }));
+
+        const checkIn = () =>
+          loggedApi
+            .post("/api/v1/ticket-check-ins")
+            .set("Authorization", `Bearer ${token}`)
+            .send({ qrToken: "INVALID!" });
+
+        // Gửi đồng thời 9 request
+        const responses = await Promise.all(
+          Array.from({ length: 9 }, () => checkIn()),
+        );
+
+        const invalid = responses.filter((res) => res.status === 422);
+        const blocked = responses.filter((res) => res.status === 429);
+
+        // Chỉ 5 request được xử lý
+        expect(invalid).toHaveLength(5);
+        expect(blocked).toHaveLength(4);
+
+        for (const res of blocked) {
+          expect(res.body.error.code).toBe("RATE_LIMITED");
+          expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
+          expect(res.headers["x-request-id"]).toBeTruthy();
+          expect(res.text).not.toContain(token);
+        }
+
+        // Request tiếp theo vẫn bị chặn
+        await checkIn().expect(429);
+
+        // 1. Tạo booking miễn phí và nhận vé hợp lệ
+        const freeSeat = fixtures.seats[1].id;
+        const { body: { data: hold } } =
+          await createHold(freeSeat).expect(201);
+
+        const { body: { data: booking } } =
+          await createBooking(hold).expect(201);
+
+        const ticket = booking.tickets[0];
+        expect(ticket.status).toBe("valid");
+        expect(booking.status).toBe("confirmed");
+
+        // 2. Đưa suất chiếu vào check-in window
+        await table("showtimes")
+          .where({ id: showtime.id })
+          .update({
+            starts_at: db.raw("clock_timestamp() + interval '15 minutes'"),
+            ends_at: db.raw("clock_timestamp() + interval '105 minutes'"),
+          });
+
+        // 3. Snapshot DB trước và sau request
+        async function snapshot() {
+          return {
+            ticket: await table("tickets").where({ id: ticket.id }).first(),
+            booking: await table("bookings").where({ id: booking.id }).first(),
+            checkIns: await table("ticket_check_ins").where({ ticket_id: ticket.id }),
+          };
+        }
+
+        try {
+          const before = await snapshot();
+          expect(before.ticket.status).toBe("valid");
+          expect(before.checkIns).toHaveLength(0);
+
+          // 4. Dùng vé hợp lệ nhưng account đã bị rate limit
+          const blockedCheckIn = await loggedApi
+            .post("/api/v1/ticket-check-ins")
+            .set("Authorization", `Bearer ${token}`)
+            .send({ qrToken: ticket.qrToken })
+            .expect(429);
+
+          expect(blockedCheckIn.body.error.code).toBe("RATE_LIMITED");
+          expect(blockedCheckIn.text).not.toContain(token);
+          expect(blockedCheckIn.text).not.toContain(ticket.qrToken);
+
+          // 5. Xác minh DB không thay đổi
+          const after = await snapshot();
+          expect(after).toEqual(before);
+
+          // Verify that the 429 request was actually logged
+          const entries = logs.flatMap((chunk) =>
+            chunk.trim().split("\n").filter(Boolean).map(JSON.parse),
+          );
+          expect(entries.some((entry) =>
+            entry.req?.id === blockedCheckIn.headers["x-request-id"] &&
+            entry.res?.statusCode === 429,
+          )).toBe(true);
+
+          // Verify that sensitive data is not logged
+          const output = logs.join("");
+          expect(output.includes(token)).toBe(false);
+          expect(output.includes(ticket.qrToken)).toBe(false);
+          expect(output.includes("Bearer ")).toBe(false);
+
+          // 6. Khởi tạo Core instance mới
+          const restartedApi = request(createApp({
+            serviceName: "booking-core-test",
+            logLevel: "silent",
+            webOrigin,
+            ...createCoreRoutes({
+              db,
+              config: { webOrigin },
+            }),
+          }));
+
+          // 7. Cùng Staff, cùng vé, Core mới phải cho phép check-in
+          await restartedApi
+            .post("/api/v1/ticket-check-ins")
+            .set("Authorization", `Bearer ${token}`)
+            .send({ qrToken: ticket.qrToken })
+            .expect(201);
+
+          const finalState = await snapshot();
+          expect(finalState.ticket.status).toBe("checked_in");
+          expect(finalState.checkIns).toHaveLength(1);
+        } finally {
+          // Cleanup để tránh lỗi foreign key
+          await table("ticket_check_ins").where({ ticket_id: ticket.id }).delete();
+        }
+      } finally {
+        await table("users").where({ id: staff.id }).delete();
+      }
+    });
+
+
+    test("W3-N1-AC09: rejects tampered JWT payload", async () => {
+      const [header, payload, signature] =
+        customerTokens[0].split(".");
+
+      const claims = JSON.parse(
+        Buffer.from(payload, "base64url").toString("utf8"),
+      );
+
+      // Modify the subject without re-signing the JWT.
+      claims.sub = fixtures.customers[1].id;
+
+      const tamperedPayload = Buffer.from(
+        JSON.stringify(claims),
+      ).toString("base64url");
+
+      const tamperedToken =
+        `${header}.${tamperedPayload}.${signature}`;
+
+      const response = await api.get("/api/v1/me")
+        .set("Authorization", `Bearer ${tamperedToken}`)
+        .expect(401);
+
+      expect(response.body.error.code)
+        .toBe("UNAUTHENTICATED");
+    });
+
+    test("W3-N1-AC09: rejects unsigned JWT with alg none", async () => {
+      const [, payload] = customerTokens[0].split(".");
+
+      const header = Buffer.from(
+        JSON.stringify({
+          alg: "none",
+          typ: "JWT",
+        }),
+      ).toString("base64url");
+
+      const unsignedToken = `${header}.${payload}.`;
+
+      const response = await api.get("/api/v1/me")
+        .set("Authorization", `Bearer ${unsignedToken}`)
+        .expect(401);
+
+      expect(response.body.error.code)
+        .toBe("UNAUTHENTICATED");
+    });
+
+
+    test("W3-N1-AC02: real JWT role and cinema scope", async () => {
+      const suffix = randomUUID();
+
+      // Create isolated fixtures for another cinema.
+      const other = await db.transaction(async (trx) => {
+        const cinema = await insert(trx, "cinemas", {
+          name: `AC02 Cinema B ${suffix}`,
+          address: "Test",
+        });
+
+        const auditorium = await insert(trx, "auditoriums", {
+          cinema_id: cinema.id,
+          name: "Room B",
+        });
+
+        const show = await insert(trx, "showtimes", {
+          movie_id: fixtures.movie.id,
+          auditorium_id: auditorium.id,
+          format: "2D",
+          status: "draft",
+          starts_at: trx.raw(
+            "clock_timestamp() + interval '4 hours'",
+          ),
+          ends_at: trx.raw(
+            "clock_timestamp() + interval '5 hours 30 minutes'",
+          ),
+        });
+
+        const users = [];
+
+        for (const role of ["staff", "manager"]) {
+          users.push(await insert(trx, "users", {
+            role,
+            cinema_id: fixtures.cinema.id,
+            email: `${role}-ac02-${suffix}@example.test`,
+            full_name: `AC02 ${role}`,
+            password_hash: "integration-fixture",
+            email_verified_at: null,
+          }));
+        }
+
+        return { cinema, auditorium, show, users };
+      });
+
+      try {
+        const auth = createAuthMiddleware({ db });
+        const path = "/api/v1/operations/showtimes";
+
+        const before = await table("showtimes")
+          .whereIn("id", [showtime.id, other.show.id])
+          .orderBy("id");
+
+        // Guest: 401.
+        await api.get(path).expect(401);
+
+        // Customer: 403.
+        await api.get(path)
+          .set("Authorization", `Bearer ${customerTokens[0]}`)
+          .expect(403);
+
+        const [staffToken, managerToken] = await Promise.all(
+          other.users.map((user) => auth.issueAccessToken(user)),
+        );
+
+        for (const token of [staffToken, managerToken]) {
+          // Default list must be scoped to Cinema A.
+          const allowed = await api.get(path)
+            .set("Authorization", `Bearer ${token}`)
+            .expect(200);
+
+          const items = allowed.body.data.items;
+
+          expect(items.length).toBeGreaterThan(0);
+
+          expect(items.some(
+            (item) => item.id === showtime.id,
+          )).toBe(true);
+
+          expect(items.every(
+            (item) => item.cinemaId === fixtures.cinema.id,
+          )).toBe(true);
+
+          expect(items.some(
+            (item) => item.id === other.show.id,
+          )).toBe(false);
+
+          // Explicitly requesting Cinema B is forbidden.
+          await api.get(path)
+            .query({ cinemaId: other.cinema.id })
+            .set("Authorization", `Bearer ${token}`)
+            .expect(403);
+        }
+
+        const body = {
+          movieId: fixtures.movie.id,
+          auditoriumId: fixtures.auditorium.id,
+          startsAt: new Date(
+            Date.now() + 86400000,
+          ).toISOString(),
+          format: "2D",
+        };
+
+        // Staff cannot create or edit showtimes.
+        await api.post(path)
+          .set("Authorization", `Bearer ${staffToken}`)
+          .send(body)
+          .expect(403);
+
+        await api.put(`${path}/${showtime.id}`)
+          .set("Authorization", `Bearer ${staffToken}`)
+          .send(body)
+          .expect(403);
+
+        await api.delete(`${path}/${showtime.id}`)
+          .set("Authorization", `Bearer ${staffToken}`)
+          .expect(403);
+
+        await api.put(`${path}/${showtime.id}/status`)
+          .set("Authorization", `Bearer ${staffToken}`)
+          .send({ status: "started" })
+          .expect(403);
+
+        // Manager cannot create at Cinema B.
+        await api.post(path)
+          .set("Authorization", `Bearer ${managerToken}`)
+          .send({
+            ...body,
+            auditoriumId: other.auditorium.id,
+          })
+          .expect(404);
+
+        // Manager cannot move a showtime to Cinema B.
+        await api.put(`${path}/${showtime.id}`)
+          .set("Authorization", `Bearer ${managerToken}`)
+          .send({
+            ...body,
+            auditoriumId: other.auditorium.id,
+          })
+          .expect(404);
+
+        // Manager cannot modify another cinema's showtime.
+        await api.put(`${path}/${other.show.id}`)
+          .set("Authorization", `Bearer ${managerToken}`)
+          .send(body)
+          .expect(404);
+
+        await api.delete(`${path}/${other.show.id}`)
+          .set("Authorization", `Bearer ${managerToken}`)
+          .expect(404);
+
+        await api.put(`${path}/${other.show.id}/status`)
+          .set("Authorization", `Bearer ${managerToken}`)
+          .send({ status: "on_sale" })
+          .expect(404);
+
+        // Verify denied requests did not modify showtimes.
+        const after = await table("showtimes")
+          .whereIn("id", [showtime.id, other.show.id])
+          .orderBy("id");
+
+        expect(after).toEqual(before);
+      } finally {
+        await db.transaction(async (trx) => {
+          await table("users", trx)
+            .whereIn("id", other.users.map((user) => user.id))
+            .delete();
+
+          await table("showtimes", trx)
+            .where({ auditorium_id: other.auditorium.id })
+            .delete();
+
+          await table("auditoriums", trx)
+            .where({ id: other.auditorium.id })
+            .delete();
+
+          await table("cinemas", trx)
+            .where({ id: other.cinema.id })
+            .delete();
+        });
+      }
+    });
+
+
     test("rejects a JWT with an invalid signature (401)", async () => {
       const response = await createHold(fixtures.seats[0].id, { token: invalidToken }).expect(401);
       expect(response.body.error.code).toBe("UNAUTHENTICATED");

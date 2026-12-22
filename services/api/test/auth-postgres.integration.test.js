@@ -616,6 +616,99 @@ describeOutboxPg("Auth outbox: Core to Notification over HTTP", () => {
 });
 
 describePg("Auth: real PostgreSQL integration", () => {
+    it.each(["wrong-key", "wrong-aad", "wrong-tag"])(
+    "W3-N1-AC16: rejects %s without sending email",
+    async (scenario) => {
+      await withRealDatabase(
+        async ({ db, post, email, events, readAction }) => {
+          await post("register", {
+            email,
+            fullName: "Outbox Security Test",
+            password: PASSWORD,
+          }).expect(202);
+
+          const token = await readAction("verify_email");
+          const original = await events().first();
+
+          const workerEnv = { ...env };
+          const payload = structuredClone(original.payload);
+
+          if (scenario === "wrong-key") {
+            workerEnv.CORE_OUTBOX_KEY =
+              randomBytes(32).toString("base64");
+          }
+
+          if (scenario === "wrong-aad") {
+            payload.envelope = createOutboxCrypto(env)
+              .encryptOutboxAction(
+                randomUUID(),
+                "verify_email",
+                `${WEB_ORIGIN}/verify-email?token=${token}`,
+              );
+          }
+
+          if (scenario === "wrong-tag") {
+            const tag = Buffer.from(
+              payload.envelope.tag,
+              "base64",
+            );
+
+            tag[0] ^= 1;
+            payload.envelope.tag = tag.toString("base64");
+          }
+
+          await events()
+            .where({ id: original.id })
+            .update({ payload });
+
+          const sendNotification = vi.fn();
+          const log = {
+            warn: vi.fn(),
+            error: vi.fn(),
+          };
+
+          const worker = createAuthOutboxWorker({
+            repository: createAuthOutboxRepository(db),
+            sendNotification,
+            env: workerEnv,
+            log,
+          });
+
+          worker.start();
+
+          try {
+            await vi.waitFor(async () => {
+              const job = await events()
+                .where({ id: original.id })
+                .first();
+
+              expect(job.status).toBe("failed");
+              expect(job.last_error_code)
+                .toBe("AUTH_OUTBOX_INVALID_PAYLOAD");
+
+              expect(job.payload)
+                .not.toHaveProperty("envelope");
+            }, { timeout: 5000 });
+
+            expect(sendNotification).not.toHaveBeenCalled();
+
+            const logs = JSON.stringify([
+              log.warn.mock.calls,
+              log.error.mock.calls,
+            ]);
+
+            expect(logs).not.toContain(token);
+            expect(logs).not.toContain(env.CORE_OUTBOX_KEY);
+            expect(logs).not.toContain(workerEnv.CORE_OUTBOX_KEY);
+          } finally {
+            await worker.stop();
+          }
+        },
+        { precreate: false },
+      );
+    },
+    10000,
+  );
   it("keeps a job pending after a token query error and sends it without restarting", async () => {
     await withRealDatabase(async ({ db, post, email, events }) => {
       await post("register", { email, fullName: "Outbox Customer", password: PASSWORD }).expect(202);

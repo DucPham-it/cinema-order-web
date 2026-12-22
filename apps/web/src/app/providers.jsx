@@ -1,6 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { clearSession, login, logout, restoreSession, onSessionExpired } from "../api/client.js";
+import {
+  loginVersionKey,
+  logoutIntentKey,
+  readLogoutIntent,
+} from "../api/logout-intent.js";
 
 const SessionContext = createContext(null);
 const BookingContext = createContext(null);
@@ -22,6 +27,8 @@ export function AppProviders({ children }) {
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 15_000, refetchOnWindowFocus: false } } }));
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
+  const [logoutStatus, setLogoutStatus] = useState(() => readLogoutIntent() ? "failed" : "idle");
+  const loginLogoutIntent = useRef(null);
   const sessionEpoch = useRef(0);
   const [sessionVersion, setSessionVersion] = useState(0);
   const restoreFlight = useRef(null);
@@ -58,6 +65,7 @@ export function AppProviders({ children }) {
     guestId.current = null;
     sessionEpoch.current += 1;
     setSessionVersion(sessionEpoch.current);
+    setLogoutStatus(status => status === "pending" ? "failed" : status);
   }
   function resetSessionState() {
     advanceSession();
@@ -65,6 +73,7 @@ export function AppProviders({ children }) {
   }
   function forgetSession() { clearSession(); resetSessionState(); }
   function restore() {
+    if (logoutStatus !== "idle") return Promise.resolve(null);
     if (!restoreFlight.current) {
       const epoch = sessionEpoch.current;
       restoreFlight.current = (async () => {
@@ -78,30 +87,77 @@ export function AppProviders({ children }) {
   }
   useEffect(() => {
     const unsubscribe = onSessionExpired(resetSessionState);
+    function syncLogout(event) {
+    // Another tab successfully logged in.
+    if (event.key === loginVersionKey) {
+      if (!readLogoutIntent()) {
+        setLogoutStatus("idle");
+      }
+
+      return;
+    }
+
+    if (event.key !== logoutIntentKey && event.key !== null) {
+      return;
+    }
+
+    if (
+      event.newValue &&
+      event.newValue !== loginLogoutIntent.current
+    ) {
+      forgetSession();
+    }
+
+    const pending = readLogoutIntent();
+
+    setLogoutStatus(status =>
+      pending
+        ? (status === "pending" ? status : "failed")
+        : "idle"
+    );
+  }
+    window.addEventListener("storage", syncLogout);
     let active = true;
     const epoch = sessionEpoch.current;
     restore().catch(() => { if (active && epoch === sessionEpoch.current) { clearSession(); setUser(null); } })
       .finally(() => { if (active && epoch === sessionEpoch.current) setReady(true); });
-    return () => { active = false; unsubscribe(); };
+    return () => {
+      active = false;
+      unsubscribe();
+      window.removeEventListener("storage", syncLogout);
+    };
   }, []);
   const session = useMemo(() => ({
-    user, ready, guestSession, version: sessionVersion,
+    user, ready, logoutStatus, guestSession, version: sessionVersion,
     isCurrent: version => version === sessionEpoch.current,
     async signIn(values) {
+      loginLogoutIntent.current = readLogoutIntent();
       advanceSession();
       const epoch = sessionEpoch.current;
       queryClient.clear(); dispatch({ type: "clear" }); setUser(null); setReady(false);
       try {
         const next = await login(values);
         if (epoch !== sessionEpoch.current) throw new Error("Session changed");
+        setLogoutStatus("idle");
         setUser(next); return next;
       } finally { if (epoch === sessionEpoch.current) setReady(true); }
     },
-    async signOut() { forgetSession(); await logout(); },
+    async signOut() {
+      if (!ready || logoutStatus === "pending") return;
+      if (user) resetSessionState();
+      const epoch = sessionEpoch.current;
+      setLogoutStatus("pending");
+      try {
+        await logout({ retry: !user });
+      } catch {
+        // An unconfirmed request leaves the intent available to retry.
+      }
+      if (epoch === sessionEpoch.current) setLogoutStatus(readLogoutIntent() ? "failed" : "idle");
+    },
     restore,
     updateUser: setUser,
     forgetSession,
-  }), [user, ready, queryClient, sessionVersion]);
+  }), [user, ready, logoutStatus, queryClient, sessionVersion]);
   return <QueryClientProvider client={queryClient}><SessionContext.Provider value={session}>
     <BookingContext.Provider value={{ ...booking, dispatch }}>{children}</BookingContext.Provider>
   </SessionContext.Provider></QueryClientProvider>;

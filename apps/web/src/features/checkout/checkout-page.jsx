@@ -31,13 +31,15 @@ export function CheckoutPage() {
 
 function CheckoutContent({ session }) {
   const { hold: activeHold, dispatch } = useBooking();
-  const [submittedHold, setSubmittedHold] = useState(null);
+  const [submission, setSubmission] = useState(null);
+  const submittedHold = submission?.hold;
   // Core can commit before expiry while the response is still in transit.
   const expiredDuringSubmit = submittedHold && Date.parse(submittedHold.expiresAt) <= Date.now();
   const hold = activeHold ?? (expiredDuringSubmit ? submittedHold : null);
   useLayoutEffect(() => {
-    if (submittedHold && hold !== submittedHold) setSubmittedHold(null);
-  }, [hold, submittedHold]);
+    if (submittedHold && hold !== submittedHold) setSubmission(null);
+    if (activeHold && activeHold !== submission?.failedHold && submission?.expiredError) setSubmission(null);
+  }, [activeHold, hold, submittedHold, submission]);
   const [order, setOrder] = useState(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -62,18 +64,23 @@ function CheckoutContent({ session }) {
     : 0;
   if (!hold || (remaining <= 0 && hold !== submittedHold)) return <section className="panel">
     <h1>Đặt vé</h1><p>Chưa có ghế đang giữ hoặc đã hết thời gian giữ ghế.</p>
+    {submission?.expiredError && <p role="alert" className="field-error">{submission.expiredError}</p>}
     <Link to={hold ? "/showtimes/" + hold.showtimeId + "/seats" : "/"} className="underline">Chọn ghế</Link>
   </section>;
 
   return <CheckoutForm key={hold.id + ":" + hold.version} {...{ hold, remaining, session }}
-    onSubmitting={setSubmittedHold}
+    onSubmitting={() => setSubmission({ hold })}
+    onSettled={expiredError => setSubmission(current => {
+      if (current?.hold !== hold) return current;
+      return expiredError ? { expiredError, failedHold: hold } : null;
+    })}
     onBooked={booking => {
       setOrder({ booking, showtimeId: hold.showtimeId });
       dispatch({ type: "booked", hold });
     }} />;
 }
 
-function CheckoutForm({ hold, remaining, session, onSubmitting, onBooked }) {
+function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBooked }) {
   const [quantities, setQuantities] = useState({});
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
@@ -103,7 +110,8 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onBooked }) {
       setError("Đã hết thời gian giữ ghế.");
       return;
     }
-    onSubmitting(hold);
+    onSubmitting();
+    let expiredError;
     try {
       const { data: bookingResponse } = await api.post(bookingsPath, {
         holdId: hold.id, holdVersion: hold.version, contact,
@@ -124,9 +132,11 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onBooked }) {
           setFieldError(name, { type: "server", message: "Máy chủ từ chối thông tin này. Vui lòng kiểm tra lại." });
         }
       }
-      setError(requestMessage(failure));
+      const message = requestMessage(failure);
+      if (Date.parse(hold.expiresAt) <= Date.now()) expiredError = message;
+      setError(message);
     } finally {
-      if (isCurrent()) onSubmitting(null);
+      if (isCurrent()) onSettled(expiredError);
     }
   }
 

@@ -13,3 +13,6 @@ apps/web/test-results/
 # Private design & assignment specs
 docs/design/cinema-ticket-booking-de-bai-full.md
 
+
+# Local performance artifacts
+/perf-results/
