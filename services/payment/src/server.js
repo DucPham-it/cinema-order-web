@@ -9,24 +9,19 @@ import { startQueueWorker } from "../../../packages/server/queue-worker.js";
 import { createPaymentRouter } from "./modules/payments/routes.js";
 import { createPaymentService } from "./modules/payments/service.js";
 import { createRefundService } from "./modules/refunds/service.js";
+import { readWebhookConfig } from "./modules/webhooks/config.js";
 import { createWebhookQueue, createWebhookSender } from "./modules/webhooks/service.js";
 
 const env = process.env;
 const config = readConfig({ databaseKey: "PAYMENT_DATABASE_URL", portKey: "PAYMENT_PORT", defaultPort: 3001 });
 const issuer = env.SERVICE_TOKEN_ISSUER || "cinema-services";
 const simulationEnabled = env.PAYMENT_SIMULATION_ENABLED === "true";
-const base = new URL(env.CORE_BASE_URL || "http://localhost:3000/api/v1");
-if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash ||
-    (env.NODE_ENV === "production" && base.protocol !== "https:")) {
-  throw new Error("Invalid CORE_BASE_URL");
-}
-const callback = base.href.replace(/\/$/, "") + "/internal/payment-events";
 const inbound = {
   issuer, apiKey: readServiceSecret(env, "CORE_TO_PAYMENT_API_KEY"),
   publicKey: readServiceKey(env, "CORE_SERVICE_PUBLIC_KEY"),
 };
 const outbound = {
-  issuer, url: callback, apiKey: readServiceSecret(env, "PAYMENT_TO_CORE_API_KEY"),
+  ...readWebhookConfig(env), issuer, apiKey: readServiceSecret(env, "PAYMENT_TO_CORE_API_KEY"),
   secret: readServiceSecret(env, "PAYMENT_WEBHOOK_HMAC_SECRET"),
   privateKey: readServiceKey(env, "PAYMENT_SERVICE_PRIVATE_KEY", true),
 };

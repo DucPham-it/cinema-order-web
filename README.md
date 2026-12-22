@@ -53,7 +53,7 @@ OpenAPI generator/registry và interface bàn giao: [packages/contracts](package
 
 ### Compose test riêng của N5
 
-Dùng Node 22, Docker Compose và hai runner của N2 khi chúng đã có trong checkout. Chạy từ thư mục gốc bằng PowerShell.
+Dùng Node 22 và Docker Compose. Kiểm tra checkout có đủ hai runner của N2 từ PR #29. Chạy từ thư mục gốc bằng PowerShell.
 
 ```powershell
 $env:W2_MIGRATE_SCRIPT = "database/migrate-w3.mjs"
@@ -62,16 +62,37 @@ node scripts/w2-compose.mjs
 if ($LASTEXITCODE -eq 0) { npm run test:e2e:compose -- smoke.spec.js }
 ```
 
-Script khởi động một project mới `cinema-w2-test` với mật khẩu seed và khóa test ngẫu nhiên. Core và Notification chia sẻ loopback để dùng HTTP nội bộ, cùng issuer `cinema-services`. API, Payment và Notification có healthcheck riêng. PostgreSQL dùng tmpfs, không nạp SQL starter. Chỉ SPA tại `127.0.0.1:4180` và Mailpit tại `127.0.0.1:8026` mở cổng trên máy. Không lưu cấu hình đã nội suy hoặc kết quả docker inspect vào log.
+Script khởi động project mới `cinema-w2-test` với khóa dịch vụ tạm. Compose dùng `W3_SEED_PASSWORD` từ môi trường nếu có. Khi biến trống hoặc chưa đặt, script tự sinh mật khẩu chỉ cho lần khởi động đó. Core và Notification chia sẻ loopback để dùng HTTP nội bộ, cùng issuer `cinema-services`. API, Payment và Notification có healthcheck riêng. PostgreSQL dùng tmpfs, không nạp SQL starter. Chỉ SPA tại `127.0.0.1:4180` và Mailpit tại `127.0.0.1:8026` mở cổng trên máy. Không lưu cấu hình đã nội suy hoặc kết quả docker inspect vào log.
+
+#### Chạy lại smoke và E2E của N2
+
+- `npm run test:e2e` dùng API mock. `npm run test:e2e:compose` dùng SPA và dịch vụ thật trên DB test tạm. Xem [điều kiện chạy](tests/e2e/README.md) và [kiểm tra stack](tests/e2e-compose/readiness.js). Không trỏ runner vào Supabase, demo hoặc production.
+- Để chạy luồng đăng nhập riêng của N2, cần có runner, route Core và fixture tương ứng trong cùng checkout. Trước khi khởi động Compose, tạo mật khẩu test trong PowerShell bằng lệnh dưới đây. Chạy lại khối lệnh khởi động bên trên rồi chạy Playwright trong cùng cửa sổ để hai tiến trình nhận cùng giá trị. Mật khẩu do script Compose tự tạo không truyền ngược về shell.
+
+  ```powershell
+  $env:W3_SEED_PASSWORD = node -e "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))"
+  ```
+
+- Khi có suite N2, bật `$env:W3_N2_E2E = "1"` và cấp `W3_N2_CHECK_IN_CODE` qua môi trường riêng từ fixture vé hợp lệ vừa seed (8 ký tự). Chạy `npm run test:e2e:compose`. Dùng fixture mới cho vé đã soát. Không đưa hai giá trị vào biến `VITE_*`, log, ảnh hoặc tài liệu. Chạy `npm --prefix apps/web run build` rồi `node scripts/check-secrets.mjs` trong cùng môi trường để quét bundle. Kiểm tra và che dữ liệu nhạy cảm trước khi chia sẻ trace.
+- Nếu migration hoặc seed thất bại, dừng E2E. Kiểm tra `docker compose -p cinema-w2-test -f docker-compose.w2-test.yml ps -a`, đường dẫn runner và trạng thái `initialize`. Migration phải thành công trước seed. Sau khi xử lý nguyên nhân, hạ đúng project test bằng lệnh bên dưới rồi khởi tạo lại từ đầu. Không dùng SQL starter để bỏ qua lỗi.
+- Sau khi chạy, đóng shell test hoặc xóa các biến tạm bằng `Remove-Item Env:W3_SEED_PASSWORD,Env:W3_N2_CHECK_IN_CODE,Env:W3_N2_E2E -ErrorAction SilentlyContinue`.
 
 Khi hoàn tất, chạy `docker compose -p cinema-w2-test -f docker-compose.w2-test.yml down` để dừng project test và bỏ DB tạm. Không dùng stack này cho dữ liệu demo hoặc Supabase.
 
 ### CI và coverage của N5
 
+Chạy `npm run verify:w2` trên Node 22 sau khi cài hai lockfile. Mỗi lần chạy hoàn tất sẽ cập nhật [kết quả kiểm thử](docs/evidence/w2-n5-checks.json) và [coverage](docs/evidence/w2-n5-api-coverage.json) cùng `runId`, `baseSha` và `databaseSuitesEnabled`. Đối chiếu các trường này trước khi trích số liệu. Danh sách DB trống nghĩa là không cấp URL cho các suite PostgreSQL. Xem thêm số test bỏ qua tại `coverage:api` trong báo cáo.
+
+Nếu bước đo hoặc kiểm tra coverage lỗi, báo cáo mới ghi `unavailable` và không dùng lại số cũ. Nếu bước khác lỗi, xem `passed` của cả lượt và `exitCode` của từng bước. Báo cáo chỉ lưu số liệu, trạng thái và lệnh để chạy lại. Chạy riêng lệnh bị lỗi ở máy local khi cần xem log chi tiết. Không chạy nhiều lượt đồng thời trong cùng thư mục vì chúng dùng chung thư mục coverage.
+
 1. Chạy `npm run coverage:api` để chạy cả hai nhóm test trong `npm test`. Vitest dùng V8 để đo các dòng thực thi trong toàn bộ `services/api/src/**/*.js`, kể cả file chưa được import. Các test chạy riêng bằng `node --test` không đóng góp vào số đo này. Chạy tiếp `npm run coverage:check` để kiểm tra báo cáo đủ file và đạt ít nhất 60% số dòng. Báo cáo nằm tại `coverage/api/lcov-report/index.html`. CI lưu artifact `api-coverage`.
-2. CI tạo PostgreSQL 17 riêng tại `127.0.0.1:55432/cinema_w2_test`. Để trống cả hai biến repository `W2_MIGRATE_SCRIPT` và `W2_SEED_SCRIPT` khi chưa có runner trong checkout. Sau khi N2 bàn giao, đặt cả hai đường dẫn như trên. CI tự tạo khóa seed tạm, chạy migration trước seed và chỉ cấp `TEST_DATABASE_URL`, `NOTIFICATION_TEST_DATABASE_URL` cho test khi cả hai bước đạt. Nếu chỉ đặt một biến hoặc runner lỗi thì job thất bại.
-3. `npm run test:mock` kiểm schema các ví dụ, UUID liên kết phim, suất, ghế, hold và đơn. Playwright kiểm Catalog, Login và SeatMap ở 360, 768 và 1280 px.
-4. Sau khi có runner và fixture benchmark N2, đặt biến repository `W2_API_PERF=true` để chạy `scripts/ci-api-perf.mjs` sau test backend. Script nạp fixture riêng trên DB test, gọi `scripts/perf/api.mjs` và xuất median/p95 vào job summary, mẫu đo và EXPLAIN vào artifact `api-perf`. Nếu thiếu runner, bật benchmark sẽ làm job thất bại. Không bật trên các nhánh thiếu mã N2. Xem [minh chứng W2-N5](docs/notes/ac-evidence.md#w2-n5-evidence).
+2. CI tạo PostgreSQL 17 riêng tại `127.0.0.1:55432/cinema_w2_test`. Để trống cả hai biến repository `W2_MIGRATE_SCRIPT` và `W2_SEED_SCRIPT` khi chưa có runner trong checkout. Trên checkout có PR #29, dùng cặp đường dẫn trong hướng dẫn Compose. Nếu thiếu cả hai, workflow báo bỏ qua DB Core và Notification trong phần tóm tắt. CI vẫn tạo ba database riêng cho các bộ test Payment. Khi chạy cùng cấu hình tại local, dùng đúng ba biến do bước khởi tạo xuất ra là `PAYMENT_TEST_DATABASE_URL`, `W3_CORE_TEST_DATABASE_URL` và `W3_PAYMENT_TEST_DATABASE_URL`. Hai biến W3 phải đi cùng nhau. Kiểm tra số test bị bỏ qua trước khi dùng kết quả CI làm minh chứng. CI tự tạo khóa seed tạm, chạy migration trước seed và chỉ cấp `TEST_DATABASE_URL`, `NOTIFICATION_TEST_DATABASE_URL` cho test khi cả hai bước đạt. Nếu chỉ đặt một biến hoặc runner lỗi thì job thất bại.
+3. `npm run test:mock` kiểm schema các ví dụ, UUID liên kết phim, suất, ghế, hold, đơn, bộ lọc doanh thu và vé soát. Mock chỉ trả ví dụ theo status. Các test contract đối chiếu riêng input QR thô, output chuẩn và ví dụ lỗi. Playwright kiểm Catalog, Login và SeatMap ở 360, 768 và 1280 px.
+4. Trên nhánh có đủ runner và fixture benchmark N2, đặt biến repository `W2_API_PERF=true` để chạy `scripts/ci-api-perf.mjs` sau test backend. Script nạp fixture riêng trên DB test, gọi `scripts/perf/api.mjs` và xuất median/p95 vào job summary, mẫu đo và EXPLAIN vào artifact `api-perf`. Nếu thiếu runner, bật benchmark sẽ làm job thất bại. Không bật trên các nhánh thiếu mã N2. Xem [minh chứng W2-N5](docs/notes/ac-evidence.md#w2-n5-evidence).
+
+## Kiểm tra Compose demo của N5
+
+`docker compose up` hiện chỉ khởi động DB phát triển, có thể bật thêm Mailpit. Cấu hình này vẫn dùng SQL cũ. Không dùng làm minh chứng full stack. Chạy `node scripts/demo-compose.mjs check` sau `npm ci` để kiểm tra cấu hình demo riêng, không tạo container. [Điều kiện khởi chạy demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) còn phụ thuộc runner N2. Để chạy ngay với API thật trên DB test tạm, dùng [hai nhóm Compose](tests/e2e/README.md#running-all-compose-suites).
 
 ## Chạy local
 

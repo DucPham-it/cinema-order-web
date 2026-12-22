@@ -24,6 +24,7 @@ const project = path => "/api/v1" + path;
 const payments = "/internal/payments";
 const callback = "/internal/payment-events";
 const testUrl = process.env.PAYMENT_TEST_DATABASE_URL;
+const coreAccepted = () => Response.json({ success: true, statusCode: 200, data: { accepted: true } });
 const logger = { warn() {}, error() {} };
 const realNow = () => Math.floor(Date.now() / 1000);
 const createInput = (clock = Date.now()) => ({
@@ -171,7 +172,7 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
             timedOut = true;
             throw new DOMException("Timed out", "TimeoutError");
           }
-          return new Response(null, { status: responseStatus });
+          return responseStatus === 200 ? coreAccepted() : new Response(null, { status: responseStatus });
         },
       }),
     });
@@ -215,7 +216,7 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
         url: "http://localhost/api/v1" + callback, apiKey, privateKey: keys.privateKey, issuer, secret, now,
         async fetchImpl(_url, { body }) {
           calls.push(body);
-          return new Response(null, { status: calls.length === 1 ? 429 : 200 });
+          return calls.length === 1 ? new Response(null, { status: 429 }) : coreAccepted();
         },
       }),
     });
@@ -269,6 +270,55 @@ describe.skipIf(!testUrl)("Payment with isolated PostgreSQL", () => {
     expect(await queue.runNext()).toBe(false);
     expect(calls).toHaveLength(4);
     expect(await rows("payments").where({ id: paid.id })).toHaveLength(1);
+  });
+
+  it("requires a valid Core acknowledgement before marking delivery sent", async () => {
+    const payment = (await create(createInput(time))).body.data;
+    await simulate(payment.id, "succeeded");
+    const responses = [
+      new Response("<html>Unavailable</html>"),
+      Response.json({ success: true, statusCode: 200, data: { accepted: false } }),
+      Response.json({ success: false, statusCode: 200, data: { accepted: true } }),
+      coreAccepted(),
+    ];
+    const requestIds = [];
+    const queue = createWebhookQueue({
+      db, now, log: logger,
+      deliver: createWebhookSender({
+        url: "http://localhost" + project(callback), apiKey, privateKey: keys.privateKey, issuer, secret, now,
+        async fetchImpl(_url, { headers }) {
+          requestIds.push(headers["X-Request-Id"]);
+          return responses.shift();
+        },
+      }),
+    });
+    const readDelivery = () => rows("webhook_deliveries").where({ payment_id: payment.id }).first();
+    const original = await readDelivery();
+    for (const delay of retryDelaysMs) {
+      expect(await queue.runNext()).toBe(true);
+      expect(await readDelivery()).toMatchObject({
+        status: "pending", last_error_code: "WEBHOOK_INVALID_ACK", delivered_at: null,
+      });
+      time += delay;
+    }
+    expect(await queue.runNext()).toBe(true);
+    expect(await readDelivery()).toMatchObject({ status: "sent", attempts: 4, last_error_code: null });
+    expect(requestIds).toEqual(Array(4).fill(original.event_id));
+  });
+
+  it.each(["eventId", "paymentId"])("never signs a stored event with a mismatched %s", async field => {
+    const payment = (await create(createInput(time))).body.data;
+    await simulate(payment.id, "failed");
+    const delivery = () => rows("webhook_deliveries").where({ payment_id: payment.id });
+    const { body } = await delivery().first();
+    await delivery().update({ body: { ...body, [field]: randomUUID() } });
+    let sends = 0;
+    const queue = createWebhookQueue({ db, now, log: logger, deliver: async () => { sends++; return 200; } });
+    expect(await queue.runNext()).toBe(true);
+    expect(sends).toBe(0);
+    expect(await delivery().first()).toMatchObject({
+      status: "failed", attempts: 1, last_error_code: "INVALID_STORED_EVENT",
+    });
   });
 
   it("keeps refund identity across four attempts, restarts and replay", async () => {

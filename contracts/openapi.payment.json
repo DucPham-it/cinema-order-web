@@ -19,8 +19,73 @@
         "tags": [
           "internal"
         ],
+        "security": [
+          {
+            "serviceKey": [],
+            "bearerAuth": []
+          }
+        ],
+        "description": "Chỉ amount>0; free không gọi Payment. UNIQUE attemptRef và bookingRef. Retry cùng attemptRef, bookingRef/amount/currency/expiry khớp trả 201 DTO hiện tại; khác dữ liệu 409 IDEMPOTENCY_MISMATCH, bookingRef đã có attempt khác 409 ATTEMPT_ALREADY_EXISTS. Chỉ tạo mới khi expiry>now. Không request hash/response snapshot; không gọi Core trong transaction.",
         "x-permissions": "Core service · payments:create",
-        "parameters": [],
+        "x-error-codes": {
+          "409": [
+            "IDEMPOTENCY_MISMATCH",
+            "ATTEMPT_ALREADY_EXISTS",
+            "PAYMENT_EXPIRED"
+          ]
+        },
+        "x-service-auth": "Core gửi X-API-Key và Authorization: Bearer <service_jwt>. Payment so sánh API key theo thời gian cố định và xác minh chữ ký JWT Ed25519 (EdDSA) bằng khóa công khai của Core. JWT phải có iss khớp SERVICE_TOKEN_ISSUER dùng chung (mặc định cinema-services), aud cinema-payment, scope payments:create và thời hạn tối đa 60 giây tính từ iat đến exp.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "attemptRef": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "bookingRef": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "amountVnd": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "currency": {
+                    "type": "string",
+                    "const": "VND"
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  }
+                },
+                "required": [
+                  "attemptRef",
+                  "bookingRef",
+                  "amountVnd",
+                  "currency",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "attemptRef": "00000000-0000-4000-8000-000000000013",
+                "bookingRef": "00000000-0000-4000-8000-000000000012",
+                "amountVnd": 160000,
+                "currency": "VND",
+                "expiresAt": "2026-12-20T10:05:00Z"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Thành công",
@@ -28,12 +93,13 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": false,
                   "properties": {
                     "success": {
+                      "type": "boolean",
                       "const": true
                     },
                     "statusCode": {
+                      "type": "number",
                       "const": 201
                     },
                     "message": {
@@ -43,19 +109,16 @@
                     },
                     "data": {
                       "type": "object",
-                      "additionalProperties": false,
                       "properties": {
-                        "id": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
                         "attemptRef": {
                           "type": "string",
-                          "format": "uuid"
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "bookingRef": {
                           "type": "string",
-                          "format": "uuid"
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "amountVnd": {
                           "type": "integer",
@@ -63,7 +126,18 @@
                           "maximum": 9007199254740991
                         },
                         "currency": {
+                          "type": "string",
                           "const": "VND"
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "status": {
                           "type": "string",
@@ -73,21 +147,18 @@
                             "failed",
                             "refunded"
                           ]
-                        },
-                        "expiresAt": {
-                          "type": "string",
-                          "format": "date-time"
                         }
                       },
                       "required": [
-                        "id",
                         "attemptRef",
                         "bookingRef",
                         "amountVnd",
                         "currency",
-                        "status",
-                        "expiresAt"
-                      ]
+                        "expiresAt",
+                        "id",
+                        "status"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -95,7 +166,8 @@
                     "statusCode",
                     "message",
                     "data"
-                  ]
+                  ],
+                  "additionalProperties": false
                 },
                 "example": {
                   "success": true,
@@ -294,69 +366,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "serviceKey": [],
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "attemptRef": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "bookingRef": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "amountVnd": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 9007199254740991
-                  },
-                  "currency": {
-                    "const": "VND"
-                  },
-                  "expiresAt": {
-                    "type": "string",
-                    "format": "date-time"
-                  }
-                },
-                "required": [
-                  "attemptRef",
-                  "bookingRef",
-                  "amountVnd",
-                  "currency",
-                  "expiresAt"
-                ]
-              },
-              "example": {
-                "attemptRef": "00000000-0000-4000-8000-000000000013",
-                "bookingRef": "00000000-0000-4000-8000-000000000012",
-                "amountVnd": 160000,
-                "currency": "VND",
-                "expiresAt": "2026-12-20T10:05:00Z"
-              }
-            }
-          }
-        },
-        "description": "Chỉ amount>0; free không gọi Payment. UNIQUE attemptRef và bookingRef. Retry cùng attemptRef, bookingRef/amount/currency/expiry khớp trả 201 DTO hiện tại; khác dữ liệu 409 IDEMPOTENCY_MISMATCH, bookingRef đã có attempt khác 409 ATTEMPT_ALREADY_EXISTS. Chỉ tạo mới khi expiry>now. Không request hash/response snapshot; không gọi Core trong transaction.",
-        "x-error-codes": {
-          "409": [
-            "IDEMPOTENCY_MISMATCH",
-            "ATTEMPT_ALREADY_EXISTS",
-            "PAYMENT_EXPIRED"
-          ]
-        },
-        "x-service-auth": "Core gửi X-API-Key và Authorization: Bearer <service_jwt>. Payment so sánh API key theo thời gian cố định và xác minh chữ ký JWT Ed25519 (EdDSA) bằng khóa công khai của Core. JWT phải có iss khớp SERVICE_TOKEN_ISSUER dùng chung (mặc định cinema-services), aud cinema-payment, scope payments:create và thời hạn tối đa 60 giây tính từ iat đến exp."
+        }
       }
     },
     "/internal/payments/{paymentId}/simulations": {
@@ -366,7 +376,20 @@
         "tags": [
           "internal"
         ],
+        "security": [
+          {
+            "serviceKey": [],
+            "bearerAuth": []
+          }
+        ],
+        "description": "Lock row pending→succeeded/failed trước expiry; same outcome replay 202, khác 409; ghi event occurredAt + delivery atomic; 202 chưa xác nhận booking.",
         "x-permissions": "Core service · payments:simulate · demo only",
+        "x-error-codes": {
+          "409": [
+            "PAYMENT_OUTCOME_CONFLICT",
+            "PAYMENT_EXPIRED"
+          ]
+        },
         "parameters": [
           {
             "name": "paymentId",
@@ -374,11 +397,50 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
             "example": "00000000-0000-4000-8000-000000000014"
           }
         ],
+        "x-service-auth": "Core gửi X-API-Key và Authorization: Bearer <service_jwt>. Payment so sánh API key theo thời gian cố định và xác minh chữ ký JWT Ed25519 (EdDSA) bằng khóa công khai của Core. JWT phải có iss khớp SERVICE_TOKEN_ISSUER dùng chung (mặc định cinema-services), aud cinema-payment, scope payments:simulate và thời hạn tối đa 60 giây tính từ iat đến exp.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "succeeded",
+                      "failed"
+                    ]
+                  }
+                },
+                "required": [
+                  "outcome"
+                ],
+                "additionalProperties": false
+              },
+              "examples": {
+                "succeeded": {
+                  "summary": "Giao dịch giả lập thành công",
+                  "value": {
+                    "outcome": "succeeded"
+                  }
+                },
+                "failed": {
+                  "summary": "Giao dịch giả lập thất bại",
+                  "value": {
+                    "outcome": "failed"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Đã tiếp nhận kết quả giả lập. Core xác nhận trạng thái đơn qua webhook.",
@@ -386,12 +448,13 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": false,
                   "properties": {
                     "success": {
+                      "type": "boolean",
                       "const": true
                     },
                     "statusCode": {
+                      "type": "number",
                       "const": 202
                     },
                     "message": {
@@ -401,20 +464,22 @@
                     },
                     "data": {
                       "type": "object",
-                      "additionalProperties": false,
                       "properties": {
                         "id": {
                           "type": "string",
-                          "format": "uuid"
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "status": {
+                          "type": "string",
                           "const": "processing"
                         }
                       },
                       "required": [
                         "id",
                         "status"
-                      ]
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -422,7 +487,8 @@
                     "statusCode",
                     "message",
                     "data"
-                  ]
+                  ],
+                  "additionalProperties": false
                 },
                 "example": {
                   "success": true,
@@ -616,60 +682,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "serviceKey": [],
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "outcome": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 500,
-                    "enum": [
-                      "succeeded",
-                      "failed"
-                    ]
-                  }
-                },
-                "required": [
-                  "outcome"
-                ]
-              },
-              "examples": {
-                "succeeded": {
-                  "summary": "Giao dịch giả lập thành công",
-                  "value": {
-                    "outcome": "succeeded"
-                  }
-                },
-                "failed": {
-                  "summary": "Giao dịch giả lập thất bại",
-                  "value": {
-                    "outcome": "failed"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "description": "Lock row pending→succeeded/failed trước expiry; same outcome replay 202, khác 409; ghi event occurredAt + delivery atomic; 202 chưa xác nhận booking.",
-        "x-error-codes": {
-          "409": [
-            "PAYMENT_OUTCOME_CONFLICT",
-            "PAYMENT_EXPIRED"
-          ]
-        },
-        "x-service-auth": "Core gửi X-API-Key và Authorization: Bearer <service_jwt>. Payment so sánh API key theo thời gian cố định và xác minh chữ ký JWT Ed25519 (EdDSA) bằng khóa công khai của Core. JWT phải có iss khớp SERVICE_TOKEN_ISSUER dùng chung (mặc định cinema-services), aud cinema-payment, scope payments:simulate và thời hạn tối đa 60 giây tính từ iat đến exp."
+        }
       }
     },
     "/internal/payments/{paymentId}/refunds": {
@@ -679,7 +692,21 @@
         "tags": [
           "internal"
         ],
+        "security": [
+          {
+            "serviceKey": [],
+            "bearerAuth": []
+          }
+        ],
+        "description": "Mock tự refund, fixture lỗi. Một full refund/payment; khóa payment, amount=full captured, refundRef và paymentId UNIQUE; retry cùng refundRef và paymentId/amount/reason khớp trả 202 trạng thái hiện tại; khác dữ liệu 409 IDEMPOTENCY_MISMATCH, payment đã có refund khác 409 REFUND_ALREADY_EXISTS. Worker lần đầu + tối đa 3 retry cùng refundRef, success cập nhật payment/refund+webhook; hết retry refund failed + event refund.failed, payment giữ trạng thái đã thu, không refunded. Failed terminal trong đồ án, replay/restart không mở lại job/reset counter, không tạo refund thứ hai; không CLI/API retry vận hành. Retry delivery event vẫn theo DB-06.",
         "x-permissions": "Core service · payments:refund",
+        "x-error-codes": {
+          "409": [
+            "IDEMPOTENCY_MISMATCH",
+            "REFUND_NOT_ALLOWED",
+            "REFUND_ALREADY_EXISTS"
+          ]
+        },
         "parameters": [
           {
             "name": "paymentId",
@@ -687,11 +714,53 @@
             "required": true,
             "schema": {
               "type": "string",
-              "format": "uuid"
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
             "example": "00000000-0000-4000-8000-000000000014"
           }
         ],
+        "x-service-auth": "Core gửi X-API-Key và Authorization: Bearer <service_jwt>. Payment so sánh API key theo thời gian cố định và xác minh chữ ký JWT Ed25519 (EdDSA) bằng khóa công khai của Core. JWT phải có iss khớp SERVICE_TOKEN_ISSUER dùng chung (mặc định cinema-services), aud cinema-payment, scope payments:refund và thời hạn tối đa 60 giây tính từ iat đến exp.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "refundRef": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "amountVnd": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "booking_cancellation",
+                      "late_payment"
+                    ]
+                  }
+                },
+                "required": [
+                  "refundRef",
+                  "amountVnd",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "refundRef": "00000000-0000-4000-8000-000000000016",
+                "amountVnd": 160000,
+                "reason": "booking_cancellation"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Thành công",
@@ -699,12 +768,13 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": false,
                   "properties": {
                     "success": {
+                      "type": "boolean",
                       "const": true
                     },
                     "statusCode": {
+                      "type": "number",
                       "const": 202
                     },
                     "message": {
@@ -714,15 +784,16 @@
                     },
                     "data": {
                       "type": "object",
-                      "additionalProperties": false,
                       "properties": {
                         "refundId": {
                           "type": "string",
-                          "format": "uuid"
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "refundRef": {
                           "type": "string",
-                          "format": "uuid"
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                         },
                         "status": {
                           "type": "string",
@@ -737,7 +808,8 @@
                         "refundId",
                         "refundRef",
                         "status"
-                      ]
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -745,7 +817,8 @@
                     "statusCode",
                     "message",
                     "data"
-                  ]
+                  ],
+                  "additionalProperties": false
                 },
                 "example": {
                   "success": true,
@@ -940,61 +1013,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "serviceKey": [],
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "refundRef": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "amountVnd": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 9007199254740991
-                  },
-                  "reason": {
-                    "type": "string",
-                    "enum": [
-                      "booking_cancellation",
-                      "late_payment"
-                    ]
-                  }
-                },
-                "required": [
-                  "refundRef",
-                  "amountVnd",
-                  "reason"
-                ]
-              },
-              "example": {
-                "refundRef": "00000000-0000-4000-8000-000000000016",
-                "amountVnd": 160000,
-                "reason": "booking_cancellation"
-              }
-            }
-          }
-        },
-        "description": "Mock tự refund, fixture lỗi. Một full refund/payment; khóa payment, amount=full captured, refundRef và paymentId UNIQUE; retry cùng refundRef và paymentId/amount/reason khớp trả 202 trạng thái hiện tại; khác dữ liệu 409 IDEMPOTENCY_MISMATCH, payment đã có refund khác 409 REFUND_ALREADY_EXISTS. Worker lần đầu + tối đa 3 retry cùng refundRef, success cập nhật payment/refund+webhook; hết retry refund failed + event refund.failed, payment giữ trạng thái đã thu, không refunded. Failed terminal trong đồ án, replay/restart không mở lại job/reset counter, không tạo refund thứ hai; không CLI/API retry vận hành. Retry delivery event vẫn theo DB-06.",
-        "x-error-codes": {
-          "409": [
-            "IDEMPOTENCY_MISMATCH",
-            "REFUND_NOT_ALLOWED",
-            "REFUND_ALREADY_EXISTS"
-          ]
-        },
-        "x-service-auth": "Core gửi X-API-Key và Authorization: Bearer <service_jwt>. Payment so sánh API key theo thời gian cố định và xác minh chữ ký JWT Ed25519 (EdDSA) bằng khóa công khai của Core. JWT phải có iss khớp SERVICE_TOKEN_ISSUER dùng chung (mặc định cinema-services), aud cinema-payment, scope payments:refund và thời hạn tối đa 60 giây tính từ iat đến exp."
+        }
       }
     }
   },

@@ -1,75 +1,112 @@
 {
-  "startedAt": "2026-12-14T13:48:37.031Z",
-  "baseSha": "f66372c1152295fbe5e0643caec38cb66aad96ea",
-  "branch": "codex/w2-n5-integration-evidence",
+  "runId": "c31d45b1-1756-4252-809f-12cebc860d49",
+  "startedAt": "2026-12-20T03:49:02.372Z",
+  "baseSha": "b26388023a8f7a4954b52cfea01aa5701c682fc2",
+  "branch": "chore/w2-n5-closeout",
   "revision": "uncommitted W2-N5 working tree on baseSha; this is not a CI run",
   "node": "v22.24.0",
   "browserChannel": "msedge",
-  "scope": "N5 local tooling/shared UI/mock. Not real Auth/Booking/check-in, DB/cloud/performance acceptance.",
+  "scope": "Local tooling, API suites, shared UI and mock browser checks. No cloud deployment or live payment.",
+  "databaseSuitesEnabled": [
+    "TEST_DATABASE_URL",
+    "NOTIFICATION_TEST_DATABASE_URL",
+    "PAYMENT_TEST_DATABASE_URL",
+    "W3_CORE_TEST_DATABASE_URL",
+    "W3_PAYMENT_TEST_DATABASE_URL"
+  ],
   "checks": [
     {
       "name": "coverage:api",
       "command": "npm run coverage:api",
       "exitCode": 0,
-      "stdout": "\n> coverage:api\n> npm test -- --coverage.enabled --coverage.provider=v8 --coverage.include=\"services/api/src/**/*.js\" --coverage.reportsDirectory=coverage/api --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=lcov\n\n\n> test\n> node --test test/db-handoff.test.js test/secret-hygiene.test.js test/contracts.test.js test/booking-adapter.test.js test/n5-compose.test.js test/mock-forms.test.js test/mock-examples.test.js && vitest run --no-file-parallelism test/check-in-limiter.test.js test/core-security.test.js test/notification.test.js test/server.test.js test/showtimes.scope.test.js services/api/test packages/contracts/test services/notification/test --coverage.enabled --coverage.provider=v8 --coverage.include=services/api/src/**/*.js --coverage.reportsDirectory=coverage/api --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=lcov\n\nTAP version 13\n# Subtest: the Booking handoff preserves valid parameter examples including mixed-case headers\nok 1 - the Booking handoff preserves valid parameter examples including mixed-case headers\n  ---\n  duration_ms: 833.6902\n  type: 'test'\n  ...\n# Subtest: booking registry preserves guest credentials, envelope, payload and errors\nok 2 - booking registry preserves guest credentials, envelope, payload and errors\n  ---\n  duration_ms: 15.2815\n  type: 'test'\n  ...\n# Subtest: booking descriptions fall back to the baseline unless the owner supplies a nonblank description\nok 3 - booking descriptions fall back to the baseline unless the owner supplies a nonblank description\n  ---\n  duration_ms: 43.034\n  type: 'test'\n  ...\n# Subtest: booking adapter preserves optional baseline metadata when absent or empty\nok 4 - booking adapter preserves optional baseline metadata when absent or empty\n  ---\n  duration_ms: 28.9804\n  type: 'test'\n  ...\n# Subtest: booking adapter uses owner metadata without losing unspecified error statuses\nok 5 - booking adapter uses owner metadata without losing unspecified error statuses\n  ---\n  duration_ms: 14.6225\n  type: 'test'\n  ...\n# Subtest: registry converts Zod metadata and rejects duplicate operations\nok 6 - registry converts Zod metadata and rejects duplicate operations\n  ---\n  duration_ms: 14.106\n  type: 'test'\n  ...\n# Subtest: service registries isolate paths and preserve input/output defaults and sibling methods\nok 7 - service registries isolate paths and preserve input/output defaults and sibling methods\n  ---\n  duration_ms: 4.421\n  type: 'test'\n  ...\n# Subtest: only unused shared defaults are removed from internal service specs\nok 8 - only unused shared defaults are removed from internal service specs\n  ---\n  duration_ms: 54.7728\n  type: 'test'\n  ...\n# Subtest: shared defaults survive indirect references and registered security requirements\nok 9 - shared defaults survive indirect references and registered security requirements\n  ---\n  duration_ms: 1.9497\n  type: 'test'\n  ...\n# Subtest: generator is deterministic and drift check fails on an edited spec\nok 10 - generator is deterministic and drift check fails on an edited spec\n  ---\n  duration_ms: 902.0606\n  type: 'test'\n  ...\n# Subtest: Redocly fails nonzero for an unresolved schema reference\nok 11 - Redocly fails nonzero for an unresolved schema reference\n  ---\n  duration_ms: 265.6919\n  type: 'test'\n  ...\n# Subtest: W2 DB orchestration refuses missing handoffs and cloud/demo URLs\nok 12 - W2 DB orchestration refuses missing handoffs and cloud/demo URLs\n  ---\n  duration_ms: 631.0281\n  type: 'test'\n  ...\n# Subtest: handoff runners receive only the isolated URL even when service-specific cloud URLs are inherited\nok 13 - handoff runners receive only the isolated URL even when service-specific cloud URLs are inherited\n  ---\n  duration_ms: 210.8188\n  type: 'test'\n  ...\n# Subtest: reject a broken reference even when the replacement is a valid UUID\nok 14 - reject a broken reference even when the replacement is a valid UUID\n  ---\n  duration_ms: 17.2147\n  type: 'test'\n  ...\n# Subtest: reject malformed UUID examples in request and response schemas\nok 15 - reject malformed UUID examples in request and response schemas\n  ---\n  duration_ms: 121.5776\n  type: 'test'\n  ...\n# Subtest: optional N5 UI fixture supports create Staff, login and password reset without leaking password\nok 16 - optional N5 UI fixture supports create Staff, login and password reset without leaking password\n  ---\n  duration_ms: 152.2828\n  type: 'test'\n  ...\n# Subtest: Compose preflight needs an isolated stack with successful initialization and healthy services\nok 17 - Compose preflight needs an isolated stack with successful initialization and healthy services\n  ---\n  duration_ms: 8.7986\n  type: 'test'\n  ...\n# Subtest: Compose preflight rejects demo, external or persistent DB and exposed web ports\nok 18 - Compose preflight rejects demo, external or persistent DB and exposed web ports\n  ---\n  duration_ms: 1.7738\n  type: 'test'\n  ...\n# Subtest: bundle checks catch known backend values and private VITE names without relying only on token prefixes\nok 19 - bundle checks catch known backend values and private VITE names without relying only on token prefixes\n  ---\n  duration_ms: 1.5087\n  type: 'test'\n  ...\n1..19\n# tests 19\n# suites 0\n# pass 19\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 1539.8451\n\n RUN  v5.1.2 .\n      Coverage enabled with v8\n\n\n Test Files  24 passed | 2 skipped (26)\n      Tests  510 passed | 58 skipped (568)\n   Start at  20:48:39\n   Duration  20.09s (import 53%, tests 40%, worker 4%, transform 2%)\n\n    Isolate  26 workers spawned · ~159ms startup each (spawn + environment, per file)\n             at least ~3.97s faster with isolate: false — reuses workers across files instead of one per file\n\n % Coverage report from v8\n-------------------|---------|----------|---------|---------|-------------------\nFile               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s \n-------------------|---------|----------|---------|---------|-------------------\nAll files          |    58.4 |    55.03 |      50 |   61.27 |                   \n src               |   73.58 |      100 |      80 |   73.58 |                   \n  server.js        |       0 |      100 |       0 |       0 | 9-42              \n src/middleware    |   92.85 |    88.88 |     100 |    92.3 |                   \n  http-security.js |   92.85 |    88.88 |     100 |    92.3 | 106               \n src/modules/auth  |   53.49 |    48.92 |   49.12 |   55.48 |                   \n  ...in-limiter.js |   92.15 |    89.74 |   85.71 |   92.15 | 44,53,68,154      \n  ...tion-queue.js |      10 |        0 |       0 |   11.11 | 5-13              \n  email-actions.js |   64.28 |       10 |   66.66 |      75 | 10-12             \n  middleware.js    |   83.09 |    82.66 |   88.88 |   83.09 | ...15,229,246,263 \n  ...ion-client.js |    3.22 |        0 |       0 |    3.57 | 12-69             \n  ...repository.js |       0 |        0 |       0 |       0 | 2-60              \n  outbox-worker.js |    6.32 |        0 |       0 |    7.04 | 13-147            \n  repository.js    |   11.53 |        0 |    4.54 |   11.53 | 16,22-166         \n  routes.js        |   83.87 |      100 |     100 |   83.87 | 48,53,58,63,68    \n  service.js       |   66.93 |    64.55 |    61.9 |   68.03 | ...77-395,401,417 \n ...odules/booking |   69.63 |    64.79 |   59.03 |   70.81 |                   \n  outbox-worker.js |   41.17 |    33.33 |   71.42 |   41.79 | ...75-176,184-185 \n  repository.js    |       0 |        0 |       0 |       0 | 4-733             \n  routes.js        |   84.72 |       80 |   93.33 |   85.91 | 49,233,284-306    \n  rules.js         |   92.85 |    82.55 |   88.23 |   93.04 | ...86,289,297,313 \n  seed.js          |   98.43 |    85.71 |     100 |   98.24 | 54                \n  service.js       |   84.25 |    78.97 |   98.03 |   84.59 | ...1536,1590,1622 \n ...odules/catalog |   28.75 |    14.08 |   14.91 |   32.69 |                   \n  repository.js    |      16 |    14.39 |   16.39 |   16.57 | ...73-282,308-371 \n  routes.js        |    47.4 |       10 |    13.2 |   54.96 | ...69-270,276-281 \n ...es/credentials |   92.68 |    90.32 |     100 |    92.3 |                   \n  crypto.js        |   92.68 |    90.32 |     100 |    92.3 | ...55,181,252,282 \n ...ules/showtimes |   55.72 |    47.27 |   51.16 |   61.71 |                   \n  repository.js    |   28.33 |    34.48 |      20 |   31.91 | ...4,52-53,62-155 \n  routes.js        |   89.47 |      100 |      75 |   89.47 | 116-121,131-135   \n  service.js       |   59.22 |       48 |      80 |   65.55 | ...41-148,153-155 \n ...odules/tickets |   55.71 |    46.15 |   62.96 |   53.96 |                   \n  repository.js    |   32.43 |    21.42 |      25 |   32.35 | 69-200            \n  routes.js        |       0 |      100 |       0 |       0 | 11-14             \n  service.js       |   87.09 |       75 |     100 |   85.18 | 11,14,21,114      \n src/modules/users |   58.59 |     52.5 |   68.75 |   63.57 |                   \n  dto.js           |      75 |    83.33 |     100 |      75 | 20                \n  repository.js    |   11.53 |        0 |    9.09 |   13.04 | 18-85             \n  routes.js        |   85.18 |      100 |     100 |   85.18 | 60,65,70,78       \n  service.js       |      63 |    54.41 |   81.48 |   69.76 | ...67-183,191-195 \n-------------------|---------|----------|---------|---------|-------------------\n\n=============================== Coverage summary ===============================\nStatements   : 58.4% ( 1373/2351 )\nBranches     : 55.03% ( 787/1430 )\nFunctions    : 50% ( 270/540 )\nLines        : 61.27% ( 1323/2159 )\n================================================================================\n",
-      "stderr": ""
+      "metrics": {
+        "node_pass": 47,
+        "node_fail": 0,
+        "node_skipped": 0,
+        "total": 747,
+        "passed": 747,
+        "failed": 0,
+        "skipped": 0
+      }
     },
     {
       "name": "coverage:check",
       "command": "npm run coverage:check",
       "exitCode": 0,
-      "stdout": "\n> coverage:check\n> node --test test/n5-coverage.test.js && node scripts/check-api-coverage.mjs\n\nTAP version 13\n# Subtest: API coverage accepts exactly 60% including an unimported file\nok 1 - API coverage accepts exactly 60% including an unimported file\n  ---\n  duration_ms: 79.7113\n  type: 'test'\n  ...\n# Subtest: API coverage rejects less than 60%\nok 2 - API coverage rejects less than 60%\n  ---\n  duration_ms: 69.4485\n  type: 'test'\n  ...\n# Subtest: API coverage rejects missing source files even when reported totals match\nok 3 - API coverage rejects missing source files even when reported totals match\n  ---\n  duration_ms: 68.8908\n  type: 'test'\n  ...\n# Subtest: API coverage rejects a report without measurable lines\nok 4 - API coverage rejects a report without measurable lines\n  ---\n  duration_ms: 65.1682\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 4\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 384.2904\nAPI lines: 1323/2159 (61.27%) across 36 files\n",
-      "stderr": ""
+      "metrics": {
+        "node_pass": 12,
+        "node_fail": 0,
+        "node_skipped": 0
+      }
     },
     {
       "name": "openapi-drift",
       "command": "node packages/contracts/scripts/generate-openapi.mjs --check",
       "exitCode": 0,
-      "stdout": "OpenAPI: 3 specs match; 0 owner modules registered (remaining operations use W1 baseline).\n",
-      "stderr": ""
+      "metrics": {
+        "specs": 3,
+        "modules": 7
+      }
     },
     {
       "name": "openapi-lint",
       "command": "node node_modules/@redocly/cli/bin/cli.js lint",
       "exitCode": 0,
-      "stdout": "[1] contracts\\openapi.core.json:10:14 at #/servers/0/url\n\nServer `url` should not point to example.com or localhost.\n\n 8 | \"servers\": [\n 9 |   {\n10 |     \"url\": \"http://localhost:4010/api/v1\",\n   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n11 |     \"description\": \"Mock local\"\n12 |   }\n\nWarning was generated by the no-server-example.com rule.\n\nReference: https://redocly.com/docs/cli/rules/oas/no-server-example-com\n\n\n[1] contracts\\openapi.payment.json:10:14 at #/servers/0/url\n\nServer `url` should not point to example.com or localhost.\n\n 8 | \"servers\": [\n 9 |   {\n10 |     \"url\": \"http://localhost:4011/api/v1\",\n   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n11 |     \"description\": \"Mock local\"\n12 |   }\n\nWarning was generated by the no-server-example.com rule.\n\nReference: https://redocly.com/docs/cli/rules/oas/no-server-example-com\n\n\n[1] contracts\\openapi.notification.json:10:14 at #/servers/0/url\n\nServer `url` should not point to example.com or localhost.\n\n 8 | \"servers\": [\n 9 |   {\n10 |     \"url\": \"http://localhost:4012/api/v1\",\n   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n11 |     \"description\": \"Mock local\"\n12 |   }\n\nWarning was generated by the no-server-example.com rule.\n\nReference: https://redocly.com/docs/cli/rules/oas/no-server-example-com\n\n\n",
-      "stderr": "validating contracts\\openapi.core.json using lint rules for api 'core'...\ncontracts\\openapi.core.json: validated in 560ms\n\nvalidating contracts\\openapi.payment.json using lint rules for api 'payment'...\ncontracts\\openapi.payment.json: validated in 37ms\n\nvalidating contracts\\openapi.notification.json using lint rules for api 'notification'...\ncontracts\\openapi.notification.json: validated in 20ms\n\nWoohoo! Your API descriptions are valid. 🎉\nYou have 3 warnings.\n\n"
+      "metrics": {
+        "warnings": 3
+      }
     },
     {
       "name": "rtl",
       "command": "node apps/web/node_modules/vitest/vitest.mjs run --root apps/web",
       "exitCode": 0,
-      "stdout": "\n RUN  v4.1.12 ./apps/web\n\n ✓ src/api/client.test.js (19 tests) 380ms\n ✓ src/app/providers.test.jsx (7 tests) 291ms\n ✓ src/features/auth/forms.test.jsx (24 tests) 3178ms\n ✓ src/features/seatmap/page.test.jsx (19 tests) 8232ms\n   ✓ passes the confirmed hold through context only and hides checkout during edits  304ms\n   ✓ removes a selected seat when polling reports sold  3013ms\n   ✓ removes a selected seat when polling reports held  3015ms\n\n Test Files  4 passed (4)\n      Tests  69 passed (69)\n   Start at  20:49:03\n   Duration  10.67s (transform 584ms, setup 1.47s, import 2.53s, tests 12.08s, environment 3.63s)\n\nJUNIT report written to ./apps/web/test-results/vitest.xml\n",
-      "stderr": ""
+      "metrics": {
+        "total": 122,
+        "passed": 122,
+        "failed": 0,
+        "skipped": 0
+      }
     },
     {
       "name": "frontend-build",
       "command": "node apps/web/node_modules/vite/bin/vite.js build apps/web --config apps/web/vite.config.js",
       "exitCode": 0,
-      "stdout": "vite v7.3.8 building client environment for production...\ntransforming...\n✓ 338 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                     0.51 kB │ gzip:   0.33 kB\ndist/assets/index-BHvPbxZJ.css     10.51 kB │ gzip:   3.26 kB\ndist/assets/form-DnkSN5nk.js        2.61 kB │ gzip:   1.09 kB\ndist/assets/pages-_rw4o6xJ.js       3.34 kB │ gzip:   1.26 kB\ndist/assets/check-in-0cNOtEJ9.js    4.23 kB │ gzip:   1.40 kB\ndist/assets/useQuery-DAOvXYj8.js    8.62 kB │ gzip:   3.24 kB\ndist/assets/pages--c9AtNRV.js       9.41 kB │ gzip:   2.52 kB\ndist/assets/page-BZh5lwWX.js        9.59 kB │ gzip:   3.08 kB\ndist/assets/pages-DGS34H7F.js      17.38 kB │ gzip:   3.62 kB\ndist/assets/schemas-U0EwWGri.js   122.64 kB │ gzip:  38.04 kB\ndist/assets/index-BoByVAaL.js     674.43 kB │ gzip: 210.59 kB\n✓ built in 3.70s\n",
-      "stderr": "apps/web/node_modules/zod/v4/core/util.js (400:0): A comment\n\n\"// Wrapped in a `@__PURE__` IIFE: esbuild never tree-shakes a top-level initializer that contains a member access on `Number`, so the bare object literal survived into every bundle.\"\n\nin \"apps/web/node_modules/zod/v4/core/util.js\" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.\napps/web/node_modules/zod/v4/core/regexes.js (74:0): A comment\n\n\"/** Anchors a pattern source. The interpolation lives here rather than at the call site because\n * esbuild will not drop a `@__PURE__` call whose own argument interpolates a variable, but it\n * will drop `anchor(dateSource)`. Keeping it inline pinned `date` into every bundle. */\"\n\nin \"apps/web/node_modules/zod/v4/core/regexes.js\" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n"
+      "metrics": {
+        "largeChunkWarning": false
+      }
     },
     {
       "name": "mock-examples",
       "command": "node scripts/smoke-mock.mjs",
       "exitCode": 0,
-      "stdout": "core { requests: 35, responses: 661, parameters: 86 }\npayment { requests: 2, responses: 30, parameters: 2 }\nnotification { requests: 1, responses: 12, parameters: 1 }\nPASS 703 mock response examples across 3 services; PATCH/CORS preflight. Not API business evidence.\n",
-      "stderr": ""
+      "metrics": {
+        "responses": 703,
+        "httpRequests": 743,
+        "requests": 44,
+        "parameters": 94
+      }
     },
     {
       "name": "secrets",
       "command": "node scripts/check-secrets.mjs",
       "exitCode": 0,
-      "stdout": "PASS targeted tracked-file/bundle secret checks (does not verify cloud configuration).\n",
-      "stderr": ""
+      "metrics": {}
     },
     {
       "name": "playwright-mock",
       "command": "node node_modules/@playwright/test/cli.js test",
       "exitCode": 0,
-      "stdout": "\nRunning 42 tests using 2 workers\n\n  ok  1 [chromium] › tests\\e2e\\n5-catalog.spec.js:26:39 › mock filters, local time and empty result at 360 (3.3s)\n  ok  2 [chromium] › tests\\e2e\\n5-catalog.spec.js:8:1 › suggestions support keyboard selection, dismissal and empty results (3.3s)\n  ok  3 [chromium] › tests\\e2e\\n5-catalog.spec.js:26:39 › mock filters, local time and empty result at 768 (2.0s)\n  ok  4 [chromium] › tests\\e2e\\n5-catalog.spec.js:26:39 › mock filters, local time and empty result at 1280 (2.4s)\n  ok  5 [chromium] › tests\\e2e\\n5-catalog.spec.js:57:1 › showtime pagination preserves filters on reload (1.6s)\n  ok  6 [chromium] › tests\\e2e\\n5-forms.spec.js:4:42 › mock Admin creates staff, logs out and new account logs in directly (2.7s)\n  ok  7 [chromium] › tests\\e2e\\n5-forms.spec.js:4:42 › mock Admin creates manager, logs out and new account logs in directly (2.3s)\n  ok  8 [chromium] › tests\\e2e\\n5-forms.spec.js:35:1 › mock check-in accepts pasted formatted code and displays conflict (1.3s)\n  ok  9 [chromium] › tests\\e2e\\n5-forms.spec.js:45:63 › mock customer self password success clears session and returns to login (1.3s)\n  ok 10 [chromium] › tests\\e2e\\n5-forms.spec.js:45:63 › mock staff self password success clears session and returns to login (1.5s)\n  ok 11 [chromium] › tests\\e2e\\n5-forms.spec.js:45:63 › mock manager self password success clears session and returns to login (1.4s)\n  ok 12 [chromium] › tests\\e2e\\n5-forms.spec.js:45:63 › mock admin self password success clears session and returns to login (1.4s)\n  ok 13 [chromium] › tests\\e2e\\n5-forms.spec.js:56:1 › mock Admin reset keeps the Admin session and current page (1.4s)\n  ok 14 [chromium] › tests\\e2e\\n5-forms.spec.js:67:1 › expired Admin refresh clears protected navigation and returns to login (1.6s)\n  ok 15 [chromium] › tests\\e2e\\n5-forms.spec.js:81:153 › mock login error 401 stays on login (1.2s)\n  ok 16 [chromium] › tests\\e2e\\n5-forms.spec.js:81:153 › mock login error 403 stays on login (1.1s)\n  ok 17 [chromium] › tests\\e2e\\n5-forms.spec.js:91:1 › mock UI fits a phone viewport and keeps check-in controls accessible (1.3s)\n  ok 18 [chromium] › tests\\e2e\\n5-forms.spec.js:99:1 › mock staff cannot mistake an invalid code for the previous successful check-in (1.3s)\n  ok 19 [chromium] › tests\\e2e\\n5-responsive.spec.js:11:3 › N5 mock catalog, login and SeatMap at 360px (2.0s)\n  ok 20 [chromium] › tests\\e2e\\n5-responsive.spec.js:29:3 › N5 mock account and operations navigation at 360px (2.0s)\n  ok 21 [chromium] › tests\\e2e\\n5-responsive.spec.js:11:3 › N5 mock catalog, login and SeatMap at 768px (1.9s)\n  ok 22 [chromium] › tests\\e2e\\n5-responsive.spec.js:29:3 › N5 mock account and operations navigation at 768px (2.1s)\n  ok 23 [chromium] › tests\\e2e\\n5-responsive.spec.js:11:3 › N5 mock catalog, login and SeatMap at 1280px (2.0s)\n  ok 25 [chromium] › tests\\e2e\\n5-responsive.spec.js:47:1 › keyboard skip link moves focus past navigation into the login form (979ms)\n  ok 24 [chromium] › tests\\e2e\\n5-responsive.spec.js:29:3 › N5 mock account and operations navigation at 1280px (1.9s)\n  ok 26 [chromium] › tests\\e2e\\n5-responsive.spec.js:61:1 › mock login text, error messages and input borders have sufficient contrast (938ms)\n  ok 28 [chromium] › tests\\e2e\\n5-states.spec.js:4:1 › mock Catalog empty state (823ms)\n  ok 27 [chromium] › tests\\e2e\\n5-session.spec.js:4:1 › mock shared cookie from tab B cannot replay tab A's password change (2.5s)\n  ok 29 [chromium] › tests\\e2e\\n5-states.spec.js:10:41 › mock SeatMap empty state (929ms)\n  ok 30 [chromium] › tests\\e2e\\n5-states.spec.js:10:41 › mock SeatMap error state (836ms)\n  ok 31 [chromium] › tests\\e2e\\n5-states.spec.js:21:41 › mock Admin cinema query empty state (1.1s)\n  ok 32 [chromium] › tests\\e2e\\n5-states.spec.js:21:41 › mock Admin cinema query error state (1.2s)\n  ok 33 [chromium] › tests\\e2e\\n5-states.spec.js:35:39 › public Auth forms focus the first error at 360 (3.3s)\n  ok 34 [chromium] › tests\\e2e\\n5-states.spec.js:35:39 › public Auth forms focus the first error at 768 (3.4s)\n  ok 36 [chromium] › tests\\e2e\\seatmap.spec.js:5:1 › shared router offers checkout only with the N4 route manifest and a confirmed hold (1.3s)\n  ok 35 [chromium] › tests\\e2e\\n5-states.spec.js:35:39 › public Auth forms focus the first error at 1280 (4.0s)\n  ok 37 [chromium] › tests\\e2e\\seatmap.spec.js:28:1 › mock hold conflict and singleton error are visible without inventing a confirmed hold (2.3s)\n  ok 38 [chromium] › tests\\e2e\\seatmap.spec.js:45:1 › mock Staff session is restored before a direct public SeatMap can create a hold (1.2s)\n  ok 39 [chromium] › tests\\e2e\\seatmap.spec.js:56:1 › mock customer uses JWT without guest credentials on hold and PATCH (1.5s)\n  ok 40 [chromium] › tests\\e2e\\seatmap.spec.js:78:1 › zero-based grid and selected seat remain visually distinct (1.3s)\n  ok 41 [chromium] › tests\\e2e\\smoke.spec.js:4:1 › mock Catalog loads and survives direct URL reload (1.4s)\n  ok 42 [chromium] › tests\\e2e\\smoke.spec.js:13:1 › mock Catalog reports load failure (948ms)\n\n  42 passed (42.3s)\n",
-      "stderr": "[WebServer] (node:8636) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)\n[WebServer] (node:11748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)\n(node:3392) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:11932) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+      "metrics": {
+        "passed": 53
+      }
     }
   ],
-  "finishedAt": "2026-12-14T13:50:03.013Z"
+  "finishedAt": "2026-12-20T03:51:49.296Z",
+  "coverage": {
+    "total": 2478,
+    "covered": 2099,
+    "skipped": 0,
+    "pct": 84.7
+  },
+  "passed": true
 }

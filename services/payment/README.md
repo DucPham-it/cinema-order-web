@@ -13,7 +13,9 @@ Payment nhận yêu cầu từ Core để mô phỏng thu tiền, hoàn toàn ph
 
 Payment dùng `PORT` do Render cấp và `PAYMENT_PORT` khi chạy local. Payment cần `PAYMENT_DATABASE_URL`, `CORE_BASE_URL`, `CORE_TO_PAYMENT_API_KEY`, `CORE_SERVICE_PUBLIC_KEY` hoặc file khóa tương ứng, `PAYMENT_TO_CORE_API_KEY`, `PAYMENT_SERVICE_PRIVATE_KEY` hoặc file khóa tương ứng, và `PAYMENT_WEBHOOK_HMAC_SECRET`. Dùng cùng `SERVICE_TOKEN_ISSUER` cho hai bên. Đặt `PAYMENT_SIMULATION_ENABLED=true` trong môi trường demo cần mô phỏng. API công bố Swagger UI tại `/docs` và OpenAPI tại `/openapi.json`.
 
-Ba bảng `payments`, `refunds`, `webhook_deliveries` thuộc `cinema_payment`. Chạy Payment bằng baseline W2 theo [Database Contract](../../docs/design/database-contract.md#4-payment--schema-riêng). SQL starter có cấu trúc tuần trước. N2 tích hợp seed và baseline, N5 cấu hình Compose. Vận hành một tiến trình Payment và dừng tiến trình cũ trước khi khởi động bản mới để phục hồi queue đúng DB-06.
+Đặt `CORE_BASE_URL` bằng origin của Core hoặc URL kết thúc bằng `/api/v1`. Production yêu cầu HTTPS. Payment tự ghép đường dẫn `/api/v1/internal/payment-events` và từ chối URL chứa thông tin đăng nhập, query, fragment hoặc đường dẫn khác. `DOWNSTREAM_TIMEOUT_MS` giới hạn mỗi lượt gửi, mặc định 3.000 ms, nhận số nguyên từ 1 đến 30.000 ms.
+
+Ba bảng `payments`, `refunds`, `webhook_deliveries` thuộc `cinema_payment`. Dùng [migration W3](../../database/migrate-w3.mjs) và [seed W3](../../database/seed-w3.mjs) theo [Database Contract](../../docs/design/database-contract.md#4-payment--schema-riêng). Vận hành một tiến trình Payment và dừng tiến trình cũ trước khi khởi động bản mới để phục hồi queue đúng DB-06.
 
 [Payments](src/modules/payments/README.md) · [Refunds](src/modules/refunds/README.md) · [Webhooks](src/modules/webhooks/README.md) · [Jobs](src/modules/jobs/README.md)
 
@@ -26,14 +28,14 @@ PAYMENT_TEST_DATABASE_URL=postgresql://cinema_test@127.0.0.1:55442/cinema_paymen
   npx vitest run services/payment/test packages/contracts/test/payment-schema.test.js
 ```
 
-Bộ test vận hành các route Express bằng Supertest, kiểm thao tác đồng thời trên DB, chữ ký webhook và lưu trạng thái delivery. Seed bàn giao cho N2 ở [payment-seed.js](test/fixtures/payment-seed.js). N5 có thể đăng ký các schema và metadata qua `paymentModules` với baseline Core và Payment.
+Bộ test vận hành các route Express bằng Supertest, kiểm thao tác đồng thời trên DB, chữ ký webhook và lưu trạng thái delivery. Seed bàn giao cho N2 ở [payment-seed.js](test/fixtures/payment-seed.js). [Registry OpenAPI](../../packages/contracts/registry/modules.mjs) đã nạp `paymentModules` cho Core và Payment. Chạy `npm run contracts:check` để kiểm tra sai lệch.
 
 ## Tích hợp Tuần 3
 
 Core luôn mount các route Booking/Tickets. Core yêu cầu `PAYMENT_BASE_URL` khi khởi động để tạo Payment client cho Booking và outbox worker. Webhook dùng handler Booking của Core; khi bật Payment, cấu hình đầy đủ thông tin xác thực theo cả hai hướng. Core cần khóa riêng Ed25519 của Core và khóa công khai của Payment. Payment cần khóa riêng Ed25519 của Payment và khóa công khai của Core. Hai bên dùng chung `SERVICE_TOKEN_ISSUER`, cặp API key theo đúng hướng gọi và `PAYMENT_WEBHOOK_HMAC_SECRET` riêng cho webhook. Dùng file PEM hoặc biến môi trường tương ứng. URL service cần dùng HTTPS ở môi trường production.
 
 - Kiểm tra `GET /health` của Core và Payment trả 200 trước khi đặt vé. Payment tự phục hồi các delivery `processing` trước khi nhận request. Core khởi động Auth outbox và Booking outbox trên hai tập job riêng.
-- Smoke có phí chạy tới khi webhook trả 200 và hàng delivery thành `sent`. Đối chiếu `X-Request-Id` trên từng lượt REST. Webhook sử dụng event ID làm request ID ổn định qua các lần retry.
+- Smoke có phí chạy tới khi Core trả HTTP 200 với `data.accepted = true` và bản ghi delivery chuyển sang `sent`. Đối chiếu `X-Request-Id` trên từng lượt REST. Webhook sử dụng event ID làm request ID ổn định qua các lần retry.
 - N5 nạp baseline PostgreSQL 17 của N2, cấu hình URL và secrets trên môi trường đích, xác nhận tiến trình Payment cũ đã dừng trước khi mở tiến trình mới và chạy lại smoke. [Minh chứng W3-N4](../../docs/evidence/w3-n4.md)
 
 ### Smoke HTTP với hai database test riêng
