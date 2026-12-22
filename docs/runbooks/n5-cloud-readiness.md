@@ -32,6 +32,33 @@ node --env-file=/private/web.env scripts/check-cloud.mjs web
 
 Mã thoát 1 báo cấu hình chưa đạt. Lệnh chỉ in tên trường hoặc nhóm lỗi. Với web, lệnh cũng kiểm tra hai rewrite đã hết placeholder. CI dùng fixture cho cả bốn profile, không cần secret cloud. PASS chỉ xác nhận cấu hình ngoại tuyến. Sau khi có quyền truy cập, N5 cần kiểm tra TLS, đăng nhập từng role, quyền chéo schema, ba `/health`, proxy SPA, liên kết chia sẻ và email demo. Chỉ ghi SHA, thời điểm, HTTP status và kết luận đã ẩn dữ liệu nhạy cảm.
 
+<a id="demo-compose"></a>
+## Chuẩn bị demo Compose riêng
+
+Từ gốc dự án, chạy `node scripts/demo-compose.mjs check`. Lệnh lấy cấu trúc full stack của Compose test, tạo cấu hình demo trong bộ nhớ và gọi `docker compose config --quiet`. Project `cinema-demo` có PostgreSQL 17 tmpfs riêng, DB `cinema_demo`, không mở cổng DB. Ba dịch vụ dùng ba tài khoản riêng. Chỉ SPA ở `http://localhost:4181` và Mailpit ở `http://localhost:8027` mở trên loopback. Core và Notification dùng chung mạng loopback. SPA đợi cả ba dịch vụ healthy. Công cụ kiểm tra đúng bảy service, hai mạng riêng của project, cổng loopback và tmpfs của DB. Chỉ web và Mailpit được nối thêm mạng `local`. Không gắn volume từ máy chủ.
+
+- **Chờ N2 bàn giao** hai entrypoint riêng bên dưới `database/`. Mặc định dùng `migrate-demo.mjs` rồi `seed-demo.mjs`. Có thể chỉ định `DEMO_MIGRATE_SCRIPT` và `DEMO_SEED_SCRIPT` theo dạng `database/migrate-<tên>-demo.mjs` và `database/seed-<tên>-demo.mjs` với tên chữ thường ASCII, số hoặc dấu gạch ngang. Không đổi tên runner test để chạy demo.
+- Giao diện dự kiến cho N2 gồm `NODE_ENV=development`, `DATABASE_URL` của owner cục bộ cho bước khởi tạo, ba mật khẩu tạm `CORE_DB_PASSWORD`, `PAYMENT_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD` cho role tương ứng, `CORE_CREDENTIAL_KEY`, `TICKET_SECRET` và `DEMO_SEED_PASSWORD`. Chờ N2 xác nhận cấp LOGIN và seed chung với N1–N4. Dừng nếu migration lỗi. Không gắn volume hay SQL khởi tạo của DB phát triển.
+- Sau bàn giao, dùng shell riêng với mật khẩu seed demo tạm 8–72 byte, tối thiểu 8 ký tự, rồi chạy `node scripts/demo-compose.mjs up`. Chỉ dùng khi chưa có project cùng tên. Xác nhận Catalog qua SPA và email trong Mailpit. Không xuất cấu hình đã nội suy hoặc log chứa secret. Khi kết thúc, `node scripts/demo-compose.mjs down` hạ đúng project demo và bỏ DB tạm.
+- Lệnh `check` chưa chứng minh khởi động, migration hoặc seed demo. Cần nghiệm thu từ clone sạch trước khi chuyển cấu hình này thành mặc định. Giữ nguyên DB phát triển `cinema_local` và tách riêng project `cinema-w2-test`.
+
+## Xác minh cloud chỉ đọc
+
+Dùng Node 22 với cả devDependencies. Mặc định `node scripts/cloud-smoke.mjs` chỉ kiểm tra Blueprint Render trong repo. Công cụ đối chiếu biến bắt buộc theo từng service và yêu cầu các biến cấp thủ công dùng `sync: false`, không khai báo giá trị trực tiếp. Cần xác nhận riêng giá trị thực tế trên Render. Cài cả hai bộ phụ thuộc bằng `npm ci` và `npm --prefix apps/web ci` để dùng bộ phân tích HTML của web. Chạy `node --test test/n5-deployment.test.js` để kiểm tra bằng fixture ngoại tuyến.
+
+Chỉ chạy các lệnh sau khi đã có quyền truy cập và endpoint demo thật. Mỗi lần dùng đúng cấu hình riêng của service đã đạt kiểm tra ngoại tuyến.
+
+```sh
+node --env-file=/private/core.env scripts/cloud-smoke.mjs core
+node --env-file=/private/payment.env scripts/cloud-smoke.mjs payment
+node --env-file=/private/notification.env scripts/cloud-smoke.mjs notification
+node --env-file=/private/origins.env scripts/cloud-smoke.mjs http
+```
+
+Ba lệnh đầu kết nối PostgreSQL qua TLS xác minh chứng chỉ, dùng [truy vấn của N2](../../database/verify-w3-roles.sql) trong transaction chỉ đọc rồi rollback. Kiểm tra đúng login, đủ 9 cặp role/schema, USAGE và DML đúng phạm vi, không có CREATE. Truy vấn không bao gồm bảng lịch sử migration. N2 xác nhận riêng quyền trên bảng này và các quyền ngoài ma trận.
+
+Lệnh HTTP cần bốn origin HTTPS khác nhau, không dấu gạch chéo cuối. Dùng `CORE_ORIGIN`, `PAYMENT_ORIGIN`, `NOTIFICATION_ORIGIN` trên Render và `WEB_ORIGIN` trên Vercel. Sau khi thay cả hai placeholder Vercel, kiểm tra ba health đúng tên dịch vụ và DB ready, trang SPA, danh sách phim qua proxy, rồi trang chia sẻ của phim đầu tiên có Open Graph và liên kết đúng SPA. Dùng dữ liệu demo có phim đầu tiên với tiêu đề và mô tả đầy đủ. Danh sách công khai không trả synopsis, nên công cụ đọc trực tiếp `og:title` và `og:description` trên trang chia sẻ và yêu cầu cả hai có nội dung. Sao chép đúng các biến VITE công khai từ cấu hình build vào môi trường kiểm tra. Chỉ dùng `VITE_API_BASE_URL=/api/v1` hoặc mặc định để SPA đi qua proxy. Lệnh không tự đọc cấu hình build trên Vercel. Không theo redirect. Mã thoát 1 nếu chưa đạt. Chỉ lưu JSON tổng hợp sau khi quét, không ghi file môi trường, nội dung phản hồi hoặc lỗi kết nối thô.
+
 ## Kiểm tra artifact và minh chứng
 
 - `python scripts/check-artifacts.py <file hoặc thư mục> ...` kiểm tra log, JSON, XML/JUnit, tệp text, ZIP và ZIP nhúng trong HTML Playwright. `--run` trước lệnh giữ stdout và stderr trong tệp tạm đến khi quét đạt. Mã 1 khi phát hiện mẫu, 2 khi không đọc được đầu vào, thiếu file hoặc vượt giới hạn. Chế độ chạy lệnh giữ mã lỗi của tiến trình khi log an toàn.

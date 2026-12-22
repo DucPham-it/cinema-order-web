@@ -1,0 +1,108 @@
+// Disposable local demo. Keep the existing developer volume and test project separate.
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { lstatSync, readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual as same } from "node:util";
+import { parse } from "yaml";
+import { composeEnv } from "./lib/test-env.mjs";
+
+const project = "cinema-demo";
+const roles = { api: "core", payment: "payment", notification: "notification" };
+const defaults = ["database/migrate-demo.mjs", "database/seed-demo.mjs"];
+
+export function demoModel(runners = defaults) {
+  const model = parse(readFileSync("docker-compose.w2-test.yml", "utf8"), { merge: true });
+  delete model["x-backend"];
+  model.name = project;
+  const { db, initialize, web, mailpit } = model.services;
+  const origin = "http://localhost:4181";
+  const password = () => randomBytes(24).toString("hex");
+  const uri = (user, pass) => "postgresql://" + user + ":" + pass + "@db:5432/cinema_demo";
+  const owner = password();
+  db.environment = { POSTGRES_DB: "cinema_demo", POSTGRES_USER: "demo_owner", POSTGRES_PASSWORD: owner };
+  db.healthcheck.test = ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "demo_owner", "-d", "cinema_demo"];
+  if (runners.length !== 2 || !runners.every((p, i) =>
+    /^database\/[a-z0-9-]+-demo\.mjs$/.test(p) && p.startsWith(i ? "database/seed-" : "database/migrate-"))) {
+    throw new Error("Expected dedicated N2 demo runners");
+  }
+  // Both paths are restricted to the literal filename alphabet above.
+  initialize.command = ["sh", "-ec", "node " + runners[0] + " && node " + runners[1]];
+  initialize.environment = {
+    NODE_ENV: "development", DATABASE_URL: uri("demo_owner", owner),
+    CORE_CREDENTIAL_KEY: "${CORE_CREDENTIAL_KEY}", TICKET_SECRET: "${TICKET_SECRET}",
+    DEMO_SEED_PASSWORD: "${DEMO_SEED_PASSWORD}",
+  };
+  for (const [name, role] of Object.entries(roles)) {
+    const env = model.services[name].environment;
+    const pass = password();
+    initialize.environment[role.toUpperCase() + "_DB_PASSWORD"] = pass;
+    env.NODE_ENV = "development";
+    env.DATABASE_URL = uri("cinema_" + role + "_app", pass);
+  }
+  model.services.api.environment.WEB_ORIGIN = origin;
+  model.services.notification.environment.MAIL_ACTION_ORIGIN = origin;
+  web.ports = ["127.0.0.1:4181:80"];
+  mailpit.ports = ["127.0.0.1:8027:8025"];
+  return model;
+}
+
+export function validateDemo(model) {
+  const { name, services: s, networks } = model;
+  const expected = ["db", "initialize", ...Object.keys(roles), "web", "mailpit"];
+  if (name !== project || !same(Object.keys(model).sort(), ["name", "networks", "services"]) ||
+      !same(networks, { local: {}, test: { internal: true } }) ||
+      !same(Object.keys(s).sort(), expected.sort()) || s.db.image !== "postgres:17" ||
+      !same(s.db.tmpfs, ["/var/lib/postgresql/data"])) throw new Error("Invalid demo topology");
+
+  const ports = { web: ["127.0.0.1:4181:80"], mailpit: ["127.0.0.1:8027:8025"] };
+  for (const [key, service] of Object.entries(s)) {
+    const shared = key === "notification";
+    const expectedNetworks = shared ? undefined : ports[key] ? ["test", "local"] : ["test"];
+    if (!same(service.networks, expectedNetworks) || !same(service.ports, ports[key]) ||
+        service.network_mode !== (shared ? "service:api" : undefined) ||
+        service.volumes || service.volumes_from || (key !== "db" && service.tmpfs) ||
+        service.privileged || service.extends || service.env_file)
+      throw new Error("Invalid demo isolation: " + key);
+  }
+  const owner = s.db?.environment?.POSTGRES_PASSWORD;
+  if (!owner || s.initialize?.environment?.DATABASE_URL !== "postgresql://demo_owner:" + owner + "@db:5432/cinema_demo" ||
+      s.db.environment.POSTGRES_DB !== "cinema_demo" || s.db.environment.POSTGRES_USER !== "demo_owner" ||
+      !s.db.healthcheck?.test || s.initialize?.depends_on?.db?.condition !== "service_healthy") throw new Error("Invalid demo isolation");
+  for (const [service, role] of Object.entries(roles)) {
+    const app = s[service];
+    if (!app?.healthcheck?.test || s.web.depends_on?.[service]?.condition !== "service_healthy" ||
+        (service !== "notification" && app.depends_on?.initialize?.condition !== "service_completed_successfully") ||
+        app.environment.DATABASE_URL !== "postgresql://cinema_" + role + "_app:" +
+          s.initialize.environment[role.toUpperCase() + "_DB_PASSWORD"] + "@db:5432/cinema_demo")
+      throw new Error("Invalid demo service: " + service);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const action = process.argv[2] ?? "check";
+    const runners = action === "down" ? defaults : [
+      process.env.DEMO_MIGRATE_SCRIPT || defaults[0], process.env.DEMO_SEED_SCRIPT || defaults[1],
+    ];
+    const model = demoModel(runners);
+    validateDemo(model);
+    const env = { ...process.env, ...composeEnv(), DEMO_SEED_PASSWORD: process.env.DEMO_SEED_PASSWORD || "" };
+    const docker = (...args) => execFileSync("docker", ["compose", "-p", project, "-f", "-", ...args],
+      { input: JSON.stringify(model), env, encoding: "utf8", stdio: "pipe" });
+    // Never print the rendered model. It contains generated runtime credentials.
+    if (action !== "down") docker("config", "--quiet");
+    if (action === "up") {
+      if (!runners.every(p => lstatSync(p, { throwIfNoEntry: false })?.isFile()) ||
+          env.DEMO_SEED_PASSWORD.length < 8 || Buffer.byteLength(env.DEMO_SEED_PASSWORD) > 72)
+        throw new Error("handoff");
+      if (docker("ps", "-aq").trim()) throw new Error("existing project");
+      docker("up", "--build", "--wait", "--wait-timeout", "180");
+    } else if (action === "down") docker("down");
+    else if (action !== "check") throw new Error("action");
+    console.log(action === "check" ? "PASS demo configuration only" : "Demo " + action + " completed");
+  } catch {
+    console.error("Demo stopped. Check Docker, project state, dedicated N2 demo runners and seed password.");
+    process.exitCode = 1;
+  }
+}

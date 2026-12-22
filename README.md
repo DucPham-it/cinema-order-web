@@ -90,6 +90,10 @@ Nếu bước đo hoặc kiểm tra coverage lỗi, báo cáo mới ghi `unavail
 3. `npm run test:mock` kiểm schema các ví dụ, UUID liên kết phim, suất, ghế, hold, đơn, bộ lọc doanh thu và vé soát. Mock chỉ trả ví dụ theo status. Các test contract đối chiếu riêng input QR thô, output chuẩn và ví dụ lỗi. Playwright kiểm Catalog, Login và SeatMap ở 360, 768 và 1280 px.
 4. Trên nhánh có đủ runner và fixture benchmark N2, đặt biến repository `W2_API_PERF=true` để chạy `scripts/ci-api-perf.mjs` sau test backend. Script nạp fixture riêng trên DB test, gọi `scripts/perf/api.mjs` và xuất median/p95 vào job summary, mẫu đo và EXPLAIN vào artifact `api-perf`. Nếu thiếu runner, bật benchmark sẽ làm job thất bại. Không bật trên các nhánh thiếu mã N2. Xem [minh chứng W2-N5](docs/notes/ac-evidence.md#w2-n5-evidence).
 
+## Kiểm tra Compose demo của N5
+
+`docker compose up` hiện chỉ khởi động DB phát triển, có thể bật thêm Mailpit. Cấu hình này vẫn dùng SQL cũ. Không dùng làm minh chứng full stack. Chạy `node scripts/demo-compose.mjs check` sau `npm ci` để kiểm tra cấu hình demo riêng, không tạo container. [Điều kiện khởi chạy demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) còn phụ thuộc runner N2. Để chạy ngay với API thật trên DB test tạm, dùng [hai nhóm Compose](tests/e2e/README.md#running-all-compose-suites).
+
 ## Chạy local
 
 Cần Node.js 22.22+ trong dòng 22 (theo yêu cầu React Router 8 trong lockfile) và Docker Compose. Chạy từ thư mục gốc:

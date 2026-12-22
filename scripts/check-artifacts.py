@@ -33,13 +33,17 @@ PATTERNS = {
     "ticket QR": r"""\bqrToken["']?\s*[:=]\s*["'][a-z0-9]{4}-?[a-z0-9]{4}["']""",
     "email action": r"""/(?:verify-email|reset-password)/?[?#](?:[^\s&#"'<>]*&)*token=[a-z0-9_-]{6,}""",
     "cookie": r"\b(?:cookie|set-cookie)[\"']?\s*[:=]\s*[\"']?[\w.-]+=[^;\s\"'<>,]{4,}",
+    "seed password": (
+        r"""\bDEMO_SEED_PASSWORD["']?[ \t]*[:=][ \t]*"""
+        r"""(?:"[^"\r\n]{6,}"|'[^'\r\n]{6,}'|[^\s"']{6,})"""
+    ),
     "plain credential": r"(?m)^\s*(?:password|client_secret|api[_-]?key|x-api-key|refresh_token|access_token|JWT_ACCESS_SECRET|CORE_CREDENTIAL_KEY|CORE_OUTBOX_KEY|TICKET_SECRET|W3_SEED_PASSWORD)\s*[:=]\s*[\w./+~=-]{6,}\s*$",
     "credential field": r"\b(?:password|access_token|refresh_token|api[_-]?key|x-api-key|client_secret|accessToken|refreshToken)[\"']?\s*[:=]\s*[\"'][^\s\"'<>]{6,}[\"']",
 }
 RULES = {key: re.compile(pattern, re.I) for key, pattern in PATTERNS.items()}
 KNOWN = ("JWT_ACCESS_SECRET", "CORE_CREDENTIAL_KEY", "TICKET_SECRET", "CORE_OUTBOX_KEY",
          "PAYMENT_WEBHOOK_HMAC_SECRET", "CORE_TO_NOTIFICATION_API_KEY", "PAYMENT_TO_CORE_API_KEY",
-         "CORE_TO_PAYMENT_API_KEY", "SMTP_PASS", "RESEND_API_KEY", "W3_SEED_PASSWORD", "W3_N2_CHECK_IN_CODE")
+         "CORE_TO_PAYMENT_API_KEY", "SMTP_PASS", "RESEND_API_KEY", "W3_SEED_PASSWORD", "DEMO_SEED_PASSWORD", "W3_N2_CHECK_IN_CODE")
 EMBEDDED = re.compile(r"data:application/zip;base64,([a-zA-Z0-9+/=]+)")
 
 
