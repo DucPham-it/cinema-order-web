@@ -23,7 +23,7 @@ function envelope(status, data) {
   return { success: false, statusCode: status, message: "Dữ liệu mô phỏng", error: { code: codes[status], details: [] }, requestId: "booking-fixture" };
 }
 
-async function installBookingFixture(page, { signedIn = false, free = false, cancellationConflict = false, bookingGate } = {}) {
+async function installBookingFixture(page, { signedIn = false, free = false, cancellationConflict = false, bookingGate, holdExpiresAt } = {}) {
   let status = "pending_payment";
   let booked = false;
   let simulatedOutcome;
@@ -51,7 +51,7 @@ async function installBookingFixture(page, { signedIn = false, free = false, can
       })) });
     }
     if (path.endsWith("/holds")) return reply(201, {
-      ...hold, expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(), holdToken: signedIn ? null : hold.holdToken,
+      ...hold, expiresAt: holdExpiresAt ?? new Date(Date.now() + 5 * 60_000).toISOString(), holdToken: signedIn ? null : hold.holdToken,
     });
     if (path === "/showtimes/" + showtime.id) return reply(200, showtime);
     if (path.endsWith("/combos")) return reply(200, comboList);
@@ -201,6 +201,38 @@ for (const width of [360, 768, 1280]) {
     await checkScreen(page, testInfo, "customer-booking-cancelled");
   });
 }
+
+test("Guest sees the booking result when checkout finishes after the hold expires", async ({ page }) => {
+  const start = Date.now();
+  const deadline = start + 60_000;
+  await page.clock.setFixedTime(start);
+
+  let finishBooking;
+  const bookingGate = new Promise(resolve => { finishBooking = resolve; });
+  await installBookingFixture(page, { bookingGate, holdExpiresAt: new Date(deadline).toISOString() });
+
+  try {
+    await selectSeat(page, seatMap);
+    await fillGuestContact(page);
+    await page.clock.setFixedTime(deadline - 2000);
+    await expect(page.getByText("Còn 0:02 giữ ghế")).toBeVisible();
+
+    const pendingRequest = page.waitForRequest(request => new URL(request.url()).pathname === "/api/v1/bookings");
+    await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
+    expect((await pendingRequest).postDataJSON().holdId).toBe(hold.id);
+
+    await page.clock.setFixedTime(deadline + 1000);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    const pendingResponse = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/bookings");
+    finishBooking();
+    expect((await pendingResponse).status()).toBe(201);
+
+    await expect(page.getByText(code, { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tạo giao dịch" })).toBeVisible();
+  } finally {
+    finishBooking();
+  }
+});
 
 test("a late booking response leaves the new Guest hold available at SeatMap", async ({ page }) => {
   const start = new Date();

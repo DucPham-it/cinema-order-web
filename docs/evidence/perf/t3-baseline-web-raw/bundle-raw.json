@@ -1,0 +1,32 @@
+{
+  "test": "PERF-BUNDLE-01",
+  "url": "http://localhost:4180/",
+  "method": "observed JS/CSS requests from first cold home navigation, gzipSync default level",
+  "files": [
+    {
+      "path": "assets/index-C1uP5RqA.js",
+      "rawBytes": 453590,
+      "gzipBytes": 146949
+    },
+    {
+      "path": "assets/index-DR_Sw-ce.css",
+      "rawBytes": 12866,
+      "gzipBytes": 3701
+    },
+    {
+      "path": "assets/pages-_GQqLJo9.js",
+      "rawBytes": 7103,
+      "gzipBytes": 3029
+    },
+    {
+      "path": "assets/useQuery-BoYEJqf3.js",
+      "rawBytes": 7984,
+      "gzipBytes": 2926
+    }
+  ],
+  "totalGzipBytes": 156605,
+  "thresholdBytes": 250000,
+  "passed": true,
+  "browserTransferredBytes": 487303,
+  "assetCount": 4
+}

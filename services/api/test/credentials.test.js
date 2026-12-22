@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 
 import {
   createCredentialCrypto,
+  createOutboxCrypto,
   validateCoreSecrets,
   normalizeQrTokenInput,
   verifyCredentialHash,
@@ -201,4 +202,223 @@ describe("Ticket credentials", () => {
     ),
   ).toBe(false);
 });
+});
+
+
+describe("W3-N1-AC15: Credential and ticket validation", () => {
+  const crypto = createCredentialCrypto(env);
+
+  it.each(["hold", "booking"])(
+    "rejects invalid UUID for %s",
+    (purpose) => {
+      expect(() =>
+        crypto.issueCredential(purpose, "invalid-uuid"),
+      ).toThrow(TypeError);
+
+      expect(() =>
+        crypto.issueCredential(purpose, ""),
+      ).toThrow(TypeError);
+    },
+  );
+
+  it.each(["hold", "booking"])(
+    "normalizes UUID casing for %s",
+    (purpose) => {
+      const id = "abcdefab-1234-4000-8000-abcdefabcdef";
+
+      const lower = crypto.issueCredential(purpose, id);
+      const upper = crypto.issueCredential(
+        purpose,
+        id.toUpperCase(),
+      );
+
+      expect(lower).toEqual(upper);
+    },
+  );
+
+  it.each([
+    ["ABCDE", "ABCDE8P3"],
+    ["EDCBA", "EDCBA463"],
+    ["XY789", "XY789DHJ"],
+  ])(
+    "derives the expected HMAC base27 ticket for %s",
+    (publicCode, expected) => {
+      const token =
+        crypto.deriveTicketQrToken(publicCode);
+
+      expect(token).toBe(expected);
+
+      expect(
+        crypto.verifyTicketSignature(
+          publicCode,
+          expected.slice(5),
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it("rejects malformed ticket public codes", () => {
+    for (const code of [
+      "ABCD",
+      "ABCDEF",
+      "ABCD0",
+      "",
+      null,
+    ]) {
+      expect(() =>
+        crypto.deriveTicketQrToken(code),
+      ).toThrow(TypeError);
+    }
+  });
+
+  it("normalizes and verifies a formatted ticket", () => {
+    const normalized =
+      normalizeQrTokenInput(" abcd-e8p3 ");
+
+    expect(normalized).toBe("ABCDE8P3");
+
+    expect(
+      crypto.verifyTicketSignature(
+        normalized.slice(0, 5),
+        normalized.slice(5),
+      ),
+    ).toBe(true);
+  });
+});
+
+
+describe("W3-N1-AC16: Fixed keys and fail-closed", () => {
+  it("preserves booking credentials after restart", () => {
+    const first = createCredentialCrypto(env);
+    const restarted = createCredentialCrypto({ ...env });
+
+    expect(
+      restarted.issueCredential("booking", ID),
+    ).toEqual(
+      first.issueCredential("booking", ID),
+    );
+  });
+
+  it("rejects an existing ticket with a different secret", () => {
+    const original = createCredentialCrypto(env);
+
+    const changed = createCredentialCrypto({
+      ...env,
+      TICKET_SECRET: Buffer.alloc(32, 4).toString("base64"),
+    });
+
+    const token = original.deriveTicketQrToken("ABCDE");
+
+    expect(
+      changed.verifyTicketSignature(
+        token.slice(0, 5),
+        token.slice(5),
+      ),
+    ).toBe(false);
+  });
+
+  it.each(["verify_email", "reset_password"])(
+    "decrypts the original %s link after restart",
+    (template) => {
+      const original = createOutboxCrypto(env);
+      const restarted = createOutboxCrypto({ ...env });
+
+      const actionUrl =
+        "https://example.test/action?token=test-only";
+
+      const envelope = original.encryptOutboxAction(
+        ID,
+        template,
+        actionUrl,
+      );
+
+      expect(
+        restarted.decryptOutboxAction(
+          ID,
+          template,
+          envelope,
+        ),
+      ).toBe(actionUrl);
+
+      expect(JSON.stringify(envelope))
+        .not.toContain(actionUrl);
+    },
+  );
+
+  it("rejects an incorrect outbox key", () => {
+    const original = createOutboxCrypto(env);
+
+    const wrong = createOutboxCrypto({
+      ...env,
+      CORE_OUTBOX_KEY: Buffer.alloc(32, 5).toString("base64"),
+    });
+
+    const envelope = original.encryptOutboxAction(
+      ID,
+      "verify_email",
+      "https://example.test/verify?token=test-only",
+    );
+
+    expect(() =>
+      wrong.decryptOutboxAction(
+        ID,
+        "verify_email",
+        envelope,
+      ),
+    ).toThrow();
+  });
+
+  it("rejects a tampered authentication tag", () => {
+    const crypto = createOutboxCrypto(env);
+
+    const envelope = crypto.encryptOutboxAction(
+      ID,
+      "verify_email",
+      "https://example.test/verify?token=test-only",
+    );
+
+    const tag = Buffer.from(envelope.tag, "base64");
+
+    tag[0] ^= 1;
+
+    expect(() =>
+      crypto.decryptOutboxAction(
+        ID,
+        "verify_email",
+        {
+          ...envelope,
+          tag: tag.toString("base64"),
+        },
+      ),
+    ).toThrow();
+  });
+
+  it("rejects incorrect AAD", () => {
+    const crypto = createOutboxCrypto(env);
+
+    const envelope = crypto.encryptOutboxAction(
+      ID,
+      "verify_email",
+      "https://example.test/verify?token=test-only",
+    );
+
+    const wrongId =
+      "00000000-0000-4000-8000-000000000002";
+
+    expect(() =>
+      crypto.decryptOutboxAction(
+        wrongId,
+        "verify_email",
+        envelope,
+      ),
+    ).toThrow();
+
+    expect(() =>
+      crypto.decryptOutboxAction(
+        ID,
+        "reset_password",
+        envelope,
+      ),
+    ).toThrow();
+  });
 });

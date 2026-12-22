@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** W2-N1-AC17: read-only web performance runner (not the N2 API benchmark). */
-import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve, relative, sep, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -174,7 +174,8 @@ function attachNetwork(session) {
     const e = entries.get(requestId); if (e) e.cache = true;
   });
   session.on('Network.loadingFinished', ({ requestId, encodedDataLength }) => {
-    const e = entries.get(requestId); if (e) e.transferredBytes = encodedDataLength;
+    const e = entries.get(requestId);
+    if (e) Object.assign(e, { transferredBytes: encodedDataLength, finished: true });
   });
   session.on('Network.loadingFailed', ({ requestId, type, errorText }) => {
     const e = entries.get(requestId);
@@ -204,7 +205,7 @@ function installObservers(page, expectedTitle) {
     document.addEventListener('DOMContentLoaded', check, { once: true });
   }, expectedTitle);
 }
-async function capture(context, page, navigate, expectedTitle, o) {
+async function capture(context, page, navigate, expectedTitle, o, measureAssets) {
   const session = await context.newCDPSession(page);
   const entries = attachNetwork(session);
   await session.send('Network.enable');
@@ -232,16 +233,21 @@ async function capture(context, page, navigate, expectedTitle, o) {
     });
     const network = [...entries.values()];
     const requests = network.filter((e) => Number.isFinite(e.status));
+    const assets = [...entries]
+      .filter(([, { url, type }]) => type === 'Script' || type === 'Stylesheet' || /\.(?:js|mjs|css)$/i.test(new URL(url).pathname))
+      .map(([requestId, { url, type, mimeType, contentType, status, error, finished }]) => {
+        const parsed = new URL(url);
+        return { requestId, finished, url: parsed.origin + parsed.pathname, type, mimeType, contentType, status, error };
+      });
     return {
       status: response.status(), ...metrics,
       transferredBytes: Math.round(requests.reduce((sum, e) => sum + (e.transferredBytes || 0), 0)),
       cachedRequests: requests.filter((e) => e.cache).length,
       requestCount: requests.length,
-      assets: network.filter(({ url, type }) => type === 'Script' || type === 'Stylesheet' || /\.(?:js|mjs|css)$/i.test(new URL(url).pathname))
-        .map(({ url, type, mimeType, contentType, status, error }) => {
-          const parsed = new URL(url);
-          return { url: parsed.origin + parsed.pathname, type, mimeType, contentType, status, error };
-        }),
+      ...(measureAssets
+        ? { files: await measureAssets(session, assets, o) }
+        : { assets: assets.map(({ url, type, mimeType, contentType, status, error }) =>
+          ({ url, type, mimeType, contentType, status, error })) }),
     };
   } finally { await session.detach(); }
 }
@@ -314,6 +320,41 @@ export function localAssetPath(dist, pathname) {
   if (p === dist || !p.startsWith(dist + sep)) throw new Error(`Unsafe asset path: ${pathname}`);
   return p;
 }
+async function measureBundleAssets(session, assets, o) {
+  if (!assets.length) throw new Error('No JS/CSS assets observed. Verify the actual Vite production build is being served.');
+  const verifiedFiles = new Map();
+  for (const { requestId, finished, url, type, contentType, status, error } of assets) {
+    if (error || !Number.isInteger(status) || status < 200 || status >= 300) {
+      const reason = Number.isInteger(status) ? `HTTP ${status}` : 'no HTTP response';
+      throw new Error(`Initial JS/CSS request failed (${reason}${error ? `, ${error}` : ''}): ${url}`);
+    }
+    const parsed = new URL(url);
+    const isStylesheet = type === 'Stylesheet' || (type !== 'Script' && /\.css$/i.test(parsed.pathname));
+    const mime = contentType?.split(';')[0].trim().toLowerCase();
+    if (isStylesheet ? mime !== 'text/css' : !javascriptMimeTypes.has(mime)) {
+      const expected = isStylesheet ? 'text/css' : 'a JavaScript MIME type';
+      throw new Error(`Invalid Content-Type for ${url}: expected ${expected}, received ${mime || '(missing)'}`);
+    }
+    if (parsed.origin !== o.origin) throw new Error(`External initial JS/CSS cannot be sized from dist: ${url}`);
+    if (!finished) throw new Error(`Initial JS/CSS response did not finish: ${url}`);
+
+    const file = localAssetPath(o.dist, parsed.pathname);
+    const path = relative(o.dist, file).replaceAll(sep, '/');
+    let bytes = verifiedFiles.get(path);
+    if (!bytes) {
+      bytes = await readFile(file).catch(() => null);
+      if (!bytes) throw new Error(`Built asset missing: ${path}. N5 build and deployed origin must match.`);
+    }
+    const response = await session.send('Network.getResponseBody', { requestId }).catch((cause) => {
+      throw new Error(`Cannot read initial JS/CSS response body: ${url}`, { cause });
+    });
+    const servedBytes = Buffer.from(response.body, response.base64Encoded ? 'base64' : 'utf8');
+    if (!servedBytes.equals(bytes)) throw new Error(`Served asset does not match dist: ${url} (${path})`);
+    verifiedFiles.set(path, bytes);
+  }
+  return [...verifiedFiles].map(([path, bytes]) =>
+    ({ path, rawBytes: bytes.length, gzipBytes: gzipSync(bytes).length }));
+}
 export async function bundle(o, chromium) {
   if (!(await stat(o.dist).catch(() => null))?.isDirectory()) throw new Error(`Missing Vite production build: ${o.dist}`);
   const browser = await openBrowser(chromium, o);
@@ -323,37 +364,12 @@ export async function bundle(o, chromium) {
     try {
       const page = await context.newPage();
       await installObservers(page, homeHeading);
-      const captureResult = await capture(context, page,
-        () => page.goto(`${o.origin}/`, { waitUntil: 'load', timeout: o.timeoutMs }), homeHeading, o);
-      const urls = new Set();
-      for (const { url, type, contentType, status, error } of captureResult.assets) {
-        if (error || !Number.isInteger(status) || status < 200 || status >= 300) {
-          const reason = Number.isInteger(status) ? `HTTP ${status}` : 'no HTTP response';
-          throw new Error(`Initial JS/CSS request failed (${reason}${error ? `, ${error}` : ''}): ${url}`);
-        }
-        const isStylesheet = type === 'Stylesheet' || (type !== 'Script' && /\.css$/i.test(new URL(url).pathname));
-        const mime = contentType?.split(';')[0].trim().toLowerCase();
-        if (isStylesheet ? mime !== 'text/css' : !javascriptMimeTypes.has(mime)) {
-          const expected = isStylesheet ? 'text/css' : 'a JavaScript MIME type';
-          throw new Error(`Invalid Content-Type for ${url}: expected ${expected}, received ${mime || '(missing)'}`);
-        }
-        urls.add(url);
-      }
-      if (!urls.size) throw new Error('No JS/CSS assets observed. Verify the actual Vite production build is being served.');
-      const files = [], external = [];
-      for (const url of urls) {
-        const parsed = new URL(url);
-        if (parsed.origin !== o.origin) { external.push(url); continue; }
-        const file = localAssetPath(o.dist, parsed.pathname);
-        const bytes = await readFile(file).catch(() => null);
-        if (!bytes) throw new Error(`Built asset missing: ${relative(o.dist, file)}. N5 build and deployed origin must match.`);
-        files.push({ path: relative(o.dist, file).replaceAll(sep, '/'), rawBytes: bytes.length, gzipBytes: gzipSync(bytes).length });
-      }
-      if (external.length) throw new Error(`External initial JS/CSS cannot be sized from dist (${external.length} URLs). Use the complete build.`);
+      const { files, transferredBytes } = await capture(context, page,
+        () => page.goto(`${o.origin}/`, { waitUntil: 'load', timeout: o.timeoutMs }), homeHeading, o, measureBundleAssets);
       const totalGzipBytes = files.reduce((s, f) => s + f.gzipBytes, 0);
-      const result = { test: 'PERF-BUNDLE-01', url: `${o.origin}/`, method: 'observed JS/CSS requests from first cold home navigation, gzipSync default level',
+      const result = { test: 'PERF-BUNDLE-01', url: `${o.origin}/`, method: 'initial cold-home JS/CSS response bodies verified against dist via CDP, gzipSync default level',
         files, totalGzipBytes, thresholdBytes: 250000, passed: totalGzipBytes <= 250000,
-        browserTransferredBytes: captureResult.transferredBytes, assetCount: files.length };
+        browserTransferredBytes: transferredBytes, assetCount: files.length };
       await jsonWrite(join(o.outputDir, 'bundle-raw.json'), result);
       console.log(`Bundle: ${totalGzipBytes} / 250000 gzip bytes (${result.passed ? 'PASS' : 'FAIL'})`);
       return result;
@@ -412,6 +428,9 @@ async function main() {
     dist: relative(root, o.dist), runs: o.runs, mode: o.mode,
     note: 'Only 3-run results under unchanged topology/fixture/build are comparable between baseline and final.' };
   try {
+    if (['all', 'bundle'].includes(o.mode)) {
+      await rm(join(o.outputDir, 'bundle-raw.json'), { force: true });
+    }
     const m = await loadManifest(o.manifest);
     report.fixture = { fixtureVersion: m.fixtureVersion, anchorDate: m.anchorDate, timezone: m.timezone,
       counts: m.counts, movieId: m.movieId, cinemaId: m.cinemaId, showtimeId: m.showtimeId, date: m.date };

@@ -48,22 +48,33 @@ function errorHandler(error, req, res, next) {
   });
 }
 
-export function createApp({ serviceName, probe, apiRouter, 
-                            pageRouter, webOrigin, logLevel, 
-                            beforeApi = [], trustProxyHops = 0 }) {
+export function createApp({
+  serviceName,
+  probe,
+  apiRouter,
+  pageRouter,
+  webOrigin,
+  logLevel,
+  beforeApi = [],
+  trustProxyHops = 0,
+  logStream,
+}) {
   const app = express();
 
   app.set("trust proxy", trustProxyHops);
   app.disable("x-powered-by");
-  app.use(pinoHttp({
-    genReqId: resolveRequestId,
-    serializers: {
-      req: ({ id, method }) => ({ id, method }),
-      res: ({ statusCode }) => ({ statusCode }),
-      err: ({ type, code }) => ({ type, code }),
+    app.use(pinoHttp(
+    {
+      genReqId: resolveRequestId,
+      serializers: {
+        req: ({ id, method }) => ({ id, method }),
+        res: ({ statusCode }) => ({ statusCode }),
+        err: ({ type, code }) => ({ type, code }),
+      },
+      level: logLevel ?? "info",
     },
-    level: logLevel ?? "info",
-  }));
+    logStream,
+  ));
   app.use((req, res, next) => {
     res.set("X-Request-Id", req.id);
     res.set("Cache-Control", "no-store");
