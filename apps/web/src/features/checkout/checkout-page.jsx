@@ -143,7 +143,7 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
   return <section className="panel form-panel">
     <h1>Thông tin đặt vé</h1>
     {remaining > 0 ? <p>Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
-      : <p role="status">Đã hết thời gian giữ ghế. Đang chờ kết quả đặt vé…</p>}
+      : <p role="status">Đang chờ kết quả đặt vé…</p>}
     <form noValidate onSubmit={handleSubmit(submitBooking)} className="mt-4 grid gap-4">
       <Field name="name" label="Họ tên" register={register} errors={errors} autoComplete="name" disabled={isSubmitting} />
       <Field name="email" label="Email" type="email" register={register} errors={errors} autoComplete="email" disabled={isSubmitting} />
