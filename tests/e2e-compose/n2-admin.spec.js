@@ -5,9 +5,14 @@ test("N2 Admin provisions catalog and schedules a draft against the real API", a
   test.skip(process.env.W3_N2_E2E !== "1", "Enable after the N2 modules and test seed are wired into Compose");
   const password = process.env.W3_SEED_PASSWORD;
   expect(password?.length).toBeGreaterThanOrEqual(8);
-  const login = await request.post("/api/v1/auth/login", { data: { email: "admin@cinema.example", password } });
-  expect(login.status()).toBe(200);
-  const headers = { Authorization: "Bearer " + (await login.json()).data.accessToken };
+  async function loginAs(email) {
+    const login = await request.post("/api/v1/auth/login", { data: { email, password } });
+    expect(login.status()).toBe(200);
+    return { Authorization: "Bearer " + (await login.json()).data.accessToken };
+  }
+
+  const headers = await loginAs("admin@cinema.example");
+  const managerHeaders = await loginAs("manager@cinema.example");
   const suffix = randomUUID();
   const resources = [];
 
@@ -42,9 +47,14 @@ test("N2 Admin provisions catalog and schedules a draft against the real API", a
     const detail = await request.get(`/api/v1/admin/movies/${movie.id}`, { headers });
     expect((await detail.json()).data.title).toBe("E2E movie updated");
     const day = new Date(startsAt).toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
-    const report = await request.get(`/api/v1/operations/reports/sales?fromDate=${day}&toDate=${day}&cinemaId=${cinema.id}`, { headers });
+    const reportPath = `/api/v1/operations/reports/sales?fromDate=${day}&toDate=${day}`;
+    const cinemaReportPath = reportPath + `&cinemaId=${cinema.id}`;
+    const report = await request.get(cinemaReportPath, { headers });
     expect(report.status()).toBe(200);
     expect((await report.json()).data.totals).toMatchObject({ capacity: 0, netRevenueVnd: 0 });
+    expect((await request.get(reportPath, { headers: managerHeaders })).status()).toBe(200);
+    expect((await request.get(cinemaReportPath, { headers: managerHeaders })).status()).toBe(403);
+    expect((await request.get(`/api/v1/admin/movies/${movie.id}`, { headers: managerHeaders })).status()).toBe(403);
   } finally {
     for (const resource of resources.reverse()) {
       const deleted = await request.delete("/api/v1" + resource, { headers });
