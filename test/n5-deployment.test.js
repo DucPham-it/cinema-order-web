@@ -80,9 +80,10 @@ test("demo enforces an exclusive PostgreSQL 17 network and loopback-only publish
 });
 
 const socket = "unix:///var/run/docker.sock";
+const lockId = "a".repeat(64);
 const marked = 'owner="disposable"';
 function simulateDemo(action, { password = "fixture-only", missing, labels = "", fail,
-  endpoint = socket, env = {} } = {}) {
+  endpoint = socket, env = {}, daemon = {}, during } = {}) {
   const calls = [];
   const exec = (command, args, options) => {
     if (args[0] === "context") {
@@ -91,7 +92,19 @@ function simulateDemo(action, { password = "fixture-only", missing, labels = "",
     }
     if (action !== "check" && (options.env.DOCKER_CONTEXT ||
         options.env.DOCKER_HOST !== (env.DOCKER_HOST || endpoint))) throw new Error("Endpoint changed");
+    if (args[0] === "create") {
+      if (daemon.lock || fail === "create") throw new Error("name conflict");
+      daemon.lock = args[args.indexOf("--name") + 1];
+      return lockId + "\r\n";
+    }
+    if (args[0] === "rm") {
+      if (args.at(-1) !== lockId || fail === "rm") throw new Error("release failed");
+      delete daemon.lock;
+      return "";
+    }
     calls.push([command, ...args].join(" "));
+    if (args[0] === "ps" || ["up", "down"].includes(args[5])) during?.(args[0] === "ps" ? "ps" : args[5]);
+    if (args[0] === "ps" && fail === "ps") throw new Error("ps failed");
     if (args[0] === "ps") return labels;
     if (args[5] === fail) throw new Error("sensitive fixture " + password);
     return "";
@@ -100,6 +113,37 @@ function simulateDemo(action, { password = "fixture-only", missing, labels = "",
     path => path === missing ? undefined : { isFile: () => true });
   return { calls, result };
 }
+
+test("demo locks the daemon project across inspection and mutation, even through another endpoint", () => {
+  for (const action of ["up", "down"]) {
+    const daemon = {};
+    const observed = [];
+    const outer = simulateDemo(action, { daemon, labels: action === "up" ? "" : marked, during(step) {
+      const competing = simulateDemo(step === "ps" ? "up" : "down", {
+        daemon, endpoint: "unix:///alternate.sock", labels: step === "ps" ? "" : marked,
+      });
+      observed.push([step, daemon.lock, competing.result, competing.calls.some(c => c.startsWith("docker ps"))]);
+    } });
+    assert.equal(outer.result, true);
+    assert.deepEqual(observed, ["ps", action].map(step => [step, "cinema-demo-n5-lock", false, false]));
+    assert.equal(daemon.lock, undefined);
+  }
+});
+
+test("demo releases only its own lock on refusal or failure and reports cleanup failures", () => {
+  const daemon = { lock: "cinema-demo-n5-lock" };
+  assert.equal(simulateDemo("up", { daemon }).result, false);
+  assert.equal(daemon.lock, "cinema-demo-n5-lock");
+  delete daemon.lock;
+  for (const fail of ["ps", "up", "down", "occupied"]) {
+    assert.equal(simulateDemo(fail === "down" ? "down" : "up", {
+      daemon, fail, labels: ["occupied", "down"].includes(fail) ? marked : "",
+    }).result, false);
+    assert.equal(daemon.lock, undefined);
+  }
+  assert.equal(simulateDemo("up", { daemon, fail: "rm" }).result, false);
+  assert.equal(daemon.lock, "cinema-demo-n5-lock");
+});
 
 test("demo up rejects absent handoffs and invalid passwords before Docker", () => {
   for (const missing of ["database/migrate-demo.mjs", "database/seed-demo.mjs"])
@@ -268,6 +312,33 @@ test("Swagger rejects SPA fallbacks, wrong services, missing operations and obso
     [env.CORE_ORIGIN + "/openapi.json", Response.json({ ...core, paths: {} })],
   ]) await assert.rejects(httpSmoke(env, (target, opts) =>
     target === url ? response : fixture(target, opts), config), /Missing Swagger|HTTP check failed|Unexpected service contract/);
+});
+
+test("Swagger requires executable, ordered classic scripts on both services", async () => {
+  for (const [origin, attrs] of [
+    [env.CORE_ORIGIN, ['type="text/plain"', 'type="module"', 'async="false"', 'language="vbscript"']],
+    [env.PAYMENT_ORIGIN, ["nomodule", "defer", 'type="application/json"', 'type="   "']],
+  ]) {
+    for (const attr of attrs) {
+      const page = swaggerPage.replace('<script src="./swagger-ui-standalone', '<script ' + attr + ' src="./swagger-ui-standalone');
+      await assert.rejects(httpSmoke(env, (url, opts) =>
+        url === origin + "/docs/" ? html(page) : fixture(url, opts), config), /Invalid Swagger script/);
+    }
+  }
+  for (const page of [
+    swaggerPage.replaceAll("<script ", '<script type="text/plain" '),
+    swaggerPage + '<script src="./swagger-ui-init.js"></script>',
+    "<noscript>" + swaggerPage + "</noscript>",
+    swaggerPage.replace("<script ", "<noscript><script ").replace("</script>", "</script></noscript>"),
+  ]) {
+    await assert.rejects(httpSmoke(env, (url, opts) =>
+      url === env.CORE_ORIGIN + "/docs/" ? html(page) : fixture(url, opts), config),
+    /Invalid Swagger script|Missing Swagger UI/);
+  }
+  const valid = swaggerPage.replaceAll("<script ", '<script type="Text/JavaScript" ');
+  const statuses = await httpSmoke(env, (url, opts) =>
+    url.endsWith("/docs/") ? html(valid) : fixture(url, opts), config);
+  assert.equal(Object.keys(statuses).length, 16);
 });
 
 test("Swagger requires exact same-origin scripts, correct order and readable JavaScript", async () => {

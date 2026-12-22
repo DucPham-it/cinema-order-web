@@ -77,6 +77,17 @@ async function database(profile, env) {
   }
 }
 
+// The shipped Swagger page uses parser-blocking classic scripts. Do not run remote code.
+function orderedClassicScript(script) {
+  const type = script.getAttribute("type");
+  const language = script.getAttribute("language");
+  const classic = type === null ? !language || /^javascript$/i.test(language)
+    : type === "" || /^[\t\n\f\r ]*(?:application|text)\/javascript[\t\n\f\r ]*$/i.test(type);
+  return classic &&
+    !script.closest("noscript") &&
+    !["async", "defer", "nomodule", "for", "event"].some(attr => script.hasAttribute(attr));
+}
+
 const swaggerAssets = [
   ["Bundle", "swagger-ui-bundle.js", "SwaggerUIBundle"],
   ["Preset", "swagger-ui-standalone-preset.js", "SwaggerUIStandalonePreset"],
@@ -149,14 +160,20 @@ export async function httpSmoke(env, request = fetch, config = JSON.parse(file("
     const page = await get(service + "Docs", docs, "html");
     const { window } = new JSDOM(page, { url: docs, virtualConsole: new VirtualConsole() });
     try {
-      const scripts = Array.from(window.document.scripts, script => script.src);
-      if (!window.document.querySelector("#swagger-ui")) throw new Error("Missing Swagger UI");
+      const scripts = Array.from(window.document.scripts);
+      // With scripting disabled JSDOM may move content out of head > noscript.
+      // Reject that ambiguous markup instead of enabling execution of remote scripts.
+      const root = window.document.querySelector("#swagger-ui");
+      if (!root || root.closest("noscript") || window.document.head.querySelector("noscript"))
+        throw new Error("Missing Swagger UI");
       let previous = -1;
       for (const [label, filename, marker] of swaggerAssets) {
         // Fetch only known paths at the validated service origin, never arbitrary script URLs.
         const asset = docs + filename;
-        const index = scripts.indexOf(asset);
+        const index = scripts.findIndex(script => script.src === asset);
         if (index <= previous) throw new Error("Missing Swagger UI asset");
+        if (!orderedClassicScript(scripts[index]) || scripts.some((s, i) => i !== index && s.src === asset))
+          throw new Error("Invalid Swagger script");
         previous = index;
         const source = await get(service + label, asset, "script");
         if (!source.includes(marker)) throw new Error("Invalid Swagger asset");

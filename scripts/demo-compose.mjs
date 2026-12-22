@@ -116,17 +116,27 @@ export function runDemo(action, source, exec = execFileSync, stat = lstatSync) {
     env.DOCKER_HOST = endpoint;
     if (action === "up") compose("config", "--quiet");
 
-    // Include stopped containers and orphans, including ones outside this Compose file.
-    const labels = docker(["ps", "-a", "--filter", "label=com.docker.compose.project=" + project,
-      "--format", 'owner={{json (.Label "cinema.n5.demo")}}']).replace(/\r?\n$/, "");
-    if (action === "up") {
-      if (labels) return false;
-      compose("up", "--build", "--wait", "--wait-timeout", "180");
-    } else {
-      if (!labels || labels.split(/\r?\n/).some(line => line !== 'owner="disposable"')) return false;
-      compose("down");
+    // Docker reserves container names atomically, even across worktrees and socket aliases.
+    // Never start this container or tag it as a Compose service. Release by immutable ID only.
+    const lock = docker(["create", "--name", project + "-n5-lock", "--network", "none",
+      "--label", "cinema.n5.lock=" + project, "--tmpfs", "/var/lib/postgresql/data",
+      model.services.db.image, "true"]).trim();
+    if (!/^[a-f0-9]{64}$/.test(lock)) return false;
+    try {
+      // Include stopped containers and orphans, including ones outside this Compose file.
+      const labels = docker(["ps", "-a", "--filter", "label=com.docker.compose.project=" + project,
+        "--format", 'owner={{json (.Label "cinema.n5.demo")}}']).replace(/\r?\n$/, "");
+      if (action === "up") {
+        if (labels) return false;
+        compose("up", "--build", "--wait", "--wait-timeout", "180");
+      } else {
+        if (!labels || labels.split(/\r?\n/).some(line => line !== 'owner="disposable"')) return false;
+        compose("down");
+      }
+      return true;
+    } finally {
+      docker(["rm", "-v", lock]);
     }
-    return true;
   } catch {
     // Child-process errors can include rendered environment values.
     return false;
@@ -138,7 +148,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (runDemo(action, process.env)) {
     console.log(action === "check" ? "PASS demo configuration only" : "Demo " + action + " completed");
   } else {
-    console.error("Demo stopped. Check Docker, project ownership, dedicated N2 demo runners and seed password.");
+    console.error("Demo stopped. Check Docker, cinema-demo-n5-lock, project ownership, dedicated N2 demo runners and seed password.");
     process.exitCode = 1;
   }
 }
