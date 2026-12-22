@@ -1,0 +1,27 @@
+.ops { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+.ops nav, .ops-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.ops nav { border-bottom: 1px solid #cbd5e1; }
+.ops nav a { padding: .75rem 1rem; font-weight: 600; border-bottom: 3px solid transparent; }
+.ops nav a[aria-current] { border-color: var(--primary); color: #172e42; background: #e7f1fb; }
+.ops h1 { font-size: clamp(1.55rem, 3vw, 2rem); font-weight: 750; }
+.ops h2 { font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem; }
+.ops form, .ops .panel { min-width: 0; }
+.ops-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); align-items: end; }
+.ops-grid label { display: grid; gap: .25rem; font-weight: 600; min-width: 0; }
+.ops-grid input, .ops-grid select, .ops-grid textarea { font-weight: 400; color: #172e42; padding: .5rem; border-radius: .4rem; border: 1px solid #677b90; min-height: 44px; width: 100%; min-width: 0; background: white; }
+.ops-grid textarea, .ops-grid select[multiple] { min-height: 7rem; }
+.ops .ops-actions { margin-block: .7rem; }
+.ops-scroll { overflow: auto; border-radius: .65rem; border: 1px solid #d3dbe3; background: white; }
+.ops table { width: 100%; text-align: left; font-size: .94rem; }
+.ops th, .ops td { text-align: left; padding: .7rem .85rem; border-bottom: 1px solid #e2e8f0; min-width: 6rem; overflow-wrap: anywhere; }
+.ops th { background: #edf2f7; color: #234767; }
+.ops tbody tr:hover { background: #f4f9fc; }
+.ops small { display: block; color: #475569; }
+.ops .metric { border-top: 3px solid #14766e; padding: 1rem; background: white; border-radius: .5rem; overflow-wrap: anywhere; }
+.ops .metric strong { display: block; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.ops [role=status] { color: #155e55; }
+.ops button { cursor: pointer; }
+.ops button:disabled { cursor: default; }
+.ops .danger { background: #a32020; color: #fff; }
+.ops .panel { overflow-wrap: anywhere; }
+.ops .panel[tabindex] { scroll-margin-top: 1rem; }

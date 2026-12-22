@@ -1,0 +1,187 @@
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { useSession } from "../../app/providers.jsx";
+import { api } from "../../api/client.js";
+import { Button } from "../../components/ui/button.jsx";
+import { LoadState, operationMessage, useFilteredList, usePanel, localDate, localTime, Results, useChoices, useList } from "./shared.jsx";
+
+const path = "/operations/showtimes";
+const statuses = { draft: "Nháp", on_sale: "Đang bán", started: "Đang chiếu", completed: "Đã kết thúc", cancelled: "Đã hủy" };
+const next = { draft: "on_sale", on_sale: "started", started: "completed" };
+const verbs = { on_sale: "Mở bán", started: "Bắt đầu", completed: "Kết thúc" };
+
+function Attendees({ show, title, close, panelProps }) {
+  const [page, setPage] = useState(1);
+  const query = useList(path + "/" + show.id + "/attendees", { page, pageSize: 20 });
+  return <section className="panel" {...panelProps}>
+    <h2>Danh sách khán giả · {title}</h2>
+    <p>{localTime(show.startsAt)} · {show.format}</p>
+    <div className="ops-actions">
+      <Button onClick={() => query.refetch()} disabled={query.isFetching}>Cập nhật</Button>
+      <Link to="/operations/check-in">Mở form soát vé</Link>
+      <Button variant="outline" onClick={close}>Đóng</Button>
+    </div>
+    <Results query={query} onPage={setPage} headings={["Ghế", "Khán giả", "Trạng thái vé"]} renderRow={r =>
+      <tr key={r.ticketId}><td>{r.seatLabel}</td><td>{r.contactNameMasked}</td>
+        <td>{r.status === "checked_in" ? "Đã soát" : "Chưa soát"}{r.checkedInAt && <small>{localTime(r.checkedInAt)}</small>}</td></tr>} />
+  </section>;
+}
+
+export function vietnamInput(iso) {
+  const date = new Date(iso);
+  return localDate(date) + "T" + date.toLocaleTimeString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+}
+
+const showSchema = z.object({
+  movieId: z.guid("Chọn phim."),
+  auditoriumId: z.guid("Chọn phòng hoặc nhập UUID hợp lệ."),
+  startsAt: z.iso.datetime({ local: true, error: "Nhập giờ chiếu hợp lệ." })
+    .refine(value => !value.endsWith("Z") && !value.startsWith("0000"), "Nhập giờ Việt Nam.")
+    .transform(value => new Date(value + "+07:00").toISOString()),
+  format: z.enum(["2D", "3D", "IMAX"], "Chọn định dạng."),
+});
+
+function useManagerRooms() {
+  const { user, version } = useSession();
+  return useQuery({
+    queryKey: ["cinema-ops", user.id, user.role, user.cinemaId, version, path, "rooms"],
+    enabled: user.role === "manager", retry: false,
+    queryFn: async ({ signal }) => {
+      const rooms = new Set();
+      let count = 0;
+      for (let page = 1; ; page++) {
+        const { items, pagination } = (await api.get(path, { params: { page, pageSize: 100 }, signal })).data.data;
+        for (const item of items) {
+          if (item.cinemaId === user.cinemaId) rooms.add(item.auditoriumId);
+        }
+        count += items.length;
+        if (!items.length || count >= pagination.total) return [...rooms];
+      }
+    },
+  });
+}
+
+function ShowForm({ row, lists, save, markDirty }) {
+  const rooms = useManagerRooms();
+  const { register, handleSubmit, formState: { errors } } = useForm({
+    resolver: zodResolver(showSchema),
+    defaultValues: { movieId: row.movieId ?? "", auditoriumId: row.auditoriumId ?? "",
+      startsAt: row.startsAt ? vietnamInput(row.startsAt) : "", format: row.format ?? "2D" },
+  });
+  const field = key => ({ ...register(key), "aria-invalid": !!errors[key] });
+  const error = key => errors[key] && <span role="alert" className="field-error">{errors[key].message}</span>;
+  return <form noValidate onChange={markDirty} onSubmit={handleSubmit(save)}>
+    <div className="ops-grid">
+      <label>Phim<select required {...field("movieId")}>
+        <option value="">Chọn phim</option>
+        {lists.movies.map(movie => <option value={movie.id} key={movie.id}>{movie.title}</option>)}
+      </select>{error("movieId")}</label>
+      {lists.auditoriums ? <label>Phòng<select required {...field("auditoriumId")}>
+        <option value="">Chọn phòng</option>
+        {lists.auditoriums.map(room => <option key={room.id} value={room.id}>
+          {lists.cinemas.find(c => c.id === room.cinemaId)?.name} · {room.name}
+        </option>)}
+      </select>{error("auditoriumId")}</label> : <label>Mã phòng của rạp
+        <input {...field("auditoriumId")} required list="room-ids" title="Nhập UUID phòng do Admin cung cấp" />
+        <datalist id="room-ids">{rooms.data?.map(id => <option key={id} value={id} />)}</datalist>
+        {error("auditoriumId")}
+      </label>}
+      <label>Giờ chiếu (Việt Nam)<input type="datetime-local" step="1" required {...field("startsAt")} />{error("startsAt")}</label>
+      <label>Định dạng<select {...field("format")}>{["2D","3D","IMAX"].map(f => <option key={f}>{f}</option>)}</select>{error("format")}</label>
+    </div>
+    {!lists.auditoriums && <>
+      <p>Gợi ý từ lịch của rạp. Với phòng mới, nhập UUID do Admin cung cấp.</p>
+      <LoadState query={rooms} />
+    </>}
+    <p>Hai suất cùng phòng cần cách nhau ít nhất 15 phút sau khi phim kết thúc.</p>
+    <Button>Lưu suất</Button>
+  </form>;
+}
+
+export function Showtimes() {
+  const { user } = useSession();
+  const admin = user.role === "admin";
+  const manage = admin || user.role === "manager";
+  const { query, page, setPage, apply } = useFilteredList(path, {});
+  const choices = useChoices(admin ? ["movies", "cinemas", "auditoriums"] : ["movies", "cinemas"]);
+  const { lists } = choices;
+  const client = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: ({ mode, row, body }) => {
+      const url = path + "/" + row.id;
+      if (mode === "delete") return api.delete(url);
+      if (mode === "status") return api.put(url + "/status", { status: next[row.status] });
+      return row.id ? api.put(url, body) : api.post(path, body);
+    },
+    onSuccess: async (_, { mode }) => {
+      panel.clear();
+      if (mode === "delete" && page > 1 && query.data?.items.length === 1) setPage(page - 1);
+      await client.invalidateQueries({ queryKey: ["cinema-ops"] });
+    },
+  });
+  const busy = mutation.isPending;
+  const panel = usePanel(busy);
+  const { action } = panel;
+  function open(mode, row = {}, event) {
+    if (mode && action?.mode === mode && action.row.id === row.id) {
+      panel.panelProps.ref.current?.focus();
+      return false;
+    }
+    if (!panel.change(mode ? { mode, row } : null, event?.currentTarget)) return false;
+    mutation.reset();
+    return true;
+  }
+  function changePage(value) { if (open(null)) setPage(value); }
+  function filter(event) {
+    event.preventDefault();
+    if (query.isFetching || !open(null)) return;
+    apply(Object.fromEntries([...new FormData(event.currentTarget)].filter(([, value]) => value)));
+  }
+  const movie = r => lists.movies.find(m => m.id === r.movieId)?.title ?? r.movieId;
+  const place = r => [lists.cinemas.find(c => c.id === r.cinemaId)?.name ?? r.cinemaId,
+    lists.auditoriums?.find(a => a.id === r.auditoriumId)?.name ?? r.auditoriumId].join(" · ");
+  return <>
+    <h1 {...panel.headingProps}>Suất chiếu</h1>
+    <form onSubmit={filter}><fieldset disabled={busy} className="ops-grid">
+      <label>Ngày chiếu<input type="date" name="date" /></label>
+      {admin && <label>Rạp<select name="cinemaId"><option value="">Tất cả rạp</option>
+        {lists.cinemas.map(c => <option value={c.id} key={c.id}>{c.name}</option>)}</select></label>}
+      <label>Trạng thái<select name="status"><option value="">Tất cả</option>
+        {Object.entries(statuses).map(([s, title]) => <option key={s} value={s}>{title}</option>)}</select></label>
+      <Button disabled={query.isFetching}>Lọc suất</Button>
+      {manage && <Button type="button" variant="outline" disabled={choices.pending || !!choices.failed}
+        onClick={event => open("edit", {}, event)}>Tạo suất</Button>}
+    </fieldset></form>
+    {query.isFetching && !query.isPending && <p role="status">Đang cập nhật lịch…</p>}
+    {choices.failed && <LoadState query={choices.failed} />}
+    {mutation.isSuccess && <p role="status">Đã cập nhật lịch chiếu.</p>}
+    {action?.mode === "view" && <Attendees panelProps={panel.panelProps} key={action.row.id} show={action.row} title={movie(action.row) + " · " + place(action.row)} close={() => open(null)} />}
+    {manage && action && action.mode !== "view" && <section {...panel.panelProps} key={action.mode + action.row.id} className="panel">
+      <h2>{action.mode === "edit" ? (action.row.id ? "Sửa suất nháp" : "Tạo suất nháp")
+        : (action.mode === "delete" ? "Xóa suất nháp" : verbs[next[action.row.status]]) + "?"}</h2>
+      {action.row.id && <p>{movie(action.row)} · {place(action.row)} · {localTime(action.row.startsAt)}</p>}
+      <fieldset disabled={busy}>
+        {action.mode === "edit" ? <ShowForm row={action.row} lists={lists} markDirty={panel.markDirty} save={body => mutation.mutate({ ...action, body })} />
+          : <Button onClick={() => mutation.mutate(action)}>Xác nhận</Button>}
+        <Button variant="outline" onClick={() => open(null)}>Đóng</Button>
+      </fieldset>
+      {mutation.isError && <p role="alert" className="field-error">
+        {operationMessage(mutation.error, next[action.row.status])}
+      </p>}
+    </section>}
+    <Results disabled={busy || query.isFetching} query={query} onPage={changePage} headings={["Phim và phòng", "Giờ Việt Nam", "Trạng thái", "Thao tác"]} renderRow={r =>
+      <tr key={r.id}><td>{movie(r)} · {r.format}<small>{place(r)}</small></td><td>{localTime(r.startsAt)}</td>
+        <td>{statuses[r.status]}</td><td><fieldset className="ops-actions" disabled={busy}>
+          <Button variant="outline" onClick={event => open("view", r, event)}>Khán giả</Button>
+          {manage && r.status === "draft" && <>
+            <Button disabled={choices.pending || !!choices.failed} variant="outline" onClick={event => open("edit", r, event)}>Sửa</Button>
+            <Button variant="outline" onClick={event => open("delete", r, event)}>Xóa</Button>
+          </>}
+          {manage && next[r.status] && <Button onClick={event => open("status", r, event)}>{verbs[next[r.status]]}</Button>}
+        </fieldset></td></tr>} />
+  </>;
+}
