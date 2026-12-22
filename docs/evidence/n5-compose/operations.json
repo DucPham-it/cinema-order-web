@@ -1,8 +1,8 @@
 {
   "group": "operations",
   "scope": "local disposable Compose",
-  "startedAt": "2026-12-21T04:08:45.812Z",
-  "baseSha": "277756399747c1aabd48d97dbbdf71aa293bf139",
+  "startedAt": "2026-12-21T14:10:54.361Z",
+  "baseSha": "6035d2f62a8a9c85623fcd2b5c764e9877342881",
   "dirty": false,
   "health": "passed",
   "status": "passed",
@@ -13,5 +13,5 @@
     "flaky": 0,
     "retries": 0
   },
-  "finishedAt": "2026-12-21T04:08:55.715Z"
+  "finishedAt": "2026-12-21T14:11:05.237Z"
 }

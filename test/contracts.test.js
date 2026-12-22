@@ -115,6 +115,20 @@ test("generator is deterministic and drift check fails on an edited spec", () =>
   try {
     assert.equal(run().status, 0);
     assert.equal(run("--check").status, 0);
+    const notification = join(directory, "openapi.notification.json");
+    const original = readFileSync(notification, "utf8");
+    assert.equal(run().status, 0);
+    assert.equal(readFileSync(notification, "utf8"), original);
+    for (const content of [JSON.stringify({ ...JSON.parse(original), paths: {} }), "{", null]) {
+      if (content === null) rmSync(notification);
+      else writeFileSync(notification, content);
+      const result = run("--check");
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, content === null ? /ENOENT.*openapi\.notification\.json/ : /SPEC DRIFT: notification/);
+      assert.doesNotMatch(result.stderr, /SPEC DRIFT: (core|payment)/);
+    }
+    assert.equal(run().status, 0);
+    assert.equal(run("--check").status, 0);
     const path = join(directory, "openapi.core.json");
     const first = readFileSync(path, "utf8");
     assert.equal(run().status, 0);

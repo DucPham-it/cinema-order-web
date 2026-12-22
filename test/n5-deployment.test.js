@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
-import { demoModel, validateDemo } from "../scripts/demo-compose.mjs";
+import { demoModel, validateDemo, runDemo } from "../scripts/demo-compose.mjs";
 import { blueprint, httpSmoke, isolated, probeRoles } from "../scripts/cloud-smoke.mjs";
 
 function assertDemoOnly(model) {
@@ -79,6 +79,123 @@ test("demo enforces an exclusive PostgreSQL 17 network and loopback-only publish
   }
 });
 
+const socket = "unix:///var/run/docker.sock";
+const lockId = "a".repeat(64);
+const marked = 'owner="disposable"';
+function simulateDemo(action, { password = "fixture-only", missing, labels = "", fail,
+  endpoint = socket, env = {}, daemon = {}, during } = {}) {
+  const calls = [];
+  const exec = (command, args, options) => {
+    if (args[0] === "context") {
+      if (fail === "inspect") throw new Error("inspect failed");
+      return endpoint + "\r\n";
+    }
+    if (action !== "check" && (options.env.DOCKER_CONTEXT ||
+        options.env.DOCKER_HOST !== (env.DOCKER_HOST || endpoint))) throw new Error("Endpoint changed");
+    if (args[0] === "create") {
+      if (daemon.lock || fail === "create") throw new Error("name conflict");
+      daemon.lock = args[args.indexOf("--name") + 1];
+      return lockId + "\r\n";
+    }
+    if (args[0] === "rm") {
+      if (args.at(-1) !== lockId || fail === "rm") throw new Error("release failed");
+      delete daemon.lock;
+      return "";
+    }
+    calls.push([command, ...args].join(" "));
+    if (args[0] === "ps" || ["up", "down"].includes(args[5])) during?.(args[0] === "ps" ? "ps" : args[5]);
+    if (args[0] === "ps" && fail === "ps") throw new Error("ps failed");
+    if (args[0] === "ps") return labels;
+    if (args[5] === fail) throw new Error("sensitive fixture " + password);
+    return "";
+  };
+  const result = runDemo(action, { ...env, DEMO_SEED_PASSWORD: password }, exec,
+    path => path === missing ? undefined : { isFile: () => true });
+  return { calls, result };
+}
+
+test("demo locks the daemon project across inspection and mutation, even through another endpoint", () => {
+  for (const action of ["up", "down"]) {
+    const daemon = {};
+    const observed = [];
+    const outer = simulateDemo(action, { daemon, labels: action === "up" ? "" : marked, during(step) {
+      const competing = simulateDemo(step === "ps" ? "up" : "down", {
+        daemon, endpoint: "unix:///alternate.sock", labels: step === "ps" ? "" : marked,
+      });
+      observed.push([step, daemon.lock, competing.result, competing.calls.some(c => c.startsWith("docker ps"))]);
+    } });
+    assert.equal(outer.result, true);
+    assert.deepEqual(observed, ["ps", action].map(step => [step, "cinema-demo-n5-lock", false, false]));
+    assert.equal(daemon.lock, undefined);
+  }
+});
+
+test("demo releases only its own lock on refusal or failure and reports cleanup failures", () => {
+  const daemon = { lock: "cinema-demo-n5-lock" };
+  assert.equal(simulateDemo("up", { daemon }).result, false);
+  assert.equal(daemon.lock, "cinema-demo-n5-lock");
+  delete daemon.lock;
+  for (const fail of ["ps", "up", "down", "occupied"]) {
+    assert.equal(simulateDemo(fail === "down" ? "down" : "up", {
+      daemon, fail, labels: ["occupied", "down"].includes(fail) ? marked : "",
+    }).result, false);
+    assert.equal(daemon.lock, undefined);
+  }
+  assert.equal(simulateDemo("up", { daemon, fail: "rm" }).result, false);
+  assert.equal(daemon.lock, "cinema-demo-n5-lock");
+});
+
+test("demo up rejects absent handoffs and invalid passwords before Docker", () => {
+  for (const missing of ["database/migrate-demo.mjs", "database/seed-demo.mjs"])
+    assert.deepEqual(simulateDemo("up", { missing }), { result: false, calls: [] });
+  for (const password of ["", "short", "        ", "🎬".repeat(4), "á".repeat(37)])
+    assert.deepEqual(simulateDemo("up", { password }), { result: false, calls: [] });
+});
+
+test("only up starts a fresh isolated project, and Docker failures stay private", () => {
+  const prefix = "docker compose -p cinema-demo -f - ";
+  const check = prefix + "config --quiet";
+  assert.deepEqual(simulateDemo("check"), { result: true, calls: [check] });
+  const started = simulateDemo("up");
+  assert.equal(started.result, true);
+  assert.equal(started.calls[0], check);
+  assert.match(started.calls[1], /docker ps -a --filter label=com\.docker\.compose\.project=cinema-demo /);
+  assert.equal(started.calls[2], prefix + "up --build --wait --wait-timeout 180");
+  assert.deepEqual(simulateDemo("up", { labels: marked }),
+    { result: false, calls: started.calls.slice(0, 2) });
+  assert.deepEqual(simulateDemo("up", { fail: "config" }), { result: false, calls: [check] });
+  assert.deepEqual(simulateDemo("up", { fail: "up" }), { result: false, calls: started.calls });
+});
+
+test("down refuses absent, foreign or mixed demo projects and targets only the marked stack", () => {
+  for (const labels of ["", 'owner=""', marked + '\nowner="other"', 'owner="disposable "',
+    " " + marked, marked + " ", marked + "\n\n", marked + "\r\n" + 'owner=" disposable"']) {
+    const stopped = simulateDemo("down", { labels });
+    assert.equal(stopped.result, false);
+    assert.equal(stopped.calls.length, 1);
+  }
+  const stopped = simulateDemo("down", { labels: marked + "\r\n" + marked + "\r\n" });
+  assert.equal(stopped.result, true);
+  assert.equal(stopped.calls[1], "docker compose -p cinema-demo -f - down");
+});
+
+test("demo refuses remote, ambiguous or unresolved daemons before any project operation", () => {
+  for (const action of ["up", "down"]) {
+    const labels = action === "down" ? marked : "";
+    for (const options of [
+      { env: { DOCKER_HOST: "tcp://demo.invalid:2376" } },
+      { env: { DOCKER_CONTEXT: "remote" }, endpoint: "ssh://demo.invalid" },
+      { env: { DOCKER_CONTEXT: "desktop-linux", DOCKER_HOST: socket } },
+      { endpoint: "tcp://127.0.0.1:2375" }, { endpoint: "npipe:////server/pipe/docker_engine" },
+      { endpoint: "" }, { fail: "inspect" },
+    ]) assert.deepEqual(simulateDemo(action, { labels, ...options }), { result: false, calls: [] });
+    for (const endpoint of [socket, "npipe:////./pipe/dockerDesktopLinuxEngine", "npipe:////./pipe/docker_engine"]) {
+      assert.equal(simulateDemo(action, { labels, endpoint, env: { DOCKER_CONTEXT: "local" } }).result, true);
+      assert.equal(simulateDemo(action, { labels, env: { DOCKER_HOST: endpoint } }).result, true);
+    }
+  }
+});
+
 test("Render requires three matching start commands, probes and external database secrets", () => {
   assert.ok(blueprint());
   for (const change of [
@@ -148,10 +265,22 @@ const config = { rewrites: ["/api/v1/:path*", "/share/:path*"].map(source =>
 const id = "11111111-1111-4111-8111-111111111111";
 const json = data => Response.json({ success: true, statusCode: 200, data });
 const html = text => new Response(text, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+const swaggerPage = '<div id="swagger-ui"></div><script src="./swagger-ui-bundle.js"></script>' +
+  '<script src="./swagger-ui-standalone-preset.js"></script><script src="./swagger-ui-init.js"></script>';
+const js = (text, status = 200) => new Response(text, { status, headers: { "Content-Type": "text/javascript" } });
 function fixture(url, options) {
   assert.equal(options.redirect, "error");
   for (const role of roles) if (url === env[role.toUpperCase() + "_ORIGIN"] + "/health")
     return json({ service: role, database: "ready" });
+  for (const service of ["core", "payment"]) {
+    const origin = env[service.toUpperCase() + "_ORIGIN"];
+    if (url === origin + "/docs/") return html(swaggerPage);
+    if (url === origin + "/docs/swagger-ui-bundle.js") return js("window.SwaggerUIBundle = function() {}");
+    if (url === origin + "/docs/swagger-ui-standalone-preset.js") return js("window.SwaggerUIStandalonePreset = {}");
+    if (url === origin + "/docs/swagger-ui-init.js") return js("SwaggerUIBundle({})");
+    if (url === origin + "/openapi.json")
+      return Response.json(JSON.parse(readFileSync("contracts/openapi." + service + ".json", "utf8")));
+  }
   if (url === env.WEB_ORIGIN + "/") return html('<div id="root"></div>');
   if (url === env.WEB_ORIGIN + "/api/v1/movies") return json({ items: [{ id, title: "Film" }] });
   if (url === env.WEB_ORIGIN + "/share/movies/" + id)
@@ -161,13 +290,89 @@ function fixture(url, options) {
 
 test("HTTP smoke checks identities, proxy and share without retaining response data", async () => {
   assert.deepEqual(await httpSmoke(env, fixture, config),
-    { core: 200, payment: 200, notification: 200, spa: 200, catalog: 200, share: 200 });
+    { core: 200, payment: 200, notification: 200, coreDocs: 200, coreSpec: 200,
+      coreBundle: 200, corePreset: 200, coreInit: 200,
+      paymentDocs: 200, paymentBundle: 200, paymentPreset: 200, paymentInit: 200, paymentSpec: 200, spa: 200, catalog: 200, share: 200 });
   for (const [path, response] of [
     ["/health", json({ service: "payment", database: "ready" })],
     ["/health", new Response("", { status: 503 })],
     ["/api/v1/movies", json({ items: [] })],
     ["/share/", html('<div id="root"></div>')],
   ]) await assert.rejects(httpSmoke(env, (url, opts) => url.includes(path) ? response : fixture(url, opts), config));
+});
+
+test("Swagger rejects SPA fallbacks, wrong services, missing operations and obsolete specs", async () => {
+  const core = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+  for (const [url, response] of [
+    [env.CORE_ORIGIN + "/docs/", html('<div id="root"></div>')],
+    [env.PAYMENT_ORIGIN + "/docs/", html('<div id="swagger-ui"></div>')],
+    [env.PAYMENT_ORIGIN + "/openapi.json", Response.json(core)],
+    [env.CORE_ORIGIN + "/openapi.json", html('<div id="root"></div>')],
+    [env.CORE_ORIGIN + "/openapi.json", Response.json({ ...core, openapi: "3.0.3" })],
+    [env.CORE_ORIGIN + "/openapi.json", Response.json({ ...core, paths: {} })],
+  ]) await assert.rejects(httpSmoke(env, (target, opts) =>
+    target === url ? response : fixture(target, opts), config), /Missing Swagger|HTTP check failed|Unexpected service contract/);
+});
+
+test("Swagger requires executable, ordered classic scripts on both services", async () => {
+  for (const [origin, attrs] of [
+    [env.CORE_ORIGIN, ['type="text/plain"', 'type="module"', 'async="false"', 'language="vbscript"']],
+    [env.PAYMENT_ORIGIN, ["nomodule", "defer", 'type="application/json"', 'type="   "']],
+  ]) {
+    for (const attr of attrs) {
+      const page = swaggerPage.replace('<script src="./swagger-ui-standalone', '<script ' + attr + ' src="./swagger-ui-standalone');
+      await assert.rejects(httpSmoke(env, (url, opts) =>
+        url === origin + "/docs/" ? html(page) : fixture(url, opts), config), /Invalid Swagger script/);
+    }
+  }
+  for (const page of [
+    swaggerPage.replaceAll("<script ", '<script type="text/plain" '),
+    swaggerPage + '<script src="./swagger-ui-init.js"></script>',
+    "<noscript>" + swaggerPage + "</noscript>",
+    swaggerPage.replace("<script ", "<noscript><script ").replace("</script>", "</script></noscript>"),
+  ]) {
+    await assert.rejects(httpSmoke(env, (url, opts) =>
+      url === env.CORE_ORIGIN + "/docs/" ? html(page) : fixture(url, opts), config),
+    /Invalid Swagger script|Missing Swagger UI/);
+  }
+  const valid = swaggerPage.replaceAll("<script ", '<script type="Text/JavaScript" ');
+  const statuses = await httpSmoke(env, (url, opts) =>
+    url.endsWith("/docs/") ? html(valid) : fixture(url, opts), config);
+  assert.equal(Object.keys(statuses).length, 16);
+});
+
+test("Swagger requires exact same-origin scripts, correct order and readable JavaScript", async () => {
+  for (const [path, response] of [
+    ["", html(swaggerPage.replace("swagger-ui-init.js", "missing.js"))],
+    ["", html(swaggerPage.replace("./swagger-ui-bundle.js", "/missing/not-swagger-ui-bundle.js"))],
+    ["", html(swaggerPage.replace("./swagger-ui-init.js", "https://other.invalid/docs/swagger-ui-init.js"))],
+    ["", html(swaggerPage.replace(/bundle|init/g, part => part === "bundle" ? "init" : "bundle"))],
+    ["swagger-ui-bundle.js", js("SwaggerUIBundle", 404)],
+    ["swagger-ui-standalone-preset.js", html("SwaggerUIStandalonePreset")],
+    ["swagger-ui-init.js", js("")],
+  ]) await assert.rejects(httpSmoke(env, (url, opts) =>
+    url === env.CORE_ORIGIN + "/docs/" + path ? response : fixture(url, opts), config),
+  /Missing Swagger UI asset|Invalid Swagger asset/);
+});
+
+test("OpenAPI success statuses, response definitions and info.version match the service", async () => {
+  const probe = (responses, version, definitions = {}) => {
+    const doc = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+    doc.paths["/movies"].get.responses = responses;
+    doc.components.responses = definitions;
+    if (version === null) delete doc.info.version;
+    else if (version !== undefined) doc.info.version = version;
+    return httpSmoke(env, (url, opts) => url === env.CORE_ORIGIN + "/openapi.json" ?
+      Response.json(doc) : fixture(url, opts), config);
+  };
+  const valid = { description: "OK" };
+  const ref = { $ref: "#/components/responses/Success" };
+  for (const responses of [{ 200: null }, { 299: valid }, { 200: valid, 299: valid },
+    { 200: {} }, { 200: { description: " " } }, { 200: ref }, { 200: { $ref: "other.json" } }])
+    await assert.rejects(probe(responses), /Unexpected service contract/);
+  await assert.rejects(probe({ 200: valid }, null), /Unexpected service contract/);
+  await assert.rejects(probe({ 200: valid }, "invalid"), /Unexpected service contract/);
+  await probe({ 200: ref }, undefined, { Success: valid });
 });
 
 test("share requires populated Open Graph tags and the actual movie link", async () => {
