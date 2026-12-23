@@ -529,11 +529,32 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
     ).rejects.toMatchObject({ status: 409, code: "IDEMPOTENCY_MISMATCH" });
 
     // New eventId + SAME consistent economic identity -> 200 duplicate no-op (no extra tickets, no 2nd processed row)
-    const dupNewId = await bookingModuleInstance.handlePaymentEvent({
+    const dupNewIdEvent = {
       ...validEvent,
       eventId: randomUUID(),
-    });
+    };
+    const dupNewId = await bookingModuleInstance.handlePaymentEvent(dupNewIdEvent);
     expect(dupNewId).toEqual({ status: 200, duplicate: true });
+
+    // Replaying that SAME new eventId across a fresh/restarted module instance (durable in Postgres):
+    // identical payload -> 200 no-op; mutated payload -> 409 IDEMPOTENCY_MISMATCH
+    const restartedModuleForPay = createBookingModule({
+      db,
+      auth,
+      env,
+      paymentClient: paymentStub,
+      simulationEnabled: true,
+    });
+    expect(await restartedModuleForPay.handlePaymentEvent(dupNewIdEvent)).toEqual({
+      status: 200,
+      duplicate: true,
+    });
+    await expect(
+      restartedModuleForPay.handlePaymentEvent({
+        ...dupNewIdEvent,
+        occurredAt: new Date(Date.now() + 2000).toISOString(),
+      }),
+    ).rejects.toMatchObject({ status: 409, code: "IDEMPOTENCY_MISMATCH" });
 
     // Different paymentId after bind -> 409 IDENTITY_MISMATCH (no extra refund)
     await expect(
@@ -1057,12 +1078,33 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
       status: 200,
       duplicate: true,
     });
-    expect(
-      await bookingModuleInstance.handlePaymentEvent({
-        ...refundOkEvent,
-        eventId: randomUUID(),
+    const dupRefundEvent = {
+      ...refundOkEvent,
+      eventId: randomUUID(),
+    };
+    expect(await bookingModuleInstance.handlePaymentEvent(dupRefundEvent)).toEqual({
+      status: 200,
+      duplicate: true,
+    });
+
+    // Replaying that SAME duplicate refund eventId across a fresh/restarted module instance (durable in Postgres):
+    const restartedModuleForRefund = createBookingModule({
+      db,
+      auth,
+      env,
+      paymentClient: paymentStub,
+      simulationEnabled: true,
+    });
+    expect(await restartedModuleForRefund.handlePaymentEvent(dupRefundEvent)).toEqual({
+      status: 200,
+      duplicate: true,
+    });
+    await expect(
+      restartedModuleForRefund.handlePaymentEvent({
+        ...dupRefundEvent,
+        occurredAt: new Date(Date.now() + 3000).toISOString(),
       }),
-    ).toEqual({ status: 200, duplicate: true });
+    ).rejects.toMatchObject({ status: 409, code: "IDEMPOTENCY_MISMATCH" });
 
     const seatA5 = await core("showtime_seats")
       .where({ showtime_id: showtime.id, seat_id: byLabel.A5.id })
@@ -1259,10 +1301,15 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
     expect(JSON.stringify(outboxRow.payload)).not.toContain(qrToken);
     expect(JSON.stringify(outboxRow.payload)).not.toContain(guestBookingCode);
 
-    // Simulate process crash while outbox was processing -> recoverOnStartup resets processing -> pending keeping attempts
+    // Simulate process crash while outbox was processing -> recoverOnStartup resets processing -> pending keeping attempts.
+    // Pin next_attempt_at to epoch 2000 so claimNextDueOutbox deterministically claims this job first even in a shared seeded DB.
     await core("outbox_events")
       .where({ id: outboxRow.id })
-      .update({ status: "processing", attempts: 1, next_attempt_at: new Date(Date.now() - 1000) });
+      .update({
+        status: "processing",
+        attempts: 1,
+        next_attempt_at: new Date("2000-01-01T00:00:00.000Z"),
+      });
 
     const sentRequests = [];
     const repo = createBookingRepository(db);
@@ -1285,11 +1332,8 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
     expect(recoveredRow.status).toBe("pending");
     expect(recoveredRow.attempts).toBe(1);
 
-    // Drain until our specific outbox event is dispatched
-    for (let i = 0; i < 10; i++) {
-      const res = await worker.runOnce();
-      if (!res || res.jobId === outboxRow.id) break;
-    }
+    const dispatchRes = await worker.runOnce();
+    expect(dispatchRes?.jobId).toBe(outboxRow.id);
 
     const matchedDispatch = sentRequests.find((r) => r.idempotencyKey === outboxRow.id);
     expect(matchedDispatch).toBeDefined();

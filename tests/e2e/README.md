@@ -4,7 +4,9 @@
 
 `helpers.js` reads examples from the committed contract. Intercepted responses are mock evidence. N1 adds Auth E2E, N2 Admin/Operations, N4 Customer and Guest; N5 owns runner/helpers and tests shared/N5 UI. Keep real API tests separate with a dedicated test DB. No test writes cloud/demo data.
 
-Reports: `test-results/e2e.json`, HTML `playwright-report/`, local screenshots and traces on failure. CI disables screenshots and traces for all attempts because they can include cookies, authorization headers and form data. CI publishes the reports only after the artifact scan passes, including when a test fails. Run `npx playwright show-report` to inspect.
+Reports: `test-results/e2e.json`, HTML `playwright-report/mock/`, local screenshots and traces in `test-results/mock/` on failure. CI disables screenshots and traces for all attempts because they can include cookies, authorization headers and form data. CI publishes reports only after the artifact scan passes, including when a test fails. Run `npx playwright show-report playwright-report/mock` to inspect.
+
+The regression fixtures and `npm run verify:w2` ignore inherited Playwright reporter destinations, including `PLAYWRIGHT_HTML_OUTPUT_DIR`, `PLAYWRIGHT_HTML_REPORT` and `PLAYWRIGHT_JSON_OUTPUT_FILE`. Direct Playwright CLI runs still honor environment overrides. Use a clean shell for those runs to avoid replacing another report.
 
 ## Compose test stack
 
@@ -57,10 +59,10 @@ booking: 10 passed, 0 failed, 0 skipped, 0 flaky
 
 The runner checks the current Playwright JSON report in memory. Missing or duplicate spec IDs, multiple tests under one ID, missing or extra tests per file, skips, unexpected outcomes, expected failures, retries and runner errors fail the command. Run `node --test test/n5-compose.test.js` to check these guards without Docker.
 
-Keep failure screenshots and traces in `test-results/closeout-<group>` private. They may contain test credentials. Run the mock suite separately because it cleans the default `test-results` directory.
+Keep failure screenshots and traces in `test-results/closeout-<group>` private. They may contain test credentials. Mock runs clean only their own output folders. Avoid overriding them with a shared parent directory.
 
 ### Local evidence
 
-Use a new UUID for each full run. Each group reserves its own file once under `test-results/n5-compose/<runId>/`. After a failure, start a new run with a fresh UUID. The summary command accepts only the four expected groups with the same run ID, HEAD and dirty flag, valid timestamps, passed health and exact passing counts. The dirty flag cannot distinguish different uncommitted edits. Keep the checkout unchanged during the run and use a clean release commit for final verification.
+Use a new UUID for each full run. Each group reserves its own file once under `test-results/n5-compose/<runId>/`. The running marker is replaced with an allowlisted summary when the check finishes. Both `health` and `status` must be `passed`. After a failure, start a new run with a fresh UUID. The summary command accepts only the four expected groups with the same run ID, HEAD and dirty flag, valid timestamps, passed health and exact passing counts. The dirty flag cannot distinguish different uncommitted edits. Keep the checkout unchanged during the run and use a clean release commit for final verification.
 
-Archive only the scanned `summary.json` before the mock suite cleans the directory. Individual checks without a UUID still write `test-results/n5-compose/<group>.json` for diagnostics. These files and old runs are excluded from the summary. See the [N5 checklist](../../docs/runbooks/n5-cloud-readiness.md).
+Archive only the scanned `summary.json` from the current run. Individual checks without a UUID still write `test-results/n5-compose/<group>.json` for diagnostics. These files and old runs are excluded from the summary. See the [N5 checklist](../../docs/runbooks/n5-cloud-readiness.md).

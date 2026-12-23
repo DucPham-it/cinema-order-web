@@ -1,9 +1,10 @@
 {
-  "runId": "c31d45b1-1756-4252-809f-12cebc860d49",
-  "startedAt": "2026-12-20T03:49:02.372Z",
-  "baseSha": "b26388023a8f7a4954b52cfea01aa5701c682fc2",
-  "branch": "chore/w2-n5-closeout",
-  "revision": "uncommitted W2-N5 working tree on baseSha; this is not a CI run",
+  "runId": "3b05faa4-8db8-4606-9d00-ccdbaef05344",
+  "startedAt": "2026-12-22T13:19:49.818Z",
+  "baseSha": "5643962c1bd3b86c9dcfcef3b302f8acd7aa528c",
+  "branch": "chore/w2-n5-evidence-integrity",
+  "dirty": true,
+  "revision": "Local changes on baseSha at startup",
   "node": "v22.24.0",
   "browserChannel": "msedge",
   "scope": "Local tooling, API suites, shared UI and mock browser checks. No cloud deployment or live payment.",
@@ -20,11 +21,11 @@
       "command": "npm run coverage:api",
       "exitCode": 0,
       "metrics": {
-        "node_pass": 47,
+        "node_pass": 52,
         "node_fail": 0,
         "node_skipped": 0,
-        "total": 747,
-        "passed": 747,
+        "total": 777,
+        "passed": 777,
         "failed": 0,
         "skipped": 0
       }
@@ -34,7 +35,7 @@
       "command": "npm run coverage:check",
       "exitCode": 0,
       "metrics": {
-        "node_pass": 12,
+        "node_pass": 14,
         "node_fail": 0,
         "node_skipped": 0
       }
@@ -61,8 +62,8 @@
       "command": "node apps/web/node_modules/vitest/vitest.mjs run --root apps/web",
       "exitCode": 0,
       "metrics": {
-        "total": 122,
-        "passed": 122,
+        "total": 128,
+        "passed": 128,
         "failed": 0,
         "skipped": 0
       }
@@ -97,16 +98,16 @@
       "command": "node node_modules/@playwright/test/cli.js test",
       "exitCode": 0,
       "metrics": {
-        "passed": 53
+        "passed": 60
       }
     }
   ],
-  "finishedAt": "2026-12-20T03:51:49.296Z",
+  "finishedAt": "2026-12-22T13:23:23.747Z",
   "coverage": {
     "total": 2478,
-    "covered": 2099,
+    "covered": 2101,
     "skipped": 0,
-    "pct": 84.7
+    "pct": 84.78
   },
   "passed": true
 }
