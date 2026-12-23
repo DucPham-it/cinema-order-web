@@ -19,7 +19,7 @@ function Metrics({ totals }) {
     ["Vé phát hành", totals.issuedTicketCount], ["Vé đã hủy", totals.cancelledTicketCount],
     ["Ghế đã bán / sức chứa", totals.soldSeatCount + " / " + totals.capacity],
   ];
-  return <div className="ops-grid">{values.map(([label, value]) =>
+  return <div className="ops-grid report-metrics">{values.map(([label, value]) =>
     <div className="metric" key={label}>{label}<strong>{value}</strong></div>)}</div>;
 }
 
@@ -73,6 +73,11 @@ export function SalesReport() {
   function params(values) {
     return Object.fromEntries(Object.entries(values).filter(([key, value]) => value && (admin || key !== "cinemaId")));
   }
+  const field = (name, options) => ({
+    ...register(name, options),
+    "aria-invalid": !!errors[name],
+    "aria-describedby": errors[name] ? "report-error-" + name : undefined,
+  });
   const changed = !matches(params(values));
   const visible = !changed && !Object.keys(errors).length && !query.isFetching;
   const report = visible && query.isSuccess && query.data;
@@ -82,28 +87,29 @@ export function SalesReport() {
     : movies.find(m => m.id === filters.movieId)?.title ?? filters.movieId;
   return <>
     <h1>Doanh thu {admin ? "hệ thống" : "rạp được phân công"}</h1>
-    <form noValidate onSubmit={handleSubmit(values => apply(params(values)))} className="ops-grid">
-      <label>Từ ngày<input type="date" {...register("fromDate", dateOptions)} required /></label>
-      <label>Đến ngày<input type="date" {...register("toDate", dateOptions)} required /></label>
-      {admin && <label>Rạp<select {...register("cinemaId")}><option value="">Tất cả rạp</option>
+    <form noValidate onSubmit={handleSubmit(values => apply(params(values)))} className="ops-grid report-filters" aria-label="Bộ lọc doanh thu">
+      <label>Từ ngày<input type="date" {...field("fromDate", dateOptions)} required /></label>
+      <label>Đến ngày<input type="date" {...field("toDate", dateOptions)} required /></label>
+      {admin && <label>Rạp<select {...field("cinemaId")}><option value="">Tất cả rạp</option>
         {choices.lists.cinemas.map(c => <option value={c.id} key={c.id}>{c.name}</option>)}</select></label>}
-      <label>Phim<select {...register("movieId")} disabled={!admin && history.isPending}><option value="">Tất cả phim</option>
+      <label>Phim<select {...field("movieId")} disabled={!admin && history.isPending}><option value="">Tất cả phim</option>
         {movies.map(m => <option value={m.id} key={m.id}>{m.title}</option>)}</select></label>
-      <label>Nhóm theo<select {...register("groupBy")}>{Object.entries(groups).map(([key, label]) =>
+      <label>Nhóm theo<select {...field("groupBy")}>{Object.entries(groups).map(([key, label]) =>
         <option key={key} value={key}>{label}</option>)}</select></label>
       <Button disabled={query.isFetching}>Xem báo cáo</Button>
     </form>
-    {Object.entries(errors).map(([key, error]) => <p key={key} role="alert" className="field-error">{error.message}</p>)}
+    {Object.entries(errors).map(([key, error]) => <p key={key} id={"report-error-" + key} role="alert" className="field-error">{error.message}</p>)}
     {changed && <p role="status">Chọn Xem báo cáo để áp dụng bộ lọc.</p>}
     {query.isFetching && <p role="status">Đang tải báo cáo…</p>}
     {!admin && history.isFetching && <p role="status">Đang tải phim trong kỳ báo cáo…</p>}
     {!admin && history.isError && <LoadState query={history} />}
     {choices.failed && <LoadState query={choices.failed} />}
     {report && <>
-      <h2>Tổng kỳ {filters.fromDate} – {filters.toDate} · theo {groups[filters.groupBy].toLowerCase()} · {cinema} · {movie}</h2>
+      <h2 className="report-period">Tổng kỳ {filters.fromDate} – {filters.toDate} · theo {groups[filters.groupBy].toLowerCase()} · {cinema} · {movie}</h2>
       <Metrics totals={report.totals} />
-      {report.items.length > 0 && <figure className="panel">
-        <figcaption>Doanh thu ròng (₫) · trang {page}</figcaption>
+      {report.items.length > 0 && <figure className="panel report-chart" aria-labelledby="report-caption">
+        <figcaption id="report-caption">Doanh thu ròng (₫) theo {groups[filters.groupBy].toLowerCase()} · trang {page}</figcaption>
+        <a className="report-table-link" href="#report-table">Xem số liệu trong bảng</a>
         <ResponsiveContainer width="100%" height={275} minWidth={0}>
           <BarChart data={report.items} margin={{ top: 16, right: 10, bottom: 8 }}>
             <XAxis dataKey="label" tickFormatter={text => text.length > 12 ? text.slice(0, 11) + "…" : text} />
@@ -114,7 +120,7 @@ export function SalesReport() {
         </ResponsiveContainer>
       </figure>}
     </>}
-    {visible && <Results query={query} onPage={setPage} headings={[groups[filters.groupBy], "Doanh thu ròng", "Vé hiệu lực", "Lấp đầy"]}
+    {visible && <Results tableId="report-table" query={query} onPage={setPage} headings={[groups[filters.groupBy], "Doanh thu ròng", "Vé hiệu lực", "Lấp đầy"]}
       renderRow={r => <tr key={r.groupKey}><td>{r.label}</td><td>{money(r.netRevenueVnd)}</td>
         <td>{r.activeTicketCount}</td><td>{percent(r.occupancyRate)}</td></tr>} />}
   </>;

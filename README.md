@@ -2,6 +2,18 @@
 
 React/Vite trên Vercel, ba dịch vụ Express trên Render và PostgreSQL Supabase. Xem [mục lục dự án](docs/README.md) để mở bản thiết kế, audit và phiếu giao việc ba tuần. Dùng [runbook Free và demo email](docs/runbooks/deploy-free-and-email.md) khi cấu hình cloud. Hướng dẫn dưới đây áp dụng cho mã trong gói này.
 
+## Kiểm tra tích hợp và bàn giao tuần 3
+
+Dùng Node 22 và Docker Compose. Sau khi clone, chạy `npm ci`, `npm --prefix apps/web ci`, rồi `npx playwright install chromium`. Kiểm tra cấu hình và quy trình [bàn giao bản phát hành](docs/evidence/release.md). Chạy [bốn nhóm Compose tách biệt](tests/e2e/README.md#running-all-compose-suites) để kiểm tra SPA với Core, Payment, Notification và PostgreSQL tạm. Không dùng DB cloud cho các lệnh này.
+
+| Phạm vi | Tài liệu | Kiểm tra trên stack test mới |
+|---|---|---|
+| N1 | [Auth](services/api/src/modules/auth/README.md) · [Notification](services/notification/README.md) | `node scripts/w2-compose-check.mjs auth-staff` và `auth-customer` ở hai lượt riêng |
+| N2 | [Catalog](services/api/src/modules/catalog/README.md) · [Report](services/api/src/modules/reporting/README.md) | `node scripts/w2-compose-check.mjs operations` |
+| N3 | [Booking](services/api/src/modules/booking/README.md) · [Tickets](services/api/src/modules/tickets/README.md) | Fixture vé dùng cho `operations`, luồng đặt chỗ dùng `booking` |
+| N4 | [Thanh toán](services/payment/README.md) · [Checkout](apps/web/src/features/checkout/README.md) | `node scripts/w2-compose-check.mjs booking` |
+| N5 | [Core](services/api/README.md) · [OpenAPI](packages/contracts/README.md) · [Vận hành](apps/web/src/features/operations/README.md) | `npm run test:web`, `npm run test:e2e` chạy riêng với dữ liệu mô phỏng |
+
 ## Thành phần đã triển khai
 
 | Thành phần | Điểm vào và phạm vi |
@@ -64,18 +76,12 @@ if ($LASTEXITCODE -eq 0) { npm run test:e2e:compose -- smoke.spec.js }
 
 Script khởi động project mới `cinema-w2-test` với khóa dịch vụ tạm. Compose dùng `W3_SEED_PASSWORD` từ môi trường nếu có. Khi biến trống hoặc chưa đặt, script tự sinh mật khẩu chỉ cho lần khởi động đó. Core và Notification chia sẻ loopback để dùng HTTP nội bộ, cùng issuer `cinema-services`. API, Payment và Notification có healthcheck riêng. PostgreSQL dùng tmpfs, không nạp SQL starter. Chỉ SPA tại `127.0.0.1:4180` và Mailpit tại `127.0.0.1:8026` mở cổng trên máy. Không lưu cấu hình đã nội suy hoặc kết quả docker inspect vào log.
 
-#### Chạy lại smoke và E2E của N2
+#### Chạy smoke và các nhóm E2E
 
-- `npm run test:e2e` dùng API mock. `npm run test:e2e:compose` dùng SPA và dịch vụ thật trên DB test tạm. Xem [điều kiện chạy](tests/e2e/README.md) và [kiểm tra stack](tests/e2e-compose/readiness.js). Không trỏ runner vào Supabase, demo hoặc production.
-- Để chạy luồng đăng nhập riêng của N2, cần có runner, route Core và fixture tương ứng trong cùng checkout. Trước khi khởi động Compose, tạo mật khẩu test trong PowerShell bằng lệnh dưới đây. Chạy lại khối lệnh khởi động bên trên rồi chạy Playwright trong cùng cửa sổ để hai tiến trình nhận cùng giá trị. Mật khẩu do script Compose tự tạo không truyền ngược về shell.
-
-  ```powershell
-  $env:W3_SEED_PASSWORD = node -e "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))"
-  ```
-
-- Khi có suite N2, bật `$env:W3_N2_E2E = "1"` và cấp `W3_N2_CHECK_IN_CODE` qua môi trường riêng từ fixture vé hợp lệ vừa seed (8 ký tự). Chạy `npm run test:e2e:compose`. Dùng fixture mới cho vé đã soát. Không đưa hai giá trị vào biến `VITE_*`, log, ảnh hoặc tài liệu. Chạy `npm --prefix apps/web run build` rồi `node scripts/check-secrets.mjs` trong cùng môi trường để quét bundle. Kiểm tra và che dữ liệu nhạy cảm trước khi chia sẻ trace.
-- Nếu migration hoặc seed thất bại, dừng E2E. Kiểm tra `docker compose -p cinema-w2-test -f docker-compose.w2-test.yml ps -a`, đường dẫn runner và trạng thái `initialize`. Migration phải thành công trước seed. Sau khi xử lý nguyên nhân, hạ đúng project test bằng lệnh bên dưới rồi khởi tạo lại từ đầu. Không dùng SQL starter để bỏ qua lỗi.
-- Sau khi chạy, đóng shell test hoặc xóa các biến tạm bằng `Remove-Item Env:W3_SEED_PASSWORD,Env:W3_N2_CHECK_IN_CODE,Env:W3_N2_E2E -ErrorAction SilentlyContinue`.
+- Chạy `npm run test:e2e:compose -- smoke.spec.js` để kiểm tra riêng Catalog trên stack mới.
+- Để kiểm tra đủ các nhóm, hạ stack vừa chạy và làm theo [vòng lặp PowerShell](tests/e2e/README.md#running-all-compose-suites). Runner lấy mật khẩu test từ container khởi tạo và chuẩn bị fixture cho từng nhóm. Không chạy gộp tất cả spec trên một stack vì giới hạn đăng nhập của Core.
+- Nếu khởi động lỗi, xem `docker compose -p cinema-w2-test -f docker-compose.w2-test.yml ps -a`, kiểm tra đường dẫn migration, seed và trạng thái `initialize`. Không dùng SQL starter để bỏ qua lỗi.
+- Không sao chép biến môi trường vào bundle, log hay báo cáo. Chỉ lưu bản tóm tắt đã quét. Chạy mock riêng vì Playwright có thể dọn thư mục kết quả.
 
 Khi hoàn tất, chạy `docker compose -p cinema-w2-test -f docker-compose.w2-test.yml down` để dừng project test và bỏ DB tạm. Không dùng stack này cho dữ liệu demo hoặc Supabase.
 
@@ -92,7 +98,7 @@ Nếu bước đo hoặc kiểm tra coverage lỗi, báo cáo mới ghi `unavail
 
 ## Kiểm tra Compose demo của N5
 
-`docker compose up` hiện chỉ khởi động DB phát triển, có thể bật thêm Mailpit. Cấu hình này vẫn dùng SQL cũ. Không dùng làm minh chứng full stack. Chạy `node scripts/demo-compose.mjs check` sau `npm ci` để kiểm tra cấu hình demo riêng, không tạo container. [Điều kiện khởi chạy demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) còn phụ thuộc runner N2. Để chạy ngay với API thật trên DB test tạm, dùng [hai nhóm Compose](tests/e2e/README.md#running-all-compose-suites).
+`docker compose up` hiện chỉ khởi động DB phát triển, có thể bật thêm Mailpit. Cấu hình này vẫn dùng SQL cũ. Không dùng làm minh chứng full stack. Chạy `node scripts/demo-compose.mjs check` sau `npm ci` để kiểm tra cấu hình demo riêng, không tạo container. [Điều kiện khởi chạy demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) còn phụ thuộc runner N2. Để chạy ngay với API thật trên DB test tạm, dùng [bốn nhóm Compose](tests/e2e/README.md#running-all-compose-suites).
 
 ## Chạy local
 

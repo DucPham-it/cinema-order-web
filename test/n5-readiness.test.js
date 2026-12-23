@@ -368,7 +368,7 @@ test("Compose evidence never copies titles, attachments or failure details", () 
   assert.equal(outcome("booking", null, null).status, "failed");
   const complete = { stats: { expected: 2, unexpected: 0, skipped: 0, flaky: 0 }, errors: [],
     suites: [{ specs: ["n2-admin.spec.js", "n2-operations.spec.js"].map(file =>
-      ({ file, tests: [{ expectedStatus: "passed", results: [{ status: "passed" }] }] })) }] };
+      ({ id: file, file, tests: [{ expectedStatus: "passed", results: [{ status: "passed" }] }] })) }] };
   assert.equal(outcome("operations", complete, 0).status, "passed");
   assert.equal(outcome("operations", complete, 1).status, "failed");
   const inconsistent = structuredClone(complete);

@@ -76,11 +76,11 @@ export function Pager({ pagination: { page, pageSize, total }, onPage, disabled 
   </div>;
 }
 
-export function Results({ query, onPage, headings, renderRow, disabled }) {
+export function Results({ query, onPage, headings, renderRow, disabled, tableId }) {
   if (query.isPending || query.isError) return <LoadState query={query} />;
   const { items, pagination } = query.data;
   return <>
-    {items.length ? <div className="ops-scroll" tabIndex={0} role="region" aria-label="Bảng kết quả">
+    {items.length ? <div id={tableId} className="ops-scroll" tabIndex={0} role="region" aria-label="Bảng kết quả">
       <table><thead><tr>{headings.map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
         <tbody>{items.map(renderRow)}</tbody></table>
     </div> : <p role="status">Không có dữ liệu phù hợp.</p>}

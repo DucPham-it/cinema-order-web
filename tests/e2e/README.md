@@ -16,44 +16,53 @@ For a Catalog smoke test alone, start one fresh stack as shown below and run `np
 
 ## Running all Compose suites
 
-Core allows [10 login requests per IP every 15 minutes](../../services/api/src/middleware/http-security.js#L48). Running all specs through the same proxy can trigger HTTP 429 during Staff login. Run two groups in sequence, each with a fresh database and Core process. The commands below use PowerShell. Confirm no other session is using the `cinema-w2-test` project before starting.
+Core allows [10 login requests per IP every 15 minutes](../../services/api/src/middleware/http-security.js#L48). Running all specs through the same proxy can trigger HTTP 429 during Staff login. Run four groups in sequence, each with a fresh database and Core process. The commands below use PowerShell. Confirm no other session is using the `cinema-w2-test` project before starting.
 
 ```powershell
 $env:W2_MIGRATE_SCRIPT = "database/migrate-w3.mjs"
 $env:W2_SEED_SCRIPT = "database/seed-w3.mjs"
 $env:PLAYWRIGHT_CHANNEL = "msedge" # Omit for bundled Chromium.
 
-foreach ($group in "operations", "booking") {
-  $env:W3_SEED_PASSWORD = node -e "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))"
+$runId = [guid]::NewGuid().ToString()
+foreach ($group in "auth-staff", "auth-customer", "operations", "booking") {
   node scripts/w2-compose.mjs
   if ($LASTEXITCODE -ne 0) { throw "Stack startup failed. Check the project before cleanup." }
   try {
-    node scripts/w2-compose-check.mjs $group
+    node scripts/w2-compose-check.mjs $group $runId
     if ($LASTEXITCODE -ne 0) { throw "Compose checks failed for $group" }
   } finally {
-    Remove-Item Env:W3_SEED_PASSWORD -ErrorAction SilentlyContinue
     docker compose -p cinema-w2-test -f docker-compose.w2-test.yml down
   }
   if ($LASTEXITCODE -ne 0) { throw "Stack cleanup failed" }
 }
+node scripts/w2-compose-check.mjs summary $runId
+if ($LASTEXITCODE -ne 0) { throw "Incomplete Compose evidence" }
+python scripts/check-artifacts.py "test-results/n5-compose/$runId"
+if ($LASTEXITCODE -ne 0) { throw "Do not share these results" }
 ```
 
-The [N5 runner](../../scripts/w2-compose-check.mjs) checks the project, temporary DB, migration exit code, services and SPA binding before preparing fixtures. It reads the temporary seed password from the initialization container and ignores stale fixture variables in the shell.
+Leave `W3_SEED_PASSWORD` unset so each stack generates a temporary password. The [N5 runner](../../scripts/w2-compose-check.mjs) checks the project, temporary DB, migration exit code, services and SPA binding before preparing fixtures. It reads the temporary seed password from the initialization container and ignores stale fixture variables in the shell.
 
+- **Auth Staff** runs the two N1 provisioning and password lifecycle scenarios. Both Auth groups require Mailpit in the same test project, running on loopback port 8026 with a working message API.
+- **Auth Customer** runs three N1 scenarios using Mailpit and a separate booking fixture for the two customers and the free showtime. Keep it separate from Staff to avoid exhausting the shared login limit.
 - **Operations** uses the [N2 check-in scenario](../../docs/evidence/w3-n2-local.md). The runner requires N3's unused `cinema-booking-seed:ticket:free-customer` on the second demo showtime. In a transaction it moves the first screening to three hours ago and the second to 15 minutes from now, preserving both durations. N1's helper derives the eight-character code inside the test API container. The runner passes `W3_N2_E2E=1` and `W3_N2_CHECK_IN_CODE` to Playwright. Expect one Admin and one Operations test. Start fresh after any check-in attempt because a successful scan consumes the ticket.
 - **Booking** runs [N4's fixture script](../../scripts/seed-booking-e2e-fixtures.mjs) inside the test API container. The runner imports its temporary account and seat settings for six Booking Flow tests, three N1 payment tests and one Catalog smoke test.
 
-Require both summaries from the same checkout:
+Require all four summaries from the same checkout:
 
 ```text
+auth-staff: 2 passed, 0 failed, 0 skipped, 0 flaky
+auth-customer: 3 passed, 0 failed, 0 skipped, 0 flaky
 operations: 2 passed, 0 failed, 0 skipped, 0 flaky
 booking: 10 passed, 0 failed, 0 skipped, 0 flaky
 ```
 
-The runner checks the current Playwright JSON report in memory. Missing or extra tests per file, skips, unexpected outcomes, expected failures, retries and runner errors fail the command. Run `node --test test/n5-compose.test.js` to check these guards without Docker.
+The runner checks the current Playwright JSON report in memory. Missing or duplicate spec IDs, multiple tests under one ID, missing or extra tests per file, skips, unexpected outcomes, expected failures, retries and runner errors fail the command. Run `node --test test/n5-compose.test.js` to check these guards without Docker.
 
-Keep failure screenshots and traces in `test-results/closeout-operations` and `test-results/closeout-booking` private. They may contain test credentials. Mock runs clean only their own output folders. Avoid overriding them with a shared parent directory.
+Keep failure screenshots and traces in `test-results/closeout-<group>` private. They may contain test credentials. Mock runs clean only their own output folders. Avoid overriding them with a shared parent directory.
 
 ### Local evidence
 
-Each check replaces `test-results/n5-compose/<group>.json` with a running marker and then an allowlisted summary. A finished run must have `health` and `status` set to `passed`. Confirm the two runs refer to the intended checkout. Scan the summaries with `python scripts/check-artifacts.py test-results/n5-compose` before archiving them. See the [N5 checklist](../../docs/runbooks/n5-cloud-readiness.md).
+Use a new UUID for each full run. Each group reserves its own file once under `test-results/n5-compose/<runId>/`. The running marker is replaced with an allowlisted summary when the check finishes. Both `health` and `status` must be `passed`. After a failure, start a new run with a fresh UUID. The summary command accepts only the four expected groups with the same run ID, HEAD and dirty flag, valid timestamps, passed health and exact passing counts. The dirty flag cannot distinguish different uncommitted edits. Keep the checkout unchanged during the run and use a clean release commit for final verification.
+
+Archive only the scanned `summary.json` from the current run. Individual checks without a UUID still write `test-results/n5-compose/<group>.json` for diagnostics. These files and old runs are excluded from the summary. See the [N5 checklist](../../docs/runbooks/n5-cloud-readiness.md).

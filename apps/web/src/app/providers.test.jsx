@@ -105,3 +105,48 @@ it("a delayed expiry callback cannot clear a replacement hold", async () => {
     unmount();
   } finally { vi.useRealTimers(); }
 });
+
+it("isolates a pending seat change from Checkout and ignores late actions for the previous hold", () => {
+  const hold = Object.freeze({ id: "a", version: 1, seatIds: Object.freeze(["A1"]) });
+  const initial = Object.freeze({ hold });
+  const change = { type: "changingSeats", hold, seatIds: Object.freeze(["B1"]) };
+  const pending = bookingReducer(initial, change);
+  expect(pending).toEqual({ hold: null, change: { hold, seatIds: ["B1"] } });
+  expect(bookingReducer(pending, { type: "booked", hold })).toBe(pending);
+  expect(bookingReducer(pending, { type: "expired", hold })).toEqual({ hold: null });
+  const updated = { ...hold, version: 2, seatIds: ["B1"] };
+  const next = bookingReducer(pending, { type: "confirmed", hold: updated });
+  expect(next).toEqual({ hold: updated });
+  for (const action of [change, { type: "expired", hold }, { type: "booked", hold }])
+    expect(bookingReducer(next, action)).toBe(next);
+  expect(bookingReducer(next, { type: "booked", hold: updated })).toEqual({ hold: null });
+  expect(initial.hold.seatIds).toEqual(["A1"]);
+});
+
+it("logout drops pending PATCH state and private queries before the server responds", async () => {
+  vi.mocked(restoreSession).mockResolvedValueOnce({ role: "customer" });
+  const deferred = Promise.withResolvers();
+  const request = vi.spyOn(client, "logout").mockReturnValue(deferred.promise);
+  const { result } = renderHook(() => ({ session: useSession(), booking: useBooking(), cache: useQueryClient() }),
+    { wrapper: AppProviders });
+  await waitFor(() => expect(result.current.session.user?.role).toBe("customer"));
+  const hold = { id: "a", expiresAt: new Date(Date.now() + 60000).toISOString() };
+  result.current.cache.setQueryData(["me"], "private");
+  act(() => {
+    result.current.booking.dispatch({ type: "confirmed", hold });
+    result.current.booking.dispatch({ type: "changingSeats", hold, seatIds: ["B1"] });
+  });
+  expect(result.current.booking.change.hold).toBe(hold);
+  let done;
+  try {
+    act(() => { done = result.current.session.signOut(); });
+    expect(request).toHaveBeenCalledOnce();
+    expect(result.current.session.user).toBeNull();
+    expect(result.current.booking.hold).toBeNull();
+    expect(result.current.booking.change).toBeUndefined();
+    expect(result.current.cache.getQueryData(["me"])).toBeUndefined();
+  } finally {
+    await act(async () => { deferred.resolve(); await done; });
+    request.mockRestore();
+  }
+});

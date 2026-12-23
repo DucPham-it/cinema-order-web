@@ -35,3 +35,23 @@
   .ops nav a, .ops button { min-height: 44px; }
   .ops .ops-actions button { white-space: normal; height: auto; }
 }
+
+.ops .report-filters {
+  background: #f2f7fb;
+  border: 1px solid #cbdbe8;
+  border-radius: .75rem;
+  padding: 1rem;
+}
+.ops .report-filters button { min-height: 44px; }
+.ops .report-filters [aria-invalid=true] { border: 2px solid #991b1b; }
+.ops .report-period { margin: 0; overflow-wrap: anywhere; }
+.ops .report-metrics { align-items: stretch; }
+.ops .report-metrics .metric { box-shadow: inset 0 -1px 0 #cedce4; }
+.ops .report-metrics .metric:first-child { background: #104766; color: white; border-color: #24aa9f; }
+.ops .report-chart figcaption { font-weight: 700; }
+.ops .report-table-link { color: #145787; text-decoration: underline; display: inline-block; padding-block: .65rem; }
+.ops .ops-scroll:target { scroll-margin-top: 1rem; }
+@media (min-width: 48rem) {
+  .ops .report-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ops .report-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

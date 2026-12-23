@@ -2,19 +2,27 @@ import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
-import { AppProviders } from "../../app/providers.jsx";
+import { MemoryRouter, useLocation } from "react-router";
+import { AppProviders, useSession } from "../../app/providers.jsx";
 import { StaffCreatePage, StaffPasswordPage } from "../admin/pages.jsx";
 import { PasswordPage, ProfilePage } from "./pages.jsx";
 import { CheckInPage } from "../operations/check-in.jsx";
-import { api } from "../../api/client.js";
+import { api, restoreSession } from "../../api/client.js";
 import { password } from "./validation.js";
 
 function mount(element) { return render(<MemoryRouter><AppProviders>{element}</AppProviders></MemoryRouter>); }
 // PostgreSQL md5('cinema-demo:cinema:1')::uuid and md5('cinema-demo:user:3')::uuid.
 const cinemaId = "47edf11c-8622-b2ec-4eb2-09eae32c29ec";
 const staffId = "74ee9029-f5c3-84f1-213f-c09add4bf262";
-const failure = status => ({ response: { status, data: { error: { code: status === 401 ? "INVALID_CREDENTIALS" : "ERROR" } } } });
+const failure = (status, code = "ERROR") => ({ response: { status, data: { error: { code } } } });
+const messages = {
+  401: "Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.",
+  403: "Bạn không có quyền thực hiện thao tác này.",
+  404: "Không tìm thấy dữ liệu hoặc vé không hợp lệ.",
+  409: "Dữ liệu đã thay đổi hoặc thao tác bị trùng. Vui lòng kiểm tra lại.",
+  422: "Dữ liệu không hợp lệ. Vui lòng kiểm tra các trường.",
+  429: "Bạn thao tác quá nhiều. Vui lòng thử lại sau.",
+};
 
 describe("N5 mock forms", () => {
   it("validates password in UTF-8 bytes", () => {
@@ -43,20 +51,21 @@ describe("N5 mock forms", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
-  it("creates Staff with a masked password and clears it after success", async () => {
+  it.each(["staff", "manager"])("creates %s with a masked password and clears it after success", async role => {
     vi.spyOn(api, "get").mockResolvedValue({ data: { data: { items: [{ id: cinemaId, name: "Rạp test" }] } } });
-    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { data: { fullName: "Nhân viên", email: "staff@example.test", role: "staff" } } });
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { data: { fullName: "Nhân viên", email: "staff@example.test", role } } });
     mount(<StaffCreatePage />);
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("Email"), "staff@example.test");
     await user.type(screen.getByLabelText("Họ tên"), "Nhân viên");
+    await user.selectOptions(screen.getByLabelText("Vai trò"), role);
     await user.selectOptions(screen.getByLabelText("Rạp"), cinemaId);
     const input = screen.getByLabelText("Mật khẩu ban đầu");
     expect(input).toHaveAttribute("type", "password");
     await user.type(input, "demo-pass-123");
     await user.click(screen.getByRole("button", { name: "Tạo tài khoản" }));
     await screen.findByRole("status");
-    expect(post).toHaveBeenCalledWith("/admin/users", expect.objectContaining({ role: "staff", cinemaId, password: "demo-pass-123" }));
+    expect(post).toHaveBeenCalledWith("/admin/users", expect.objectContaining({ role, cinemaId, password: "demo-pass-123" }));
     expect(input).toHaveValue("");
     expect(screen.queryByText("demo-pass-123")).not.toBeInTheDocument();
   });
@@ -70,7 +79,7 @@ describe("N5 mock forms", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it.each([409, 422])("Staff form displays HTTP %s and releases loading state", async status => {
+  it.each([401, 403, 409, 422, 429])("Staff form displays HTTP %s and releases loading state", async status => {
     vi.spyOn(api, "get").mockResolvedValue({ data: { data: { items: [{ id: cinemaId, name: "Rạp test" }] } } });
     let reject;
     vi.spyOn(api, "post").mockImplementation(() => new Promise((resolve, rejectPromise) => { reject = rejectPromise; }));
@@ -83,30 +92,54 @@ describe("N5 mock forms", () => {
     await user.click(screen.getByRole("button", { name: "Tạo tài khoản" }));
     expect(screen.getByRole("button", { name: "Đang xử lý…" })).toBeDisabled();
     reject(failure(status));
-    await screen.findByRole("alert");
+    expect(await screen.findByRole("alert")).toHaveTextContent(messages[status]);
     expect(screen.getByRole("button", { name: "Tạo tài khoản" })).toBeEnabled();
   });
 
-  it.each([401, 403, 404, 422, 429])("self password change displays HTTP %s without navigating", async status => {
-    const put = vi.spyOn(api, "put").mockRejectedValue(failure(status));
+  it.each([
+    ...[401, 403, 404, 422, 429].map(status => [status, "ERROR", messages[status]]),
+    [401, "INVALID_CREDENTIALS", "Thông tin đăng nhập hoặc mật khẩu hiện tại không đúng."],
+  ])("self password change displays HTTP %s %s without navigating", async (status, code, message) => {
+    const put = vi.spyOn(api, "put").mockRejectedValue(failure(status, code));
     mount(<PasswordPage />);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Mật khẩu hiện tại"), "demo-old-pass");
     await user.type(screen.getByLabelText("Mật khẩu mới"), "demo-new-pass");
     await user.click(screen.getByRole("button", { name: "Xác nhận" }));
-    await screen.findByRole("alert");
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(put).toHaveBeenCalledWith("/me/password", { currentPassword: "demo-old-pass", newPassword: "demo-new-pass" });
     expect(screen.getByRole("heading", { name: "Đổi mật khẩu" })).toBeVisible();
   });
 
-  it("admin reset sends only newPassword", async () => {
+  function SessionProbe() {
+    const { user } = useSession();
+    return <span>{user?.role ?? "guest"} at {useLocation().pathname}</span>;
+  }
+
+  it("changing own password clears the active session and redirects to login", async () => {
+    vi.mocked(restoreSession).mockResolvedValueOnce({ role: "manager" });
+    vi.spyOn(api, "put").mockResolvedValue({ data: { data: { updated: true } } });
+    mount(<><SessionProbe /><PasswordPage /></>);
+    await screen.findByText("manager at /");
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Mật khẩu hiện tại"), "demo-old-pass");
+    await user.type(screen.getByLabelText("Mật khẩu mới"), "demo-new-pass");
+    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+    await screen.findByText("guest at /login");
+  });
+
+  it("admin reset sends only newPassword and preserves the Admin session", async () => {
+    vi.mocked(restoreSession).mockResolvedValueOnce({ role: "admin" });
     const put = vi.spyOn(api, "put").mockResolvedValue({ data: { data: { updated: true } } });
-    mount(<StaffPasswordPage />);
+    mount(<><SessionProbe /><StaffPasswordPage /></>);
+    await screen.findByText("admin at /");
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("ID nhân viên"), staffId);
     await user.type(screen.getByLabelText("Mật khẩu mới"), "demo-new-pass");
     await user.click(screen.getByRole("button", { name: "Xác nhận" }));
     await screen.findByRole("status");
+    expect(screen.getByText("admin at /")).toBeVisible();
+    expect(screen.getByLabelText("Mật khẩu mới")).toHaveValue("");
     expect(put).toHaveBeenCalledWith(`/admin/users/${staffId}/password`, { newPassword: "demo-new-pass" });
   });
 
