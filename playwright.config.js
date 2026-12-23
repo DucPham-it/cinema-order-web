@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  outputDir: "test-results/mock",
   fullyParallel: true,
   // PR patches can contain credential fixtures that would block artifact publication.
   captureGitInfo: { commit: true, diff: false },
@@ -9,7 +10,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 2 : undefined,
   // Keep mock credentials in test source out of the published HTML report.
-  reporter: [["list"], ["html", { open: "never", noSnippets: true }], ["json", { outputFile: "test-results/e2e.json" }]],
+  reporter: [["list"], ["html", { outputFolder: "playwright-report/mock", open: "never", noSnippets: true }], ["json", { outputFile: "test-results/e2e.json" }]],
   use: { baseURL: "http://127.0.0.1:4173", trace: "retain-on-failure", screenshot: "only-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"],
     ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),

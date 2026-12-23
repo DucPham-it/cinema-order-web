@@ -4,7 +4,9 @@
 
 `helpers.js` reads examples from the committed contract. Intercepted responses are mock evidence. N1 adds Auth E2E, N2 Admin/Operations, N4 Customer and Guest; N5 owns runner/helpers and tests shared/N5 UI. Keep real API tests separate with a dedicated test DB. No test writes cloud/demo data.
 
-Reports: `test-results/e2e.json`, HTML `playwright-report/`, screenshots/trace on failure. CI uploads these even on failure. Run `npx playwright show-report` to inspect.
+Reports: `test-results/e2e.json`, HTML `playwright-report/mock/`, screenshots/trace in `test-results/mock/` on failure. CI uploads these even on failure. Run `npx playwright show-report playwright-report/mock` to inspect.
+
+The regression fixtures and `npm run verify:w2` ignore inherited Playwright reporter destinations, including `PLAYWRIGHT_HTML_OUTPUT_DIR`, `PLAYWRIGHT_HTML_REPORT` and `PLAYWRIGHT_JSON_OUTPUT_FILE`. Direct Playwright CLI runs still honor environment overrides. Use a clean shell for those runs to avoid replacing another report.
 
 ## Compose test stack
 
@@ -50,8 +52,8 @@ booking: 10 passed, 0 failed, 0 skipped, 0 flaky
 
 The runner checks the current Playwright JSON report in memory. Missing or extra tests per file, skips, unexpected outcomes, expected failures, retries and runner errors fail the command. Run `node --test test/n5-compose.test.js` to check these guards without Docker.
 
-Keep failure screenshots and traces in `test-results/closeout-operations` and `test-results/closeout-booking` private. They may contain test credentials. Run the mock suite separately because it cleans the default `test-results` directory.
+Keep failure screenshots and traces in `test-results/closeout-operations` and `test-results/closeout-booking` private. They may contain test credentials. Mock runs clean only their own output folders. Avoid overriding them with a shared parent directory.
 
 ### Local evidence
 
-Each check replaces `test-results/n5-compose/<group>.json` with a running marker and then an allowlisted summary. A finished run must have `health` and `status` set to `passed`. Confirm the two runs refer to the intended checkout. Scan the summaries with `python scripts/check-artifacts.py test-results/n5-compose` before archiving them. Save them before the mock suite cleans the directory. See the [N5 checklist](../../docs/runbooks/n5-cloud-readiness.md).
+Each check replaces `test-results/n5-compose/<group>.json` with a running marker and then an allowlisted summary. A finished run must have `health` and `status` set to `passed`. Confirm the two runs refer to the intended checkout. Scan the summaries with `python scripts/check-artifacts.py test-results/n5-compose` before archiving them. See the [N5 checklist](../../docs/runbooks/n5-cloud-readiness.md).

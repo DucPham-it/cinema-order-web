@@ -1,8 +1,8 @@
 // Local evidence only. Permit DB suites only on the isolated loopback test instance.
-import { spawnSync, execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { checkResult, coverageFile, enabledTestDatabases, saveEvidence } from "./lib/w2-evidence.mjs";
+import { checkResult, coverageFile, enabledTestDatabases, localRevision, mockReportEnv, saveEvidence } from "./lib/w2-evidence.mjs";
 
 const npm = process.env.npm_execpath;
 
@@ -22,9 +22,7 @@ const checks = [
 const report = {
   runId: randomUUID(),
   startedAt: new Date().toISOString(),
-  baseSha: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
-  branch: execFileSync("git", ["branch", "--show-current"], { encoding: "utf8" }).trim(),
-  revision: "uncommitted W2-N5 working tree on baseSha; this is not a CI run",
+  ...localRevision(),
   node: process.version,
   browserChannel: ["msedge", "chrome"].includes(process.env.PLAYWRIGHT_CHANNEL)
     ? process.env.PLAYWRIGHT_CHANNEL : process.env.PLAYWRIGHT_CHANNEL ? "custom" : "bundled Chromium",
@@ -50,7 +48,8 @@ for (const [name, args] of checks) {
     continue;
   }
   process.stdout.write(`Running ${name}\n`);
-  const result = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 300000, env: { ...process.env, REDOCLY_TELEMETRY: "off" }, maxBuffer: 4 * 1024 * 1024 });
+  const env = name === "playwright-mock" ? mockReportEnv(process.env) : process.env;
+  const result = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 300000, env: { ...env, REDOCLY_TELEMETRY: "off" }, maxBuffer: 4 * 1024 * 1024 });
   const command = args[0] === npm ? `npm run ${name}` : ["node", ...args].join(" ");
   report.checks.push(checkResult(name, command, result));
   process.stdout.write(`${name}: ${result.status === 0 ? "PASS" : "FAIL"}\n`);

@@ -9,16 +9,59 @@ import { outcome } from "../scripts/w2-compose-check.mjs";
 import { inventory } from "../packages/contracts/registry/inventory.mjs";
 import { modules, baselines } from "../packages/contracts/registry/modules.mjs";
 import { buildSpecs } from "../packages/contracts/registry/build.mjs";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parse } from "yaml";
+import { mockReportEnv } from "../scripts/lib/w2-evidence.mjs";
 import browserConfig from "../playwright.config.js";
 
 test("Mock browser artifacts retain JSON and HTML results without embedding source snippets", () => {
   const reporters = new Map(browserConfig.reporter);
   assert.equal(reporters.get("html").noSnippets, true);
   assert.equal(reporters.get("json").outputFile, "test-results/e2e.json");
+});
+
+test("Mock report settings ignore inherited destinations and retain the browser selection", () => {
+  const env = mockReportEnv({ PLAYWRIGHT_HTML_REPORT: "other", playwright_html_output_dir: "other",
+    PLAYWRIGHT_JSON_OUTPUT_DIR: "other", PLAYWRIGHT_JSON_OUTPUT_NAME: "other", PLAYWRIGHT_JSON_OUTPUT_FILE: "other",
+    PW_TEST_HTML_REPORT_OPEN: "always", PLAYWRIGHT_HTML_NO_SNIPPETS: "false", PLAYWRIGHT_CHANNEL: "msedge" });
+  assert.deepEqual(env, { PLAYWRIGHT_CHANNEL: "msedge" });
+});
+
+test("Repeated mock runs preserve Compose and benchmark evidence", t => {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const dir = mkdtempSync(join(root, ".n5-report-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const siblings = ["test-results/n5-compose", "test-results/api-perf", "test-results/closeout-booking",
+    "test-results/closeout-operations", "playwright-report/compose"];
+  for (const path of siblings) {
+    mkdirSync(join(dir, path), { recursive: true });
+    writeFileSync(join(dir, path, "saved.txt"), "preserve");
+  }
+  writeFileSync(join(dir, "playwright.config.js"), `
+    import config from "../playwright.config.js";
+    export default { ...config, testDir: ".", webServer: undefined };
+  `);
+  writeFileSync(join(dir, "mock.spec.js"), `
+    import { test } from "@playwright/test";
+    test("fixture", () => {});
+  `);
+  for (let run = 0; run < 2; run++) {
+    execFileSync(process.execPath, [join(root, "node_modules/@playwright/test/cli.js"), "test"], {
+      cwd: dir, stdio: "pipe",
+      env: mockReportEnv({ ...process.env,
+        [run ? "PLAYWRIGHT_HTML_REPORT" : "PLAYWRIGHT_HTML_OUTPUT_DIR"]: join(dir, "playwright-report/compose"),
+        PLAYWRIGHT_JSON_OUTPUT_FILE: join(dir, "test-results/api-perf/saved.txt"),
+      }),
+    });
+    const report = JSON.parse(readFileSync(join(dir, "test-results/e2e.json"), "utf8"));
+    assert.equal(report.stats.expected, 1);
+    assert.equal(resolve(report.config.projects[0].outputDir), join(dir, "test-results/mock"));
+    assert.ok(readFileSync(join(dir, "playwright-report/mock/index.html")).length);
+    for (const path of siblings)
+      assert.equal(readFileSync(join(dir, path, "saved.txt"), "utf8"), "preserve");
+  }
 });
 
 test("GitHub Actions PR reports keep commit metadata but omit the patch", (t) => {
@@ -43,7 +86,8 @@ test("GitHub Actions PR reports keep commit metadata but omit the patch", (t) =>
   `);
   const output = execFileSync(process.execPath, [join(root, "node_modules/@playwright/test/cli.js"), "test"], {
     cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, CI: "true", GITHUB_ACTIONS: "true", GITHUB_EVENT_NAME: "pull_request",
+    env: { ...mockReportEnv({ ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: artifact }),
+      CI: "true", GITHUB_ACTIONS: "true", GITHUB_EVENT_NAME: "pull_request",
       GITHUB_EVENT_PATH: event, GITHUB_SHA: head, GITHUB_SERVER_URL: "https://github.com",
       GITHUB_REPOSITORY: "example/fixture", GITHUB_RUN_ID: "1" },
   });

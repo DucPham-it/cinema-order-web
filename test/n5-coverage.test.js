@@ -1,12 +1,58 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { checkResult, coverageFile, enabledTestDatabases, saveEvidence } from "../scripts/lib/w2-evidence.mjs";
+import { checkResult, coverageFile, enabledTestDatabases, localRevision, saveEvidence } from "../scripts/lib/w2-evidence.mjs";
+
+function exerciseRevision(t, source) {
+  // A parent hook or worktree may supply an index, object store, or custom hooks.
+  const env = Object.fromEntries(Object.entries(source).filter(([key]) => !/^GIT_/i.test(key)));
+  env.GIT_CONFIG_NOSYSTEM = "1";
+  const cwd = mkdtempSync(join(tmpdir(), "n5-revision-"));
+  env.GIT_CONFIG_GLOBAL = join(cwd, ".git", "fixture-global-config");
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "fixture");
+  const commit = () => git("-c", "user.name=Fixture", "-c", "user.email=test@example.org",
+    "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "fixture");
+  commit();
+  const clean = localRevision(cwd, env);
+  assert.equal(clean.branch, "fixture");
+  assert.equal(clean.baseSha, git("rev-parse", "HEAD"));
+  assert.equal(clean.dirty, false);
+  const file = "private-fixture.txt";
+  writeFileSync(join(cwd, file), "initial");
+  const changed = localRevision(cwd, env);
+  assert.equal(changed.dirty, true);
+  assert.notEqual(changed.revision, clean.revision);
+  assert.ok(!JSON.stringify(changed).includes(file));
+  git("add", file);
+  assert.deepEqual(localRevision(cwd, env), changed);
+  commit();
+  assert.equal(localRevision(cwd, env).dirty, false);
+  writeFileSync(join(cwd, file), "updated");
+  assert.equal(localRevision(cwd, env).dirty, true);
+}
+
+test("Local evidence identifies clean, untracked, staged and modified inputs without exposing paths", t => {
+  exerciseRevision(t, process.env);
+});
+
+test("Git fixture leaves the caller's index, worktree and object store alone", t => {
+  const dir = mkdtempSync(join(tmpdir(), "n5-parent-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const index = join(dir, "index");
+  writeFileSync(index, "preserve");
+  exerciseRevision(t, { ...process.env, GIT_INDEX_FILE: index });
+  exerciseRevision(t, { ...process.env, GIT_DIR: join(dir, ".git"), GIT_WORK_TREE: dir,
+    GIT_OBJECT_DIRECTORY: join(dir, "objects"), GIT_COMMON_DIR: dir, GIT_INDEX_FILE: index });
+  assert.deepEqual(readdirSync(dir), ["index"]);
+  assert.equal(readFileSync(index, "utf8"), "preserve");
+});
 
 const check = fileURLToPath(new URL("../scripts/check-api-coverage.mjs", import.meta.url));
 

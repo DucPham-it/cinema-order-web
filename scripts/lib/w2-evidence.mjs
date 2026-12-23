@@ -1,7 +1,25 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join, relative, resolve, sep } from "node:path";
 import { stripVTControlCharacters } from "node:util";
+
+// Snapshot before generating either tracked report. Keep file names and patches private.
+export function localRevision(cwd = process.cwd(), env = process.env) {
+  const git = (...args) => execFileSync("git", ["--no-optional-locks", ...args], { cwd, env, encoding: "utf8" });
+  const baseSha = git("rev-parse", "HEAD").trim();
+  const branch = git("branch", "--show-current").trim();
+  const dirty = git("status", "--porcelain=v1", "-z", "--untracked-files=all").length > 0;
+  const revision = dirty ? "Local changes on baseSha at startup" : "Clean local checkout of baseSha at startup";
+  return { baseSha, branch, dirty, revision };
+}
+
+// Reporter environment variables take precedence over playwright.config.js.
+// Preserve the browser channel and installation settings, never inherit output overrides.
+export function mockReportEnv(source) {
+  return Object.fromEntries(Object.entries(source).filter(([key]) =>
+    !/^(?:PLAYWRIGHT_(?:HTML_|JSON_|JUNIT_|BLOB_|REPORTER)|PW_TEST_)/i.test(key)));
+}
 
 export const coverageFile = "coverage/api/coverage-summary.json";
 
@@ -95,8 +113,8 @@ export function readCoverage(root = process.cwd()) {
 }
 
 export function saveEvidence(report, directory = "docs/evidence", root = process.cwd()) {
-  const { runId, startedAt, finishedAt, baseSha, databaseSuitesEnabled } = report;
-  const coverage = { runId, startedAt, finishedAt, baseSha, base: baseSha.slice(0, 7),
+  const { runId, startedAt, finishedAt, baseSha, branch, dirty, revision, databaseSuitesEnabled } = report;
+  const coverage = { runId, startedAt, finishedAt, baseSha, branch, dirty, revision, base: baseSha.slice(0, 7),
     databaseSuitesEnabled, scope: "Local V8 services/api/src/**/*.js", lineThreshold: 60,
     command: "npm run coverage:api && npm run coverage:check", summary: null };
   const gate = report.checks.find(c => c.name === "coverage:check");
