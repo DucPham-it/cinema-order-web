@@ -141,3 +141,25 @@ Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [D
 2. Chốt ranh giới SOA và hợp đồng event giữa Core – Payment – Notification (N4).
 3. Chốt dữ liệu suất `on_sale` & fixture mẫu từ DB seed dùng chung (N2/N3).
 4. Rà lại phân công 3 tuần và lịch mở PR đầu tiên theo dependency của từng thành viên (N1–N4).
+
+## Tích hợp tuần 3 · Phiên và trạng thái giữ ghế
+
+```mermaid
+flowchart TD
+  Session[AppProviders] --> Guard[RequireSession]
+  Guard -->|Admin hoặc Manager| Workspace
+  Workspace -->|/operations/reports| SalesReport
+  Workspace -->|/operations/bookings| OperationsBookings
+  SalesReport --> Query[Query theo user, role, rạp và phiên]
+  OperationsBookings --> Query
+  SeatMap -->|confirmed| Hold[Booking Context]
+  Hold -->|changingSeats| Pending[Chờ xác nhận PATCH]
+  Pending -->|confirmed| Hold
+  Hold -->|hold đã xác nhận| Checkout[Checkout N4 giữ số lượng combo]
+  Checkout -->|booked| Empty[Không còn hold]
+  Hold -->|expired hoặc clear| Empty
+  Pending -->|expired hoặc clear| Empty
+  Session -->|logout| Empty
+```
+
+Khi đổi ghế chưa có phản hồi, Checkout không nhận phiên bản hold chưa xác minh. Reducer đối chiếu đối tượng hold trước khi áp dụng sự kiện hết hạn hoặc đặt vé. Logout xóa dữ liệu truy vấn riêng tư và trạng thái giữ ghế ngay khi người dùng yêu cầu. Core quyết định phạm vi rạp. Giao diện Manager không gửi bộ lọc rạp và không hiện thao tác hủy của Admin.
