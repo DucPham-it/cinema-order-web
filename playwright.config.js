@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
@@ -9,7 +10,10 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 2 : undefined,
   // Keep mock credentials in test source out of the published HTML report.
-  reporter: [["list"], ["html", { open: "never", noSnippets: true }], ["json", { outputFile: "test-results/e2e.json" }]],
+  reporter: [
+    ...(process.env.CI ? [[fileURLToPath(new URL("./scripts/ci-browser-reporter.js", import.meta.url))]] : []),
+    ["list"], ["html", { open: "never", noSnippets: true }], ["json", { outputFile: "test-results/e2e.json" }],
+  ],
   use: {
     baseURL: "http://127.0.0.1:4173",
     // Even a successful retry leaves the first attempt's network and page data in the reports.
