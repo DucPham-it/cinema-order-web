@@ -1,3 +1,5 @@
+import { expectTicketAbsent, expectTicketCopy, expectTicketText } from "../ticket-assertions.js";
+import { expectTicketQr } from "../expect-ticket-qr.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
@@ -56,10 +58,6 @@ async function checkout(page, { name, email }) {
   return (await response.json()).data;
 }
 
-function ticketCode(token) {
-  return token.slice(0, 4) + "-" + token.slice(4);
-}
-
 async function loginCustomer(page, email = customerEmail) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
@@ -99,7 +97,8 @@ test("Guest pays, looks up a ticket and cancels against Compose APIs", async ({ 
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await holdAndCheckout(page, guestShowtime, guestSeat);
   const booking = await checkout(page, { name: "Guest W3", email: "guest-w3@example.test" });
-  expect(booking).toMatchObject({ paymentRequired: true, status: "pending_payment" });
+  expect(booking.paymentRequired).toBe(true);
+  expect(booking.status).toBe("pending_payment");
 
   await simulatePayment(page);
   await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toBeVisible({ timeout: 25_000 });
@@ -113,22 +112,20 @@ test("Guest pays, looks up a ticket and cancels against Compose APIs", async ({ 
   const lookup = await lookedUp;
   expect(lookup.status()).toBe(200);
   const { data } = await lookup.json();
-  expect(data).toMatchObject({ status: "confirmed", tickets: [{ status: "valid", qrToken: expect.stringMatching(/^[A-Z0-9]{8}$/) }] });
-  const code = ticketCode(data.tickets[0].qrToken);
-  await expect(page.getByText(code, { exact: true })).toBeVisible();
+  expect(data.status).toBe("confirmed");
+  expect(data.tickets?.map(ticket => ticket.status)).toEqual(["valid"]);
+  await expectTicketQr(page, data.tickets[0].qrToken);
+  await expectTicketText(page, data.tickets[0].qrToken);
   await page.getByRole("button", { name: "Sao chép mã vé" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+  await expectTicketCopy(() => page.evaluate(() => navigator.clipboard.readText()), data.tickets[0].qrToken);
 
   const cancelled = await requestCancellation(page);
   expect(cancelled.status()).toBe(202);
   await expect(page.getByText("Đang xử lý hủy", { exact: true })).toBeVisible();
-  // Reload the Guest lookup through its authenticated business endpoint until refund delivery completes.
-  await expect.poll(async () => {
-    const result = await page.request.post("/api/v1/bookings/lookup", { data: { bookingCode: booking.bookingCode } });
-    expect(result.status()).toBe(200);
-    return (await result.json()).data.status;
-  }, { intervals: [1000, 2000, 3000], timeout: 25_000 }).toBe("cancelled");
-  await page.getByRole("button", { name: "Tra cứu" }).click();
+  // Observe the SPA request, not a second polling loop with its own lookup budget.
+  await page.waitForResponse(async response =>
+    response.url().endsWith("/bookings/lookup") && response.status() === 200 &&
+    (await response.json()).data.status === "cancelled", { timeout: 25_000 });
   await expect(page.getByText("Đã hủy", { exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toHaveCount(0);
 });
@@ -139,12 +136,14 @@ test("Customer books a free showtime and sees the ticket in history against Comp
   await loginCustomer(page);
   await holdAndCheckout(page, freeShowtime, freeSeat);
   const booking = await checkout(page, { name: "Customer W3", email: customerEmail });
-  expect(booking).toMatchObject({ paymentRequired: false, status: "confirmed", totalVnd: 0 });
+  expect(booking.paymentRequired).toBe(false);
+  expect(booking.status).toBe("confirmed");
+  expect(booking.totalVnd).toBe(0);
   await expect(page.getByRole("button", { name: "Tạo giao dịch" })).toHaveCount(0);
   await page.goto("/me/bookings");
   await page.getByRole("link", { name: "Đơn " + booking.id }).click();
-  await expect(page.getByText(ticketCode(booking.tickets[0].qrToken), { exact: true })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toBeVisible();
+  await expectTicketText(page, booking.tickets[0].qrToken);
+  await expectTicketQr(page, booking.tickets[0].qrToken);
   expect((await requestCancellation(page)).status()).toBe(200);
   await expect(page.getByText("Đã hủy", { exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toHaveCount(0);
@@ -156,7 +155,8 @@ test("Customer cancels a pending booking and can select the released seat", asyn
   await loginCustomer(page);
   await holdAndCheckout(page, customerCancelShowtime, customerCancelSeat);
   const booking = await checkout(page, { name: "Customer W3", email: customerEmail });
-  expect(booking).toMatchObject({ paymentRequired: true, status: "pending_payment" });
+  expect(booking.paymentRequired).toBe(true);
+  expect(booking.status).toBe("pending_payment");
   await page.goto("/me/bookings/" + booking.id);
   expect((await requestCancellation(page)).status()).toBe(200);
   await expect(page.getByText("Đã hủy", { exact: true })).toBeVisible();
@@ -171,7 +171,8 @@ test("Customer pays and can copy the same ticket from history while another acco
   await loginCustomer(page);
   await holdAndCheckout(page, customerPaidShowtime, customerPaidSeat);
   const booking = await checkout(page, { name: "Customer W3", email: customerEmail });
-  expect(booking).toMatchObject({ paymentRequired: true, status: "pending_payment" });
+  expect(booking.paymentRequired).toBe(true);
+  expect(booking.status).toBe("pending_payment");
   await simulatePayment(page);
   await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toBeVisible({ timeout: 25_000 });
   await page.goto("/me/bookings");
@@ -182,11 +183,12 @@ test("Customer pays and can copy the same ticket from history while another acco
   const details = await detailsRequest;
   expect(details.status()).toBe(200);
   const { data } = await details.json();
-  expect(data).toMatchObject({ status: "confirmed", tickets: [{ status: "valid", qrToken: expect.stringMatching(/^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/) }] });
-  const code = ticketCode(data.tickets[0].qrToken);
-  await expect(page.getByText(code, { exact: true })).toBeVisible();
+  expect(data.status).toBe("confirmed");
+  expect(data.tickets?.map(ticket => ticket.status)).toEqual(["valid"]);
+  await expectTicketQr(page, data.tickets[0].qrToken);
+  await expectTicketText(page, data.tickets[0].qrToken);
   await page.getByRole("button", { name: "Sao chép mã vé" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+  await expectTicketCopy(() => page.evaluate(() => navigator.clipboard.readText()), data.tickets[0].qrToken);
 
   const otherContext = await browser.newContext({ baseURL, serviceWorkers: "block" });
   try {
@@ -197,7 +199,7 @@ test("Customer pays and can copy the same ticket from history while another acco
     expect((await unauthorized).status()).toBe(404);
     await expect(other.getByRole("alert")).toBeVisible();
     await expect(other.getByRole("img", { name: "Mã QR soát vé" })).toHaveCount(0);
-    await expect(other.getByText(code, { exact: true })).toHaveCount(0);
+    await expectTicketAbsent(other, data.tickets[0].qrToken);
   } finally {
     await otherContext.close();
   }
