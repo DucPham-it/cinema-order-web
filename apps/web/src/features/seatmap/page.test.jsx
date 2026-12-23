@@ -5,6 +5,7 @@ import { MemoryRouter, Routes, Route, useLocation, useNavigate } from "react-rou
 import { AppProviders, useBooking, useSession } from "../../app/providers.jsx";
 import { SeatMapPage } from "./page.jsx";
 import { api } from "../../api/client.js";
+import * as client from "../../api/client.js";
 
 const showtimeId = "00000000-0000-4000-8000-000000000009";
 const seatId = number => `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
@@ -474,4 +475,62 @@ it("the deadline clears selected seats and a late PATCH cannot restore an expire
     view.unmount();
     vi.useRealTimers();
   }
+});
+
+it("a late PATCH from a previous showtime cannot replace a new Checkout handoff", async () => {
+  const nextShow = seatId(99);
+  const { user, hold } = await confirmGuestHold(true, "fixture-only", <Controls />);
+  const pending = Promise.withResolvers();
+  const patch = vi.spyOn(api, "patch").mockReturnValue(pending.promise);
+  const button = name => screen.getByRole("button", { name });
+  await user.click(button("A2"));
+  await user.click(button("Đổi ghế"));
+  await waitFor(() => expect(patch).toHaveBeenCalledOnce());
+  await user.click(button("Đổi suất"));
+  expect(patch.mock.calls[0][2].signal.aborted).toBe(true);
+  await waitFor(() => expect(button("A1")).toBeEnabled());
+  expect(button("A1")).toHaveAttribute("aria-pressed", "false");
+  expect(screen.queryByRole("link")).toBeNull();
+  const replacement = { ...hold, id: "next", showtimeId: nextShow, seatIds: [seatId(3)] };
+  api.post.mockResolvedValueOnce({ data: { data: replacement } });
+  await user.click(button("A3"));
+  await user.click(button("Giữ ghế"));
+  await screen.findByRole("link");
+  await act(async () => pending.resolve({ data: { data: { ...hold, version: 3, seatIds: [seatId(1), seatId(2)] } } }));
+  await user.click(screen.getByRole("link"));
+  const current = JSON.parse(screen.getByTestId("handoff").textContent);
+  expect(current.hold.id).toBe("next");
+  expect(current.hold.showtimeId).toBe(nextShow);
+  expect(current.hold.seatIds).toEqual([seatId(3)]);
+  expect(current.location.state).toBeNull();
+});
+
+it("logout releases the pending PATCH lock and a late success cannot restore Checkout", async () => {
+  function SignOut() {
+    const session = useSession();
+    const booking = useBooking();
+    return <><button onClick={session.signOut}>Sign out</button>
+      <output data-testid="has-hold">{String(!!(booking.hold || booking.change))}</output></>;
+  }
+  vi.mocked(client.restoreSession).mockResolvedValueOnce({ id: "A", role: "customer" });
+  const logout = vi.spyOn(client, "logout").mockResolvedValue();
+  try {
+    const { user, hold } = await confirmGuestHold(true, undefined, <SignOut />);
+    const pending = Promise.withResolvers();
+    const patch = vi.spyOn(api, "patch").mockReturnValue(pending.promise);
+    const button = name => screen.getByRole("button", { name });
+    await user.click(button("A2"));
+    await user.click(button("Đổi ghế"));
+    await waitFor(() => expect(patch).toHaveBeenCalledOnce());
+    expect(screen.getByTestId("has-hold")).toHaveTextContent("true");
+    await user.click(button("Sign out"));
+    expect(logout).toHaveBeenCalledOnce();
+    expect(patch.mock.calls[0][2].signal.aborted).toBe(true);
+    await waitFor(() => expect(button("A3")).toBeEnabled());
+    await user.click(button("A3"));
+    await act(async () => pending.resolve({ data: { data: { ...hold, version: 3, seatIds: [seatId(1), seatId(2)] } } }));
+    expect(screen.getByTestId("has-hold")).toHaveTextContent("false");
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(button("A3")).toHaveAttribute("aria-pressed", "true");
+  } finally { logout.mockRestore(); }
 });

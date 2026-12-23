@@ -5,7 +5,8 @@ import { createApiClient } from "./client.js";
 const passwordPaths = ["/me/password", "/admin/users/74ee9029-f5c3-84f1-213f-c09add4bf262/password"];
 it.each(passwordPaths)("INVALID_CREDENTIALS never triggers refresh or retry for %s", async path => {
   const adapter = vi.fn(async config => { throw new axios.AxiosError("Invalid", "ERR_BAD_REQUEST", config, null, { status: 401, data: { error: { code: "INVALID_CREDENTIALS" } } }); });
-  const { api } = createApiClient({ adapter });
+  // An anonymous client never refreshes, even if the INVALID_CREDENTIALS guard regresses.
+  const { api } = await signedInClient(adapter);
   await expect(api.put(path, { newPassword: "demo-pass-123" })).rejects.toMatchObject({ response: { status: 401 } });
   expect(adapter).toHaveBeenCalledTimes(1);
 });

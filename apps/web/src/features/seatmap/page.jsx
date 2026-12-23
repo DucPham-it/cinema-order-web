@@ -54,7 +54,15 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     mounted.current = true;
     return () => { mounted.current = false; mutation.current?.abort(); };
   }, []);
-  useEffect(() => { attempt.current = null; setSelected(change?.seatIds ?? hold?.seatIds ?? []); setError(""); }, [session.version]);
+  useEffect(() => {
+    // A stale request can outlive logout. Release its UI lock even if the server never responds.
+    mutation.current?.abort();
+    mutation.current = null;
+    attempt.current = null;
+    setPending(false);
+    setSelected(change?.seatIds ?? hold?.seatIds ?? []);
+    setError("");
+  }, [session.version]);
   const stock = useQuery({ queryKey: ["seatmap", showtimeId],
     queryFn: async ({ signal }) => (await api.get(`/showtimes/${showtimeId}/seats`, { signal, skipAuth: true })).data.data,
     // Returning from checkout or cancellation can leave an available seat in cache.
