@@ -462,6 +462,29 @@ export function createBookingRepository(db) {
         .first();
     },
 
+    async findDuplicatePaymentEventHash(trx, paymentAttemptId, eventId) {
+      const row = await from(trx, "processed_payment_events")
+        .where({ payment_attempt_id: paymentAttemptId })
+        .whereRaw("(payload -> '_duplicateEventHashes' ->> ?) IS NOT NULL", [eventId])
+        .select(trx.raw("payload -> '_duplicateEventHashes' ->> ? AS payload_hash", [eventId]))
+        .first();
+      return row?.payload_hash ?? null;
+    },
+
+    async recordDuplicatePaymentEventHash(
+      trx,
+      { paymentAttemptId, kind, eventId, payloadHash },
+    ) {
+      await from(trx, "processed_payment_events")
+        .where({ payment_attempt_id: paymentAttemptId, kind })
+        .update({
+          payload: trx.raw(
+            "jsonb_set(COALESCE(payload, '{}'::jsonb), '{_duplicateEventHashes}', COALESCE(payload -> '_duplicateEventHashes', '{}'::jsonb) || jsonb_build_object(?::text, ?::text), true)",
+            [eventId, payloadHash],
+          ),
+        });
+    },
+
     async insertProcessedPaymentEvent(trx, eventRecord) {
       await from(trx, "processed_payment_events").insert({
         event_id: eventRecord.eventId,

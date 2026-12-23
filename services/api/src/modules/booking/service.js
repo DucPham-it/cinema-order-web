@@ -1389,6 +1389,24 @@ export function createBookingService({
             );
           }
 
+          const recordedDupHash = repository.findDuplicatePaymentEventHash
+            ? await repository.findDuplicatePaymentEventHash(
+                trx,
+                attempt.id,
+                event.eventId,
+              )
+            : null;
+          if (recordedDupHash !== null) {
+            if (recordedDupHash === payloadHash) {
+              return { status: 200, duplicate: true };
+            }
+            throw new AppError(
+              409,
+              "IDEMPOTENCY_MISMATCH",
+              "Sự kiện trùng eventId nhưng khác payload",
+            );
+          }
+
           // Early webhook race: bind external_payment_id if currently NULL and all refs/amount matched
           if (attempt.externalPaymentId === null) {
             attempt = await repository.updatePaymentAttempt(trx, attempt.id, {
@@ -1438,6 +1456,14 @@ export function createBookingService({
             // Consistent duplicate success (same bookingRef/attemptRef/paymentId/amountVnd/currency)
             // returns 200 no-op even with a new eventId — never issues extra tickets or double refunds.
             if (attempt.status === "succeeded" || attempt.status === "refunded") {
+              if (repository.recordDuplicatePaymentEventHash) {
+                await repository.recordDuplicatePaymentEventHash(trx, {
+                  paymentAttemptId: attempt.id,
+                  kind: "payment.succeeded",
+                  eventId: event.eventId,
+                  payloadHash,
+                });
+              }
               return { status: 200, duplicate: true };
             }
 
@@ -1547,8 +1573,7 @@ export function createBookingService({
               !refundOutbox ||
               refundOutbox.kind !== "payment.refund" ||
               refundOutbox.payload?.bookingId !== booking.id ||
-              (refundOutbox.payload?.attemptRef &&
-                refundOutbox.payload.attemptRef !== attempt.id) ||
+              refundOutbox.payload?.attemptRef !== attempt.id ||
               refundOutbox.payload?.reason !== event.reason ||
               refundOutbox.payload?.paymentId !== event.paymentId ||
               refundOutbox.payload?.amountVnd !== event.amountVnd
@@ -1579,6 +1604,14 @@ export function createBookingService({
                 Number(priorRefund.amount_vnd) === event.amountVnd &&
                 priorRefund.currency === event.currency
               ) {
+                if (repository.recordDuplicatePaymentEventHash) {
+                  await repository.recordDuplicatePaymentEventHash(trx, {
+                    paymentAttemptId: attempt.id,
+                    kind: "refund.succeeded",
+                    eventId: event.eventId,
+                    payloadHash,
+                  });
+                }
                 return { status: 200, duplicate: true };
               }
               throw new AppError(
@@ -1650,8 +1683,7 @@ export function createBookingService({
               !refundOutbox ||
               refundOutbox.kind !== "payment.refund" ||
               refundOutbox.payload?.bookingId !== booking.id ||
-              (refundOutbox.payload?.attemptRef &&
-                refundOutbox.payload.attemptRef !== attempt.id) ||
+              refundOutbox.payload?.attemptRef !== attempt.id ||
               refundOutbox.payload?.reason !== event.reason ||
               refundOutbox.payload?.paymentId !== event.paymentId ||
               refundOutbox.payload?.amountVnd !== event.amountVnd
