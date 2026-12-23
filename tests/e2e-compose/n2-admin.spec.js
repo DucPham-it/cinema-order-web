@@ -8,11 +8,13 @@ test("N2 Admin provisions catalog and schedules a draft against the real API", a
   async function loginAs(email) {
     const login = await request.post("/api/v1/auth/login", { data: { email, password } });
     expect(login.status()).toBe(200);
-    return { Authorization: "Bearer " + (await login.json()).data.accessToken };
+    const { accessToken, user } = (await login.json()).data;
+    return { headers: { Authorization: "Bearer " + accessToken }, cinemaId: user.cinemaId };
   }
 
-  const headers = await loginAs("admin@cinema.example");
-  const managerHeaders = await loginAs("manager@cinema.example");
+  const { headers } = await loginAs("admin@cinema.example");
+  const manager = await loginAs("manager@cinema.example");
+  const otherManager = await loginAs("manager02@cinema.example");
   const suffix = randomUUID();
   const resources = [];
 
@@ -46,15 +48,32 @@ test("N2 Admin provisions catalog and schedules a draft against the real API", a
     expect(updated.status()).toBe(200);
     const detail = await request.get(`/api/v1/admin/movies/${movie.id}`, { headers });
     expect((await detail.json()).data.title).toBe("E2E movie updated");
-    const day = new Date(startsAt).toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+    const localDay = (date) => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+    const day = localDay(new Date(startsAt));
     const reportPath = `/api/v1/operations/reports/sales?fromDate=${day}&toDate=${day}`;
     const cinemaReportPath = reportPath + `&cinemaId=${cinema.id}`;
     const report = await request.get(cinemaReportPath, { headers });
     expect(report.status()).toBe(200);
     expect((await report.json()).data.totals).toMatchObject({ capacity: 0, netRevenueVnd: 0 });
-    expect((await request.get(reportPath, { headers: managerHeaders })).status()).toBe(200);
-    expect((await request.get(cinemaReportPath, { headers: managerHeaders })).status()).toBe(403);
-    expect((await request.get(`/api/v1/admin/movies/${movie.id}`, { headers: managerHeaders })).status()).toBe(403);
+    expect((await request.get(cinemaReportPath, { headers: manager.headers })).status()).toBe(403);
+    expect((await request.get(`/api/v1/admin/movies/${movie.id}`, { headers: manager.headers })).status()).toBe(403);
+
+    // The Compose seed has reportable screenings in cinema 1 and none in cinema 2.
+    const yesterday = localDay(new Date(Date.now() - 86_400_000));
+    const groupedPath = `/api/v1/operations/reports/sales?fromDate=${yesterday}&toDate=${day}&groupBy=cinema`;
+    expect(manager.cinemaId).toBeTruthy();
+    expect(otherManager.cinemaId).toBeTruthy();
+    expect(otherManager.cinemaId).not.toBe(manager.cinemaId);
+    const scoped = await request.get(groupedPath, { headers: manager.headers });
+    expect(scoped.status()).toBe(200);
+    const reportForCinema = (await scoped.json()).data;
+    expect(reportForCinema.items.map((item) => item.cinemaId)).toEqual([manager.cinemaId]);
+    expect(reportForCinema.totals.capacity).toBeGreaterThan(0);
+    const emptyScope = await request.get(groupedPath, { headers: otherManager.headers });
+    expect(emptyScope.status()).toBe(200);
+    expect((await emptyScope.json()).data).toMatchObject({
+      items: [], pagination: { total: 0 }, totals: { capacity: 0, netRevenueVnd: 0, issuedTicketCount: 0 },
+    });
   } finally {
     for (const resource of resources.reverse()) {
       const deleted = await request.delete("/api/v1" + resource, { headers });
