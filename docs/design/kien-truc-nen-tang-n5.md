@@ -35,9 +35,33 @@ flowchart LR
   - `/` (Danh sách phim, tìm kiếm autocomplete) · `/movies/:movieId` (Chi tiết, trailer, lọc suất)
   - `/showtimes/:showtimeId/seats` (Chọn ghế & giữ ghế) · `/checkout` (Combo, thông tin, thanh toán giả lập)
   - `/lookup` (Tra cứu & hủy vé bằng mã đặt chỗ) · `/login`, `/register`, `/verify-email`, `/reset-password`
-- **Customer (`customer`):** `/me` (Hồ sơ) · `/me/bookings` & `/me/bookings/:bookingId` (Lịch sử & chi tiết vé QR)
-- **Vận hành (`staff` / `manager`):** `/ops/check-in` (Soát vé bằng biểu mẫu nhập/dán `qrToken`) · `/ops/showtimes` (Mở bán/bắt đầu/kết thúc suất & danh sách khán giả)
-- **Quản trị (`manager` / `admin`):** `/admin/reports` (Doanh thu & lấp đầy Recharts) · `/admin/*` (Cụm rạp, phòng/sơ đồ ghế, phim, giá, combo, người dùng, hỗ trợ hủy đơn)
+- **Tài khoản:** `/profile` và `/account/password`. Customer xem vé qua `/me/bookings` và `/me/bookings/:bookingId` của N4.
+- **Staff, Manager, Admin:** `/operations/check-in` (nhập/dán mã vé), `/operations/showtimes` (lịch và khán giả). Chỉ Manager và Admin quản lý suất.
+- **Manager và Admin:** `/operations/reports` (doanh thu, lấp đầy) và `/operations/bookings` (lọc, xem đơn). Core giới hạn Manager theo rạp.
+- **Admin:** `/admin/catalog`, `/admin/users/new`, `/admin/users/password`. Hủy hỗ trợ nằm trong chi tiết đơn vận hành.
+
+#### Các thành phần vận hành và luồng dữ liệu tuần 3
+
+```mermaid
+flowchart TD
+  Router["Router / RequireSession"] --> Check["CheckInPage"]
+  Router --> Work["Workspace / Outlet"]
+  Work --> Show["Showtimes"]
+  Work --> MA["Manager, Admin"]
+  Work --> Catalog["Admin / CatalogAdmin"]
+  MA --> Report["SalesReport / Recharts"]
+  MA --> List["OperationsBookings / BookingList"]
+  List --> Detail["Details"]
+  List --> Query["TanStack Query"]
+  Detail --> Query
+  Detail -->|"Admin xác nhận lý do"| Cancel["POST cancellations"]
+  Cancel -->|"200 / 202 / 409"| Refresh["Tải lại danh sách và chi tiết"]
+  Refresh --> Query
+  Query --> Client["API client / Core"]
+  Cancel --> Client
+```
+
+Router tải từng màn theo nhu cầu. Workspace tạo lại cây con khi tài khoản, vai trò, rạp hoặc phiên đổi. Khóa truy vấn gồm phạm vi phiên, đường dẫn và tham số. Trang và bộ lọc đơn nằm trong component. Lý do hủy chỉ nằm trong form trước khi gửi. Khi kết quả chưa rõ, người dùng kiểm tra lại bằng GET. Core quyết định quyền, chính sách hủy và hoàn tiền. UI vận hành không hiển thị mã tra cứu hay QR.
 
 > **Ghi chú:** N4 giao route/component exports cho N5 đăng ký lazy route Guest/Customer. N5 giữ router/build, N1 đo initial gzip <=250 KB và chuyển issue tối ưu đúng chunk owner.
 
@@ -45,8 +69,8 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  UI["SeatMap N5 / ComboPicker N4"] -->|"dispatch action"| Red["bookingReducer (useReducer)"]
-  Red -->|"state ghế, combo, hold"| Ctx["BookingContext"]
+  UI["SeatMap N5 / Checkout N4"] -->|"dispatch action"| Red["bookingReducer (useReducer)"]
+  Red -->|"hold hoặc yêu cầu đổi ghế đang đối soát"| Ctx["BookingContext"]
   UI -->|"POST/PATCH hold & polling 3s"| API["Core API"]
   API -->|"cập nhật ghế đã bán/giữ"| TQ["TanStack Query Cache"]
   TQ -->|"trạng thái kho ghế mới nhất"| UI
@@ -60,8 +84,8 @@ flowchart LR
 |---|---|---|
 | **Server state** | TanStack Query 5 | Danh sách phim, lịch chiếu, trạng thái kho ghế (`refetchInterval: 3000`), lịch sử đơn, báo cáo |
 | **URL state** | React Router (`searchParams`) | Từ khóa tìm kiếm `q`, trang `page`, bộ lọc rạp/ngày/format/khung giờ |
-| **Flow / Auth state** | Context + `useReducer` | Access token (chỉ giữ trong RAM), user hiện tại, `holdId`, `holdVersion`, `holdToken`, `comboIds` |
-| **Local UI state** | `useState` / `react-hook-form` | Mở/đóng trailer, modal xác nhận hủy, dữ liệu input & lỗi validation form |
+| **Flow / Auth state** | Context + `useReducer` | SessionContext giữ user, API client giữ access token trong RAM. BookingContext giữ hold hoặc change |
+| **Local UI state** | `useState` / `react-hook-form` | Số lượng combo ở Checkout, bộ lọc đơn, lý do hủy, dữ liệu input & lỗi validation form |
 
 ---
 

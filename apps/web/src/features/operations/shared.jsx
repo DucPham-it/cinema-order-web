@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useBeforeUnload, useBlocker } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { NavLink, Outlet } from "react-router";
@@ -14,6 +14,7 @@ export function Workspace() {
     <nav aria-label="Nghiệp vụ rạp">
       <NavLink to="/operations/showtimes">Suất chiếu</NavLink>
       {user.role !== "staff" && <NavLink to="/operations/reports">Doanh thu</NavLink>}
+      {user.role !== "staff" && <NavLink to="/operations/bookings">Đơn đặt vé</NavLink>}
       {user.role === "admin" && <NavLink to="/admin/catalog">Danh mục</NavLink>}
     </nav>
     <Outlet />
@@ -26,12 +27,12 @@ export const localTime = iso => new Date(iso).toLocaleString("vi-VN", {
 });
 export const localDate = (date = new Date()) => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
 
-export function useList(path, params) {
+export function useList(path, params, options = {}) {
   const { user, version } = useSession();
   return useQuery({
     queryKey: ["cinema-ops", user.id, user.role, user.cinemaId, version, path, params],
     queryFn: async ({ signal }) => (await api.get(path, { signal, params })).data.data,
-    retry: false, staleTime: 0,
+    retry: false, staleTime: 0, ...options,
   });
 }
 
@@ -119,6 +120,7 @@ export function usePanel(busy) {
       else heading.current?.focus();
     }
   }, [action, busy]);
+  const markClean = useCallback(() => setDirty(false), []);
   function clear() {
     setDirty(false);
     setAction(null);
@@ -130,7 +132,7 @@ export function usePanel(busy) {
     setAction(next);
     return true;
   }
-  return { action, change, clear, markDirty: () => setDirty(true),
+  return { action, change, clear, markDirty: () => setDirty(true), markClean,
     panelProps: { ref: panel, tabIndex: -1 }, headingProps: { ref: heading, tabIndex: -1 } };
 }
 

@@ -611,25 +611,25 @@ Các Notification job cũ trong PostgreSQL vẫn giữ nguyên trạng thái sen
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W3-N5-AC01](task-briefs/tuan-3.md#w3-n5-ac01) | Theo dõi tích hợp/blocker | QA-06, REP-01, QA-04 | — | — | Chưa xác minh |
-| [W3-N5-AC02](task-briefs/tuan-3.md#w3-n5-ac02) | CI generator/drift/schema integration | TECH-09, SEC-09, DB-01, API-12, DB-02 | — | — | Chưa xác minh |
-| [W3-N5-AC03](task-briefs/tuan-3.md#w3-n5-ac03) | E2E và responsive | QA-07, TECH-02, REP-02 | — | — | Chưa xác minh |
+| [W3-N5-AC01](task-briefs/tuan-3.md#w3-n5-ac01) | Theo dõi tích hợp/blocker | QA-06, REP-01, QA-04 | [#49 · 2c17970](https://github.com/DucPham-it/cinema-order-web/pull/49) | [CI #49](https://github.com/DucPham-it/cinema-order-web/actions/runs/51091726371) · Chờ N1 Auth/Notification và đo web, N2 Operations/DB và đo API, N3 Booking/QR, N4 Payment và Customer/Guest. N5 ghép minh chứng sau review. | Chưa xác minh |
+| [W3-N5-AC02](task-briefs/tuan-3.md#w3-n5-ac02) | CI generator/drift/schema integration | TECH-09, SEC-09, DB-01, API-12, DB-02 | Nhánh `feat/w3-n5-operations-bookings` | Build SPA, quét secret và artifact đạt local. `npm run test:e2e` 60/60 Playwright mock (Edge), tách riêng kiểm tra Core tại AC06. Chờ CI tích hợp. | Chưa xác minh |
+| [W3-N5-AC03](task-briefs/tuan-3.md#w3-n5-ac03) | E2E và responsive | QA-07, TECH-02, REP-02 | Nhánh `feat/w3-n5-operations-bookings` | [Kiểm tra giao diện](../../apps/web/src/features/operations/README.md#kiểm-tra-giao-diện) · Edge với Core Compose, tải lại /operations/bookings ở 360/768/1280 px, không tràn trang. Còn kiểm tra chia sẻ SSR. | Chưa xác minh |
 | [W3-N5-AC04](task-briefs/tuan-3.md#w3-n5-ac04) | FR theo vai trò + QR/token sao chép | FR-GUEST, FR-CUSTOMER, FR-STAFF, FR-MANAGER, FR-ADMIN, TECH-02, TECH-03, TECH-04, TECH-05, TECH-06, API-05 | — | — | Chưa xác minh |
 | [W3-N5-AC05](task-briefs/tuan-3.md#w3-n5-ac05) | Nghiệm thu UI theo nghiệp vụ | API-10, DB-09, FR-ADMIN | — | — | Chưa xác minh |
-| [W3-N5-AC06](task-briefs/tuan-3.md#w3-n5-ac06) | Nghiệm thu UI theo nghiệp vụ | API-07, FR-ADMIN | — | — | Chưa xác minh |
-| [W3-N5-AC07](task-briefs/tuan-3.md#w3-n5-ac07) | Nghiệm thu UI theo nghiệp vụ | API-09, TECH-04 | — | — | Chưa xác minh |
+| [W3-N5-AC06](task-briefs/tuan-3.md#w3-n5-ac06) | Nghiệm thu UI theo nghiệp vụ | API-07, FR-ADMIN | Nhánh `feat/w3-n5-operations-bookings` | [Kiểm tra giao diện](../../apps/web/src/features/operations/README.md#kiểm-tra-giao-diện) · Core Compose, Admin hủy đơn chờ thanh toán và đơn 0 đồng (200), đơn đã thanh toán đủ điều kiện (202). Manager chỉ xem, Staff bị chặn. Edge mô phỏng mất phản hồi sau 200, kết nối lại không gửi trùng hoặc cảnh báo bỏ thay đổi. Mô phỏng 401/403, xác minh lại qua /me thật. Chưa xác minh hoàn tiền cuối. | Chưa xác minh |
+| [W3-N5-AC07](task-briefs/tuan-3.md#w3-n5-ac07) | Nghiệm thu UI theo nghiệp vụ | API-09, TECH-04 | [#49 · 2c17970](https://github.com/DucPham-it/cinema-order-web/pull/49) | Dashboard Recharts với báo cáo Core, [hướng dẫn](../../apps/web/src/features/operations/README.md). Chờ đối chiếu đủ groupBy và totals. | Chưa xác minh |
 | [W3-N5-AC08](task-briefs/tuan-3.md#w3-n5-ac08) | Mốc UI T3 (API thật) | QA-04 | — | — | Chưa xác minh |
 | [W3-N5-AC09](task-briefs/tuan-3.md#w3-n5-ac09) | Admin create Staff/Manager với password API thật | API-10, DB-09, FR-ADMIN, QA-04 | — | — | Chưa xác minh |
 | [W3-N5-AC10](task-briefs/tuan-3.md#w3-n5-ac10) | Giữ Customer verify/reset, đổi/reset mật khẩu UI thật | API-10, DB-09, QA-07, SEC-02, QA-03 | — | — | Chưa xác minh |
 | [W3-N5-AC11](task-briefs/tuan-3.md#w3-n5-ac11) | Form nhập/dán qrToken, 404/409 và hồi quy – API thật | API-06, SEC-03, FR-STAFF, QA-04 | — | — | Chưa xác minh |
 | [W3-N5-AC12](task-briefs/tuan-3.md#w3-n5-ac12) | Logout UI | SEC-02, API-10 | — | — | Chưa xác minh |
-| [W3-N5-AC13](task-briefs/tuan-3.md#w3-n5-ac13) | Component test và E2E | QA-03 | — | — | Chưa xác minh |
+| [W3-N5-AC13](task-briefs/tuan-3.md#w3-n5-ac13) | Component test và E2E | QA-03 | Nhánh `feat/w3-n5-operations-bookings` | [28 ca RTL đơn vận hành](../../apps/web/src/features/operations/bookings.test.jsx) trong 171/171 Vitest local (`node apps/web/node_modules/vitest/vitest.mjs run --root apps/web --maxWorkers=3`). API giả lập, gồm timeout, offline, đổi phiên, quyền Admin, lệch trạng thái, gửi trùng và lỗi 4xx. Bộ 28 ca đạt 3 lần liên tiếp. | Chưa xác minh |
 | [W3-N5-AC14](task-briefs/tuan-3.md#w3-n5-ac14) | Component test và E2E | QA-01, TECH-06 | — | — | Chưa xác minh |
-| [W3-N5-AC15](task-briefs/tuan-3.md#w3-n5-ac15) | Component test và E2E | QA-07 | — | — | Chưa xác minh |
-| [W3-N5-AC16](task-briefs/tuan-3.md#w3-n5-ac16) | Component test và E2E | REP-04 | — | — | Chưa xác minh |
+| [W3-N5-AC15](task-briefs/tuan-3.md#w3-n5-ac15) | Component test và E2E | QA-07 | Nhánh `feat/w3-n5-operations-bookings` | Đơn vận hành, Edge với Admin và Manager ở 360/768/1280 px. Enter mở, Escape trả tiêu điểm. Tab/Shift+Tab giữa bộ lọc và nút lọc trên mẫu kiểm tra. Chưa đánh giá toàn bộ WCAG AA. | Chưa xác minh |
+| [W3-N5-AC16](task-briefs/tuan-3.md#w3-n5-ac16) | Component test và E2E | REP-04 | Nhánh `feat/w3-n5-operations-bookings` | [Route, component, Flux và state](../design/kien-truc-nen-tang-n5.md) · Router, Workspace, Query và quyền hủy. | Chưa xác minh |
 | [W3-N5-AC17](task-briefs/tuan-3.md#w3-n5-ac17) | README release/URLs/quyền chấm | REP-07, TECH-11 | — | — | Chưa xác minh |
-| [W3-N5-AC18](task-briefs/tuan-3.md#w3-n5-ac18) | CI release/npm audit | TECH-11, SEC-09 | — | — | Chưa xác minh |
-| [W3-N5-AC19](task-briefs/tuan-3.md#w3-n5-ac19) | CI và bàn giao kỹ thuật | QA-05 | — | — | Chưa xác minh |
+| [W3-N5-AC18](task-briefs/tuan-3.md#w3-n5-ac18) | CI release/npm audit | TECH-11, SEC-09 | [#49 · 2c17970](https://github.com/DucPham-it/cinema-order-web/pull/49) | [CI #49](https://github.com/DucPham-it/cinema-order-web/actions/runs/51091726371) · 5/5 gồm 3 job Actions và 2 kiểm tra Vercel. Artifact foundation-results, playwright-results, api-perf, api-coverage. Chưa phải CI release. | Chưa xác minh |
+| [W3-N5-AC19](task-briefs/tuan-3.md#w3-n5-ac19) | CI và bàn giao kỹ thuật | QA-05 | [#49 · 2c17970](https://github.com/DucPham-it/cinema-order-web/pull/49) | [CI #49](https://github.com/DucPham-it/cinema-order-web/actions/runs/51091726371) · api-coverage, 2100/2478 dòng (84,74%) trên 47 file. Cần đo lại trên SHA cuối. | Chưa xác minh |
 | [W3-N5-AC20](task-briefs/tuan-3.md#w3-n5-ac20) | Ngưỡng kiểm thử và hiệu năng | QA-07 | — | — | Chưa xác minh |
 | [W3-N5-AC21](task-briefs/tuan-3.md#w3-n5-ac21) | E2E và phát hành | QA-04 | — | — | Chưa xác minh |
 | [W3-N5-AC22](task-briefs/tuan-3.md#w3-n5-ac22) | E2E và phát hành | TECH-11, DB-01, REP-07 | — | — | Chưa xác minh |

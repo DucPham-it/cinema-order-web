@@ -30,7 +30,7 @@ Mỗi task có **Được review bởi** và **Chịu trách nhiệm review**, c
 | [W3-N2](task-briefs/tuan-3.md#w3-n2) | N2 | `feat/sales-reporting` | [17 AC](ac-evidence.md#w3-n2-evidence) | — | — | Chưa xác minh |
 | [W3-N3](task-briefs/tuan-3.md#w3-n3) | N3 | `feat/checkout-integration` | [21 AC](ac-evidence.md#w3-n3-evidence) | — | — | Chưa xác minh |
 | [W3-N4](task-briefs/tuan-3.md#w3-n4) | N4 | `feat/payment-email-integration` | [17 AC](ac-evidence.md#w3-n4-evidence) | — | [Core–Payment W3](../evidence/w3-n4.md) | HTTP Core–Payment, PostgreSQL 17 và 6 luồng SPA đã đạt local; còn Compose, inbox demo, Render và review chéo. |
-| [W3-N5](task-briefs/tuan-3.md#w3-n5) | N5 | `test/primary-user-journeys` | [26 AC](ac-evidence.md#w3-n5-evidence) | — | — | Chưa xác minh |
+| [W3-N5](task-briefs/tuan-3.md#w3-n5) | N5 | `test/primary-user-journeys` | [26 AC](ac-evidence.md#w3-n5-evidence) | [#49 · 2c17970](https://github.com/DucPham-it/cinema-order-web/pull/49) | [CI #49](https://github.com/DucPham-it/cinema-order-web/actions/runs/51091726371) · Đơn vận hành và hỗ trợ hủy đang kiểm tra local, xem [AC06](ac-evidence.md#w3-n5-evidence). Chờ review và nghiệm thu tích hợp. | Chưa xác minh |
 
 ## 2. Truy vết từng yêu cầu
 

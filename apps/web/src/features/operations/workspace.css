@@ -25,3 +25,13 @@
 .ops .danger { background: #a32020; color: #fff; }
 .ops .panel { overflow-wrap: anywhere; }
 .ops .panel[tabindex] { scroll-margin-top: 1rem; }
+.ops :focus-visible { outline: 3px solid #155e75; outline-offset: 3px; }
+.ops .panel textarea { resize: vertical; }
+.ops .panel [role=alert] { color: #991b1b; }
+.ops .ops-scroll:focus-visible { outline-offset: -3px; }
+.ops .ops-scroll button:focus-visible { outline-offset: 2px; }
+@media (max-width: 48rem) {
+  .ops .ops-grid { align-items: stretch; }
+  .ops nav a, .ops button { min-height: 44px; }
+  .ops .ops-actions button { white-space: normal; height: auto; }
+}
