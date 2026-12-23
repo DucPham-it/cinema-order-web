@@ -1,9 +1,12 @@
 {
-  "runId": "c31d45b1-1756-4252-809f-12cebc860d49",
-  "startedAt": "2026-12-20T03:49:02.372Z",
-  "finishedAt": "2026-12-20T03:51:49.296Z",
-  "baseSha": "b26388023a8f7a4954b52cfea01aa5701c682fc2",
-  "base": "b263880",
+  "runId": "3b05faa4-8db8-4606-9d00-ccdbaef05344",
+  "startedAt": "2026-12-22T13:19:49.818Z",
+  "finishedAt": "2026-12-22T13:23:23.747Z",
+  "baseSha": "5643962c1bd3b86c9dcfcef3b302f8acd7aa528c",
+  "branch": "chore/w2-n5-evidence-integrity",
+  "dirty": true,
+  "revision": "Local changes on baseSha at startup",
+  "base": "5643962",
   "databaseSuitesEnabled": [
     "TEST_DATABASE_URL",
     "NOTIFICATION_TEST_DATABASE_URL",
@@ -18,15 +21,15 @@
     "total": {
       "lines": {
         "total": 2478,
-        "covered": 2099,
+        "covered": 2101,
         "skipped": 0,
-        "pct": 84.7
+        "pct": 84.78
       },
       "statements": {
         "total": 2699,
-        "covered": 2207,
+        "covered": 2209,
         "skipped": 0,
-        "pct": 81.77
+        "pct": 81.84
       },
       "functions": {
         "total": 601,
@@ -36,9 +39,9 @@
       },
       "branches": {
         "total": 1730,
-        "covered": 1361,
+        "covered": 1363,
         "skipped": 0,
-        "pct": 78.67
+        "pct": 78.78
       },
       "branchesTrue": {
         "total": 0,
@@ -102,15 +105,15 @@
     "services/api/src/middleware/http-security.js": {
       "lines": {
         "total": 13,
-        "covered": 12,
+        "covered": 13,
         "skipped": 0,
-        "pct": 92.3
+        "pct": 100
       },
       "statements": {
         "total": 14,
-        "covered": 13,
+        "covered": 14,
         "skipped": 0,
-        "pct": 92.85
+        "pct": 100
       },
       "functions": {
         "total": 7,
@@ -120,9 +123,9 @@
       },
       "branches": {
         "total": 9,
-        "covered": 8,
+        "covered": 9,
         "skipped": 0,
-        "pct": 88.88
+        "pct": 100
       }
     },
     "services/api/src/modules/auth/check-in-limiter.js": {
@@ -778,15 +781,15 @@
     "services/api/src/modules/credentials/crypto.js": {
       "lines": {
         "total": 78,
-        "covered": 73,
+        "covered": 74,
         "skipped": 0,
-        "pct": 93.58
+        "pct": 94.87
       },
       "statements": {
         "total": 82,
-        "covered": 77,
+        "covered": 78,
         "skipped": 0,
-        "pct": 93.9
+        "pct": 95.12
       },
       "functions": {
         "total": 16,
@@ -796,9 +799,9 @@
       },
       "branches": {
         "total": 62,
-        "covered": 57,
+        "covered": 58,
         "skipped": 0,
-        "pct": 91.93
+        "pct": 93.54
       }
     },
     "services/api/src/modules/operations/repository.js": {

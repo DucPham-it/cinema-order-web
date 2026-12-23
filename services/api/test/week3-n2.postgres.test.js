@@ -1,15 +1,18 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { Router } from "express";
 import knex from "knex";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createApp } from "../../../packages/server/http.js";
+import { createWebhookSender } from "../../payment/src/modules/webhooks/service.js";
 import { authorize, createAuthMiddleware, readAccessConfig } from "../src/modules/auth/middleware.js";
 import { createBookingModule } from "../src/modules/booking/routes.js";
 import { createCatalogRepository } from "../src/modules/catalog/repository.js";
 import { createCatalogAdminRouter, createCatalogRouter } from "../src/modules/catalog/routes.js";
 import { createCredentialCrypto } from "../src/modules/credentials/crypto.js";
 import { createOperationsRouter } from "../src/modules/operations/routes.js";
+import { createPaymentEventRouter, paymentEventPath } from "../src/modules/payment-events/routes.js";
 import { createReportingRouter } from "../src/modules/reporting/routes.js";
 import { createShowtimesRepository } from "../src/modules/showtimes/repository.js";
 import { createShowtimesRouter } from "../src/modules/showtimes/routes.js";
@@ -35,6 +38,8 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
   const actors = {};
   let db;
   let app;
+  let server;
+  let deliverPaymentEvent;
   let cinema;
   let other;
   let movie;
@@ -153,12 +158,24 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     const showtimes = createShowtimesRepository(db);
     apiRouter.use("/operations/showtimes", auth.authenticate);
     apiRouter.use(createShowtimesRouter(createShowtimesService(showtimes), showtimes));
-    app = createApp({ serviceName: "w3-n2-test", logLevel: "silent", apiRouter });
+    const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+    const webhookConfig = {
+      apiKey: randomBytes(32).toString("hex"), secret: randomBytes(32).toString("hex"), issuer: "cinema-services",
+    };
+    const paymentEvents = createPaymentEventRouter({ ...webhookConfig, publicKey, handlePaymentEvent });
+    app = createApp({ serviceName: "w3-n2-test", logLevel: "silent", apiRouter, beforeApi: [paymentEvents] });
+    server = app.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const sendWebhook = createWebhookSender({
+      ...webhookConfig, privateKey, url: `http://127.0.0.1:${server.address().port}/api/v1${paymentEventPath}`,
+    });
+    deliverPaymentEvent = (event) => sendWebhook(Buffer.from(JSON.stringify(event)), event.eventId);
   });
 
   afterAll(async () => {
     if (!db) return;
     try {
+      if (server) await new Promise((resolve) => server.close(resolve));
       const tickets = seeded.filter(({ name }) => name === "tickets").map(({ where }) => where.id);
       if (tickets.length) await table("ticket_check_ins").whereIn("ticket_id", tickets).delete();
       for (const { name, where } of seeded.reverse()) await table(name).where(where).delete();
@@ -252,9 +269,10 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     expect((await table("tickets").where("id", first.ticket.id).first()).status).toBe("checked_in");
   });
 
-  test("Booking receiver amount and identity mismatches leave the HTTP report unchanged", async () => {
+  test("signed payment amount and attempt mismatches leave the HTTP report unchanged", async () => {
     const path = `/operations/reports/sales?fromDate=${date}&toDate=${date}&movieId=${movie.id}`;
     const before = (await call("get", path, "manager").expect(200)).body.data;
+    expect(before.totals).toMatchObject({ netRevenueVnd: 100000, issuedTicketCount: 1, occupancyRate: 1 });
     const event = {
       type: "payment.succeeded", bookingRef: first.booking.id, attemptRef: payment.id,
       paymentId: payment.external_payment_id, amountVnd: 100000, currency: "VND",
@@ -262,11 +280,10 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     };
     for (const mismatch of [{ amountVnd: 99999 }, { attemptRef: randomUUID() }]) {
       const eventId = randomUUID();
-      await expect(handlePaymentEvent({ ...event, ...mismatch, eventId }))
-        .rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+      expect(await deliverPaymentEvent({ ...event, ...mismatch, eventId })).toBe(409);
       expect(await table("processed_payment_events").where("event_id", eventId)).toHaveLength(0);
+      expect((await call("get", path, "manager").expect(200)).body.data).toEqual(before);
     }
-    expect((await call("get", path, "manager").expect(200)).body.data).toEqual(before);
   });
 
   test("check-in refuses a ticket voided by a prior cancellation even during the check-in window", async () => {
@@ -330,11 +347,11 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
         ...paid, eventId: randomUUID(), type: "refund.succeeded", refundId: randomUUID(), refundRef: outbox.id, reason,
       };
       const mismatched = { ...refund, refundRef: randomUUID() };
-      await expect(handlePaymentEvent(mismatched)).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+      expect(await deliverPaymentEvent(mismatched)).toBe(409);
       expect(await table("processed_payment_events").where({ event_id: mismatched.eventId })).toHaveLength(0);
       expect((await call("get", path, "admin").expect(200)).body.data).toEqual(before);
 
-      await expect(handlePaymentEvent(refund)).resolves.toMatchObject({ outcome: "refunded" });
+      expect(await deliverPaymentEvent(refund)).toBe(200);
       seeded.push({ name: "processed_payment_events", where: { event_id: refund.eventId } });
       await expect(handlePaymentEvent(refund)).resolves.toMatchObject({ duplicate: true });
       const after = (await call("get", path, "admin").expect(200)).body.data.totals;
