@@ -59,6 +59,53 @@ test("GitHub Actions PR reports keep commit metadata but omit the patch", (t) =>
   assert.equal(browserConfig.captureGitInfo?.diff, false);
 });
 
+test("CI mock reports survive a failed request test and retry without publishing credentials", t => {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const dir = mkdtempSync(join(root, ".n5-report-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "playwright.config.js"), `
+    import config from "../playwright.config.js";
+    if (config.use.trace !== "off" || config.use.screenshot !== "off") throw new Error("Unsafe CI capture");
+    export default { ...config, testDir: ".", webServer: undefined, outputDir: "./test-results" };
+  `);
+  // Exercise Playwright's actual failure artifacts without installing a browser in the unit job.
+  writeFileSync(join(dir, "retry.spec.js"), `
+    import { test, expect } from "@playwright/test";
+    import { createServer } from "node:http";
+    test("retry after mock request", async ({ request }, info) => {
+      const server = createServer((req, res) => res.end("ok"));
+      await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+      try {
+        const marker = "mock-" + "x".repeat(22);
+        const response = await request.post("http://127.0.0.1:" + server.address().port, {
+          headers: { Authorization: "Bearer " + marker }, data: { password: marker },
+        });
+        expect(response.ok()).toBe(true);
+        expect(info.retry).toBe(1);
+      } finally {
+        server.close();
+      }
+    });
+  `);
+  const cli = join(root, "node_modules/@playwright/test/cli.js");
+  const run = spawnSync(process.execPath, [cli, "test"], {
+    cwd: dir, encoding: "utf8", timeout: 60000,
+    env: { ...process.env, CI: "true", GITHUB_ACTIONS: "true", PLAYWRIGHT_HTML_OPEN: "never",
+      PLAYWRIGHT_HTML_OUTPUT_DIR: join(dir, "playwright-report"),
+      PLAYWRIGHT_JSON_OUTPUT_FILE: join(dir, "test-results/e2e.json") },
+  });
+  assert.equal(run.status, 0, "the controlled failure should pass on retry");
+  const report = JSON.parse(readFileSync(join(dir, "test-results/e2e.json"), "utf8"));
+  assert.equal(report.stats.flaky, 1);
+  assert.ok(readFileSync(join(dir, "playwright-report/index.html")).length);
+  const scan = spawnSync(process.platform === "win32" ? "python" : "python3",
+    [join(root, "scripts/check-artifacts.py"), "playwright-report", "test-results"],
+    { cwd: dir, encoding: "utf8" });
+  assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+  for (const result of report.suites[0].specs[0].tests[0].results)
+    assert.ok(!result.attachments.some(a => a.name === "trace" || a.name === "screenshot"));
+});
+
 const url = "https://cinema.onrender.com/api/v1";
 function sample(profile) {
   return {

@@ -10,7 +10,12 @@ export default defineConfig({
   workers: process.env.CI ? 2 : undefined,
   // Keep mock credentials in test source out of the published HTML report.
   reporter: [["list"], ["html", { open: "never", noSnippets: true }], ["json", { outputFile: "test-results/e2e.json" }]],
-  use: { baseURL: "http://127.0.0.1:4173", trace: "retain-on-failure", screenshot: "only-on-failure" },
+  use: {
+    baseURL: "http://127.0.0.1:4173",
+    // Even a successful retry leaves the first attempt's network and page data in the reports.
+    trace: process.env.CI ? "off" : "retain-on-failure",
+    screenshot: process.env.CI ? "off" : "only-on-failure",
+  },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"],
     ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
   } }],

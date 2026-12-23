@@ -6,24 +6,32 @@ const ownerKey = "cinema.pendingLogout.owner";
 let memoryIntent = null;
 let memoryOwner = null;
 
+function sharedVersion() {
+  try {
+    return localStorage.getItem(loginVersionKey) ?? "initial";
+  } catch {
+    return undefined;
+  }
+}
+
 function loginVersion() {
+  const shared = sharedVersion();
   try {
     const fallback = document.cookie
       .split("; ")
       .find(item => item.startsWith("cinemaLoginVersion="));
 
     if (fallback) {
-      return fallback.slice("cinemaLoginVersion=".length);
+      // A storage event can arrive before this tab sees the old cookie disappear.
+      // Only prefer a fallback while the shared version it superseded is unchanged.
+      const [version, previous] = fallback.slice("cinemaLoginVersion=".length).split(":");
+      if (shared && shared !== "initial" && previous && shared !== previous) return shared;
+      return version;
     }
   } catch {
     // Cookies may be disabled.
   }
-
-  try {
-    return localStorage.getItem(loginVersionKey) ?? "initial";
-  } catch {
-    return "initial";
-  }
+  return shared ?? "initial";
 }
 
 export function publishLogin() {
@@ -42,11 +50,14 @@ export function publishLogin() {
   } catch {
     // Use a non-sensitive fallback when storage is unavailable.
     try {
+      const previous = sharedVersion();
+      // Never copy arbitrary storage contents into a cookie.
+      const baseline = /^(initial|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(previous) ? ":" + previous : "";
       document.cookie =
-        "cinemaLoginVersion=" + version +
+        "cinemaLoginVersion=" + version + baseline +
         "; Path=/; SameSite=Strict; Max-Age=31536000" +
         (location.protocol === "https:" ? "; Secure" : "");
-    } catch {s
+    } catch {
       // Both shared storage mechanisms may be disabled.
     }
   }

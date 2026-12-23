@@ -4,7 +4,7 @@
 
 `helpers.js` reads examples from the committed contract. Intercepted responses are mock evidence. N1 adds Auth E2E, N2 Admin/Operations, N4 Customer and Guest; N5 owns runner/helpers and tests shared/N5 UI. Keep real API tests separate with a dedicated test DB. No test writes cloud/demo data.
 
-Reports: `test-results/e2e.json`, HTML `playwright-report/`, screenshots/trace on failure. CI uploads these even on failure. Run `npx playwright show-report` to inspect.
+Reports: `test-results/e2e.json`, HTML `playwright-report/`, local screenshots and traces on failure. CI disables screenshots and traces for all attempts because they can include cookies, authorization headers and form data. CI publishes the reports only after the artifact scan passes, including when a test fails. Run `npx playwright show-report` to inspect.
 
 ## Compose test stack
 
