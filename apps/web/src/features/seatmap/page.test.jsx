@@ -15,6 +15,34 @@ function stock() {
   vi.spyOn(api, "get").mockResolvedValue({ data: { data: { seats: Array.from({ length: 10 }, (_, i) => ({ id: seatId(i + 1), label: `A${i + 1}`, status: "available" })) } } });
 }
 
+it.each(["sold", "available", "error"])("waits for current inventory on return before showing cached A1 (%s)", async outcome => {
+  const path = "/showtimes/" + showtimeId + "/seats";
+  function Controls() {
+    const navigate = useNavigate();
+    return <><button onClick={() => navigate("/")}>Leave</button><button onClick={() => navigate(path)}>Return</button></>;
+  }
+  stock();
+  render(<AppProviders><MemoryRouter initialEntries={[path]}><Controls /><Routes>
+    <Route path={path} element={<SeatMapPage />} /><Route path="/" element={null} />
+  </Routes></MemoryRouter></AppProviders>);
+  const seat = { name: "A1" };
+  await waitFor(() => expect(screen.getByRole("button", seat)).toBeEnabled());
+  fireEvent.click(screen.getByText("Leave"));
+  const refresh = Promise.withResolvers();
+  api.get.mockReturnValueOnce(refresh.promise);
+  fireEvent.click(screen.getByText("Return"));
+  expect(screen.queryByRole("button", seat)).toBeNull();
+  expect(api.get).toHaveBeenCalledTimes(2);
+  if (outcome === "error") {
+    refresh.reject(new Error("offline"));
+    fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("button", seat)).toBeEnabled();
+  } else {
+    refresh.resolve({ data: { data: { seats: [{ id: seatId(1), label: "A1", status: outcome }] } } });
+    expect((await screen.findByRole("button", seat)).disabled).toBe(outcome === "sold");
+  }
+});
+
 function CheckoutProbe() {
   const { hold } = useBooking();
   const location = useLocation();

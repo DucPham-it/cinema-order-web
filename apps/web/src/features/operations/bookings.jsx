@@ -1,0 +1,229 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { onlineManager, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { api } from "../../api/client.js";
+import { useSession } from "../../app/providers.jsx";
+import { requestMessage } from "../../components/form.jsx";
+import { Button } from "../../components/ui/button.jsx";
+import { LoadState, Results, localTime, money, useChoices, useFilteredList, useList, usePanel } from "./shared.jsx";
+
+const path = "/operations/bookings";
+const states = {
+  pending_payment: "Chờ thanh toán", confirmed: "Đã xác nhận", expired: "Hết hạn",
+  payment_failed: "Thanh toán lỗi", cancellation_pending: "Đang xử lý hủy", cancelled: "Đã hủy",
+};
+const ticketStates = { valid: "Còn hiệu lực", checked_in: "Đã soát", void: "Vô hiệu" };
+const schema = z.object({
+  reason: z.string().trim().min(1, "Nhập lý do hủy.").max(500, "Lý do tối đa 500 ký tự."),
+});
+const unknown = "Chưa rõ kết quả. Kiểm tra lại trạng thái đơn trước khi thao tác tiếp.";
+
+const watchNetwork = notify => onlineManager.subscribe(notify);
+const isOnline = () => onlineManager.isOnline();
+const cancellable = ["pending_payment", "confirmed"];
+
+function Details({ id, admin, panel, busy, setBusy, list }) {
+  const { user, version } = useSession();
+  const client = useQueryClient();
+  const online = useSyncExternalStore(watchNetwork, isOnline);
+  // A Manager can also read an order. A successful GET alone cannot restore Admin access.
+  const accessKey = ["cancel-denied", user.id, user.role, user.cinemaId, version];
+  const { data: denied } = useQuery({ queryKey: accessKey, queryFn: skipToken, gcTime: Infinity });
+  const query = useList(path + "/" + id, undefined, {
+    gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: !busy,
+  });
+  const refreshList = list.refetch;
+  const order = query.data;
+  const [notice, setNotice] = useState(null);
+  const lock = useRef(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+  const { register, handleSubmit, reset, formState: { errors } } = useForm({ resolver: zodResolver(schema) });
+  // A paused query can still contain cached data. Require a fresh response on every open.
+  const verified = query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" && order?.id === id;
+  const row = list.data?.items.find(item => item.id === id);
+  const mismatch = verified && row && row.status !== order.status;
+  const listReady = list.isSuccess && list.fetchStatus === "idle";
+  const conflict = useRef(null);
+  useEffect(() => {
+    if (!verified || !listReady || busy) return;
+    // Detail GET may expire a pending order. Refresh once per discrepancy, never loop.
+    const key = mismatch ? row.status + "/" + order.status : null;
+    if (key && conflict.current !== key) refreshList();
+    conflict.current = key;
+  }, [verified, listReady, busy, mismatch, row?.status, order?.status, refreshList]);
+
+  const settled = verified && Object.hasOwn(states, order.status) && !cancellable.includes(order.status);
+  const { markClean } = panel;
+  useEffect(() => {
+    if (!settled) return;
+    reset();
+    markClean();
+    setNotice(previous => {
+      if (previous?.uncertain) return null;
+      if (previous?.pending && order.status === "cancelled") return { locked: true, text: "Đã hủy đơn." };
+      return previous;
+    });
+  }, [settled, order?.status, reset, markClean]);
+  const canCancel = admin && online && verified && listReady && row && !mismatch &&
+    cancellable.includes(order.status) && !notice?.locked && !denied;
+
+  async function cancel(body) {
+    if (lock.current || !active.current || !isOnline() || !canCancel || !window.confirm("Xác nhận yêu cầu hủy đơn " + id + "?")) return;
+    lock.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const { status, data: { data } } = await api.post(path + "/" + id + "/cancellations", body, { skipRefresh: true });
+      if (!active.current) return;
+      if (data.id !== id || !(status === 200 && data.status === "cancelled" ||
+        status === 202 && data.status === "cancellation_pending")) throw new Error("Unexpected cancellation result");
+      setNotice({ locked: true, pending: status === 202, text: status === 200 ? "Đã hủy đơn." : "Đã nhận yêu cầu hủy. Đang xử lý, chưa xác nhận hoàn tiền." });
+      reset();
+      panel.markClean();
+    } catch (error) {
+      if (!active.current) return;
+      const status = error.response?.status;
+      if (status === 401 || status === 403) {
+        client.setQueryData(accessKey, requestMessage(error));
+        return;
+      }
+      if ([404, 409, 422, 429].includes(status)) {
+        const policy = error.response.data?.error?.code === "CANCELLATION_NOT_ALLOWED";
+        setNotice({ error: true, locked: status === 404, text: policy ? "Đơn không đủ điều kiện hủy theo chính sách." : requestMessage(error) });
+        if (status !== 409) return;
+      } else {
+        setNotice({ error: true, locked: true, uncertain: true, text: unknown });
+        return;
+      }
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+    refreshList();
+    query.refetch();
+  }
+
+  async function reload() {
+    if (lock.current || !isOnline()) return;
+    lock.current = true;
+    setBusy(true);
+    try {
+      if (denied) {
+        const profile = (await api.get("/me")).data.data;
+        if (!active.current || !isOnline() || profile.id !== user.id || profile.role !== "admin") return;
+      }
+      refreshList();
+      const result = await query.refetch();
+      if (!active.current || !result.isSuccess || result.data?.id !== id) return;
+      if (denied) client.setQueryData(accessKey, null);
+      setNotice(null);
+    } catch {
+      // Keep access blocked if the account cannot be verified.
+    } finally {
+      lock.current = false;
+      if (active.current) setBusy(false);
+    }
+  }
+
+  return <section {...panel.panelProps} className="panel" aria-label="Chi tiết đơn"
+    onKeyDown={e => { if (e.key === "Escape") panel.change(null); }}>
+    <h2>Chi tiết đơn</h2>
+    <p>{id}</p>
+    <div className="ops-actions">
+      <Button type="button" variant="outline" disabled={busy} onClick={() => panel.change(null)}>Đóng</Button>
+      <Button type="button" disabled={busy || !online || query.isFetching} onClick={reload}>Kiểm tra lại trạng thái</Button>
+    </div>
+    {denied && <p role="alert">{denied} Kiểm tra lại trạng thái để xác minh quyền Admin.</p>}
+    {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+    {mismatch && listReady && <p role="alert">Trạng thái đơn chưa đồng bộ. Hãy kiểm tra lại.</p>}
+    {!online || query.isPaused ? <p role="status">Đang ngoại tuyến. Cần kết nối để xác minh đơn.</p>
+      : query.isFetching ? <p role="status">Đang tải chi tiết…</p>
+      : query.isError ? <p role="alert">{requestMessage(query.error)}</p>
+      : !verified ? <p role="alert">Không thể xác minh đơn.</p> : <>
+        <div className="ops-grid">
+          <p className="metric">Trạng thái<strong>{states[order.status]}</strong></p>
+          <p className="metric">Tổng tiền<strong>{money(order.totalVnd)}</strong></p>
+          <p className="metric">Giờ chiếu (UTC+7)<strong>{localTime(order.showtime.startsAt)}</strong></p>
+        </div>
+        <p>Suất chiếu {order.showtime.format} · {order.showtimeId}</p>
+        <p>Ghế {order.seats.map(s => s.seatLabel).join(", ")} · {money(order.ticketSubtotalVnd)}</p>
+        <p>Combo · {money(order.comboSubtotalVnd)}</p>
+        <ul>{order.combos.map(c => <li key={c.comboId}>{c.name} × {c.quantity}</li>)}</ul>
+        <ul>{order.tickets.map(t => <li key={t.id}>Vé {t.seatLabel} · {ticketStates[t.status]}</li>)}</ul>
+        {order.cancelledAt && <p>Hủy lúc {localTime(order.cancelledAt)}</p>}
+        {canCancel && <form noValidate onSubmit={handleSubmit(cancel)} onChange={panel.markDirty}>
+          <div className="ops-grid">
+            <label>Lý do hủy
+              <textarea {...register("reason")} rows={3} readOnly={busy} required autoComplete="off"
+                aria-invalid={!!errors.reason} aria-describedby="reason-note" />
+            </label>
+          </div>
+          <p id="reason-note" role={errors.reason ? "alert" : undefined}>
+            {errors.reason?.message ?? "Tối đa 500 ký tự. Không nhập mã vé hoặc thông tin thanh toán."}
+          </p>
+          <Button type="submit" className="danger" disabled={busy}>{busy ? "Đang gửi…" : "Yêu cầu hủy đơn"}</Button>
+        </form>}
+      </>}
+  </section>;
+}
+
+export function OperationsBookings() {
+  const { user } = useSession();
+  if (!["admin", "manager"].includes(user.role)) return null;
+  return <BookingList admin={user.role === "admin"} />;
+}
+
+function BookingList({ admin }) {
+  const [busy, setBusy] = useState(false);
+  const panel = usePanel(busy);
+  const choices = useChoices(admin ? ["cinemas"] : []);
+  const list = useFilteredList(path, {});
+  const pagination = list.query.data?.pagination;
+  useEffect(() => {
+    // Removing the last matching order may leave a filtered page empty.
+    if (!list.query.isFetching && !list.query.isError && pagination && pagination.page > 1 &&
+      (pagination.page - 1) * pagination.pageSize >= pagination.total) {
+      list.setPage(Math.max(1, Math.ceil(pagination.total / pagination.pageSize)));
+    }
+  }, [pagination, list.query.isFetching, list.query.isError, list.setPage]);
+  const { register, handleSubmit, formState: { errors } } = useForm();
+  function apply(values) {
+    if (!panel.change(null)) return;
+    list.apply(Object.fromEntries(Object.entries(values).filter(([, value]) => value)));
+  }
+  return <>
+    <h1 {...panel.headingProps}>Đơn đặt vé</h1>
+    {choices.failed && <LoadState query={choices.failed} />}
+    <form className="ops-grid" onSubmit={handleSubmit(apply)} noValidate>
+      {admin && <label>Rạp<select {...register("cinemaId")} disabled={busy || choices.pending}>
+        <option value="">Tất cả rạp</option>
+        {choices.lists.cinemas.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select></label>}
+      <label>Trạng thái đơn<select {...register("status")} disabled={busy}>
+        <option value="">Tất cả trạng thái</option>
+        {Object.entries(states).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
+      <label>Mã suất chiếu<input placeholder="UUID" disabled={busy} aria-invalid={!!errors.showtimeId}
+        aria-describedby={errors.showtimeId ? "show-error" : undefined}
+        {...register("showtimeId", { setValueAs: v => v.trim(), validate: v => !v || z.guid().safeParse(v).success })} /></label>
+      <Button type="submit" disabled={busy || list.query.isFetching}>Lọc đơn</Button>
+      {errors.showtimeId && <p role="alert" id="show-error">Mã suất chiếu phải là UUID.</p>}
+    </form>
+    {panel.action && <Details key={panel.action} id={panel.action} admin={admin} panel={panel}
+      busy={busy} setBusy={setBusy} list={list.query} />}
+    {list.query.isFetching && !list.query.isPending && <p role="status">Đang cập nhật danh sách…</p>}
+    <Results query={list.query} headings={["ID đơn", "Ngày tạo", "Trạng thái", "Tổng tiền", "Thao tác"]}
+      disabled={busy || list.query.isFetching} onPage={page => { if (panel.change(null)) list.setPage(page); }}
+      renderRow={item => <tr key={item.id}>
+        <td>{item.id}</td><td>{localTime(item.createdAt)}</td><td>{states[item.status]}</td><td>{money(item.totalVnd)}</td>
+        <td><Button disabled={busy || list.query.isFetching || item.id === panel.action} aria-label={"Xem đơn " + item.id}
+          onClick={e => panel.change(item.id, e.currentTarget)}>Xem</Button></td>
+      </tr>} />
+  </>;
+}

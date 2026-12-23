@@ -355,3 +355,41 @@ it("does not replay a guest write using another tab's cookie", async () => {
   await expect(createApiClient({ adapter }).api.post("/private", {})).rejects.toMatchObject({ response: { status: 401 } });
   expect(adapter).toHaveBeenCalledTimes(1);
 });
+
+it("a stale fallback must not send a retry for a newer shared login", async () => {
+  vi.resetModules();
+  const { publishLogin, beginLogout, readLogoutIntent, loginVersionKey } = await import("./logout-intent.js");
+  const { createApiClient } = await import("./client.js");
+  const original = Storage.prototype.setItem;
+  const previous = crypto.randomUUID();
+  localStorage.setItem(loginVersionKey, previous);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (key, value) {
+    if (this === localStorage) throw new DOMException("Full", "QuotaExceededError");
+    return original.call(this, key, value);
+  });
+  try {
+    publishLogin();
+    const pending = beginLogout();
+    expect(readLogoutIntent()).toBe(pending);
+    // B published through localStorage, but A can still see its own fallback cookie.
+    original.call(localStorage, loginVersionKey, crypto.randomUUID());
+    const adapter = vi.fn(async config => response(config));
+    await createApiClient({ adapter }).logout({ retry: true });
+    expect(adapter).not.toHaveBeenCalled();
+    expect(readLogoutIntent()).toBeNull();
+    expect(sessionStorage.getItem("cinema.pendingLogout")).toBeNull();
+  } finally {
+    localStorage.removeItem(loginVersionKey);
+    sessionStorage.clear();
+    document.cookie = "cinemaLoginVersion=; Path=/; Max-Age=0";
+  }
+});
+
+it("login still completes when both cookie writes and shared storage writes throw", async () => {
+  vi.resetModules();
+  const { publishLogin } = await import("./logout-intent.js");
+  const denied = () => { throw new DOMException("Disabled", "SecurityError"); };
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied);
+  vi.spyOn(document, "cookie", "set").mockImplementation(denied);
+  expect(() => publishLogin()).not.toThrow();
+});

@@ -281,9 +281,9 @@ test("mock shared cookie from tab B cannot replay tab A's password change", asyn
 });
 
 
-for (const delayed of [false, true]) {
+for (const mode of ["normal", "blocked storage", "stale fallback cookie"]) {
   test(
-    `A cannot retry logout against B after offline logout and quota failure (storage events blocked: ${delayed})`,
+    `A cannot retry logout against B after offline logout and quota failure (${mode})`,
     async ({ page, context }) => {
       const other = await context.newPage();
 
@@ -313,7 +313,7 @@ for (const delayed of [false, true]) {
       const identities = [];
 
       // Simulate localStorage quota failure in tab A.
-      await page.addInitScript(block => {
+      await page.addInitScript(scenario => {
         const original = Storage.prototype.setItem;
 
         Storage.prototype.setItem = function (name, value) {
@@ -327,14 +327,25 @@ for (const delayed of [false, true]) {
           return original.call(this, name, value);
         };
 
-        if (block) {
+        if (scenario === "stale fallback cookie") {
+          // Keep A's cookie snapshot visible while B's storage event is delivered.
+          const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie");
+          const snapshot = cookie.get.call(document);
+          if (snapshot.includes("cinemaLoginVersion=")) {
+            Object.defineProperty(document, "cookie", {
+              get: () => snapshot,
+              set: value => cookie.set.call(document, value),
+            });
+          }
+        }
+        if (scenario === "blocked storage") {
           window.addEventListener(
             "storage",
             event => event.stopImmediatePropagation(),
             true
           );
         }
-      }, delayed);
+      }, mode);
 
       for (const [tab, account] of [
         [page, "A"],
@@ -472,7 +483,9 @@ for (const delayed of [false, true]) {
       expect(identities.at(-1)).toBe("Bearer token-A");
 
       // Tab B logs out and signs in as account B.
+      const signedOut = other.waitForResponse(r => r.url().endsWith("/auth/logout"));
       await logout(other).click();
+      expect((await signedOut).status()).toBe(200);
 
       await expect.poll(() =>
         other.evaluate(
@@ -491,7 +504,7 @@ for (const delayed of [false, true]) {
       await enter(other, "B");
 
       // Retry even when tab A missed the storage event.
-      if (delayed) {
+      if (mode === "blocked storage") {
         await retry.click();
       }
 

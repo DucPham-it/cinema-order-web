@@ -93,6 +93,7 @@ export const router = createBrowserRouter([{
       { lazy: async () => ({ Component: (await import("../features/operations/shared.jsx")).Workspace }), children: [
         { path: "operations/showtimes", lazy: async () => ({ Component: (await import("../features/operations/showtimes.jsx")).Showtimes }) },
         { Component: () => <RequireSession roles={["admin", "manager"]} />, children: [
+          { path: "operations/bookings", lazy: async () => ({ Component: (await import("../features/operations/bookings.jsx")).OperationsBookings }) },
           { path: "operations/reports", lazy: async () => ({ Component: (await import("../features/operations/reports.jsx")).SalesReport }) },
         ] },
         { Component: () => <RequireSession roles={["admin"]} />, children: [

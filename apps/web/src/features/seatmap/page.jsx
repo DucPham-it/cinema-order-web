@@ -57,6 +57,8 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   useEffect(() => { attempt.current = null; setSelected(change?.seatIds ?? hold?.seatIds ?? []); setError(""); }, [session.version]);
   const stock = useQuery({ queryKey: ["seatmap", showtimeId],
     queryFn: async ({ signal }) => (await api.get(`/showtimes/${showtimeId}/seats`, { signal, skipAuth: true })).data.data,
+    // Returning from checkout or cancellation can leave an available seat in cache.
+    refetchOnMount: "always",
     refetchInterval: 3000,
   });
   useEffect(() => {
@@ -64,7 +66,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     return () => clearInterval(timer);
   }, []);
   const remaining = hold ? Math.max(0, Math.ceil((new Date(hold.expiresAt).getTime() - now) / 1000)) : null;
-  const seats = stock.data?.seats;
+  const seats = stock.isFetchedAfterMount && !stock.isError ? stock.data?.seats : undefined;
   function selectable(seat) {
     return seat.status === "available" || (seat.status === "held" && remaining > 0 && hold.seatIds.includes(seat.id));
   }
@@ -184,8 +186,8 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       }
     }
   }
-  if (stock.isPending) return <p role="status">Đang tải sơ đồ ghế…</p>;
-  if (stock.isError && !stock.data) return <p role="alert">{requestMessage(stock.error)} <Button onClick={() => stock.refetch()}>Thử lại</Button></p>;
+  if (!seats && !stock.isError) return <p role="status">Đang tải sơ đồ ghế…</p>;
+  if (stock.isError) return <p role="alert">{requestMessage(stock.error)} <Button onClick={() => stock.refetch()}>Thử lại</Button></p>;
   const offsetX = seats.some(seat => seat.x === 0) ? 1 : 0;
   const offsetY = seats.some(seat => seat.y === 0) ? 1 : 0;
   const operational = user && user.role !== "customer";
@@ -194,7 +196,6 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     selected.length > 0 && sameSeats(hold.seatIds, selected);
   return <section className="panel"><h1>Chọn ghế</h1>
     <p>Tối đa 8 vị trí ghế mỗi lần giữ.</p>
-    {stock.isError && <p role="alert">Chưa cập nhật được sơ đồ. Vui lòng thử lại.</p>}
     {!seats.length ? <p>Chưa có ghế cho suất này.</p> : <>
       <div className="screen" aria-hidden="true">MÀN HÌNH</div>
       <div className="seat-map-scroll"><div className="seat-map" aria-label="Sơ đồ ghế"
