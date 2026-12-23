@@ -536,9 +536,21 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
     const dupNewId = await bookingModuleInstance.handlePaymentEvent(dupNewIdEvent);
     expect(dupNewId).toEqual({ status: 200, duplicate: true });
 
-    // Replaying that SAME new eventId with a mutated payload -> 409 IDEMPOTENCY_MISMATCH
+    // Replaying that SAME new eventId across a fresh/restarted module instance (durable in Postgres):
+    // identical payload -> 200 no-op; mutated payload -> 409 IDEMPOTENCY_MISMATCH
+    const restartedModuleForPay = createBookingModule({
+      db,
+      auth,
+      env,
+      paymentClient: paymentStub,
+      simulationEnabled: true,
+    });
+    expect(await restartedModuleForPay.handlePaymentEvent(dupNewIdEvent)).toEqual({
+      status: 200,
+      duplicate: true,
+    });
     await expect(
-      bookingModuleInstance.handlePaymentEvent({
+      restartedModuleForPay.handlePaymentEvent({
         ...dupNewIdEvent,
         occurredAt: new Date(Date.now() + 2000).toISOString(),
       }),
@@ -1066,12 +1078,33 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
       status: 200,
       duplicate: true,
     });
-    expect(
-      await bookingModuleInstance.handlePaymentEvent({
-        ...refundOkEvent,
-        eventId: randomUUID(),
+    const dupRefundEvent = {
+      ...refundOkEvent,
+      eventId: randomUUID(),
+    };
+    expect(await bookingModuleInstance.handlePaymentEvent(dupRefundEvent)).toEqual({
+      status: 200,
+      duplicate: true,
+    });
+
+    // Replaying that SAME duplicate refund eventId across a fresh/restarted module instance (durable in Postgres):
+    const restartedModuleForRefund = createBookingModule({
+      db,
+      auth,
+      env,
+      paymentClient: paymentStub,
+      simulationEnabled: true,
+    });
+    expect(await restartedModuleForRefund.handlePaymentEvent(dupRefundEvent)).toEqual({
+      status: 200,
+      duplicate: true,
+    });
+    await expect(
+      restartedModuleForRefund.handlePaymentEvent({
+        ...dupRefundEvent,
+        occurredAt: new Date(Date.now() + 3000).toISOString(),
       }),
-    ).toEqual({ status: 200, duplicate: true });
+    ).rejects.toMatchObject({ status: 409, code: "IDEMPOTENCY_MISMATCH" });
 
     const seatA5 = await core("showtime_seats")
       .where({ showtime_id: showtime.id, seat_id: byLabel.A5.id })

@@ -34,21 +34,6 @@ export function createBookingService({
   if (!ticketsService) throw new TypeError("Tickets service is required");
   if (!credentials) throw new TypeError("Credential crypto helper is required");
 
-  // Tracks eventIds accepted as consistent-identity duplicates (new eventId for an already-processed
-  // payment.succeeded / refund.succeeded) so replaying that same eventId with a mutated payload returns 409.
-  const seenDuplicateEventHashes = new Map();
-  const MAX_SEEN_DUPLICATE_EVENTS = 10_000;
-
-  function rememberDuplicateEventHash(eventId, payloadHash) {
-    if (seenDuplicateEventHashes.size >= MAX_SEEN_DUPLICATE_EVENTS) {
-      const oldestKey = seenDuplicateEventHashes.keys().next().value;
-      if (oldestKey !== undefined) {
-        seenDuplicateEventHashes.delete(oldestKey);
-      }
-    }
-    seenDuplicateEventHashes.set(eventId, payloadHash);
-  }
-
   function assertCheckoutRole(actor) {
     if (actor && actor.role !== "customer") {
       throw new AppError(
@@ -1404,9 +1389,15 @@ export function createBookingService({
             );
           }
 
-          const seenDupHash = seenDuplicateEventHashes.get(event.eventId);
-          if (seenDupHash !== undefined) {
-            if (seenDupHash === payloadHash) {
+          const recordedDupHash = repository.findDuplicatePaymentEventHash
+            ? await repository.findDuplicatePaymentEventHash(
+                trx,
+                attempt.id,
+                event.eventId,
+              )
+            : null;
+          if (recordedDupHash !== null) {
+            if (recordedDupHash === payloadHash) {
               return { status: 200, duplicate: true };
             }
             throw new AppError(
@@ -1465,7 +1456,14 @@ export function createBookingService({
             // Consistent duplicate success (same bookingRef/attemptRef/paymentId/amountVnd/currency)
             // returns 200 no-op even with a new eventId — never issues extra tickets or double refunds.
             if (attempt.status === "succeeded" || attempt.status === "refunded") {
-              rememberDuplicateEventHash(event.eventId, payloadHash);
+              if (repository.recordDuplicatePaymentEventHash) {
+                await repository.recordDuplicatePaymentEventHash(trx, {
+                  paymentAttemptId: attempt.id,
+                  kind: "payment.succeeded",
+                  eventId: event.eventId,
+                  payloadHash,
+                });
+              }
               return { status: 200, duplicate: true };
             }
 
@@ -1606,7 +1604,14 @@ export function createBookingService({
                 Number(priorRefund.amount_vnd) === event.amountVnd &&
                 priorRefund.currency === event.currency
               ) {
-                rememberDuplicateEventHash(event.eventId, payloadHash);
+                if (repository.recordDuplicatePaymentEventHash) {
+                  await repository.recordDuplicatePaymentEventHash(trx, {
+                    paymentAttemptId: attempt.id,
+                    kind: "refund.succeeded",
+                    eventId: event.eventId,
+                    payloadHash,
+                  });
+                }
                 return { status: 200, duplicate: true };
               }
               throw new AppError(
