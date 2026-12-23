@@ -73,6 +73,8 @@ it("manager must confirm a status transition before a write", async () => {
 it("sales displays server totals and keeps manager requests scoped by Core", async () => {
   mount(<SalesReport />, "manager");
   expect(await screen.findByText("25%")).toBeVisible();
+  expect(screen.getByText("Không có dữ liệu phù hợp.")).toBeVisible();
+  expect(screen.queryByRole("figure")).toBeNull();
   expect(screen.queryByRole("combobox", { name: "Rạp" })).toBeNull();
   fireEvent.change(screen.getByLabelText(/Nhóm theo/), { target: { value: "movie" } });
   await click("Xem báo cáo");
@@ -83,6 +85,7 @@ it("sales displays server totals and keeps manager requests scoped by Core", asy
   fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2049-01-01" } });
   await click("Xem báo cáo");
   expect(await screen.findByRole("alert")).toHaveTextContent("366");
+  expect(screen.getByLabelText("Đến ngày")).toHaveAccessibleDescription(/366/);
   expect(api.get.mock.calls.length).toBe(count);
 });
 
@@ -290,4 +293,38 @@ it("clears an old movie on a period change and retries a failed movie lookup", a
   await click("Xem báo cáo");
   await screen.findByText(/Tổng kỳ 2000-01-01 .*Tất cả phim/);
   expect(api.get.mock.lastCall[1].params).not.toHaveProperty("movieId");
+});
+
+it("recovers from a report failure and keeps totals separate from the current page", async () => {
+  const deferred = Promise.withResolvers();
+  const fallback = api.get.getMockImplementation();
+  let attempt = 0;
+  api.get.mockImplementation((path, opts) => {
+    if (!path.endsWith("/sales")) return fallback(path, opts);
+    const { page, groupBy } = opts.params;
+    if (++attempt === 1) return deferred.promise;
+    const row = { label: groupBy + "-" + page, groupKey: String(page), netRevenueVnd: 30000,
+      activeTicketCount: 1, occupancyRate: 0.2 };
+    return response({ groupBy, items: [row], pagination: { page, pageSize: 12, total: 13 },
+      totals: { netRevenueVnd: 90000, ticketRevenueVnd: 80000, comboRevenueVnd: 10000,
+        issuedTicketCount: 2, cancelledTicketCount: 1, occupancyRate: 0.25, soldSeatCount: 1, capacity: 4 } });
+  });
+  mount(<SalesReport />, "admin");
+  await screen.findByText("Đang tải báo cáo…");
+  deferred.reject(new Error("offline"));
+  await click("Thử lại");
+  await screen.findByText("day-1");
+  for (const group of ["cinema", "movie", "day"]) {
+    change("groupBy", group);
+    await click("Xem báo cáo");
+    await screen.findByText(group + "-1");
+    const link = screen.getByRole("link", { name: "Xem số liệu trong bảng" });
+    expect(link.hash).toBe("#" + screen.getByRole("region", { name: "Bảng kết quả" }).id);
+    await click("Sau");
+    await screen.findByText(group + "-2");
+    expect(screen.getByText("25%")).toBeVisible();
+    expect(screen.getByText("20%")).toBeVisible();
+    expect(screen.getByText(/90\.000/)).toBeVisible();
+    expect(screen.getByText(/30\.000/)).toBeVisible();
+  }
 });
