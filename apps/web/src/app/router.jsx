@@ -20,7 +20,7 @@ function Layout() {
           {!session.ready ? <span className="session-loading" role="status">Đang kiểm tra phiên…</span> : session.user ? <>
             <Link to="/profile">Hồ sơ</Link><Link to="/account/password">Đổi mật khẩu</Link>
             {session.user.role === "admin" && <><Link to="/admin/users/new">Tạo nhân viên</Link><Link to="/admin/users/password">Reset nhân viên</Link></>}
-            {["admin", "staff", "manager"].includes(session.user.role) && <Link to="/operations/check-in">Soát vé</Link>}
+            {["admin", "staff", "manager"].includes(session.user.role) && <><Link to="/operations/showtimes">Vận hành</Link><Link to="/operations/check-in">Soát vé</Link></>}
             <Button variant="outline" onClick={session.signOut}>Đăng xuất</Button>
           </> : <><Link to="/login">Đăng nhập</Link><Link to="/register">Đăng ký</Link></>}
         </div>
@@ -88,6 +88,17 @@ export const router = createBrowserRouter([{
     ] },
     { Component: () => <RequireSession roles={["admin", "staff", "manager"]} />, children: [
       { path: "operations/check-in", lazy: async () => ({ Component: (await import("../features/operations/check-in.jsx")).CheckInPage }) },
+    ] },
+    { Component: () => <RequireSession roles={["admin", "staff", "manager"]} />, children: [
+      { lazy: async () => ({ Component: (await import("../features/operations/shared.jsx")).Workspace }), children: [
+        { path: "operations/showtimes", lazy: async () => ({ Component: (await import("../features/operations/showtimes.jsx")).Showtimes }) },
+        { Component: () => <RequireSession roles={["admin", "manager"]} />, children: [
+          { path: "operations/reports", lazy: async () => ({ Component: (await import("../features/operations/reports.jsx")).SalesReport }) },
+        ] },
+        { Component: () => <RequireSession roles={["admin"]} />, children: [
+          { path: "admin/catalog", lazy: async () => ({ Component: (await import("../features/admin/catalog.jsx")).CatalogAdmin }) },
+        ] },
+      ] },
     ] },
     { path: "*", loader: () => { throw new Response(null, { status: 404 }); } },
   ],

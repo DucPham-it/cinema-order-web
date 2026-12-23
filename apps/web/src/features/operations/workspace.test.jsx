@@ -1,0 +1,293 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider, Link } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { api } from "../../api/client.js";
+import { useSession } from "../../app/providers.jsx";
+import { CatalogAdmin } from "../admin/catalog.jsx";
+import { Showtimes, vietnamInput } from "./showtimes.jsx";
+import { SalesReport } from "./reports.jsx";
+
+vi.mock("../../app/providers.jsx", () => ({ useSession: vi.fn() }));
+const response = data => ({ data: { data } });
+const list = (items, total = items.length) => response({ items, pagination: { page: 1, pageSize: 12, total } });
+const show = { id: "show1", movieId: "00000000-0000-4000-8000-000000000001", cinemaId: "00000000-0000-4000-8000-000000000003", auditoriumId: "00000000-0000-4000-8000-000000000002", status: "draft",
+  format: "2D", startsAt: "2026-12-21T18:20:00.000Z" };
+const click = async name => fireEvent.click(await screen.findByRole("button", { name }));
+let client;
+function mount(page, role) {
+  useSession.mockReturnValue({ user: { id: "u", role, cinemaId: "00000000-0000-4000-8000-000000000003" }, version: 1 });
+  const router = createMemoryRouter([
+    { path: "/", element: <>{page}<Link to="/away">Rời trang</Link></> },
+    { path: "/away", element: <p>Đã rời trang</p> },
+  ]);
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+}
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.spyOn(api, "get").mockImplementation(async path => {
+    if (path.endsWith("/movies")) return list([{ id: "00000000-0000-4000-8000-000000000001", title: "Phim A" }]);
+    if (path.endsWith("/cinemas")) return list([{ id: "00000000-0000-4000-8000-000000000003", name: "Rạp A", address: "TP.HCM", status: "active" }]);
+    if (path.endsWith("/auditoriums")) return list([{ id: "00000000-0000-4000-8000-000000000002", name: "P1", cinemaId: "00000000-0000-4000-8000-000000000003" }]);
+    if (path.endsWith("/attendees")) return list([{ ticketId: "t", seatLabel: "A1", contactNameMasked: "An N***",
+      contactName: "private-name", qrToken: "private-code", status: "valid", checkedInAt: null }]);
+    if (path.endsWith("/showtimes")) return list([show]);
+    if (path.endsWith("/sales")) return response({ groupBy: "day", items: [], pagination: { page: 1, pageSize: 12, total: 0 },
+      totals: { netRevenueVnd: 90000, ticketRevenueVnd: 80000, comboRevenueVnd: 10000, issuedTicketCount: 2,
+        cancelledTicketCount: 1, occupancyRate: 0.25, soldSeatCount: 1, capacity: 4 } });
+    return list([]);
+  });
+});
+afterEach(() => client.clear());
+
+it("staff can read masked attendees without Admin calls or management actions", async () => {
+  mount(<Showtimes />, "staff");
+  await click("Khán giả");
+  expect(await screen.findByText("An N***")).toBeVisible();
+  expect(screen.queryByText(/private-name|private-code/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /Xóa|Sửa|Tạo suất|Mở bán/ })).toBeNull();
+  expect(api.get.mock.calls.some(([path]) => path.startsWith("/admin/"))).toBe(false);
+});
+
+it("editing a draft preserves Vietnam time across midnight and reports conflicts", async () => {
+  expect(vietnamInput(show.startsAt)).toBe("2026-12-22T01:20:00");
+  const put = vi.spyOn(api, "put").mockRejectedValue({ response: { status: 409, data: { error: { code: "SHOWTIME_OVERLAP" } } } });
+  mount(<Showtimes />, "admin");
+  await screen.findByText(/Phim A · 2D/);
+  await click("Sửa");
+  await click("Lưu suất");
+  expect(await screen.findByRole("alert")).toHaveTextContent("15 phút");
+  expect(put).toHaveBeenCalledWith("/operations/showtimes/show1",
+    { movieId: "00000000-0000-4000-8000-000000000001", auditoriumId: "00000000-0000-4000-8000-000000000002", startsAt: show.startsAt, format: "2D" });
+});
+
+it("manager must confirm a status transition before a write", async () => {
+  const put = vi.spyOn(api, "put").mockResolvedValue(response({}));
+  mount(<Showtimes />, "manager");
+  await click("Mở bán");
+  expect(put).not.toHaveBeenCalled();
+  await click("Xác nhận");
+  await waitFor(() => expect(put).toHaveBeenCalledWith("/operations/showtimes/show1/status", { status: "on_sale" }));
+});
+
+it("sales displays server totals and keeps manager requests scoped by Core", async () => {
+  mount(<SalesReport />, "manager");
+  expect(await screen.findByText("25%")).toBeVisible();
+  expect(screen.queryByRole("combobox", { name: "Rạp" })).toBeNull();
+  fireEvent.change(screen.getByLabelText(/Nhóm theo/), { target: { value: "movie" } });
+  await click("Xem báo cáo");
+  await waitFor(() => expect(api.get.mock.calls.some(([url, { params }]) =>
+    url.endsWith("/sales") && params.groupBy === "movie" && params.pageSize === 12 && !("cinemaId" in params))).toBe(true));
+  const count = api.get.mock.calls.length;
+  fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2050-01-01" } });
+  fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2049-01-01" } });
+  await click("Xem báo cáo");
+  expect(await screen.findByRole("alert")).toHaveTextContent("366");
+  expect(api.get.mock.calls.length).toBe(count);
+});
+
+it("admin confirms deletion and closing the confirmation leaves data untouched", async () => {
+  const write = vi.spyOn(api, "request").mockResolvedValue(response({}));
+  mount(<CatalogAdmin />, "admin");
+  await click("Xóa");
+  await click("Giữ lại");
+  expect(write).not.toHaveBeenCalled();
+  await click("Xóa");
+  await click("Xác nhận xóa");
+  await waitFor(() => expect(write).toHaveBeenCalledWith(expect.objectContaining({ method: "delete", url: "/admin/cinemas/00000000-0000-4000-8000-000000000003" })));
+});
+
+const change = (key, value) => fireEvent.change(document.querySelector('[name="' + key + '"]'), { target: { value } });
+const requests = suffix => api.get.mock.calls.filter(([path]) => path.endsWith(suffix));
+const conflict = code => ({ response: { status: 409, data: { error: { code, message: "private" } } } });
+
+it("keeps catalog edits on cancelled close, resource switch and route navigation", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  mount(<CatalogAdmin />, "admin");
+  await click("Sửa");
+  expect(document.activeElement).toHaveClass("panel");
+  change("name", "Chưa lưu");
+  await click("Đóng");
+  await click("Ghế");
+  fireEvent.click(screen.getByText("Rời trang"));
+  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(3));
+  expect(screen.getByDisplayValue("Chưa lưu")).toBeVisible();
+  confirm.mockReturnValue(true);
+  await click("Đóng");
+  expect(screen.getByRole("button", { name: "Sửa" })).toHaveFocus();
+  await click("Ghế");
+  expect(await screen.findByText("Không có dữ liệu phù hợp.")).toBeVisible();
+});
+
+it("blocks switching resources during a save, keeps failed data and explains a locked layout", async () => {
+  let reject;
+  const write = vi.spyOn(api, "request").mockImplementation(() => new Promise((_, fail) => { reject = fail; }));
+  mount(<CatalogAdmin />, "admin");
+  await click("Sửa");
+  change("name", "Cập nhật");
+  await click("Lưu");
+  await waitFor(() => expect(write).toHaveBeenCalledOnce());
+  expect(screen.getByRole("button", { name: "Phòng" })).toBeDisabled();
+  reject(conflict("LAYOUT_LOCKED"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Sơ đồ ghế đã khóa");
+  expect(screen.getByDisplayValue("Cập nhật")).toBeVisible();
+});
+
+it("protects unsaved showtimes across filters, paging, repeated clicks and actions", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  api.get.mockResolvedValueOnce(list([show], 13));
+  mount(<Showtimes />, "admin");
+  await screen.findByText(/Phim A · 2D/);
+  await click("Tạo suất");
+  change("movieId", show.movieId);
+  await click("Tạo suất");
+  await click("Lọc suất");
+  await click("Sau");
+  await click("Khán giả");
+  await click("Đóng");
+  expect(confirm).toHaveBeenCalledTimes(4);
+  expect(document.querySelector('[name="movieId"]')).toHaveValue(show.movieId);
+  expect(requests("/showtimes")).toHaveLength(1);
+  confirm.mockReturnValue(true);
+  await click("Khán giả");
+  expect(document.activeElement).toHaveClass("panel");
+  await click("Đóng");
+  expect(screen.getByRole("button", { name: "Khán giả" })).toHaveFocus();
+  await click("Lọc suất");
+  await waitFor(() => expect(requests("/showtimes")).toHaveLength(2));
+});
+
+it("hides old totals and pagination until submitted, identifies scope and refetches identical reports", async () => {
+  mount(<SalesReport />, "admin");
+  await screen.findByText("25%");
+  await click("Xem báo cáo");
+  await waitFor(() => expect(requests("/sales")).toHaveLength(2));
+  await screen.findByText("25%");
+  change("cinemaId", show.cinemaId);
+  change("movieId", show.movieId);
+  expect(screen.queryByText("25%")).toBeNull();
+  expect(screen.queryByText("Sau")).toBeNull();
+  change("fromDate", "2024-01-01");
+  change("toDate", "2025-01-01");
+  await click("Xem báo cáo");
+  expect(await screen.findByRole("alert")).toHaveTextContent("366");
+  expect(requests("/sales")).toHaveLength(2);
+  expect(screen.queryByText("25%")).toBeNull();
+  change("toDate", "2024-12-31");
+  await click("Xem báo cáo");
+  expect(await screen.findByText(/Tổng kỳ .*Rạp A · Phim A/)).toBeVisible();
+  expect(requests("/sales")).toHaveLength(3);
+});
+
+it("derives manager rooms across scoped pages even with an empty filter and validates manual IDs", async () => {
+  const post = vi.spyOn(api, "post").mockResolvedValue(response({}));
+  const other = "00000000-0000-4000-8000-000000000099";
+  const original = api.get.getMockImplementation();
+  api.get.mockImplementation(async (path, options) => {
+    if (!path.endsWith("/showtimes")) return original(path, options);
+    const { page, pageSize, date } = options.params;
+    if (pageSize !== 100 || date) return list([]);
+    return page === 1 ? list([{ ...show, cinemaId: "foreign", auditoriumId: "excluded" }, show], 4)
+      : list([show, { ...show, auditoriumId: other }], 4);
+  });
+  mount(<Showtimes />, "manager");
+  await screen.findByText("Không có dữ liệu phù hợp.");
+  change("date", "2030-01-01");
+  await click("Lọc suất");
+  await click("Tạo suất");
+  await waitFor(() => expect([...document.querySelectorAll("datalist option")].map(o => o.value))
+    .toEqual([show.auditoriumId, other]));
+  expect(api.get.mock.calls.some(([url]) => url.startsWith("/admin/"))).toBe(false);
+  change("movieId", show.movieId);
+  change("auditoriumId", "bad");
+  change("startsAt", "2030-01-01T20:30");
+  await click("Lưu suất");
+  expect(await screen.findByRole("alert")).toHaveTextContent("UUID");
+  expect(post).not.toHaveBeenCalled();
+  change("auditoriumId", other);
+  await click("Lưu suất");
+  await waitFor(() => expect(post).toHaveBeenCalledWith("/operations/showtimes",
+    { movieId: show.movieId, auditoriumId: other, startsAt: "2030-01-01T13:30:00.000Z", format: "2D" }));
+});
+
+it("rejects invalid trailers and oversized durations, accepts null poster and empty genres", async () => {
+  const write = vi.spyOn(api, "request").mockResolvedValue(response({}));
+  mount(<CatalogAdmin />, "admin");
+  await click("Phim");
+  await screen.findByText("Phim A");
+  await click("Thêm mới");
+  for (const [name, value] of Object.entries({ title: "B", slug: "b", ageRating: "P", status: "coming_soon",
+    durationMinutes: "2147483648", trailerUrl: "https://example.org/movie", releaseDate: "2027-01-01" })) change(name, value);
+  await click("Lưu");
+  expect(await screen.findByText(/mã video 11/)).toBeVisible();
+  expect(screen.getByText("Giá trị quá lớn.")).toBeVisible();
+  expect(write).not.toHaveBeenCalled();
+  change("durationMinutes", "90");
+  change("trailerUrl", "https://www.youtube.com/watch?v=abcdefghijk");
+  await click("Lưu");
+  await waitFor(() => expect(write).toHaveBeenCalledWith(expect.objectContaining({
+    data: expect.objectContaining({ posterUrl: null, durationMinutes: 90, genreIds: [] }),
+  })));
+});
+
+it.each([
+  ["INVALID_SHOWTIME_TRANSITION", "giờ bắt đầu"], ["RESOURCE_INACTIVE", "ngừng hoạt động"],
+  ["PRICE_UNAVAILABLE", "giá vé"], ["SHOWTIME_NOT_DRAFT", "suất nháp"],
+])("shows safe guidance for %s", async (code, message) => {
+  api.get.mockResolvedValueOnce(list([{ ...show, status: "on_sale" }]));
+  vi.spyOn(api, "put").mockRejectedValue(conflict(code));
+  mount(<Showtimes />, "manager");
+  await click("Bắt đầu");
+  await click("Xác nhận");
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(message);
+  expect(alert).not.toHaveTextContent("private");
+});
+
+it("loads historical movie groups across pages without a public or Admin catalog", async () => {
+  const archived = "00000000-0000-4000-8000-000000000099";
+  const fallback = api.get.getMockImplementation();
+  api.get.mockImplementation(async (url, config) => {
+    const { page, groupBy, pageSize } = config.params;
+    if (groupBy !== "movie" || pageSize !== 100) return fallback(url, config);
+    const items = page === 1 ? [{ movieId: show.movieId, label: "Phim A" }]
+      : [{ movieId: archived, label: "Phim lưu trữ" }];
+    return response({ items, pagination: { page, pageSize: 1, total: 2 } });
+  });
+  mount(<SalesReport />, "manager");
+  await screen.findByRole("option", { name: "Phim lưu trữ" });
+  change("movieId", archived);
+  await click("Xem báo cáo");
+  await screen.findByText(/Tổng kỳ .*Phim lưu trữ/);
+  expect(api.get.mock.calls.every(([url, { params }]) =>
+    url === "/operations/reports/sales" && !("cinemaId" in params))).toBe(true);
+  expect(api.get.mock.lastCall[1].params).toMatchObject({ movieId: archived, groupBy: "day", page: 1 });
+  expect(requests("/sales").filter(([, { params }]) => params.pageSize === 100)
+    .map(([, { params }]) => [params.page, params.movieId])).toEqual([[1, undefined], [2, undefined]]);
+});
+
+it("clears an old movie on a period change and retries a failed movie lookup", async () => {
+  const fallback = api.get.getMockImplementation();
+  let failed = false;
+  api.get.mockImplementation(async (url, config) => {
+    const { fromDate, pageSize } = config.params;
+    if (pageSize !== 100) return fallback(url, config);
+    if (fromDate === "2000-01-01") {
+      if (!failed) { failed = true; throw new Error("offline"); }
+      return list([{ movieId: show.cinemaId, label: "Phim kỳ trước" }]);
+    }
+    return list([{ movieId: show.movieId, label: "Phim kỳ này" }]);
+  });
+  mount(<SalesReport />, "manager");
+  await screen.findByText("Phim kỳ này");
+  change("movieId", show.movieId);
+  change("fromDate", "2000-01-01");
+  change("toDate", "2000-01-31");
+  await click("Thử lại");
+  await screen.findByText("Phim kỳ trước");
+  expect(screen.queryByText("Phim kỳ này")).toBeNull();
+  expect(document.querySelector('[name="movieId"]')).toHaveValue("");
+  await click("Xem báo cáo");
+  await screen.findByText(/Tổng kỳ 2000-01-01 .*Tất cả phim/);
+  expect(api.get.mock.lastCall[1].params).not.toHaveProperty("movieId");
+});

@@ -1,0 +1,168 @@
+import { useEffect, useRef, useState } from "react";
+import { useBeforeUnload, useBlocker } from "react-router";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { NavLink, Outlet } from "react-router";
+import { useSession } from "../../app/providers.jsx";
+import { api } from "../../api/client.js";
+import { requestMessage } from "../../components/form.jsx";
+import { Button } from "../../components/ui/button.jsx";
+import "./workspace.css";
+
+export function Workspace() {
+  const { user, version } = useSession();
+  return <section className="ops" key={[user.id, user.role, user.cinemaId, version].join(":")}>
+    <nav aria-label="Nghiệp vụ rạp">
+      <NavLink to="/operations/showtimes">Suất chiếu</NavLink>
+      {user.role !== "staff" && <NavLink to="/operations/reports">Doanh thu</NavLink>}
+      {user.role === "admin" && <NavLink to="/admin/catalog">Danh mục</NavLink>}
+    </nav>
+    <Outlet />
+  </section>;
+}
+
+export const money = n => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(n);
+export const localTime = iso => new Date(iso).toLocaleString("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
+});
+export const localDate = (date = new Date()) => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+
+export function useList(path, params) {
+  const { user, version } = useSession();
+  return useQuery({
+    queryKey: ["cinema-ops", user.id, user.role, user.cinemaId, version, path, params],
+    queryFn: async ({ signal }) => (await api.get(path, { signal, params })).data.data,
+    retry: false, staleTime: 0,
+  });
+}
+
+// Only load choice lists, never the complete seat or attendee tables.
+export function useChoices(names) {
+  const { user, version } = useSession();
+  const results = useQueries({ queries: names.map(name => {
+    const path = (user.role === "admin" ? "/admin/" : "/") + name;
+    return {
+      queryKey: ["cinema-ops", user.id, user.role, user.cinemaId, version, path, "choices"],
+      retry: false, staleTime: 30000,
+      queryFn: async ({ signal }) => {
+        const entries = [];
+        for (let page = 1; ; page++) {
+          const { items, pagination } = (await api.get(path, { params: { page, pageSize: 100 }, signal })).data.data;
+          entries.push(...items);
+          if (!items.length || entries.length >= pagination.total) return entries;
+        }
+      },
+    };
+  }) });
+  return {
+    lists: Object.fromEntries(names.map((name, index) => [name, results[index].data ?? []])),
+    pending: results.some(q => q.isPending),
+    failed: results.find(q => q.isError),
+  };
+}
+
+export function LoadState({ query }) {
+  if (query.isError) return <div role="alert" className="field-error">{requestMessage(query.error)}{" "}
+    <Button type="button" variant="outline" onClick={() => query.refetch()}>Thử lại</Button></div>;
+  return query.isPending ? <p role="status">Đang tải dữ liệu…</p> : null;
+}
+
+export function Pager({ pagination: { page, pageSize, total }, onPage, disabled }) {
+  const last = Math.max(1, Math.ceil(total / pageSize));
+  return <div className="ops-actions">
+    <Button variant="outline" disabled={disabled || page <= 1} onClick={() => onPage(page - 1)}>Trước</Button>
+    <span aria-live="polite">Trang {page}/{last} · {total} mục</span>
+    <Button variant="outline" disabled={disabled || page >= last} onClick={() => onPage(page + 1)}>Sau</Button>
+  </div>;
+}
+
+export function Results({ query, onPage, headings, renderRow, disabled }) {
+  if (query.isPending || query.isError) return <LoadState query={query} />;
+  const { items, pagination } = query.data;
+  return <>
+    {items.length ? <div className="ops-scroll" tabIndex={0} role="region" aria-label="Bảng kết quả">
+      <table><thead><tr>{headings.map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
+        <tbody>{items.map(renderRow)}</tbody></table>
+    </div> : <p role="status">Không có dữ liệu phù hợp.</p>}
+    <Pager pagination={pagination} onPage={onPage} disabled={disabled} />
+  </>;
+}
+
+export function usePanel(busy) {
+  const [action, setAction] = useState(null);
+  const [dirty, setDirty] = useState(false);
+  const trigger = useRef(null);
+  const heading = useRef(null);
+  const panel = useRef(null);
+  const blocker = useBlocker(busy || dirty);
+  function canLeave() {
+    return !busy && (!dirty || window.confirm("Bỏ các thay đổi chưa lưu?"));
+  }
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    if (canLeave()) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
+  useBeforeUnload(event => {
+    if (busy || dirty) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  });
+  useEffect(() => {
+    if (action && !busy) {
+      panel.current?.focus({ preventScroll: true });
+      panel.current?.scrollIntoView?.({ block: "start" });
+    } else if (!action && !busy && trigger.current) {
+      const button = trigger.current;
+      trigger.current = null;
+      if (button.isConnected && !button.matches(":disabled")) button.focus();
+      else heading.current?.focus();
+    }
+  }, [action, busy]);
+  function clear() {
+    setDirty(false);
+    setAction(null);
+  }
+  function change(next, button) {
+    if (!canLeave()) return false;
+    setDirty(false);
+    if (next) trigger.current = button;
+    setAction(next);
+    return true;
+  }
+  return { action, change, clear, markDirty: () => setDirty(true),
+    panelProps: { ref: panel, tabIndex: -1 }, headingProps: { ref: heading, tabIndex: -1 } };
+}
+
+export function useFilteredList(path, initial) {
+  const [filters, setFilters] = useState(initial);
+  const [page, setPage] = useState(1);
+  const query = useList(path, { ...filters, page, pageSize: 12 });
+  function matches(params) {
+    return Object.keys(params).length === Object.keys(filters).length &&
+      Object.entries(params).every(([key, value]) => filters[key] === value);
+  }
+  function apply(params) {
+    if (page === 1 && matches(params)) return query.refetch();
+    setPage(1);
+    setFilters(params);
+  }
+  return { query, page, setPage, filters, matches, apply };
+}
+
+const messages = {
+  SHOWTIME_NOT_DRAFT: "Chỉ có thể sửa hoặc xóa suất nháp. Hãy tải lại lịch.",
+  RESOURCE_INACTIVE: "Kiểm tra phim đã lưu trữ hoặc rạp, phòng đã ngừng hoạt động.",
+  PRICE_UNAVAILABLE: "Chưa đủ giá vé. Kiểm tra rạp, định dạng và từng loại ghế.",
+  LAYOUT_LOCKED: "Sơ đồ ghế đã khóa. Kiểm tra các suất đang dùng phòng này.",
+  SHOWTIME_OVERLAP: "Trùng lịch phòng hoặc thiếu 15 phút dọn phòng.",
+};
+export function operationMessage(error, target) {
+  const code = error.response?.data?.error?.code;
+  if (code === "INVALID_SHOWTIME_TRANSITION") {
+    const hint = { on_sale: "Chỉ mở bán trước giờ chiếu.", started: "Kiểm tra giờ bắt đầu suất chiếu.",
+      completed: "Kiểm tra giờ kết thúc suất chiếu." };
+    return "Không thể chuyển trạng thái suất. " + (hint[target] ?? "Hãy tải lại lịch.");
+  }
+  return Object.hasOwn(messages, code) ? messages[code] : requestMessage(error);
+}
