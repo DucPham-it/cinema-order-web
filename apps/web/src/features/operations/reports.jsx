@@ -3,14 +3,35 @@ import { api } from "../../api/client.js";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
+import { Component, lazy, Suspense } from "react";
 import { Button } from "../../components/ui/button.jsx";
 import { useSession } from "../../app/providers.jsx";
 import { LoadState, localDate, money, Results, useChoices, useFilteredList } from "./shared.jsx";
 
 const groups = { day: "Ngày", cinema: "Rạp", movie: "Phim" };
 const percent = n => n.toLocaleString("vi-VN", { style: "percent", maximumFractionDigits: 1 });
-const compact = n => n.toLocaleString("vi-VN", { notation: "compact" });
+// Keep the table usable while the optional chart chunk loads or if it fails.
+function loadChart() {
+  return lazy(() => import("./sales-chart.jsx"));
+}
+
+class ChartBoundary extends Component {
+  state = { failed: false, Chart: loadChart() };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    const { Chart, failed } = this.state;
+    return <div style={{ minHeight: 275 }}>
+      {failed ? <>
+        <p role="status">Không tải được biểu đồ. Xem số liệu trong bảng bên dưới.</p>
+        <Button type="button" onClick={() => this.setState({ failed: false, Chart: loadChart() })}>
+          Thử lại biểu đồ
+        </Button>
+      </> : <Suspense fallback={<p role="status">Đang tải biểu đồ…</p>}>
+        <Chart items={this.props.items} />
+      </Suspense>}
+    </div>;
+  }
+}
 
 function Metrics({ totals }) {
   const values = [
@@ -110,14 +131,7 @@ export function SalesReport() {
       {report.items.length > 0 && <figure className="panel report-chart" aria-labelledby="report-caption">
         <figcaption id="report-caption">Doanh thu ròng (₫) theo {groups[filters.groupBy].toLowerCase()} · trang {page}</figcaption>
         <a className="report-table-link" href="#report-table">Xem số liệu trong bảng</a>
-        <ResponsiveContainer width="100%" height={275} minWidth={0}>
-          <BarChart data={report.items} margin={{ top: 16, right: 10, bottom: 8 }}>
-            <XAxis dataKey="label" tickFormatter={text => text.length > 12 ? text.slice(0, 11) + "…" : text} />
-            <YAxis width={68} tickFormatter={compact} />
-            <Tooltip formatter={money} />
-            <Bar dataKey="netRevenueVnd" name="Doanh thu ròng" fill="#145787" radius={[4,4,0,0]} isAnimationActive={false} />
-          </BarChart>
-        </ResponsiveContainer>
+        <ChartBoundary items={report.items} />
       </figure>}
     </>}
     {visible && <Results tableId="report-table" query={query} onPage={setPage} headings={[groups[filters.groupBy], "Doanh thu ròng", "Vé hiệu lực", "Lấp đầy"]}
