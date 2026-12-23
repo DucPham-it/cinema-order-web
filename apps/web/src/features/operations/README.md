@@ -18,6 +18,10 @@ Dùng [stack Compose test](../../../../../tests/e2e/README.md) với DB tạm. T
 
 Giờ nhập là giờ Việt Nam (UTC+7). Manager và Staff dùng phạm vi do Core xác định từ tài khoản. Manager không gọi API danh mục Admin. Khi tạo suất, Manager dùng mã phòng được gợi ý từ tất cả các trang lịch của rạp, độc lập với bộ lọc hiện tại hoặc nhập UUID phòng do Admin cung cấp.
 
+Trên báo cáo Manager, chọn khoảng ngày trước khi chọn phim. Danh sách lấy từ tất cả các trang báo cáo `groupBy=movie` trong kỳ của rạp, gồm phim đã lưu trữ có suất đủ điều kiện. Khi đổi ngày, bộ lọc trở về tất cả phim. Chọn **Xem báo cáo** để áp dụng. Admin vẫn chọn phim từ danh mục quản trị.
+
+Chạy `npm run test:e2e -- n5-operations-routes` để kiểm tra router và phiên thật trong SPA với HTTP giả lập. Các ca gồm truy cập URL trái quyền, đăng xuất khi đang ở trang quản trị hoặc báo cáo và đổi tài khoản Manager trong cùng tab.
+
 Chạy `npm run test:web` để kiểm tra hồi quy UI. Các ca RTL sử dụng dữ liệu giả, tách biệt với kiểm tra trên Compose.
 
 Khi thay đổi bộ lọc doanh thu, số liệu cũ được ẩn đến khi áp dụng. Chọn lại **Xem báo cáo** hoặc **Lọc suất** để tải mới. Thử mở dòng cuối trên điện thoại, đóng bảng và kiểm tra tiêu điểm quay về nút đã chọn. Khi sửa suất nháp, thử đổi trang hoặc lọc và từ chối bỏ thay đổi.

@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../../api/client.js";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -31,36 +33,62 @@ const reportSchema = z.object({
   return days >= 0 && days < 366;
 }, { path: ["toDate"], message: "Chọn khoảng ngày hợp lệ, tối đa 366 ngày." });
 
+// Public catalog excludes archived films. Core scopes movie groups to the Manager's cinema.
+function useReportMovies(user, version, fromDate, toDate) {
+  const enabled = user.role === "manager" && reportSchema.safeParse({
+    fromDate, toDate, groupBy: "movie", movieId: "",
+  }).success;
+  return useQuery({
+    queryKey: ["cinema-ops", user.id, user.role, user.cinemaId, version, "report-movies", fromDate, toDate],
+    enabled, retry: false, refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      const movies = new Map();
+      for (let page = 1; ; page++) {
+        const params = { fromDate, toDate, groupBy: "movie", page, pageSize: 100 };
+        const { items, pagination } = (await api.get("/operations/reports/sales", { signal, params })).data.data;
+        for (const row of items) {
+          if (row.movieId) movies.set(row.movieId, { id: row.movieId, title: row.label });
+        }
+        if (!items.length || page * pagination.pageSize >= pagination.total) return [...movies.values()];
+      }
+    },
+  });
+}
+
 export function SalesReport() {
-  const { user } = useSession();
+  const { user, version } = useSession();
   const admin = user.role === "admin";
   const today = localDate();
   const { query, page, setPage, filters, apply, matches } = useFilteredList("/operations/reports/sales",
     { fromDate: today.slice(0, 8) + "01", toDate: today, groupBy: "day" });
-  const choices = useChoices(admin ? ["cinemas", "movies"] : ["movies"]);
-  const { register, watch, handleSubmit, formState: { errors } } = useForm({
+  const choices = useChoices(admin ? ["cinemas", "movies"] : []);
+  const { register, watch, setValue, handleSubmit, formState: { errors } } = useForm({
     defaultValues: { ...filters, movieId: "", ...(admin && { cinemaId: "" }) },
     resolver: zodResolver(reportSchema),
   });
+  const values = watch();
+  const history = useReportMovies(user, version, values.fromDate, values.toDate);
+  const movies = admin ? choices.lists.movies : history.data ?? [];
+  const dateOptions = admin ? {} : { onChange: () => setValue("movieId", "") };
   function params(values) {
     return Object.fromEntries(Object.entries(values).filter(([key, value]) => value && (admin || key !== "cinemaId")));
   }
-  const changed = !matches(params(watch()));
+  const changed = !matches(params(values));
   const visible = !changed && !Object.keys(errors).length && !query.isFetching;
   const report = visible && query.isSuccess && query.data;
   const cinema = !admin ? "Rạp được phân công" : !filters.cinemaId ? "Tất cả rạp"
     : choices.lists.cinemas.find(c => c.id === filters.cinemaId)?.name ?? filters.cinemaId;
   const movie = !filters.movieId ? "Tất cả phim"
-    : choices.lists.movies.find(m => m.id === filters.movieId)?.title ?? filters.movieId;
+    : movies.find(m => m.id === filters.movieId)?.title ?? filters.movieId;
   return <>
     <h1>Doanh thu {admin ? "hệ thống" : "rạp được phân công"}</h1>
     <form noValidate onSubmit={handleSubmit(values => apply(params(values)))} className="ops-grid">
-      <label>Từ ngày<input type="date" {...register("fromDate")} required /></label>
-      <label>Đến ngày<input type="date" {...register("toDate")} required /></label>
+      <label>Từ ngày<input type="date" {...register("fromDate", dateOptions)} required /></label>
+      <label>Đến ngày<input type="date" {...register("toDate", dateOptions)} required /></label>
       {admin && <label>Rạp<select {...register("cinemaId")}><option value="">Tất cả rạp</option>
         {choices.lists.cinemas.map(c => <option value={c.id} key={c.id}>{c.name}</option>)}</select></label>}
-      <label>Phim<select {...register("movieId")}><option value="">Tất cả phim</option>
-        {choices.lists.movies.map(m => <option value={m.id} key={m.id}>{m.title}</option>)}</select></label>
+      <label>Phim<select {...register("movieId")} disabled={!admin && history.isPending}><option value="">Tất cả phim</option>
+        {movies.map(m => <option value={m.id} key={m.id}>{m.title}</option>)}</select></label>
       <label>Nhóm theo<select {...register("groupBy")}>{Object.entries(groups).map(([key, label]) =>
         <option key={key} value={key}>{label}</option>)}</select></label>
       <Button disabled={query.isFetching}>Xem báo cáo</Button>
@@ -68,6 +96,8 @@ export function SalesReport() {
     {Object.entries(errors).map(([key, error]) => <p key={key} role="alert" className="field-error">{error.message}</p>)}
     {changed && <p role="status">Chọn Xem báo cáo để áp dụng bộ lọc.</p>}
     {query.isFetching && <p role="status">Đang tải báo cáo…</p>}
+    {!admin && history.isFetching && <p role="status">Đang tải phim trong kỳ báo cáo…</p>}
+    {!admin && history.isError && <LoadState query={history} />}
     {choices.failed && <LoadState query={choices.failed} />}
     {report && <>
       <h2>Tổng kỳ {filters.fromDate} – {filters.toDate} · theo {groups[filters.groupBy].toLowerCase()} · {cinema} · {movie}</h2>

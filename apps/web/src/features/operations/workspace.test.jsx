@@ -77,7 +77,7 @@ it("sales displays server totals and keeps manager requests scoped by Core", asy
   fireEvent.change(screen.getByLabelText(/Nhóm theo/), { target: { value: "movie" } });
   await click("Xem báo cáo");
   await waitFor(() => expect(api.get.mock.calls.some(([url, { params }]) =>
-    url.endsWith("/sales") && params.groupBy === "movie" && !("cinemaId" in params))).toBe(true));
+    url.endsWith("/sales") && params.groupBy === "movie" && params.pageSize === 12 && !("cinemaId" in params))).toBe(true));
   const count = api.get.mock.calls.length;
   fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2050-01-01" } });
   fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2049-01-01" } });
@@ -242,4 +242,52 @@ it.each([
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent(message);
   expect(alert).not.toHaveTextContent("private");
+});
+
+it("loads historical movie groups across pages without a public or Admin catalog", async () => {
+  const archived = "00000000-0000-4000-8000-000000000099";
+  const fallback = api.get.getMockImplementation();
+  api.get.mockImplementation(async (url, config) => {
+    const { page, groupBy, pageSize } = config.params;
+    if (groupBy !== "movie" || pageSize !== 100) return fallback(url, config);
+    const items = page === 1 ? [{ movieId: show.movieId, label: "Phim A" }]
+      : [{ movieId: archived, label: "Phim lưu trữ" }];
+    return response({ items, pagination: { page, pageSize: 1, total: 2 } });
+  });
+  mount(<SalesReport />, "manager");
+  await screen.findByRole("option", { name: "Phim lưu trữ" });
+  change("movieId", archived);
+  await click("Xem báo cáo");
+  await screen.findByText(/Tổng kỳ .*Phim lưu trữ/);
+  expect(api.get.mock.calls.every(([url, { params }]) =>
+    url === "/operations/reports/sales" && !("cinemaId" in params))).toBe(true);
+  expect(api.get.mock.lastCall[1].params).toMatchObject({ movieId: archived, groupBy: "day", page: 1 });
+  expect(requests("/sales").filter(([, { params }]) => params.pageSize === 100)
+    .map(([, { params }]) => [params.page, params.movieId])).toEqual([[1, undefined], [2, undefined]]);
+});
+
+it("clears an old movie on a period change and retries a failed movie lookup", async () => {
+  const fallback = api.get.getMockImplementation();
+  let failed = false;
+  api.get.mockImplementation(async (url, config) => {
+    const { fromDate, pageSize } = config.params;
+    if (pageSize !== 100) return fallback(url, config);
+    if (fromDate === "2000-01-01") {
+      if (!failed) { failed = true; throw new Error("offline"); }
+      return list([{ movieId: show.cinemaId, label: "Phim kỳ trước" }]);
+    }
+    return list([{ movieId: show.movieId, label: "Phim kỳ này" }]);
+  });
+  mount(<SalesReport />, "manager");
+  await screen.findByText("Phim kỳ này");
+  change("movieId", show.movieId);
+  change("fromDate", "2000-01-01");
+  change("toDate", "2000-01-31");
+  await click("Thử lại");
+  await screen.findByText("Phim kỳ trước");
+  expect(screen.queryByText("Phim kỳ này")).toBeNull();
+  expect(document.querySelector('[name="movieId"]')).toHaveValue("");
+  await click("Xem báo cáo");
+  await screen.findByText(/Tổng kỳ 2000-01-01 .*Tất cả phim/);
+  expect(api.get.mock.lastCall[1].params).not.toHaveProperty("movieId");
 });
