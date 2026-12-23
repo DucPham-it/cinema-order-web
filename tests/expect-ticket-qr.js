@@ -1,8 +1,9 @@
 import { expect } from "@playwright/test";
+import { expectCanonicalTicket, expectDecodedTicket } from "./ticket-assertions.js";
 import jsQR from "jsqr";
 
 export async function expectTicketQr(page, token) {
-  expect(token).toMatch(/^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/);
+  expectCanonicalTicket(token);
   const image = page.getByRole("img", { name: "Mã QR soát vé" });
   await expect(image).toBeVisible();
   const { pixels, width, height } = await image.evaluate(async img => {
@@ -15,5 +16,6 @@ export async function expectTicketQr(page, token) {
     const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
     return { pixels: Array.from(data), width, height };
   });
-  expect(jsQR(new Uint8ClampedArray(pixels), width, height)?.data).toBe(token);
+  const decoded = jsQR(new Uint8ClampedArray(pixels), width, height)?.data;
+  expectDecodedTicket(decoded, token);
 }
