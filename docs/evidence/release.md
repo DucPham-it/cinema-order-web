@@ -2,7 +2,20 @@
 
 Ngày 23/12/2026, nhánh `test/w3-n5-integration-readiness` dựa trên [7dd0d03](https://github.com/DucPham-it/cinema-order-web/commit/7dd0d03). Các lần chạy local dưới đây dùng thay đổi chưa commit. Trạng thái nghiệm thu nằm ở [AC01 và AC24](../notes/ac-evidence.md#w3-n5-evidence).
 
-## Phân biệt CI và local
+<a name="n5-frontend-acceptance"></a>
+## Kiểm tra frontend trên nền PR #51
+
+Ngày 23/12/2026. [CI #51](https://github.com/DucPham-it/cinema-order-web/actions/runs/51351369078) trên `3d3c77c` đạt 5/5, gồm 69 test mock và coverage API 2.107/2.490 dòng (84,61%). Các kết quả sau đo trên thay đổi local sau commit đó.
+
+- Node 22 và Edge. Chạy `node --test test/n5-*.test.js` (66/66), `node apps/web/node_modules/vitest/vitest.mjs run --root apps/web --maxWorkers=2` (190/190) và Playwright mock với `CI=true`, `--retries=0` (78/78). Đã quét báo cáo trình duyệt. Các ca mới kiểm tra chuyển vai trò, hết phiên, dán mã vé, lỗi check-in, PATCH trả về sau đổi suất hoặc logout, bàn phím và lỗi tải biểu đồ. Khi gửi mã vé gặp 401, hai ca mock xác nhận không phát lại POST nếu cookie hết hạn hoặc phiên mới thuộc Staff khác.
+- Build bằng `npm --prefix apps/web run build -- --manifest`. JS entry gzip 148.535 byte so với 148.533 byte trước thay đổi. Module báo cáo từ 123,18 kB gzip tách thành phần giao diện 2,92 kB và biểu đồ 120,95 kB. Quan sát request khi mở trang trên build production xác nhận biểu đồ chỉ tải khi có dòng báo cáo. Tổng tải khi có dữ liệu tăng nhẹ. Chờ N1 đo hiệu năng trên bản bàn giao.
+- Trên bản build production với API mô phỏng, giữ phản hồi module biểu đồ đến sau khi nhấn Enter để tới bảng. Ở chiều rộng 360 px và chiều cao 568, 640, 700, 850 px, bảng giữ focus và không dịch chuyển sau khi module tải xong. Chặn lần tải đầu rồi chọn **Thử lại biểu đồ** khôi phục biểu đồ ngay trên trang. Playwright kiểm tra riêng tổng kỳ và số liệu từng dòng trước và sau khi thử lại.
+- Trên bản build với API mô phỏng, dùng axe-core 4.14.1 (WCAG 2.0/2.1 A và AA) tại 360, 768, 1280 px cho Danh mục, Suất chiếu, Đơn đặt vé, Soát vé và Doanh thu (trống và có dữ liệu). Không thấy lỗi tự động hoặc tràn ngang trang trong 18 mẫu. Axe chưa kết luận tương phản nhãn SVG. Đối chiếu màu chữ trục mẫu `#666666` trên nền `#ffffff` đạt khoảng 5,74:1. Cần kiểm tra các trạng thái khác và bản phát hành trước khi kết luận WCAG AA.
+- Trên stack Compose test mới, Admin và Manager có biểu đồ, bảy chỉ số và bảng khớp Core theo ngày, rạp và phim ở ba kích thước (18/18 tổ hợp). Kiểm tra logout hai vai trò và tải lại trang phim SSR khi tắt JavaScript. Đây là kiểm tra UI có chọn mẫu, chưa chạy lại bốn nhóm Compose trên SHA phát hành sạch.
+- Đối chiếu [minh chứng N3 AC08 và AC11](w3-n3-local.md) về vé đã hủy và đã soát với [review N4](https://github.com/DucPham-it/cinema-order-web/pull/43#pullrequestreview-6480603221) về assertion QR, mã 4-4 và clipboard. Còn xác minh UI và email thật theo từng chủ vé.
+- `node scripts/demo-compose.mjs check` và `node scripts/cloud-smoke.mjs blueprint` đạt ở mức cấu hình. `node scripts/check-cloud.mjs web` từ chối hai rewrite mẫu. Cần origin thật và runner demo trước khi kiểm tra triển khai. Chưa gọi dịch vụ cloud.
+
+## Phân biệt CI và local trên nền PR #50
 
 - [CI của #50](https://github.com/DucPham-it/cinema-order-web/actions/runs/51325135013) trên `7dd0d03` có 3 job Actions và 2 kiểm tra Vercel đạt. [Coverage API](https://github.com/DucPham-it/cinema-order-web/actions/runs/51325135013/artifacts/17658919206) đạt 2.100/2.478 dòng (84,74%, 47 file). [Playwright mock](https://github.com/DucPham-it/cinema-order-web/actions/runs/51325135013/job/158557967717) đạt 69/69. Cần chạy CI trên SHA phát hành.
 - Local dùng Node 22 và Edge. `npm run contracts:check` khớp 3 spec. `npm run contracts:lint` còn 3 cảnh báo URL máy chủ mẫu. `node --test test/n5-compose.test.js test/n5-readiness.test.js test/n5-deployment.test.js` đạt 49/49.
