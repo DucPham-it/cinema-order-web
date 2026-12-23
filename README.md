@@ -145,7 +145,7 @@ Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã
 
 - Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Trong `apps/web/vercel.json`, đổi cả hai hostname `replace-with-core.onrender.com` thành hostname Core thật. Commit thay đổi để Vercel build.
 - Frontend mặc định gọi `/api/v1` cùng origin. Giữ rewrite cho `/api/v1` và `/share` trước fallback `/index.html`. Khi Vercel cấp URL production khác URL dự kiến, cập nhật `WEB_ORIGIN` trên Render rồi deploy lại Core.
-- Thử URL frontend `/api/v1/movies`, điều hướng vào phim rồi reload URL chi tiết, mở trang chia sẻ và kiểm tra dữ liệu. Biến DB, JWT và khóa liên dịch vụ chỉ đặt ở backend. Dùng `VITE_API_BASE_URL` nếu muốn đổi base URL công khai cho một môi trường cụ thể.
+- Thử URL frontend `/api/v1/movies`, điều hướng vào phim rồi reload URL chi tiết, mở trang chia sẻ và kiểm tra dữ liệu. Biến DB, JWT và khóa liên dịch vụ chỉ đặt ở backend. Với bản demo Vercel, để trống `VITE_API_BASE_URL` hoặc dùng `/api/v1`. Đặt hai rewrite API và share trỏ cùng Core trước quy tắc trả về SPA. Xem [kiểm tra trước triển khai](docs/runbooks/n5-cloud-readiness.md).
 
 ## Kiểm tra mã
 

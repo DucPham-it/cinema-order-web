@@ -17,7 +17,7 @@ Phạm vi AC03, AC05, AC08 và AC09. Các lệnh dưới đây chạy từ gốc
 | Core | `WEB_ORIGIN` là origin HTTPS của SPA. `PAYMENT_BASE_URL` dùng origin hoặc thêm `/api/v1`. `NOTIFICATION_BASE_URL` kết thúc bằng `/api/v1`. Giữ riêng JWT, credential, outbox, ticket và khóa ký Core. |
 | Payment | `CORE_BASE_URL` là HTTPS của Core, có thể kèm `/api/v1`. Dùng public key Core, private key Payment. Đối chiếu hai API key theo chiều và webhook secret với Core. |
 | Notification | Public key Core và API key Core → Notification khớp với Core. Dùng Resend và inbox demo đã được duyệt. `MAIL_ACTION_ORIGIN` khớp origin SPA. Không mở Mailpit ra Internet. |
-| Web | Chỉ cho phép hai biến công khai sau với tiền tố VITE_. `VITE_API_BASE_URL` mặc định `/api/v1`, `VITE_DATA_SOURCE` để trống hoặc `api`. Đổi cả hai rewrite API và share trong [Vercel](../../apps/web/vercel.json) sang cùng origin Core thật sau khi có URL. |
+| Web | Chỉ cho phép hai biến công khai sau với tiền tố VITE_. `VITE_API_BASE_URL` để trống hoặc đúng `/api/v1`, `VITE_DATA_SOURCE` để trống hoặc `api`. Đổi cả hai rewrite API và share trong [Vercel](../../apps/web/vercel.json) sang cùng origin Core thật sau khi có URL. Cấu hình demo dùng đúng ba rewrite vô điều kiện theo thứ tự API, share rồi SPA. Mỗi quy tắc chỉ có `source` và `destination`. Quy tắc cuối chuyển `/(.*)` về `/index.html` để tải lại URL trực tiếp. Kiểm tra offline sẽ từ chối URL API tuyệt đối để khớp với HTTP smoke. |
 
 ## Kiểm tra ngoại tuyến
 
