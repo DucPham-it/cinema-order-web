@@ -75,10 +75,30 @@ export function ForgotPasswordPage() {
 
 export function ResetPasswordPage() {
   const [query] = useSearchParams();
+  const session = useSession();
+  const navigate = useNavigate();
   return <AccountForm title="Đặt lại mật khẩu" schema={z.object({ token, newPassword: password })}
     fields={[{ name: "token", label: "Mã đặt lại mật khẩu", autoComplete: "off" }, { name: "newPassword", label: "Mật khẩu mới", type: "password", autoComplete: "new-password" }]}
     defaults={{ token: query.get("token") ?? "", newPassword: "" }}
-    submit={values => api.post("/auth/password-resets", values, { skipAuth: true })} success="Đã đặt lại mật khẩu. Vui lòng đăng nhập." />;
+    submit={async values => {
+      await api.post("/auth/password-resets", values, {
+        skipAuth: true,
+      });
+
+      if (session.user) {
+        try {
+          await api.get("/me", { skipRefresh: true });
+        } catch (error) {
+          if (
+            error.response?.status === 401 &&
+            session.isCurrent(session.version)
+          ) {
+            session.forgetSession();
+            navigate("/login", { replace: true });
+          }
+        }
+      }
+    }} success="Đã đặt lại mật khẩu. Vui lòng đăng nhập." />;
 }
 
 export function PasswordPage() {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { BookingStatusCheck } from "../bookings/booking-status-check.jsx";
 import { api } from "../../api/client.js";
@@ -9,7 +9,13 @@ import { BookingSummary } from "../bookings/booking-summary.jsx";
 import { guestBookingRequestConfig } from "../bookings/booking-api.js";
 import { TicketList } from "../tickets/ticket-list.jsx";
 
-export function PaymentPanel({ booking, showtimeId }) {
+export function PaymentPanel({
+  booking,
+  showtimeId,
+  onResolved,
+  onCancel,
+  now,
+}) {
   const [paymentId, setPaymentId] = useState(null);
   const [preparing, setPreparing] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -21,8 +27,28 @@ export function PaymentPanel({ booking, showtimeId }) {
   const path = "/bookings/" + encodeURIComponent(booking.id) + "/payments";
   const config = bookingCode ? guestBookingRequestConfig(bookingCode) : undefined;
   const pending = current.status === "pending_payment";
+  const [localNow, setLocalNow] = useState(Date.now);
 
+  useEffect(() => {
+    if (now !== undefined || !pending) return;
+
+    const timer = setInterval(() => {
+      setLocalNow(Date.now());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [now, pending]);
+
+const expired =
+  pending &&
+  !(Date.parse(booking.expiresAt) > (now ?? localNow));
   async function submitPaymentAction(outcome) {
+    if (!(Date.parse(booking.expiresAt) > Date.now())) {
+      setLocalNow(Date.now());
+      setError("Đơn đã hết hạn thanh toán.");
+      return;
+    }
+
     setBusy(true);
     setError("");
     try {
@@ -48,18 +74,82 @@ export function PaymentPanel({ booking, showtimeId }) {
 
   return <section className="panel space-y-3">
     <h2 className="text-lg font-semibold">Thanh toán mô phỏng</h2>
-    <BookingSummary booking={current} showStatus={!(processing && pending)} />
-    {preparing && <p role="status">Đang chuẩn bị giao dịch…</p>}
+    <BookingSummary
+      booking={current}
+      showStatus={!(pending && (processing || expired))}
+    />
+    {pending && preparing && !expired && (
+      <p role="status">Đang chuẩn bị giao dịch…</p>
+    )}
     {processing && pending && <p role="status">Đang chờ máy chủ xác nhận kết quả…</p>}
-    {error && <p role="alert" className="field-error">{error}</p>}
-    {processing && pending && <BookingStatusCheck booking={booking} code={bookingCode}
-      showtimeId={showtimeId} onResolved={setCurrent} />}
-    {pending && !processing && <div className="flex flex-wrap gap-2">
-      {paymentId ? <>
-        <Button type="button" disabled={busy} onClick={() => submitPaymentAction("succeeded")}>Mô phỏng thành công</Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => submitPaymentAction("failed")}>Mô phỏng thất bại</Button>
-      </> : <Button type="button" disabled={busy} onClick={() => submitPaymentAction()}>{busy ? "Đang tạo giao dịch…" : preparing ? "Kiểm tra giao dịch" : "Tạo giao dịch"}</Button>}
-    </div>}
+    {pending && !expired && error && (
+      <p role="alert" className="field-error">
+        {error}
+      </p>
+    )}
+    {pending && (processing || (expired && !busy)) && (
+      <BookingStatusCheck
+        booking={booking}
+        code={bookingCode}
+        showtimeId={showtimeId}
+        onResolved={onResolved ?? setCurrent}
+      />
+    )}
+    {pending && !processing && expired && (
+      <p role="status" className="field-error">
+        Đơn đã hết hạn thanh toán.
+      </p>
+    )}
+
+    {pending && !processing && !expired && (
+      <div className="flex flex-wrap gap-2">
+        {paymentId ? (
+          <>
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => submitPaymentAction("succeeded")}
+            >
+              Mô phỏng thành công
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => submitPaymentAction("failed")}
+            >
+              Mô phỏng thất bại
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => submitPaymentAction()}
+          >
+            {busy
+              ? "Đang tạo giao dịch…"
+              : preparing
+                ? "Kiểm tra giao dịch"
+                : onResolved
+                  ? "Tiếp tục thanh toán"
+                  : "Tạo giao dịch"}
+          </Button>
+        )}
+
+        {onCancel && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            Hủy đặt chỗ
+          </Button>
+        )}
+      </div>
+)}
     {["payment_failed", "expired"].includes(current.status) && <div>
       <p>Hãy giữ ghế và tạo đơn mới để tiếp tục.</p>
       <Button asChild variant="outline">

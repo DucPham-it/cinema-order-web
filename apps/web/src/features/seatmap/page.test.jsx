@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from "react-router";
 import { AppProviders, useBooking, useSession } from "../../app/providers.jsx";
 import { SeatMapPage } from "./page.jsx";
+import { CheckoutPage } from "../checkout/checkout-page.jsx";
 import { api } from "../../api/client.js";
 import * as client from "../../api/client.js";
 
@@ -45,10 +46,74 @@ it.each(["sold", "available", "error"])("waits for current inventory on return b
 });
 
 function CheckoutProbe() {
-  const { hold } = useBooking();
   const location = useLocation();
+  const { hold } = useBooking(location.state?.showtimeId);
   return <output data-testid="handoff">{JSON.stringify({ hold, location })}</output>;
 }
+
+it("keeps both holds when returning from B to A and checks out with A's updated hold", async () => {
+  const otherShowtime = seatId(99);
+  const path = id => "/showtimes/" + id + "/seats";
+  const expiresAt = new Date(Date.now() + 240000).toISOString();
+  const holds = new Map();
+  vi.spyOn(api, "get").mockImplementation(async url => {
+    if (url.endsWith("/combos")) return { data: { data: { items: [] } } };
+    if (!url.endsWith("/seats")) return { data: { data: { cinemaId: "cinema" } } };
+    const id = url.split("/")[2];
+    return { data: { data: { seats: [1, 2].map(n => ({
+      id: seatId(n), label: "A" + n, status: holds.get(id)?.seatIds.includes(seatId(n)) ? "held" : "available",
+    })) } } };
+  });
+  const post = vi.spyOn(api, "post").mockImplementation(async (url, { seatIds }) => {
+    if (url === "/bookings") return { data: { data: { id: "order", status: "confirmed", totalVnd: 0 } } };
+    const id = url.split("/")[2];
+    if (holds.has(id)) throw { response: { status: 409, data: { error: { code: "HOLD_ALREADY_ACTIVE" } } } };
+    const hold = { id: "hold-" + id, showtimeId: id, holdToken: "token-" + id, version: 1, expiresAt, seatIds };
+    holds.set(id, hold);
+    return { data: { data: hold } };
+  });
+  const patch = vi.spyOn(api, "patch").mockImplementation(async (_, { seatIds }) => {
+    const updated = { ...holds.get(showtimeId), seatIds, version: 2 };
+    holds.set(showtimeId, updated);
+    return { data: { data: updated } };
+  });
+  function Navigation() {
+    const navigate = useNavigate();
+    return <><button onClick={() => navigate(path(showtimeId))}>Suất A</button>
+      <button onClick={() => navigate(path(otherShowtime))}>Suất B</button></>;
+  }
+  render(<AppProviders><MemoryRouter initialEntries={[path(showtimeId)]}><Navigation /><Routes>
+    <Route path="/showtimes/:showtimeId/seats" element={<SeatMapPage checkoutEnabled />} />
+    <Route path="/checkout" element={<><CheckoutProbe /><CheckoutPage /></>} />
+  </Routes></MemoryRouter></AppProviders>);
+  const user = userEvent.setup();
+  const click = async name => user.click(await screen.findByRole("button", { name, exact: true }));
+  const checkout = () => user.click(screen.getByRole("link", { name: "Tiếp tục đặt vé" }));
+  await click("A1"); await click("Giữ ghế");
+  await click("Suất B"); await click("A2"); await click("Giữ ghế");
+  await click("Suất A");
+  expect(await screen.findByRole("button", { name: "A1" })).toHaveAttribute("aria-pressed", "true");
+  await checkout();
+  expect(JSON.parse(screen.getByTestId("handoff").textContent).hold).toEqual(holds.get(showtimeId));
+  await click("Suất A");
+  await click("A1"); await click("A2"); await click("Đổi ghế");
+  expect(patch).toHaveBeenCalledWith("/holds/hold-" + showtimeId, { seatIds: [seatId(2)], expectedVersion: 1 },
+    expect.objectContaining({ headers: { "X-Hold-Token": "token-" + showtimeId } }));
+  await checkout();
+  expect(JSON.parse(screen.getByTestId("handoff").textContent).hold.version).toBe(2);
+  await user.type(screen.getByLabelText("Họ tên"), "Linh");
+  await user.type(screen.getByLabelText("Email"), "linh@example.test");
+  await user.type(screen.getByLabelText("Số điện thoại"), "0900000000");
+  await click("Xác nhận đặt vé");
+  expect(await screen.findByText("Đã xác nhận")).toBeVisible();
+  expect(post).toHaveBeenCalledWith("/bookings", expect.objectContaining({ holdId: "hold-" + showtimeId, holdVersion: 2 }),
+    { skipAuth: true, headers: { "X-Hold-Token": "token-" + showtimeId } });
+  await click("Suất B");
+  expect(await screen.findByRole("button", { name: "A2" })).toHaveAttribute("aria-pressed", "true");
+  await checkout();
+  expect(JSON.parse(screen.getByTestId("handoff").textContent).hold).toEqual(holds.get(otherShowtime));
+  expect(post).toHaveBeenCalledTimes(3); // Two holds and one booking.
+});
 
 async function confirmGuestHold(enabled = true, token = "fixture-only", controls = null) {
   const hold = { id: "hold", showtimeId, version: 2, seatIds: [seatId(1)], holdToken: token,
@@ -233,7 +298,8 @@ it("passes the confirmed hold through context only and hides checkout during edi
   await user.click(screen.getByRole("link", { name: "Tiếp tục đặt vé" }));
   const result = JSON.parse(screen.getByTestId("handoff").textContent);
   expect(result.hold).toEqual(hold);
-  expect(result.location).toMatchObject({ pathname: "/checkout", search: "", hash: "", state: null });
+  expect(result.location).toMatchObject({ pathname: "/checkout", search: "", hash: "" });
+  expect(result.location.state).toEqual({ showtimeId });
 });
 
 it("requires a checkout route for a confirmed guest hold", async () => {
@@ -502,7 +568,7 @@ it("a late PATCH from a previous showtime cannot replace a new Checkout handoff"
   expect(current.hold.id).toBe("next");
   expect(current.hold.showtimeId).toBe(nextShow);
   expect(current.hold.seatIds).toEqual([seatId(3)]);
-  expect(current.location.state).toBeNull();
+  expect(current.location.state).toEqual({ showtimeId: nextShow });
 });
 
 it("logout releases the pending PATCH lock and a late success cannot restore Checkout", async () => {

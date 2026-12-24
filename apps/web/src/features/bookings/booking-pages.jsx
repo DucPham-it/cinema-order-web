@@ -27,6 +27,13 @@ function BookingHistoryContent() {
   const list = useQuery({
     queryKey: ["customer-bookings", version, page],
     queryFn: async ({ signal }) => (await api.get("/me/bookings", { params: { page, pageSize: 20 }, signal })).data.data,
+    refetchInterval: ({ state }) => {
+      const deadlines = (state.data?.items ?? []).filter(item => item.status === "pending_payment")
+        .map(item => Date.parse(item.expiresAt)).filter(Number.isFinite);
+      if (state.error || !deadlines.length) return false;
+      return Math.max(1000, Math.min(...deadlines) - Date.now());
+    },
+    refetchOnWindowFocus: "always",
   });
 
   return <section className="panel space-y-3">
