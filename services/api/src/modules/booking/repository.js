@@ -633,39 +633,83 @@ export function createBookingRepository(db) {
       };
     },
 
-    async listOperationsBookings({ page = 1, pageSize = 20, cinemaId, showtimeId, status }) {
-      const base = from(db, "bookings as b")
-        .join("showtimes as s", "s.id", "b.showtime_id")
-        .join("auditoriums as a", "a.id", "s.auditorium_id");
+    async listOperationsBookings({
+      page = 1,
+      pageSize = 20,
+      cinemaId,
+      showtimeId,
+      status,
+    }) {
+      return db.transaction(async (trx) => {
+        const source = from(trx, "bookings as b")
+          .join("showtimes as s", "s.id", "b.showtime_id")
+          .join("auditoriums as a", "a.id", "s.auditorium_id")
+          .select(
+            "b.id",
+            "b.showtime_id",
+            "b.total_vnd",
+            "b.created_at",
+            "b.expires_at",
+            trx.raw(`
+              CASE
+                WHEN b.status = 'pending_payment'
+                  AND b.expires_at <= CURRENT_TIMESTAMP
+                THEN 'expired'
+                ELSE b.status
+              END AS status
+            `),
+          );
 
-      if (cinemaId) base.where("a.cinema_id", cinemaId);
-      if (showtimeId) base.where("b.showtime_id", showtimeId);
-      if (status) base.where("b.status", status);
+        if (cinemaId) {
+          source.where("a.cinema_id", cinemaId);
+        }
 
-      const [{ count }] = await base.clone().count({ count: "*" });
-      const rows = await base
-        .orderBy([
-          { column: "b.created_at", order: "desc" },
-          { column: "b.id", order: "desc" },
-        ])
-        .limit(pageSize)
-        .offset((page - 1) * pageSize)
-        .select("b.*");
+        if (showtimeId) {
+          source.where("b.showtime_id", showtimeId);
+        }
 
-      return {
-        items: rows.map((row) => {
-          const b = mapBookingRow(row);
-          return {
-            id: b.id,
-            showtimeId: b.showtimeId,
-            status: b.status,
-            totalVnd: b.totalVnd,
-            createdAt: b.createdAt,
-            expiresAt: b.expiresAt,
-          };
-        }),
-        pagination: { page, pageSize, total: Number(count) },
-      };
+        const base = trx.from(source.as("listed"));
+
+        if (status) {
+          base.where("listed.status", status);
+        }
+
+        const [{ count }] = await base.clone().count({
+          count: "*",
+        });
+
+        const rows = await base
+          .orderBy([
+            { column: "listed.created_at", order: "desc" },
+            { column: "listed.id", order: "desc" },
+          ])
+          .limit(pageSize)
+          .offset((page - 1) * pageSize)
+          .select("listed.*");
+
+        return {
+          items: rows.map((row) => {
+            const b = mapBookingRow(row);
+
+            return {
+              id: b.id,
+              showtimeId: b.showtimeId,
+              status: b.status,
+              totalVnd: b.totalVnd,
+              createdAt: b.createdAt,
+              expiresAt: b.expiresAt,
+            };
+          }),
+          pagination: {
+            page,
+            pageSize,
+            total: Number(count),
+          },
+        };
+      }, {
+        isolationLevel: "repeatable read",
+        readOnly: true,
+      });
     },
 
     // --- Core Outbox Operations (DB-06) ---
