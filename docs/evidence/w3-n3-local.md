@@ -7,7 +7,7 @@ Nhánh `feat/checkout-integration` tách từ `main` (`cc5accf`). Các thử ngh
 | Hạng mục | Lệnh thực thi | Kết quả |
 |---|---|---|
 | Migration & Seed idempotent | `node database/migrate-w3.mjs` (×2) và `node database/seed-w3.mjs` (×2) với `NODE_ENV=test` | Pass (chạy lại no-op, nạp thành công `seedBookingAndTickets` vào `cinema_core`) |
-| Suite tích hợp PostgreSQL + Core HTTP thật của N3 | `TEST_DATABASE_URL=... npx vitest run services/api/test/week3-n3.postgres.test.js` | **13/13 Pass** (phủ `W3-N3-AC01`..`AC19`, kết hợp real `operations` check-in của N2) |
+| Suite tích hợp PostgreSQL + Core HTTP thật của N3 | `TEST_DATABASE_URL=... npx vitest run services/api/test/week3-n3.postgres.test.js` | **13/13 Pass** (phủ `W3-N3-AC01`..`AC17`, `AC19`, và 2/4 ca race của `AC18`, kết hợp real `operations` check-in của N2) |
 | Toàn bộ test suite repo (Node + Vitest + PostgreSQL thật) | `TEST_DATABASE_URL=... npm test` | **19/19** Node tests + **603/603** Vitest tests Pass (31 file pass, 1 file Notification PG skip) |
 | OpenAPI drift & Redocly lint | `npm run contracts:check` & `npm run contracts:lint` | Pass (`3 specs match`, 0 lỗi Redocly) |
 | Secret hygiene | `npm run check:secrets` | Pass (không rò secret trong repo/bundle) |
@@ -34,7 +34,7 @@ Nhánh `feat/checkout-integration` tách từ `main` (`cc5accf`). Các thử ngh
   - `AC11`: Guest lookup & Customer detail trả `qrToken` canonical 8 ký tự khi `confirmed` + `valid`, trả `null` sau khi **check-in thật qua `POST /api/v1/ticket-check-ins` của N2** (`checked_in`) hoặc sau hủy (`void`); `GET /operations/bookings/:id` không có trường `qrToken`; startup recovery (`processing → pending` giữ `attempts`) và retry worker dựng lại đúng payload `ticket_issued` bất biến dù vé đã `checked_in`.
   - `AC12`–`AC14`: Tranh ghế đồng thời `Promise.all` (1 `201`, 1 `409 SEAT_UNAVAILABLE`), multi-seat rollback toàn bộ, expiry `now >= expires_at` không hồi sinh, `DELETE /holds/:id` idempotent, chặn ghế lẻ giữa segment (`409 ORPHAN_SEAT`), cho phép mép/xuyên lối đi, tối đa 8 vị trí (ghế `couple` = 1, 9 ghế → `422`).
   - `AC15`–`AC17`: Đơn `0 VND` confirm atomic không gọi Payment (`paymentRequired: false`, 0 `payment_attempts`); hủy đơn `pending_payment` và đơn free `confirmed` trả `200` và nhả ghế ngay; giá chốt từ Core, từ chối trường giá client (`422`), snapshot bất biến kể cả khi đổi `price_rules`/`combos` sau đó; kiểm scope rạp Manager (`403`/`404`).
-  - `AC18`: Race `PATCH` vs `POST /bookings` và `PATCH` vs `DELETE` dưới lock `FOR UPDATE` PostgreSQL giữ đúng bất biến kho ghế.
+  - `AC18` *(chưa đủ ca)*: Đã kiểm race `PATCH` vs `POST /bookings` và `PATCH` vs `DELETE` dưới lock `FOR UPDATE` PostgreSQL giữ đúng bất biến kho ghế; còn thiếu ca race `PATCH` đồng thời với `POST /holds` và race tranh chấp với `expiry` trên PostgreSQL thật.
   - `AC19`: Admin hủy hỗ trợ (`POST /operations/bookings/:id/cancellations`) lưu `cancelled_by_user_id` + `cancellation_reason`, không override mốc `< 120m` (`409 CANCELLATION_NOT_ALLOWED`) hay vé đã `checked_in` qua N2 (`409 TICKET_ALREADY_USED`); Manager gọi trả `403`.
 
 ## 3. Bàn giao cho N1 / N4 / N5
