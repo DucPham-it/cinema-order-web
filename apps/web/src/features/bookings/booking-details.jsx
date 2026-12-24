@@ -6,6 +6,7 @@ import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { TicketList } from "../tickets/ticket-list.jsx";
 import { guestBookingRequestConfig } from "./booking-api.js";
+import { BookingStatusCheck } from "./booking-status-check.jsx";
 import { BookingSummary } from "./booking-summary.jsx";
 
 export function BookingDetails({ booking, code, onCancelled }) {
@@ -38,6 +39,8 @@ export function BookingDetails({ booking, code, onCancelled }) {
   return <section className="panel space-y-3">
     <BookingSummary booking={booking} />
     <TicketList booking={booking} />
+    {booking.status === "cancellation_pending" && <BookingStatusCheck booking={booking} code={code}
+      showtimeId={booking.showtimeId} onResolved={onCancelled} />}
     {canRequest && !confirming && <Button type="button" variant="outline" onClick={() => setConfirming(true)}>Hủy đặt chỗ</Button>}
     {canRequest && confirming && <div className="space-y-2">
       <p>Bạn muốn gửi yêu cầu hủy đặt chỗ này?</p>
