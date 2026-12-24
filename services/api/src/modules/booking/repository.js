@@ -50,6 +50,7 @@ function mapBookingRow(row) {
     status: row.status,
     totalVnd: Number(row.total_vnd),
     expiresAt: toIso(row.expires_at),
+    isOverdue: row.is_overdue,
     confirmedAt: toIso(row.confirmed_at),
     cancelledAt: toIso(row.cancelled_at),
     createdAt: toIso(row.created_at),
@@ -117,14 +118,26 @@ export function createBookingRepository(db) {
     async findBookingByCodeHash(bookingCodeHash) {
       const row = await from(db, "bookings")
         .where({ booking_code_hash: bookingCodeHash })
-        .first();
+        .first(
+          "*",
+          db.raw(
+            "expires_at <= statement_timestamp() AS is_overdue",
+          ),
+        );
+
       return mapBookingRow(row);
     },
 
     async findBookingById(bookingId) {
       const row = await from(db, "bookings")
         .where({ id: bookingId })
-        .first();
+        .first(
+          "*",
+          db.raw(
+            "expires_at <= statement_timestamp() AS is_overdue",
+          ),
+        );
+
       return mapBookingRow(row);
     },
 

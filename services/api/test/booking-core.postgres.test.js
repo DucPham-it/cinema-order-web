@@ -254,6 +254,64 @@ function paymentOutbox(bookingId) {
     });
   }
 
+  test.each(["guest", "customer"])(
+    "uses PostgreSQL time for %s booking expiry when Core clock is behind",
+    async (actor) => {
+      const token =
+        actor === "customer" ? customerTokens[0] : undefined;
+
+      const { body: { data: hold } } =
+        await createHold(fixtures.seats[0].id, {
+          token,
+        }).expect(201);
+
+      const { body: { data: booking } } =
+        await createBooking(hold, {
+          token,
+        }).expect(201);
+
+      expect(booking.status).toBe("pending_payment");
+
+      // Đặt thời hạn bằng thời gian hiện tại của PostgreSQL.
+      const [updated] = await table("bookings")
+        .where({ id: booking.id })
+        .update({
+          expires_at: db.fn.now(),
+        })
+        .returning("expires_at");
+
+      // Giả lập đồng hồ Core API chậm hơn DB 30 giây.
+      const clock = vi.spyOn(Date, "now").mockReturnValue(
+        new Date(updated.expires_at).getTime() - 30000,
+      );
+
+      try {
+        const result = actor === "guest"
+          ? await lookup(booking.bookingCode).expect(200)
+          : await api
+              .get(`/api/v1/bookings/${booking.id}`)
+              .set("Authorization", `Bearer ${token}`)
+              .expect(200);
+
+        expect(result.body.data.status).toBe("expired");
+
+        // Kiểm tra trạng thái thực tế trong DB.
+        const saved = await table("bookings")
+          .where({ id: booking.id })
+          .first();
+
+        expect(saved.status).toBe("expired");
+
+        // Ghế phải được giải phóng.
+        expect(await seatState()).toMatchObject(
+          availableSeat,
+        );
+      } finally {
+        clock.mockRestore();
+      }
+    },
+);
+
   test("customer history reports overdue pending bookings as expired before opening details", async () => {
     const token = customerTokens[0];
     const history = () => api.get("/api/v1/me/bookings").set("Authorization", `Bearer ${token}`).expect(200);
