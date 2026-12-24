@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Link, useLocation } from "react-router";
 import { useBooking, useSession } from "../../app/providers.jsx";
 import { api } from "../../api/client.js";
+import { fetchAllItems } from "../../api/list-items.js";
 import { Field, requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { BookingSummary, formatVnd } from "../bookings/booking-summary.jsx";
@@ -15,7 +16,6 @@ import { fetchBookingDetails } from "../bookings/booking-api.js";
 import { readCheckout, rememberCheckout } from "./checkout-recovery.js";
 
 const millisecondsPerSecond = 1_000;
-const comboPageSize = 100;
 const maxComboQuantity = 2_147_483_647;
 const bookingsPath = "/bookings";
 const contactSchema = z.object({
@@ -121,7 +121,7 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
     queryKey: ["checkout-combos", hold.showtimeId],
     queryFn: async ({ signal }) => {
       const { data: showtimeResponse } = await api.get("/showtimes/" + hold.showtimeId, { signal });
-      return (await api.get("/cinemas/" + showtimeResponse.data.cinemaId + "/combos", { signal, params: { pageSize: comboPageSize } })).data.data.items;
+      return fetchAllItems("/cinemas/" + showtimeResponse.data.cinemaId + "/combos", { signal });
     },
   });
 

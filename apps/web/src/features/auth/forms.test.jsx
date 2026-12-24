@@ -51,8 +51,14 @@ describe("N5 mock forms", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["staff", "manager"])("creates %s with a masked password and clears it after success", async role => {
-    vi.spyOn(api, "get").mockResolvedValue({ data: { data: { items: [{ id: cinemaId, name: "Rạp test" }] } } });
+  it.each(["staff", "manager"])("assigns %s to the 101st cinema and clears the password after success", async role => {
+    const cinemas = Array.from({ length: 100 }, (_, i) => ({ id: crypto.randomUUID(), name: "Rạp " + (i + 1) }));
+    cinemas.push({ id: cinemaId, name: "Rạp 101" });
+    vi.spyOn(api, "get").mockImplementation(async (path, { params: { page, pageSize } }) => {
+      expect(path).toBe("/cinemas");
+      return { data: { data: { items: cinemas.slice((page - 1) * pageSize, page * pageSize),
+        pagination: { page, pageSize, total: cinemas.length } } } };
+    });
     const post = vi.spyOn(api, "post").mockResolvedValue({ data: { data: { fullName: "Nhân viên", email: "staff@example.test", role } } });
     mount(<StaffCreatePage />);
     const user = userEvent.setup();
@@ -71,7 +77,7 @@ describe("N5 mock forms", () => {
   });
 
   it("rejects an incomplete Staff form before sending a request", async () => {
-    vi.spyOn(api, "get").mockResolvedValue({ data: { data: { items: [{ id: cinemaId, name: "Rạp test" }] } } });
+    vi.spyOn(api, "get").mockResolvedValue({ data: { data: { items: [{ id: cinemaId, name: "Rạp test" }], pagination: { page: 1, pageSize: 100, total: 1 } } } });
     const post = vi.spyOn(api, "post");
     mount(<StaffCreatePage />);
     await userEvent.click(await screen.findByRole("button", { name: "Tạo tài khoản" }));
@@ -80,7 +86,7 @@ describe("N5 mock forms", () => {
   });
 
   it.each([401, 403, 409, 422, 429])("Staff form displays HTTP %s and releases loading state", async status => {
-    vi.spyOn(api, "get").mockResolvedValue({ data: { data: { items: [{ id: cinemaId, name: "Rạp test" }] } } });
+    vi.spyOn(api, "get").mockResolvedValue({ data: { data: { items: [{ id: cinemaId, name: "Rạp test" }], pagination: { page: 1, pageSize: 100, total: 1 } } } });
     let reject;
     vi.spyOn(api, "post").mockImplementation(() => new Promise((resolve, rejectPromise) => { reject = rejectPromise; }));
     mount(<StaffCreatePage />);

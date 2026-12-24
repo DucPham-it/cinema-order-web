@@ -64,6 +64,25 @@ it("validates contact, sends hold version and Guest credential, skips payment fo
     { skipAuth: true, headers: { "X-Hold-Token": "hold-token" } });
 });
 
+it("submits a combo from the second page for the showtime's cinema", async () => {
+  const combos = Array.from({ length: 101 }, (_, i) => ({
+    id: "combo-" + (i + 1), name: "Combo " + (i + 1), priceVnd: 20_000,
+  }));
+  api.get.mockImplementation(async (path, { params }) => {
+    if (path === "/showtimes/showtime-1") return response({ cinemaId: "cinema-1" });
+    expect(path).toBe("/cinemas/cinema-1/combos");
+    const { page, pageSize } = params;
+    return response({ items: combos.slice((page - 1) * pageSize, page * pageSize),
+      pagination: { page, pageSize, total: combos.length } });
+  });
+  api.post.mockResolvedValue(response(dto()));
+  show(<CheckoutPage />);
+  fireEvent.change(await screen.findByRole("spinbutton", { name: /Combo 101/ }), { target: { value: "2" } });
+  fillCheckout();
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/bookings",
+    expect.objectContaining({ combos: [{ comboId: "combo-101", quantity: 2 }] }), expect.anything()));
+});
+
 it("displays checkout loading and handles a stale hold", async () => {
   let reject;
   api.post.mockImplementation(() => new Promise((_, fail) => { reject = fail; }));
