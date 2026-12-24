@@ -505,6 +505,30 @@ Nền `cc5accf` đã có [#28](https://github.com/DucPham-it/cinema-order-web/pu
 
 [W3-N1](task-briefs/tuan-3.md#w3-n1) · Owner N1
 
+#### Kiểm thử hồi quy Booking và Payment — PR #54, #55
+
+- [PR #54](https://github.com/DucPham-it/cinema-order-web/pull/54)
+  và [PR #55](https://github.com/DucPham-it/cinema-order-web/pull/55)
+  bổ sung kiểm thử hồi quy cho khôi phục checkout, tiếp tục thanh toán,
+  xử lý đơn hết hạn, điều kiện hủy vé và tính nhất quán trạng thái booking.
+
+| Phạm vi | Test suite | Môi trường |
+|---|---|---|
+| Frontend regression | `apps/web/src/features/checkout/booking-flow.test.jsx` | Vitest, React Testing Library, Mock API |
+| Booking E2E | `tests/e2e/booking-flow.spec.js` | Playwright trên trình duyệt với Mock API |
+| Booking integration | `services/api/test/booking-core.postgres.test.js` | Core API và PostgreSQL test local |
+| Catalog integration | `services/api/test/week3-n2.postgres.test.js` | Core API và PostgreSQL test local |
+
+**Giới hạn minh chứng**
+
+Playwright trong `tests/e2e/booking-flow.spec.js` xác minh hành vi
+giao diện, điều hướng và tương tác với API giả lập. Kết quả này
+không thay thế kiểm thử đầu-cuối trên hệ thống tích hợp Core API,
+PostgreSQL và các service liên quan.
+
+Kết quả E2E sử dụng Docker Compose và các service thật được ghi nhận
+riêng trong minh chứng kiểm thử tích hợp tương ứng.
+
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
 | [W3-N1-AC01](task-briefs/tuan-3.md#w3-n1-ac01) | Logout/revocation sau Core API thật | API-10, SEC-02, SEC-05, SEC-01 | `342fe07`, `3d3c77c` | PostgreSQL integration 49/49 passed. Logout trả 200, xóa refresh cookie đúng Path, thu hồi toàn bộ refresh family, refresh token cũ trả 401. Docker Compose 24/12/2026, Auth Customer và Auth Staff pass với Core API thật. Kiểm tra restore session sau reload, logout qua SPA, xóa cookie, UI chuyển về trạng thái chưa đăng nhập và refresh sau logout trả 401. Đối chiếu [client](../../apps/web/src/api/client.js) xóa access token trong memory và [evidence N5](../evidence/release.md). | Pass |
