@@ -10,6 +10,7 @@ import {
 
 const SessionContext = createContext(null);
 const BookingContext = createContext(null);
+const emptyBooking = { hold: null };
 
 export function bookingReducer(state, action) {
   if (action.type === "confirmed") return { hold: action.hold };
@@ -24,6 +25,19 @@ export function bookingReducer(state, action) {
   return state;
 }
 
+function showtimeBookingsReducer(bookings, action) {
+  if (action.type === "clear") return new Map();
+  if (!action.hold) return bookings;
+  const showtimeId = action.hold.showtimeId;
+  const previous = bookings.get(showtimeId) ?? emptyBooking;
+  const next = bookingReducer(previous, action);
+  if (next === previous) return bookings;
+  const updated = new Map(bookings);
+  if (next.hold || next.change) updated.set(showtimeId, next);
+  else updated.delete(showtimeId);
+  return updated;
+}
+
 export function AppProviders({ children }) {
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 15_000, refetchOnWindowFocus: false } } }));
   const [user, setUser] = useState(null);
@@ -33,19 +47,23 @@ export function AppProviders({ children }) {
   const sessionEpoch = useRef(0);
   const [sessionVersion, setSessionVersion] = useState(0);
   const restoreFlight = useRef(null);
-  const [booking, dispatch] = useReducer(bookingReducer, { hold: null });
+  const [bookings, dispatch] = useReducer(showtimeBookingsReducer, new Map());
   // A hold can outlive the SeatMap route. Recheck the absolute deadline when
   // a background tab resumes, and ignore timers belonging to an older hold.
-  const hold = booking.hold ?? booking.change?.hold;
   useEffect(() => {
-    if (!hold) return;
-    const deadline = Date.parse(hold.expiresAt);
+    if (!bookings.size) return;
     let timer;
     function checkExpiry() {
       clearTimeout(timer);
-      const delay = deadline - Date.now();
-      if (delay > 0) timer = setTimeout(checkExpiry, Math.min(delay, 2147483647));
-      else dispatch({ type: "expired", hold });
+      const now = Date.now();
+      let nextDeadline = Infinity;
+      for (const entry of bookings.values()) {
+        const hold = entry.hold ?? entry.change.hold;
+        const deadline = Date.parse(hold.expiresAt);
+        if (deadline > now) nextDeadline = Math.min(nextDeadline, deadline);
+        else dispatch({ type: "expired", hold });
+      }
+      if (Number.isFinite(nextDeadline)) timer = setTimeout(checkExpiry, Math.min(nextDeadline - now, 2147483647));
     }
     checkExpiry();
     window.addEventListener("focus", checkExpiry);
@@ -55,7 +73,7 @@ export function AppProviders({ children }) {
       window.removeEventListener("focus", checkExpiry);
       document.removeEventListener("visibilitychange", checkExpiry);
     };
-  }, [hold]);
+  }, [bookings]);
 
   const guestId = useRef(null);
   function guestSession() {
@@ -161,10 +179,15 @@ export function AppProviders({ children }) {
     forgetSession,
   }), [user, ready, logoutStatus, queryClient, sessionVersion]);
   return <QueryClientProvider client={queryClient}><SessionContext.Provider value={session}>
-    <BookingContext.Provider value={{ ...booking, dispatch }}>{children}</BookingContext.Provider>
+    <BookingContext.Provider value={{ bookings, dispatch }}>{children}</BookingContext.Provider>
   </SessionContext.Provider></QueryClientProvider>;
 }
 
 export const useSession = () => useContext(SessionContext);
-export const useBooking = () => useContext(BookingContext);
+export function useBooking(showtimeId) {
+  const { bookings, dispatch } = useContext(BookingContext);
+  const entry = showtimeId === undefined && bookings.size === 1
+    ? bookings.values().next().value : bookings.get(showtimeId);
+  return { ...(entry ?? emptyBooking), dispatch };
+}
 export const roleHome = role => role === "admin" ? "/admin/users/new" : ["staff", "manager"].includes(role) ? "/operations/check-in" : "/";

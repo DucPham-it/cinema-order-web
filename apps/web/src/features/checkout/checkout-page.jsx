@@ -32,8 +32,8 @@ export function CheckoutPage() {
 }
 
 function CheckoutContent({ session }) {
-  const { hold: activeHold, dispatch } = useBooking();
-  const { key: entry } = useLocation();
+  const { key: entry, state } = useLocation();
+  const { hold: activeHold, dispatch } = useBooking(state?.showtimeId);
   const userId = session.user?.id ?? null;
   const [saved] = useState(() => activeHold ? null : readCheckout(entry, userId));
   const [submission, setSubmission] = useState(null);
