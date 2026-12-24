@@ -178,20 +178,30 @@ function runDirectory(runId) {
   return "test-results/n5-compose/" + runId;
 }
 
+function isCanonicalTimestamp(value) {
+  return typeof value === "string" && Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString() === value;
+}
+
 export function collectEvidence(runId, current = checkout(), read = readFileSync) {
   const directory = runDirectory(runId);
   const summary = {};
   for (const [group, files] of Object.entries(groups)) {
-    const item = JSON.parse(read(directory + "/" + group + ".json", "utf8"));
-    const { startedAt, finishedAt } = item;
-    assert.ok(Date.parse(startedAt) <= Date.parse(finishedAt), "Invalid Compose timestamps");
-    assert.equal(new Date(startedAt).toISOString(), startedAt);
-    assert.equal(new Date(finishedAt).toISOString(), finishedAt);
+    // Parser diagnostics and assertion diffs can include untrusted evidence contents.
+    const invalid = new Error("Invalid Compose evidence for " + group);
+    let item;
+    try {
+      item = JSON.parse(read(directory + "/" + group + ".json", "utf8"));
+    } catch {
+      throw invalid;
+    }
+    const { startedAt, finishedAt } = item ?? {};
+    if (![startedAt, finishedAt].every(isCanonicalTimestamp) || Date.parse(startedAt) > Date.parse(finishedAt)) throw invalid;
     const passed = Object.values(files).reduce((total, n) => total + n, 0);
     // Reject stale, incomplete or non-allowlisted evidence without printing its contents.
     const expected = { runId, group, scope, startedAt, finishedAt, ...current, health: "passed", status: "passed",
       stats: { passed, failed: 0, skipped: 0, flaky: 0, retries: 0 } };
-    if (!isDeepStrictEqual(item, expected)) throw new Error("Invalid Compose evidence for " + group);
+    if (!isDeepStrictEqual(item, expected)) throw invalid;
     summary[group] = expected;
   }
   return summary;

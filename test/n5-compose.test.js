@@ -180,6 +180,27 @@ test("Compose summary accepts only all four groups of one run and checkout", () 
     { group: "operations" }, { runId: "older" }, { baseSha: "b".repeat(40) }, { dirty: false },
     { health: "not verified" }, { status: "running" }, { status: "failed" }, { extra: "private" },
     { finishedAt: "2026-12-22T10:00:00.000Z" }, { startedAt: "invalid" },
+    { startedAt: "2026-12-23T10:00:00Z" }, { finishedAt: "2026-12-23T10:01:00+00:00" },
+    { startedAt: [data.booking.startedAt] },
     ...Object.keys(data.booking.stats).map(k => ({ stats: { ...data.booking.stats, [k]: 1 } })),
   ]) assert.throws(() => collect({ ...data, booking: { ...data.booking, ...patch } }));
+});
+
+test("Compose rejects malformed evidence without exposing input or parser diagnostics", () => {
+  const runId = "01234567-89ab-4def-8123-456789abcdef";
+  const marker = "private-fixture";
+  const canonical = "2026-12-23T10:00:00.000Z";
+  for (const raw of [
+    marker + "{",
+    "null",
+    JSON.stringify({ startedAt: "2026-12-23T10:00:00Z", finishedAt: canonical }),
+    JSON.stringify({ startedAt: canonical, finishedAt: "2026-12-23T10:00:00+00:00" }),
+    JSON.stringify({ startedAt: [canonical], finishedAt: canonical }),
+    JSON.stringify({ startedAt: canonical, finishedAt: { toString: marker } }),
+  ]) {
+    assert.throws(() => collectEvidence(runId, {}, () => raw), error =>
+      error.message === "Invalid Compose evidence for auth-customer" &&
+      !error.stack.includes(marker) && !error.stack.includes("2026-12-23") &&
+      !("cause" in error) && !("actual" in error));
+  }
 });

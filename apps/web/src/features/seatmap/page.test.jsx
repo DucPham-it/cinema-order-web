@@ -534,3 +534,33 @@ it("logout releases the pending PATCH lock and a late success cannot restore Che
     expect(button("A3")).toHaveAttribute("aria-pressed", "true");
   } finally { logout.mockRestore(); }
 });
+
+it.each([200, 404])("keeps a replacement hold on the same SeatMap after a late PATCH %s", async status => {
+  function ReplaceHold() {
+    const { change, dispatch } = useBooking();
+    return <button disabled={!change} onClick={() => dispatch({ type: "confirmed", hold: {
+      ...change.hold, id: "replacement", version: 1, seatIds: [seatId(3)], holdToken: "replacement-fixture",
+    } })}>Replace hold</button>;
+  }
+  const { user, hold } = await confirmGuestHold(true, undefined, <ReplaceHold />);
+  const pending = Promise.withResolvers();
+  const patch = vi.spyOn(api, "patch").mockReturnValueOnce(pending.promise);
+  const button = name => screen.getByRole("button", { name });
+  await user.click(button("A2"));
+  await user.click(button("Đổi ghế"));
+  expect(patch).toHaveBeenCalledOnce();
+  await user.click(button("Replace hold"));
+  const released = patch.mock.calls[0][2].signal.aborted && !button("A3").disabled;
+  // Simulate a transport that settles even after cancellation.
+  await act(async () => {
+    if (status === 200) pending.resolve({ data: { data: { ...hold, version: 3, seatIds: [seatId(1), seatId(2)] } } });
+    else pending.reject({ response: { status } });
+  });
+  expect(button("A3")).toHaveAttribute("aria-pressed", "true");
+  expect(button("A2")).toHaveAttribute("aria-pressed", "false");
+  expect(released).toBe(true);
+  await user.click(screen.getByRole("link"));
+  const current = JSON.parse(screen.getByTestId("handoff").textContent);
+  expect(current.hold).toMatchObject({ id: "replacement", seatIds: [seatId(3)], version: 1 });
+  expect(current.hold.holdToken === "replacement-fixture").toBe(true);
+});
