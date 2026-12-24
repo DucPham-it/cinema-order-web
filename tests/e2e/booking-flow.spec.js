@@ -31,6 +31,13 @@ async function installBookingFixture(page, { signedIn = false, free = false, can
   let simulatedOutcome;
   let previousAttempt = false;
   let seatWasReleased = false;
+  const startsAt = new Date(
+    Date.now() + 180 * 60_000,
+  ).toISOString();
+
+  const expiresAt = new Date(
+    Date.now() + 5 * 60_000,
+  ).toISOString();
 
   const seats = example("/showtimes/{showtimeId}/seats", "get", 200);
   const prices = (includeCombo = true) => free
@@ -87,7 +94,17 @@ async function installBookingFixture(page, { signedIn = false, free = false, can
         status = simulatedOutcome === "succeeded" ? "confirmed" : "payment_failed";
       }
       const details = path.endsWith("/lookup") ? example("/bookings/lookup", "post", 200) : booking;
-      return reply(200, { ...details, ...prices(bookedWithCombo), status: current, tickets: current === "confirmed" ? booking.tickets : [] });
+      return reply(200, {
+        ...details,
+        ...prices(bookedWithCombo),
+        status: current,
+        showtime: {
+          ...details.showtime,
+          startsAt,
+        },
+        expiresAt,
+        tickets: current === "confirmed" ? booking.tickets : [],
+  });
     }
     if (path === "/me/bookings") {
       const history = example(path, "get", 200);
