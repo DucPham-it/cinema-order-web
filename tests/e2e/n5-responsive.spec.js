@@ -104,7 +104,7 @@ for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
     await expect(menu).toHaveAttribute("aria-expanded", "true");
     const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
     for (const [label, allowed] of [
-      ["Danh mục", role === "admin"], ["Đơn đặt vé", ["admin", "manager"].includes(role)],
+      ["Người dùng", role === "admin"], ["Danh mục", role === "admin"], ["Đơn đặt vé", ["admin", "manager"].includes(role)],
       ["Soát vé", ["admin", "manager", "staff"].includes(role)], ["Vé của tôi", role === "customer"],
       ["Đăng ký", role === "guest"],
     ]) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveCount(allowed ? 1 : 0);
@@ -196,4 +196,25 @@ test("menu transfers focus across breakpoints without stealing form focus", asyn
   await input.focus();
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(input).toBeFocused();
+});
+
+test("Admin selects an employee from the directory instead of typing an ID", async ({ page }) => {
+  const employee = example("/admin/users", "get", 200).data.items[0];
+  await respond(page, "**/api/v1/admin/users?*", "/admin/users", "get", 200, body => {
+    body.data.items = [{ ...employee, role: "staff" }];
+    return body;
+  });
+  await respond(page, "**/api/v1/admin/cinemas?*", "/admin/cinemas", "get", 200);
+  await signIn(page, "admin");
+  await page.getByRole("link", { name: "Reset nhân viên" }).click();
+  await page.getByRole("link", { name: "Chọn nhân viên từ danh sách" }).click();
+  await expect(page).toHaveURL(/\/admin\/users$/);
+  await page.getByRole("button", { name: "Đặt mật khẩu", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Chỉnh sửa tài khoản" });
+  await expect(panel).toContainText(employee.email);
+  await expect(page.getByLabel("ID nhân viên")).toHaveCount(0);
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await checkViewport(page, panel.getByLabel("Mật khẩu mới"));
+  }
 });
