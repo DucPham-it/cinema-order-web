@@ -56,9 +56,20 @@ export function BookingDetails({ booking, code, onCancelled }) {
 
   const cancelReason = cancellationBlock(booking, now);
 
+  const expiredPending =
+    booking.status === "pending_payment" &&
+    !(Date.parse(booking.expiresAt) > now);
+
   const canRequest =
     ["pending_payment", "confirmed"].includes(booking.status) &&
     !cancelReason;
+
+  useEffect(() => {
+    if (expiredPending && !busy) {
+      setConfirming(false);
+      setError("");
+    }
+  }, [expiredPending, busy]);
 
   async function requestCancellation() {
     const currentTime = Date.now();
@@ -124,7 +135,10 @@ export function BookingDetails({ booking, code, onCancelled }) {
 }
 
   return <section className="panel space-y-3">
-    <BookingSummary booking={booking} />
+    <BookingSummary
+      booking={booking}
+      showStatus={!expiredPending}
+    />
     <TicketList booking={booking} />
     {cancelReason && (
       <p role="status" className="field-error">

@@ -883,3 +883,132 @@ it("hides pending status while checking an expired booking", async () => {
   expect(screen.queryByText("Chờ thanh toán")).toBeNull();
   expect(api.post).not.toHaveBeenCalled();
 });
+
+it("refreshes an expired booking while cancellation confirmation is open", async () => {
+  fixture.session.user = { role: "customer" };
+
+  const start = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+
+  try {
+    const pending = dto({
+      status: "pending_payment",
+      totalVnd: 160000,
+      expiresAt: new Date(start + 60000).toISOString(),
+      tickets: [],
+    });
+
+    api.get
+      .mockResolvedValueOnce(response(pending))
+      .mockResolvedValue(response({
+        ...pending,
+        status: "expired",
+      }));
+
+    show(<BookingDetailPage />, "/me/bookings/booking-1");
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Hủy đặt chỗ",
+      }),
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "Xác nhận hủy",
+      }),
+    ).toBeVisible();
+
+    // Đơn hết hạn trong lúc chờ xác nhận hủy.
+    clock.mockReturnValue(start + 61000);
+
+    expect(
+      await screen.findByText(
+        "Đã hết hạn",
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeVisible();
+
+    expect(screen.queryByText("Chờ thanh toán")).toBeNull();
+    expect(screen.queryByText("Xác nhận hủy")).toBeNull();
+    expect(screen.queryByText("Hủy đặt chỗ")).toBeNull();
+    expect(screen.queryByText("Tiếp tục thanh toán")).toBeNull();
+
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(api.post).not.toHaveBeenCalled();
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("clears preparing payment status after booking expires", async () => {
+  const start = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+
+  try {
+    const pending = dto({
+      status: "pending_payment",
+      totalVnd: 160000,
+      paymentRequired: true,
+      bookingCode: code,
+      expiresAt: new Date(start + 60000).toISOString(),
+      tickets: [],
+    });
+
+    api.post
+      .mockResolvedValueOnce(response(pending))
+      .mockResolvedValueOnce(response({
+        paymentId: "payment-1",
+        status: "processing",
+      }))
+      .mockResolvedValue(response({
+        ...pending,
+        status: "expired",
+      }));
+
+    show(<CheckoutPage />);
+    fillCheckout();
+
+    fireEvent.click(
+      await screen.findByText("Tạo giao dịch"),
+    );
+
+    expect(
+      await screen.findByText("Đang chuẩn bị giao dịch…"),
+    ).toBeVisible();
+
+    clock.mockReturnValue(start + 61000);
+
+    expect(
+      await screen.findByText(
+        "Đã hết hạn",
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeVisible();
+
+    expect(
+      screen.queryByText("Đang chuẩn bị giao dịch…"),
+    ).toBeNull();
+
+    expect(screen.queryByText("Kiểm tra giao dịch")).toBeNull();
+    expect(screen.queryByText("Tạo giao dịch")).toBeNull();
+
+    expect(
+      screen.getByText("Chọn ghế cho đơn mới"),
+    ).toBeVisible();
+
+    const paths = api.post.mock.calls.map(([path]) => path);
+
+    expect(paths.filter(path => path.endsWith("/payments")))
+      .toHaveLength(1);
+
+    expect(paths.filter(path => path.endsWith("/simulations")))
+      .toHaveLength(0);
+
+    expect(paths).toContain("/bookings/lookup");
+  } finally {
+    clock.mockRestore();
+  }
+});

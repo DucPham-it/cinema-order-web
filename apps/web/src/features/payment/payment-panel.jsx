@@ -78,11 +78,15 @@ const expired =
       booking={current}
       showStatus={!(pending && (processing || expired))}
     />
-    {preparing && !expired && (
+    {pending && preparing && !expired && (
       <p role="status">Đang chuẩn bị giao dịch…</p>
     )}
     {processing && pending && <p role="status">Đang chờ máy chủ xác nhận kết quả…</p>}
-    {error && <p role="alert" className="field-error">{error}</p>}
+    {pending && !expired && error && (
+      <p role="alert" className="field-error">
+        {error}
+      </p>
+    )}
     {pending && (processing || (expired && !busy)) && (
       <BookingStatusCheck
         booking={booking}
@@ -91,11 +95,11 @@ const expired =
         onResolved={onResolved ?? setCurrent}
       />
     )}
-    {pending && !processing && expired && !error && (
-  <p role="status" className="field-error">
-    Đơn đã hết hạn thanh toán.
-  </p>
-)}
+    {pending && !processing && expired && (
+      <p role="status" className="field-error">
+        Đơn đã hết hạn thanh toán.
+      </p>
+    )}
 
     {pending && !processing && !expired && (
       <div className="flex flex-wrap gap-2">
