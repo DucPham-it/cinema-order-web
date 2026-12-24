@@ -6,13 +6,16 @@ import { isDeepStrictEqual } from "node:util";
 import { pathToFileURL } from "node:url";
 import { checkStack } from "../tests/e2e-compose/readiness.js";
 
-const groups = {
+const baseline = {
   // Each group starts on its own disposable stack with the normal Core login limit.
   "auth-customer": { "auth-customer.spec.js": 3 },
   "auth-staff": { "auth-staff.spec.js": 2 },
   operations: { "n2-admin.spec.js": 1, "n2-operations.spec.js": 1 },
   booking: { "booking-flow.spec.js": 6, "n1-booking-payment.spec.js": 3, "smoke.spec.js": 1 },
 };
+
+// AC06 consumes the paid Guest seat. Keep its fresh stack separate from the four-group summary.
+const groups = { ...baseline, "admin-cancel": { "n5-admin-cancel.spec.js": 1 } };
 
 export function checkResults(group, report) {
   assert.ok(Object.hasOwn(groups, group), "Unknown Compose group");
@@ -90,10 +93,10 @@ export async function checkMailpit(containers, request = fetch) {
 }
 
 async function execute(group, ready) {
-  assert.ok(Object.hasOwn(groups, group), "Choose auth-customer, auth-staff, operations or booking");
+  assert.ok(Object.hasOwn(groups, group), "Choose auth-customer, auth-staff, operations, booking or admin-cancel");
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (/^(W3_E2E_|W3_N2_|PLAYWRIGHT_JSON_)/i.test(key)) delete env[key];
+    if (/^(W3_E2E_|W3_N2_|W3_N5_ADMIN_CANCEL|PLAYWRIGHT_JSON_)/i.test(key)) delete env[key];
   }
   function docker(args, input) {
     const result = spawnSync("docker", args, { input, encoding: "utf8", env, timeout: 30000 });
@@ -118,7 +121,7 @@ async function execute(group, ready) {
     env.W3_N2_CHECK_IN_CODE = docker(["exec", "-i", api, "node", "--input-type=module", "-"], prepareTicket);
     assert.ok(env.W3_N2_CHECK_IN_CODE.length === 8, "Invalid check-in fixture");
     env.W3_N2_E2E = "1";
-  } else if (group === "booking" || group === "auth-customer") {
+  } else if (group === "booking" || group === "auth-customer" || group === "admin-cancel") {
     // Auth also exercises customer isolation against a dedicated free screening.
     const settings = docker(["exec", "-e", "W3_SEED_PASSWORD", api, "node", "scripts/seed-booking-e2e-fixtures.mjs"]);
     for (const line of settings.split(/\r?\n/)) {
@@ -127,6 +130,7 @@ async function execute(group, ready) {
       env[match[1]] = match[2];
     }
   }
+  if (group === "admin-cancel") env.W3_N5_ADMIN_CANCEL = "1";
   if (group === "auth-customer") {
     assert.ok(env.W3_E2E_CUSTOMER_EMAIL && env.W3_E2E_OTHER_EMAIL &&
       env.W3_E2E_CUSTOMER_EMAIL !== env.W3_E2E_OTHER_EMAIL && env.W3_E2E_FREE_SHOWTIME_ID,
@@ -186,7 +190,7 @@ function isCanonicalTimestamp(value) {
 export function collectEvidence(runId, current = checkout(), read = readFileSync) {
   const directory = runDirectory(runId);
   const summary = {};
-  for (const [group, files] of Object.entries(groups)) {
+  for (const [group, files] of Object.entries(baseline)) {
     // Parser diagnostics and assertion diffs can include untrusted evidence contents.
     const invalid = new Error("Invalid Compose evidence for " + group);
     let item;
@@ -208,7 +212,7 @@ export function collectEvidence(runId, current = checkout(), read = readFileSync
 }
 
 async function run(group, runId) {
-  assert.ok(Object.hasOwn(groups, group), "Choose auth-customer, auth-staff, operations or booking");
+  assert.ok(Object.hasOwn(groups, group), "Choose auth-customer, auth-staff, operations, booking or admin-cancel");
   const directory = runId === undefined ? "test-results/n5-compose" : runDirectory(runId);
   const file = directory + "/" + group + ".json";
   mkdirSync(directory, { recursive: true });

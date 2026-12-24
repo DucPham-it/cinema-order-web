@@ -51,6 +51,9 @@ test("Compose closeout requires exactly the expected passing specs without retri
       id: String(i), file, tests: [{ expectedStatus: "passed", results: [{ status: "passed" }] }],
     })) }],
   });
+  assert.equal(checkResults("admin-cancel", makeReport(["n5-admin-cancel.spec.js"])), 1);
+  assert.throws(() => checkResults("admin-cancel", makeReport(["booking-flow.spec.js"])));
+  assert.throws(() => checkResults("admin-cancel", makeReport([])));
   for (const [group, count] of [["auth-customer", 3], ["auth-staff", 2]]) {
     const files = Array(count).fill(group + ".spec.js");
     assert.equal(checkResults(group, makeReport(files)), count);
