@@ -1,6 +1,10 @@
 import test from "node:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { checkProfiles, inspect as inspectDb } from "../scripts/n5-db-preflight.mjs";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { demoModel, validateDemo, runDemo } from "../scripts/demo-compose.mjs";
 import { blueprint, httpSmoke, isolated, probeRoles } from "../scripts/cloud-smoke.mjs";
@@ -409,4 +413,169 @@ test("invalid origins and mismatched proxy destinations fail before any request"
     await assert.rejects(httpSmoke({ ...env, CORE_ORIGIN: origin }, request, config));
   }
   assert.equal(requests, 0);
+});
+
+const projectRef = "a".repeat(20);
+const dbServices = ["core", "payment", "notification"];
+function dbProfile(name) {
+  const inspect = name === "inspect";
+  const user = inspect ? "postgres" : "cinema_" + name + "_app";
+  return { NODE_ENV: "production", DB_SSL_MODE: "verify-full",
+    [inspect ? "N5_PREFLIGHT_URL" : "DATABASE_URL"]:
+      "postgresql://" + user + ":fixture-" + name + "@db." + projectRef + ".supabase.co:5432/postgres" };
+}
+
+test("offline DB profiles pin all three roles to the same project with separate passwords", () => {
+  const profiles = Object.fromEntries(dbServices.map(s => [s, dbProfile(s)]));
+  checkProfiles(projectRef, profiles);
+  for (const name of dbServices) {
+    const uri = profiles[name].DATABASE_URL;
+    const pool = uri.replace("_app:", "_app." + projectRef + ":")
+      .replace("db." + projectRef + ".supabase.co:5432", "aws-0-region.pooler.supabase.com:6543");
+    const check = patch => checkProfiles(projectRef, { ...profiles, [name]: { ...profiles[name], ...patch } });
+    check({ DATABASE_URL: pool });
+    const other = name === "core" ? "payment" : "core";
+    for (const patch of [
+      { NODE_ENV: "test" }, { DB_SSL_MODE: "require" }, { DB_SSL_CA_FILE: "absent-ca.invalid" },
+      { CORE_DATABASE_URL: uri }, { PGPORT: "6543" }, { N5_PREFLIGHT_URL: uri },
+      { DATABASE_URL: profiles[other].DATABASE_URL },
+      { DATABASE_URL: uri.replace("fixture-" + name, "fixture-" + other) },
+      ...[uri.replace(":5432", ":6543"), uri.replace(projectRef, "b".repeat(20)),
+        pool.replace(projectRef, "b".repeat(20)), uri.replace("db.", "localhost."),
+        uri.replace(".co:", ".co.invalid:"), uri + "?sslmode=disable", uri + "#fragment",
+        uri.replace("fixture-" + name, ""), uri.replace("fixture-" + name, "REPLACE_ME"),
+        ...["cinema_test", "cinema_demo", "cinema_local", "cinema_test/../postgres"]
+          .map(db => uri.replace("/postgres", "/" + db)),
+      ].map(DATABASE_URL => ({ DATABASE_URL })),
+    ]) assert.throws(() => check(patch));
+  }
+});
+
+test("pre-migration inventory refuses unsafe targets before connecting", async () => {
+  let calls = 0;
+  class Unexpected { constructor() { calls++; } }
+  const env = dbProfile("inspect");
+  const uri = env.N5_PREFLIGHT_URL;
+  for (const patch of [{ DATABASE_URL: uri }, { DB_SSL_MODE: "disable" }, { NODE_ENV: "test" },
+    ...[uri.replace("postgres:", "cinema_core_app:"), uri.replace(":5432", ":6543"),
+      uri.replace("/postgres", "/cinema_demo"), uri.replace("/postgres", "/cinema_test"),
+      uri.replace(projectRef, "b".repeat(20)), uri + "?sslmode=disable"].map(N5_PREFLIGHT_URL => ({ N5_PREFLIGHT_URL }))])
+    await assert.rejects(inspectDb(projectRef, { ...env, ...patch }, Unexpected));
+  assert.equal(calls, 0);
+});
+
+test("pre-migration inventory checks PG17 and rolls back even on failure or an existing schema", async () => {
+  for (const patch of [{}, { roles: 1 }, { schemas: 1 }, { histories: 1 },
+    { readonly: false }, { major: 16 }, { expected_db: false }, { fail: true }]) {
+    const calls = [];
+    class FakeClient {
+      constructor(config) { assert.equal(config.ssl.rejectUnauthorized, true); }
+      async connect() { calls.push("connect"); }
+      async query(sql, params) {
+        if (!params) return calls.push(sql);
+        assert.match(sql, /^\s*SELECT /);
+        assert.doesNotMatch(sql, /;|\b(?:INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|COPY|CALL)\b/i);
+        assert.deepEqual(params, [dbServices.map(s => "cinema_" + s), dbServices.map(s => "cinema_" + s + "_app")]);
+        calls.push("inventory");
+        if (patch.fail) throw new Error("fixture");
+        return { rows: [{ major: 17, readonly: true, expected_db: true, schemas: 0, roles: 0, histories: 0, ...patch }] };
+      }
+      async end() { calls.push("end"); }
+    }
+    const result = inspectDb(projectRef, dbProfile("inspect"), FakeClient);
+    if (patch.fail || patch.major || patch.readonly === false || patch.expected_db === false) await assert.rejects(result);
+    else assert.equal(await result, Object.keys(patch).length ? "review" : "empty");
+    assert.deepEqual(calls, ["connect", "BEGIN READ ONLY", "inventory", "ROLLBACK", "end"]);
+  }
+});
+
+function dbFiles(t) {
+  const dir = mkdtempSync(join(tmpdir(), "n5-db-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const paths = [...dbServices, "inspect"].map(name => {
+    const path = join(dir, name);
+    const template = readFileSync(new URL("../docs/runbooks/n5-db/" + name + "/.env.example", import.meta.url), "utf8");
+    writeFileSync(path, template.replace("PROJECT_REF", projectRef).replace("REPLACE_ME", "fixture-" + name));
+    return path;
+  });
+  return paths;
+}
+
+function run(...args) {
+  return spawnSync(process.execPath, ["scripts/n5-db-preflight.mjs", ...args], { encoding: "utf8" });
+}
+
+test("DB CLI validates the three templates offline and never echoes invalid input", t => {
+  const paths = dbFiles(t);
+  assert.equal(run("profiles", projectRef, ...paths.slice(0, 3)).status, 0);
+  writeFileSync(paths[3], "N5_PREFLIGHT_URL=postgresql://malformed:private-fixture@invalid\n");
+  for (const r of [run("profiles", projectRef, paths[1], paths[0], paths[2]),
+    run("inspect", projectRef, paths[3]), run("inspect", projectRef, paths[3] + ".missing")]) {
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, "");
+    assert.equal(r.stderr.trim(), "FAIL DB preflight: check arguments, profile, TLS and database access");
+  }
+});
+
+test("DB profiles reject repeated keys even if the last value is valid", t => {
+  const paths = dbFiles(t).slice(0, 3);
+  const valid = readFileSync(paths[0], "utf8");
+  for (const duplicate of ["DATABASE_URL=private-fixture", " DB_SSL_MODE = disable", "export NODE_ENV=test",
+    "DB_SSL_CA_FILE=\nDB_SSL_CA_FILE="]) {
+    writeFileSync(paths[0], duplicate + "\r\n" + valid);
+    const r = run("profiles", projectRef, ...paths);
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, "");
+    assert.equal(r.stderr.trim(), "FAIL DB preflight: check arguments, profile, TLS and database access");
+  }
+});
+
+test("DB profiles do not silently inherit a different port from PGPORT", t => {
+  const paths = dbFiles(t).slice(0, 3);
+  const status = PGPORT => spawnSync(process.execPath, ["scripts/n5-db-preflight.mjs", "profiles", projectRef, ...paths],
+    { env: { ...process.env, PGPORT } }).status;
+  assert.equal(status("6543"), 0);
+  writeFileSync(paths[0], readFileSync(paths[0], "utf8").replace(":5432/", "/"));
+  assert.equal(status("5432"), 0);
+  assert.equal(status("6543"), 1);
+});
+
+function checkCoreUri(uri) {
+  const profiles = Object.fromEntries(dbServices.map(name => [name, dbProfile(name)]));
+  profiles.core.DATABASE_URL = uri;
+  checkProfiles(projectRef, profiles);
+}
+
+test("DB profiles reject placeholder and control characters after URL decoding", () => {
+  const uri = dbProfile("core").DATABASE_URL;
+  for (const value of ["your-password", "LOCAL-test-only", "%20your_key", "value%00nul", "value%0D%0A", "%7F", "x%C2%85"]) {
+    assert.throws(() => checkCoreUri(uri.replace("fixture-core", value)));
+  }
+  checkCoreUri(uri.replace("fixture-core", "fixture%40%23%2F%25"));
+});
+
+test("pooler host labels have valid boundaries and at most 63 characters", () => {
+  const uri = dbProfile("core").DATABASE_URL.replace("_app:", "_app." + projectRef + ":");
+  const pool = label => uri.replace("db." + projectRef + ".supabase.co", label + ".pooler.supabase.com");
+  for (const label of ["-", "-aws", "aws-", "a".repeat(64), "a_b"]) assert.throws(() => checkCoreUri(pool(label)));
+  for (const label of ["a", "aws-0-region", "a".repeat(63)]) checkCoreUri(pool(label));
+});
+
+test("N5 AC21–23 link the clean Compose evidence and DB checklist", () => {
+  const doc = path => readFileSync(new URL("../docs/" + path, import.meta.url), "utf8");
+  const table = doc("notes/ac-evidence.md").split(/\r?\n/);
+  const evidence = "evidence/w3-n5-db-compose.json";
+  for (const number of [21, 22, 23]) {
+    const row = table.find(line => line.startsWith("| [W3-N5-AC" + number + "]"));
+    const target = number === 23 ? "runbooks/n5-cloud-readiness.md#" : evidence + ")";
+    assert.ok(row?.includes("](../" + target), "Missing DB reference for AC" + number);
+  }
+  const groups = JSON.parse(doc(evidence));
+  for (const name of ["auth-staff", "auth-customer", "operations", "booking"]) {
+    assert.equal(groups[name].dirty, false);
+    assert.equal(groups[name].status, "passed");
+    assert.equal(groups[name].health, "passed");
+    assert.equal(groups[name].runId, groups.booking.runId);
+    assert.equal(groups[name].baseSha, groups.booking.baseSha);
+  }
 });
