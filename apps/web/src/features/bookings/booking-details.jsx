@@ -8,6 +8,7 @@ import { TicketList } from "../tickets/ticket-list.jsx";
 import { guestBookingRequestConfig } from "./booking-api.js";
 import { BookingStatusCheck } from "./booking-status-check.jsx";
 import { BookingSummary } from "./booking-summary.jsx";
+import { PaymentPanel } from "../payment/payment-panel.jsx";
 
 function cancellationBlock(booking, now) {
   if (booking.status === "pending_payment") {
@@ -97,6 +98,30 @@ export function BookingDetails({ booking, code, onCancelled }) {
       setBusy(false);
     }
   }
+
+  if (
+    booking.status === "pending_payment" &&
+    booking.totalVnd > 0 &&
+    !confirming &&
+    !busy
+  ) {
+    return (
+      <PaymentPanel
+        key={booking.id}
+        booking={{
+          ...booking,
+          bookingCode: code ?? null,
+        }}
+        showtimeId={booking.showtimeId}
+        now={now}
+        onResolved={onCancelled}
+        onCancel={() => {
+          setError("");
+          setConfirming(true);
+        }}
+      />
+    );
+}
 
   return <section className="panel space-y-3">
     <BookingSummary booking={booking} />

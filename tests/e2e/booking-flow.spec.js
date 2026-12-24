@@ -109,7 +109,13 @@ async function installBookingFixture(page, { signedIn = false, free = false, can
     if (path === "/me/bookings") {
       const history = example(path, "get", 200);
       return reply(200, {
-        ...history, items: [{ ...history.items[0], status, totalVnd: prices(bookedWithCombo).totalVnd ?? booking.totalVnd }],
+        ...history,
+        items: [{
+          ...history.items[0],
+          status,
+          expiresAt,
+          totalVnd: prices(bookedWithCombo).totalVnd ?? booking.totalVnd,
+        }],
       });
     }
     if (path.endsWith("/cancellations")) {
@@ -344,3 +350,98 @@ test("Customer sees payment failure after Core resolves the simulation", async (
   await expect(page.getByRole("button", { name: "Mô phỏng thành công" })).toHaveCount(0);
   await checkScreen(page, testInfo, "customer-payment-failed");
 });
+for (const signedIn of [false, true]) {
+  const actor = signedIn ? "Customer" : "Guest";
+  const source = signedIn ? "booking history" : "lookup";
+
+  test(`${actor} resumes payment from ${source} without creating another booking`, async ({ page }) => {
+    const posts = [];
+
+    page.on("request", request => {
+      if (request.method() === "POST") {
+        posts.push(new URL(request.url()).pathname);
+      }
+    });
+
+    await installBookingFixture(page, { signedIn });
+    await selectSeat(page);
+
+    if (!signedIn) {
+      await fillGuestContact(page);
+    }
+
+    await page.getByRole("button", {
+      name: "Xác nhận đặt vé",
+    }).click();
+
+    const createPayment = page.getByRole("button", {
+      name: "Tạo giao dịch",
+    });
+
+    await expect(createPayment).toBeVisible();
+
+    if (signedIn) {
+      // Customer đã tạo giao dịch nhưng chưa thanh toán.
+      await createPayment.click();
+
+      await expect(page.getByRole("button", {
+        name: "Mô phỏng thành công",
+      })).toBeVisible();
+
+      await page.getByRole("link", {
+        name: "Lịch sử",
+      }).click();
+
+      await page.getByRole("link", {
+        name: "Đơn " + booking.id,
+      }).click();
+    } else {
+      // Guest rời checkout trước khi tạo giao dịch.
+      await page.getByRole("link", {
+        name: "Tra cứu",
+        exact: true,
+      }).click();
+
+      await page.getByLabel("Mã đặt chỗ").fill(code);
+
+      await page.getByRole("button", {
+        name: "Tra cứu",
+      }).click();
+    }
+
+    const resume = page.getByRole("button", {
+      name: "Tiếp tục thanh toán",
+    });
+
+    await expect(resume).toBeVisible();
+    await resume.click();
+
+    await page.getByRole("button", {
+      name: "Mô phỏng thành công",
+    }).click();
+
+    await expect(page.getByRole("img", {
+      name: "Mã QR soát vé",
+    })).toBeVisible({ timeout: 10000 });
+
+    await expectTicketQr(page, booking.tickets[0].qrToken);
+    await expect(resume).toHaveCount(0);
+
+    // Chỉ tạo đúng một booking.
+    const bookingPath = "/api/v1/bookings";
+    const paymentPath = `${bookingPath}/${booking.id}/payments`;
+
+    expect(posts.filter(path => path === bookingPath))
+      .toHaveLength(1);
+
+    // Customer gọi lại API thanh toán để tiếp tục giao dịch.
+    expect(posts.filter(path => path === paymentPath))
+      .toHaveLength(signedIn ? 2 : 1);
+
+    // Chỉ mô phỏng thanh toán một lần, đúng paymentId.
+    expect(posts.filter(path => path.endsWith("/simulations")))
+      .toEqual([
+        `${paymentPath}/${payment.paymentId}/simulations`,
+      ]);
+  });
+}

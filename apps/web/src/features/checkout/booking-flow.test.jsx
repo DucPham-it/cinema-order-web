@@ -598,3 +598,149 @@ it("recovers when the first Guest payment lookup is throttled without Retry-Afte
     expect(api.post.mock.calls.slice(3).map(([path]) => path)).toEqual(["/bookings/lookup", "/bookings/lookup"]);
   } finally { vi.useRealTimers(); }
 });
+
+it("Guest resumes payment from booking lookup", async () => {
+  const pending = dto({
+    status: "pending_payment",
+    totalVnd: 160000,
+    tickets: [],
+  });
+
+  api.post
+    .mockResolvedValueOnce(response(pending))
+    .mockResolvedValueOnce(response({
+      paymentId: "payment-1",
+      status: "pending",
+    }))
+    .mockResolvedValueOnce(response({
+      status: "processing",
+    }))
+    .mockResolvedValueOnce(response(dto({
+      status: "confirmed",
+      totalVnd: 160000,
+    })));
+
+  show(<LookupPage />);
+
+  fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), {
+    target: { value: code },
+  });
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Tra cứu" }),
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Tiếp tục thanh toán",
+    }),
+  );
+
+  expect(api.post).toHaveBeenCalledWith(
+    "/bookings/booking-1/payments",
+    undefined,
+    {
+      skipAuth: true,
+      headers: { "X-Booking-Code": code },
+    },
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Mô phỏng thành công",
+    }),
+  );
+
+  expect(await screen.findByText("Đã xác nhận")).toBeVisible();
+
+  expect(await screen.findByText("K7M9-Q3XA")).toBeVisible();
+
+  expect(
+    api.post.mock.calls.some(([path]) => path === "/bookings"),
+  ).toBe(false);
+});
+
+it("Customer resumes payment from booking history", async () => {
+  fixture.session.user = { role: "customer" };
+
+  const pending = dto({
+    status: "pending_payment",
+    totalVnd: 160000,
+    tickets: [],
+  });
+
+  api.get
+    .mockResolvedValueOnce(response(pending))
+    .mockResolvedValueOnce(response(dto({
+      status: "confirmed",
+      totalVnd: 160000,
+    })));
+
+  api.post
+    .mockResolvedValueOnce(response({
+      paymentId: "payment-1",
+      status: "pending",
+    }))
+    .mockResolvedValueOnce(response({
+      status: "processing",
+    }));
+
+  show(<BookingDetailPage />, "/me/bookings/booking-1");
+
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Tiếp tục thanh toán",
+    }),
+  );
+
+  expect(api.post).toHaveBeenCalledWith(
+    "/bookings/booking-1/payments",
+    undefined,
+    undefined,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Mô phỏng thành công",
+    }),
+  );
+
+  expect(await screen.findByText("Đã xác nhận")).toBeVisible();
+
+  expect(await screen.findByText("K7M9-Q3XA")).toBeVisible();
+
+  expect(
+    screen.queryByRole("button", {
+      name: "Tiếp tục thanh toán",
+    }),
+  ).toBeNull();
+
+  expect(
+    api.post.mock.calls.some(([path]) => path === "/bookings"),
+  ).toBe(false);
+});
+
+it("prevents resuming payment after booking expiry", async () => {
+  fixture.session.user = { role: "customer" };
+
+  api.get.mockResolvedValue(response(dto({
+    status: "pending_payment",
+    totalVnd: 160000,
+    expiresAt: new Date(Date.now() - 60000).toISOString(),
+    tickets: [],
+  })));
+
+  show(<BookingDetailPage />, "/me/bookings/booking-1");
+
+  expect(
+    await screen.findByText("Đơn đã hết hạn thanh toán."),
+  ).toBeVisible();
+
+  expect(
+    screen.queryByRole("button", {
+      name: "Tiếp tục thanh toán",
+    }),
+  ).toBeNull();
+
+  expect(api.post).not.toHaveBeenCalled();
+});
