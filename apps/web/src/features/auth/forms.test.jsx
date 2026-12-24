@@ -111,6 +111,7 @@ describe("N5 mock forms", () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Mật khẩu hiện tại"), "demo-old-pass");
     await user.type(screen.getByLabelText("Mật khẩu mới"), "demo-new-pass");
+    await user.type(screen.getByLabelText("Xác nhận mật khẩu mới"), "demo-new-pass");
     await user.click(screen.getByRole("button", { name: "Xác nhận" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(put).toHaveBeenCalledWith("/me/password", { currentPassword: "demo-old-pass", newPassword: "demo-new-pass" });
@@ -199,6 +200,18 @@ describe("N5 mock forms", () => {
 
     expect(screen.getByText("customer at /")).toBeVisible();
 });
+  it("rejects mismatched confirm password before sending", async () => {
+    const put = vi.spyOn(api, "put");
+    mount(<PasswordPage />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Mật khẩu hiện tại"), "demo-old-pass");
+    await user.type(screen.getByLabelText("Mật khẩu mới"), "demo-new-pass");
+    await user.type(screen.getByLabelText("Xác nhận mật khẩu mới"), "different-pass");
+    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+    await screen.findByText("Mật khẩu xác nhận không khớp với mật khẩu mới.");
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it("changing own password clears the active session and redirects to login", async () => {
     vi.mocked(restoreSession).mockResolvedValueOnce({ role: "manager" });
     vi.spyOn(api, "put").mockResolvedValue({ data: { data: { updated: true } } });
@@ -207,6 +220,7 @@ describe("N5 mock forms", () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Mật khẩu hiện tại"), "demo-old-pass");
     await user.type(screen.getByLabelText("Mật khẩu mới"), "demo-new-pass");
+    await user.type(screen.getByLabelText("Xác nhận mật khẩu mới"), "demo-new-pass");
     await user.click(screen.getByRole("button", { name: "Xác nhận" }));
     await screen.findByText("guest at /login");
   });

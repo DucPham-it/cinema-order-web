@@ -44,6 +44,12 @@ export function AppProviders({ children }) {
   const [ready, setReady] = useState(false);
   const [logoutStatus, setLogoutStatus] = useState(() => readLogoutIntent() ? "failed" : "idle");
   const loginLogoutIntent = useRef(null);
+
+  useEffect(() => {
+    if (logoutStatus !== "succeeded") return undefined;
+    const timer = window.setTimeout(() => setLogoutStatus("idle"), 3000);
+    return () => window.clearTimeout(timer);
+  }, [logoutStatus]);
   const sessionEpoch = useRef(0);
   const [sessionVersion, setSessionVersion] = useState(0);
   const restoreFlight = useRef(null);
@@ -172,7 +178,7 @@ export function AppProviders({ children }) {
       } catch {
         // An unconfirmed request leaves the intent available to retry.
       }
-      if (epoch === sessionEpoch.current) setLogoutStatus(readLogoutIntent() ? "failed" : "idle");
+      if (epoch === sessionEpoch.current) setLogoutStatus(readLogoutIntent() ? "failed" : "succeeded");
     },
     restore,
     updateUser: setUser,

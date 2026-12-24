@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { createBrowserRouter, isRouteErrorResponse, Link, Navigate, Outlet, useRouteError, useSearchParams } from "react-router";
 import { useSession } from "./providers.jsx";
 import { Button } from "../components/ui/button.jsx";
@@ -93,6 +94,102 @@ function SiteFooter() {
   );
 }
 
+function AccountMenu({ user, onSignOut }) {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef(null);
+  const triggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handlePointerDown(event) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) setOpen(false);
+    }
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div className="account-menu" ref={menuRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="account-menu-trigger"
+        aria-label="Tài khoản cá nhân"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(prev => !prev)}
+      >
+        <span className="account-avatar-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+          </svg>
+        </span>
+        <svg
+          className={`account-caret ${open ? "is-open" : ""}`}
+          width="12"
+          height="12"
+          viewBox="0 0 12 12"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M2.2 4.2L6 8.4L9.8 4.2H2.2Z" />
+        </svg>
+      </button>
+
+      {open && (
+        <div className="account-dropdown" role="menu" aria-label="Menu tài khoản">
+          <div className="account-dropdown-header">
+            <p className="m-0 truncate text-sm font-bold text-white">{user.fullName || "Tài khoản"}</p>
+            <p className="m-0 truncate text-xs text-[#B8BECB]">{user.email}</p>
+          </div>
+          <Link to="/profile" role="menuitem" className="account-dropdown-item" onClick={() => setOpen(false)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+            </svg>
+            <span>Trang cá nhân</span>
+          </Link>
+          <Link to="/account/password" role="menuitem" className="account-dropdown-item" onClick={() => setOpen(false)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="10" rx="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span>Đổi mật khẩu</span>
+          </Link>
+          <div className="account-dropdown-divider" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="account-dropdown-item account-dropdown-danger"
+            onClick={() => {
+              setOpen(false);
+              onSignOut();
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>Đăng xuất</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Layout() {
   const session = useSession();
   const [searchParams] = useSearchParams();
@@ -111,16 +208,16 @@ function Layout() {
             {hasRoute("lookup") && <Link to="/lookup">Tra cứu đặt chỗ</Link>}
             {session.ready && session.user?.role === "customer" && hasRoute("me/bookings") && <Link to="/me/bookings">Vé của tôi</Link>}
             {!session.ready ? <span className="session-loading" role="status">Đang kiểm tra phiên…</span> : session.user ? <>
-              <Link to="/profile">Hồ sơ</Link><Link to="/account/password">Đổi mật khẩu</Link>
               {session.user.role === "admin" && <><Link to="/admin/users/new">Tạo nhân viên</Link><Link to="/admin/users/password">Reset nhân viên</Link></>}
               {["admin", "staff", "manager"].includes(session.user.role) && <><Link to="/operations/showtimes">Vận hành</Link><Link to="/operations/check-in">Soát vé</Link></>}
-              <Button variant="outline" onClick={session.signOut}>Đăng xuất</Button>
+              <AccountMenu user={session.user} onSignOut={session.signOut} />
             </> : <><Link to="/login">Đăng nhập</Link><Link to="/register">Đăng ký</Link></>}
           </div>
         </nav>
       </header>
       {import.meta.env.VITE_DATA_SOURCE === "mock" && <div className="mock-banner" role="note">Dữ liệu mô phỏng · Không dùng vé hoặc tài khoản thật</div>}
       {session.logoutStatus === "pending" && <p className="container mt-3 text-sm text-[#B8BECB]" role="status">Đang đăng xuất…</p>}
+      {session.logoutStatus === "succeeded" && <div className="container mt-3" role="status"><p className="m-0 max-w-full break-words rounded-lg border border-[#DF2144]/45 bg-[#DF2144]/10 px-4 py-3 text-sm font-medium text-[#FF8A9B]">Bạn đã đăng xuất thành công!</p></div>}
       {session.ready && session.logoutStatus === "failed" && <div className="container mt-3 panel space-y-2">
         <p role="alert" className="field-error m-0">Đã xóa phiên trên thiết bị, nhưng chưa xác nhận đăng xuất với máy chủ.</p>
         <Button variant="outline" onClick={session.signOut}>Thử lại đăng xuất</Button>
