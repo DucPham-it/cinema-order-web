@@ -194,10 +194,21 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   const canCheckout = checkoutEnabled && session.ready && !operational && !pending && !change &&
     remaining > 0 && hold.id && Number.isInteger(hold.version) && (user || hold.holdToken) &&
     selected.length > 0 && sameSeats(hold.seatIds, selected);
-  return <section className="panel"><h1>Chọn ghế</h1>
-    <p>Tối đa 8 vị trí ghế mỗi lần giữ.</p>
-    {!seats.length ? <p>Chưa có ghế cho suất này.</p> : <>
+  return <section className="panel space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+      <div>
+        <p className="cinema-eyebrow mb-1"><span className="cinema-eyebrow-dot" aria-hidden="true" />Sơ đồ phòng chiếu</p>
+        <h1 className="m-0">Chọn ghế</h1>
+      </div>
+      <p className="m-0 text-sm text-[#B8BECB]">Tối đa 8 vị trí ghế mỗi lần giữ.</p>
+    </div>
+    {!seats.length ? <p className="text-[#B8BECB]">Chưa có ghế cho suất này.</p> : <>
       <div className="screen" aria-hidden="true">MÀN HÌNH</div>
+      <div className="seat-legend" aria-hidden="true">
+        <span className="seat-legend-item"><span className="seat-swatch" />Ghế trống</span>
+        <span className="seat-legend-item"><span className="seat-swatch seat-swatch-selected" />Đang chọn</span>
+        <span className="seat-legend-item"><span className="seat-swatch seat-swatch-taken" />Đã đặt / đang giữ</span>
+      </div>
       <div className="seat-map-scroll"><div className="seat-map" aria-label="Sơ đồ ghế"
         style={{ gridTemplateColumns: `repeat(${Math.max(...seats.map(seat => (seat.x ?? 1) + offsetX))}, minmax(44px, 1fr))` }}>
         {seats.map(seat => <Button key={seat.id} variant="outline" aria-pressed={selected.includes(seat.id)}
@@ -207,26 +218,32 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
           {seat.label ?? `${seat.rowLabel}${seat.seatNumber}`}
         </Button>)}
       </div></div>
-      <p>Đã chọn {selected.length}/8 vị trí ghế.</p>
-      {hold && <p role="status">{remaining > 0 ? `Còn ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} giữ ghế` : "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại."}</p>}
-      {!change && (!session.ready ? <p role="status">Đang kiểm tra phiên…</p>
-        : operational ? <p>Tài khoản vận hành không thể đặt vé.</p>
-        : <Button disabled={pending || !selected.length} onClick={save}>
-          {pending ? "Đang giữ ghế…" : hold && remaining > 0 ? "Đổi ghế" : "Giữ ghế"}
-        </Button>)}
-      {canCheckout && <p><Link className="underline" to="/checkout" state={{ showtimeId }} onClick={event => {
-        if (Date.parse(hold.expiresAt) <= Date.now()) {
-          event.preventDefault();
-          booking.dispatch({ type: "expired", hold });
-        }
-      }}>Tiếp tục đặt vé</Link></p>}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#1A1A1F] border border-white/10 p-4">
+        <div className="space-y-1">
+          <p className="m-0 font-semibold text-white">Đã chọn {selected.length}/8 vị trí ghế.</p>
+          {hold && <p role="status" className="m-0 text-sm font-semibold text-[#F5C518]">{remaining > 0 ? `Còn ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} giữ ghế` : "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại."}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {!change && (!session.ready ? <p role="status" className="m-0 text-sm text-[#B8BECB]">Đang kiểm tra phiên…</p>
+            : operational ? <p className="m-0 text-sm text-[#FF9CB0]">Tài khoản vận hành không thể đặt vé.</p>
+            : <Button disabled={pending || !selected.length} onClick={save}>
+              {pending ? "Đang giữ ghế…" : hold && remaining > 0 ? "Đổi ghế" : "Giữ ghế"}
+            </Button>)}
+          {canCheckout && <Link className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#1EB7E8] bg-[#1EB7E8]/15 px-5 py-2 text-sm font-bold text-[#7EE0FF] underline hover:bg-[#1EB7E8] hover:text-[#0B1116]" to="/checkout" state={{ showtimeId }} onClick={event => {
+            if (Date.parse(hold.expiresAt) <= Date.now()) {
+              event.preventDefault();
+              booking.dispatch({ type: "expired", hold });
+            }
+          }}>Tiếp tục đặt vé</Link>}
+        </div>
+      </div>
     </>}
-    {change && <>
-      {!pending && <p role="alert">{error && `${error} `}Chưa xác nhận được kết quả đổi ghế. Vui lòng thử lại cùng lựa chọn trước khi đặt vé.</p>}
+    {change && <div className="space-y-2 rounded-xl border border-[#DF2144]/40 bg-[#4E0C18]/40 p-4">
+      {!pending && <p role="alert" className="field-error m-0">{error && `${error} `}Chưa xác nhận được kết quả đổi ghế. Vui lòng thử lại cùng lựa chọn trước khi đặt vé.</p>}
       <Button disabled={pending || !session.ready || operational} onClick={save}>
         {pending ? "Đang đổi ghế…" : "Thử lại đổi ghế"}
       </Button>
-    </>}
+    </div>}
     {!change && error && <p role="alert" className="field-error">{error}</p>}
   </section>;
 }

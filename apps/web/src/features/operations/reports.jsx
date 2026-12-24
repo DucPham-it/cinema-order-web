@@ -112,10 +112,10 @@ export function SalesReport() {
         <a className="report-table-link" href="#report-table">Xem số liệu trong bảng</a>
         <ResponsiveContainer width="100%" height={275} minWidth={0}>
           <BarChart data={report.items} margin={{ top: 16, right: 10, bottom: 8 }}>
-            <XAxis dataKey="label" tickFormatter={text => text.length > 12 ? text.slice(0, 11) + "…" : text} />
-            <YAxis width={68} tickFormatter={compact} />
-            <Tooltip formatter={money} />
-            <Bar dataKey="netRevenueVnd" name="Doanh thu ròng" fill="#145787" radius={[4,4,0,0]} isAnimationActive={false} />
+            <XAxis dataKey="label" stroke="#B8BECB" tick={{ fill: "#CBD5E1", fontSize: 12 }} tickFormatter={text => text.length > 12 ? text.slice(0, 11) + "…" : text} />
+            <YAxis width={68} stroke="#B8BECB" tick={{ fill: "#CBD5E1", fontSize: 12 }} tickFormatter={compact} />
+            <Tooltip formatter={money} contentStyle={{ backgroundColor: "#19191D", border: "1px solid #4B4E5C", borderRadius: "0.5rem", color: "#F8FAFC" }} />
+            <Bar dataKey="netRevenueVnd" name="Doanh thu ròng" fill="#DF2144" radius={[6,6,0,0]} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </figure>}

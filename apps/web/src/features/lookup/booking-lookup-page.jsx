@@ -37,15 +37,17 @@ function BookingLookupForm({ session }) {
   }
 
   return <div className="mx-auto grid max-w-3xl gap-4">
-    <section className="panel">
-      <h1>Tra cứu đặt chỗ</h1>
-      <form className="max-w-lg" noValidate onSubmit={handleSubmit(lookup)}>
+    <section className="panel border-t-3 border-t-[#DF2144] space-y-3">
+      <p className="cinema-eyebrow mb-0"><span className="cinema-eyebrow-dot" aria-hidden="true" />Khách vãng lai &amp; mã đơn</p>
+      <h1 className="m-0">Tra cứu đặt chỗ</h1>
+      <p className="m-0 text-sm text-[#B8BECB]">Nhập mã đặt chỗ được cấp sau khi đặt vé để xem trạng thái thanh toán, vé điện tử QR hoặc gửi yêu cầu hủy.</p>
+      <form className="max-w-lg pt-1" noValidate onSubmit={handleSubmit(lookup)}>
         <Field name="bookingCode" label="Mã đặt chỗ" register={register} errors={errors}
           autoComplete="off" spellCheck={false} maxLength={512} disabled={isSubmitting} />
         <Button disabled={isSubmitting}>{isSubmitting ? "Đang tra cứu…" : "Tra cứu"}</Button>
       </form>
       {error && <p role="alert" className="field-error">{error}</p>}
-      {result && !result.booking && <p role="status">Chưa có thông tin đặt chỗ.</p>}
+      {result && !result.booking && <p role="status" className="text-[#B8BECB]">Chưa có thông tin đặt chỗ.</p>}
     </section>
     {result?.booking && <BookingDetails booking={result.booking} code={result.bookingCode}
       onCancelled={booking => setResult(current => current === result ? { ...current, booking } : current)} />}

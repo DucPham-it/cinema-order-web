@@ -21,14 +21,16 @@ export function AccountForm({ title, schema, fields, defaults = {}, submit, subm
       setMessage(success);
     } catch (error) { form.setError("root", { message: requestMessage(error) }); }
   }
-  return <section className="panel form-panel"><h1>{title}</h1>
+  return <section className="panel form-panel">
+    <p className="cinema-eyebrow mb-1"><span className="cinema-eyebrow-dot" aria-hidden="true" />Tài khoản CineFilm</p>
+    <h1>{title}</h1>
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <fieldset disabled={form.formState.isSubmitting}>
         {fields.map(field => <Field key={field.name} {...field} register={form.register} errors={form.formState.errors} />)}
-        <Button type="submit">{form.formState.isSubmitting ? "Đang xử lý…" : submitLabel}</Button>
+        <Button className="mt-1 w-full" type="submit">{form.formState.isSubmitting ? "Đang xử lý…" : submitLabel}</Button>
       </fieldset>
       {form.formState.errors.root && <p role="alert" className="field-error">{form.formState.errors.root.message}</p>}
-      {message && <p role="status">{message}</p>}
+      {message && <p role="status" className="mt-3 rounded-lg border border-[#34D399]/35 bg-[#34D399]/10 px-3 py-2 text-sm font-medium text-[#6EE7B7]">{message}</p>}
     </form>
   </section>;
 }
@@ -42,7 +44,7 @@ export function LoginPage() {
   return <><AccountForm title="Đăng nhập" schema={z.object({ email, password: z.string().min(1, "Nhập mật khẩu.") })}
     fields={[emailField, passwordField]} defaults={{ email: "", password: "" }} submitLabel="Đăng nhập"
     submit={async values => { const user = await session.signIn(values); navigate(roleHome(user.role), { replace: true }); }} />
-    <p><Link to="/register">Tạo tài khoản</Link> · <Link to="/forgot-password">Quên mật khẩu?</Link></p></>;
+    <p className="mt-4 text-center text-sm text-[#B8BECB]"><Link to="/register">Tạo tài khoản</Link> · <Link to="/forgot-password">Quên mật khẩu?</Link></p></>;
 }
 
 export function RegisterPage() {
@@ -58,7 +60,7 @@ export function VerifyPage() {
   return <><AccountForm title="Xác thực email" schema={z.object({ token })}
     defaults={{ token: query.get("token") ?? "" }} fields={[{ name: "token", label: "Mã xác thực", autoComplete: "off" }]}
     submit={values => api.post("/auth/email-verifications", values, { skipAuth: true })} success="Email đã xác thực. Bạn có thể đăng nhập." />
-    <Link to="/resend-verification">Gửi lại email xác thực</Link></>;
+    <p className="mt-4 text-center text-sm"><Link to="/resend-verification">Gửi lại email xác thực</Link></p></>;
 }
 
 export function ResendVerificationPage() {

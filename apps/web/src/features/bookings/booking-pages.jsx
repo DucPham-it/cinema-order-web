@@ -36,16 +36,19 @@ function BookingHistoryContent() {
     refetchOnWindowFocus: "always",
   });
 
-  return <section className="panel space-y-3">
-    <h1>Lịch sử đặt vé</h1>
-    {list.isPending ? <p role="status">Đang tải lịch sử…</p>
-      : list.isError ? <p role="alert">{requestMessage(list.error)}</p>
-      : list.data.items.length ? <ul className="grid list-none gap-3 md:grid-cols-2">
-        {list.data.items.map(item => <li key={item.id} className="panel space-y-1">
-          <Link className="break-all underline" to={"/me/bookings/" + item.id}>Đơn {item.id}</Link>
-          <p>{bookingStatus[item.status]} · {formatVnd(item.totalVnd)}</p>
+  return <section className="panel space-y-4">
+    <div className="flex items-center gap-3">
+      <span className="section-accent-bar" aria-hidden="true" />
+      <h1 className="m-0">Lịch sử đặt vé</h1>
+    </div>
+    {list.isPending ? <p role="status" className="text-[#B8BECB]">Đang tải lịch sử…</p>
+      : list.isError ? <p role="alert" className="field-error">{requestMessage(list.error)}</p>
+      : list.data.items.length ? <ul className="grid list-none gap-3 p-0 md:grid-cols-2">
+        {list.data.items.map(item => <li key={item.id} className="rounded-xl border border-white/10 border-l-4 border-l-[#DF2144] bg-[#1B1B20] p-4 space-y-1.5 transition-colors hover:border-[#1EB7E8]">
+          <Link className="break-all font-bold text-white underline hover:text-[#7EE0FF]" to={"/me/bookings/" + item.id}>Đơn {item.id}</Link>
+          <p className="m-0 text-sm text-[#B8BECB]">{bookingStatus[item.status]} · <strong className="text-[#F5C518]">{formatVnd(item.totalVnd)}</strong></p>
         </li>)}
-      </ul> : <p>Chưa có đơn đặt vé.</p>}
+      </ul> : <p className="text-[#B8BECB]">Chưa có đơn đặt vé.</p>}
     <div className="pager">
       {page > 1 && <button type="button" onClick={() => setParams({ page: page - 1 })}>Trang trước</button>}
       {list.data && page * list.data.pagination.pageSize < list.data.pagination.total &&
