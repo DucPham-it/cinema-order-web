@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
@@ -38,23 +38,36 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   const mounted = useRef(false);
   const attempt = useRef(null);
   const mutation = useRef(null);
-  const previousDeadline = useRef(null);
-  useEffect(() => {
-    if (!hold && previousDeadline.current !== null && previousDeadline.current <= Date.now()) {
+  const previousHold = useRef(null);
+  useLayoutEffect(() => {
+    const previous = previousHold.current;
+    previousHold.current = hold;
+    if (!previous || previous === hold) return;
+    const expired = !hold && Date.parse(previous.expiresAt) <= Date.now();
+    // Another flow can replace the hold without unmounting this SeatMap.
+    // Detach the old PATCH before its result can overwrite the new handoff.
+    if (expired || mutation.current) {
       mutation.current?.abort();
       mutation.current = null;
       setPending(false);
       attempt.current = null;
-      setSelected([]);
-      setError("Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại.");
+      setSelected(change?.seatIds ?? hold?.seatIds ?? []);
+      setError(expired ? "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại." : "");
     }
-    previousDeadline.current = hold ? Date.parse(hold.expiresAt) : null;
-  }, [hold]);
+  }, [hold, change]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; mutation.current?.abort(); };
   }, []);
-  useEffect(() => { attempt.current = null; setSelected(change?.seatIds ?? hold?.seatIds ?? []); setError(""); }, [session.version]);
+  useEffect(() => {
+    // A stale request can outlive logout. Release its UI lock even if the server never responds.
+    mutation.current?.abort();
+    mutation.current = null;
+    attempt.current = null;
+    setPending(false);
+    setSelected(change?.seatIds ?? hold?.seatIds ?? []);
+    setError("");
+  }, [session.version]);
   const stock = useQuery({ queryKey: ["seatmap", showtimeId],
     queryFn: async ({ signal }) => (await api.get(`/showtimes/${showtimeId}/seats`, { signal, skipAuth: true })).data.data,
     // Returning from checkout or cancellation can leave an available seat in cache.

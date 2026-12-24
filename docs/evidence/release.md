@@ -1,13 +1,47 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+## PR #53 · 24/12/2026
+
+[PR #53](https://github.com/DucPham-it/cinema-order-web/pull/53) đã đồng bộ main sau [góp ý của N3 trên e063b86](https://github.com/DucPham-it/cinema-order-web/pull/53#pullrequestreview-6491670781). Kết quả hiện tại dùng [21927a2](https://github.com/DucPham-it/cinema-order-web/commit/21927a2adce922c8f295993dbee529c80484f117).
+
+| Phạm vi | Kết quả |
+|---|---|
+| GitHub trên `21927a2` | 5/5 kiểm tra đạt, gồm [3 job Actions](https://github.com/DucPham-it/cinema-order-web/actions/runs/51543584201) và 2 kiểm tra Vercel. Playwright mock 82/82. [Coverage API](https://github.com/DucPham-it/cinema-order-web/actions/runs/51543584201/artifacts/17750677641) đạt 2.175/2.513 dòng (86,54%). |
+| Compose local trên `21927a2` sạch | [17/17](w3-n5-compose.json) trên bốn stack mới, auth-staff 2/2, auth-customer 3/3, operations 2/2, booking 10/10. Không bỏ qua, flaky hoặc retry. |
+| Local có thay đổi sau review, chưa chạy CI | Node 22 và Edge. Vitest frontend 219/219, Node N5 67/67, Playwright mock 82/82 với `--retries=0`. Ba spec OpenAPI khớp, build production, kiểm tra secret và quét bundle, báo cáo mock đều đạt. |
+
+<a name="n5-admin-cancel"></a>
+### W3-N5-AC06 · Admin hủy đơn đã thanh toán
+
+[Ca Compose](../../tests/e2e-compose/n5-admin-cancel.spec.js) dùng [lệnh admin-cancel](../../tests/e2e/README.md#ac06-admin-cancellation) trên stack riêng. Khách thanh toán bằng mô phỏng của dịch vụ Payment và nhận QR. Trong phiên trình duyệt khác, Admin nhập lý do và xác nhận hủy. Core nhận đúng một POST, trả HTTP 202 với `cancellation_pending`. Sau GET tự động, bấm **Kiểm tra lại trạng thái** tạo GET mới cho đúng đơn. Khi Core trả `cancelled`, danh sách và chi tiết cùng hiện **Đã hủy**, không còn nút gửi hủy hoặc thông báo đang xử lý.
+
+- Hai lượt độc lập trên bản local có thay đổi đều đạt 1/1, không retry. Mã lượt chạy `3a3d10bf-a2c6-4114-8f71-7cc52c1501da` và [`2095259e-8901-41b1-bb43-8ce7ff267d3f`](w3-n5-admin-cancel.json). Cả hai nằm ngoài tổng 17 ca trên SHA sạch.
+- [Regression RTL](../../apps/web/src/features/operations/bookings.test.jsx) giữ GET đầu ở `cancellation_pending` để kiểm tra giao diện chưa báo thành công và không cho gửi lại. Chỉ chuyển sang **Đã hủy** sau khi đọc lại kết quả cuối.
+- Kết quả xác minh trạng thái đơn trong môi trường test. Chưa xác minh tiền về tài khoản khách. Giữ AC06 chờ N3 đối chiếu.
+
+## Mốc kiểm tra trước PR #53
+
 Ngày 23/12/2026, nhánh `test/w3-n5-integration-readiness` dựa trên [7dd0d03](https://github.com/DucPham-it/cinema-order-web/commit/7dd0d03). Các lần chạy local dưới đây dùng thay đổi chưa commit. Trạng thái nghiệm thu nằm ở [AC01 và AC24](../notes/ac-evidence.md#w3-n5-evidence).
 
-## Phân biệt CI và local
+<a name="n5-frontend-acceptance"></a>
+## Kiểm tra frontend trên nền PR #51
+
+Ngày 23/12/2026. [CI #51](https://github.com/DucPham-it/cinema-order-web/actions/runs/51351369078) trên `3d3c77c` đạt 5/5, gồm 69 test mock và coverage API 2.107/2.490 dòng (84,61%). Các kết quả sau đo trên thay đổi local sau commit đó.
+
+- Node 22 và Edge. Chạy `node --test test/n5-*.test.js` (66/66), `node apps/web/node_modules/vitest/vitest.mjs run --root apps/web --maxWorkers=2` (190/190) và Playwright mock với `CI=true`, `--retries=0` (78/78). Đã quét báo cáo trình duyệt. Các ca mới kiểm tra chuyển vai trò, hết phiên, dán mã vé, lỗi check-in, PATCH trả về sau đổi suất hoặc logout, bàn phím và lỗi tải biểu đồ. Khi gửi mã vé gặp 401, hai ca mock xác nhận không phát lại POST nếu cookie hết hạn hoặc phiên mới thuộc Staff khác.
+- Build bằng `npm --prefix apps/web run build -- --manifest`. JS entry gzip 148.535 byte so với 148.533 byte trước thay đổi. Module báo cáo từ 123,18 kB gzip tách thành phần giao diện 2,92 kB và biểu đồ 120,95 kB. Quan sát request khi mở trang trên build production xác nhận biểu đồ chỉ tải khi có dòng báo cáo. Tổng tải khi có dữ liệu tăng nhẹ. Chờ N1 đo hiệu năng trên bản bàn giao.
+- Trên bản build production với API mô phỏng, giữ phản hồi module biểu đồ đến sau khi nhấn Enter để tới bảng. Ở chiều rộng 360 px và chiều cao 568, 640, 700, 850 px, bảng giữ focus và không dịch chuyển sau khi module tải xong. Chặn lần tải đầu rồi chọn **Thử lại biểu đồ** khôi phục biểu đồ ngay trên trang. Playwright kiểm tra riêng tổng kỳ và số liệu từng dòng trước và sau khi thử lại.
+- Trên bản build với API mô phỏng, dùng axe-core 4.14.1 (WCAG 2.0/2.1 A và AA) tại 360, 768, 1280 px cho Danh mục, Suất chiếu, Đơn đặt vé, Soát vé và Doanh thu (trống và có dữ liệu). Không thấy lỗi tự động hoặc tràn ngang trang trong 18 mẫu. Axe chưa kết luận tương phản nhãn SVG. Đối chiếu màu chữ trục mẫu `#666666` trên nền `#ffffff` đạt khoảng 5,74:1. Cần kiểm tra các trạng thái khác và bản phát hành trước khi kết luận WCAG AA.
+- Trên stack Compose test mới, Admin và Manager có biểu đồ, bảy chỉ số và bảng khớp Core theo ngày, rạp và phim ở ba kích thước (18/18 tổ hợp). Kiểm tra logout hai vai trò và tải lại trang phim SSR khi tắt JavaScript. Đây là kiểm tra UI có chọn mẫu, chưa chạy lại bốn nhóm Compose trên SHA phát hành sạch.
+- Đối chiếu [minh chứng N3 AC08 và AC11](w3-n3-local.md) về vé đã hủy và đã soát với [review N4](https://github.com/DucPham-it/cinema-order-web/pull/43#pullrequestreview-6480603221) về assertion QR, mã 4-4 và clipboard. Còn xác minh UI và email thật theo từng chủ vé.
+- `node scripts/demo-compose.mjs check` và `node scripts/cloud-smoke.mjs blueprint` đạt ở mức cấu hình. `node scripts/check-cloud.mjs web` từ chối hai rewrite mẫu. Cần origin thật và runner demo trước khi kiểm tra triển khai. Chưa gọi dịch vụ cloud.
+
+## Phân biệt CI và local trên nền PR #50
 
 - [CI của #50](https://github.com/DucPham-it/cinema-order-web/actions/runs/51325135013) trên `7dd0d03` có 3 job Actions và 2 kiểm tra Vercel đạt. [Coverage API](https://github.com/DucPham-it/cinema-order-web/actions/runs/51325135013/artifacts/17658919206) đạt 2.100/2.478 dòng (84,74%, 47 file). [Playwright mock](https://github.com/DucPham-it/cinema-order-web/actions/runs/51325135013/job/158557967717) đạt 69/69. Cần chạy CI trên SHA phát hành.
 - Local dùng Node 22 và Edge. `npm run contracts:check` khớp 3 spec. `npm run contracts:lint` còn 3 cảnh báo URL máy chủ mẫu. `node --test test/n5-compose.test.js test/n5-readiness.test.js test/n5-deployment.test.js` đạt 49/49.
 - `node apps/web/node_modules/vitest/vitest.mjs run --root apps/web --maxWorkers=2` đạt 187/187. Playwright mock với `--retries=0` đạt 69/69. Đã quét báo cáo mock và bundle bằng `scripts/check-artifacts.py`. `npm --prefix apps/web run build` và `node scripts/check-secrets.mjs` đạt. Chunk reports 423,65 kB (gzip 123,18 kB). N1 đo hiệu năng web trên build bàn giao.
-- Chạy [bốn nhóm Compose](../../tests/e2e/README.md#running-all-compose-suites) trên bốn stack mới. [Tóm tắt máy đọc được](w3-n5-compose.json) ghi UUID chung của lượt chạy, SHA nền, thời gian và kết quả từng nhóm. Runner kiểm tra Mailpit cho cả hai nhóm Auth và yêu cầu ID Playwright duy nhất. Lệnh `summary` chỉ nhận đủ bốn nhóm cùng UUID, SHA và trạng thái Git. Với `dirty: true`, kết quả chỉ dùng để kiểm tra local, cần chạy lại trên bản phát hành sạch. Lần đầu gộp Auth bị 429 khi Staff đăng nhập sau Customer. Tách stack giữ nguyên giới hạn 10 lần đăng nhập/IP/15 phút của Core.
+- Chạy [bốn nhóm Compose](../../tests/e2e/README.md#running-all-compose-suites) trên bốn stack mới. Tóm tắt của lượt cũ đã được thay bằng kết quả PR #53 ở đầu trang. Mỗi bản tóm tắt ghi UUID chung của lượt chạy, SHA nền, thời gian và kết quả từng nhóm. Runner kiểm tra Mailpit cho cả hai nhóm Auth và yêu cầu ID Playwright duy nhất. Lệnh `summary` chỉ nhận đủ bốn nhóm cùng UUID, SHA và trạng thái Git. Với `dirty: true`, kết quả chỉ dùng để kiểm tra local, cần chạy lại trên bản phát hành sạch. Lần đầu gộp Auth bị 429 khi Staff đăng nhập sau Customer. Tách stack giữ nguyên giới hạn 10 lần đăng nhập/IP/15 phút của Core.
 
 | Nhóm | Đạt | Phạm vi |
 |---|---:|---|

@@ -265,7 +265,7 @@ const env = {
   NOTIFICATION_ORIGIN: "https://notification-demo.onrender.com", WEB_ORIGIN: "https://cinema-demo.vercel.app",
 };
 const config = { rewrites: ["/api/v1/:path*", "/share/:path*"].map(source =>
-  ({ source, destination: env.CORE_ORIGIN + source })) };
+  ({ source, destination: env.CORE_ORIGIN + source })).concat({ source: "/(.*)", destination: "/index.html" }) };
 const id = "11111111-1111-4111-8111-111111111111";
 const json = data => Response.json({ success: true, statusCode: 200, data });
 const html = text => new Response(text, { headers: { "Content-Type": "text/html; charset=utf-8" } });

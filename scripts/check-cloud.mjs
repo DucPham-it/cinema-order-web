@@ -53,12 +53,22 @@ export function checkCloud(profile, env, webConfig) {
   if (hasPrivateFrontendVariable(env)) issues.add("private VITE variable");
   if (profile === "web") {
     if (env.VITE_DATA_SOURCE && env.VITE_DATA_SOURCE !== "api") issues.add("VITE_DATA_SOURCE");
-    if (env.VITE_API_BASE_URL && env.VITE_API_BASE_URL !== "/api/v1") endpoint("VITE_API_BASE_URL", ["/api/v1"]);
+    if (env.VITE_API_BASE_URL && env.VITE_API_BASE_URL !== "/api/v1") issues.add("VITE_API_BASE_URL");
     check("Vercel API and share rewrites", () => {
       const config = webConfig ?? JSON.parse(readFileSync(new URL("../apps/web/vercel.json", import.meta.url), "utf8"));
       const origins = new Set();
-      for (const path of ["/api/v1/:path*", "/share/:path*"]) {
-        const url = new URL(config.rewrites.find(r => r.source === path).destination);
+      // The demo uses two unconditional proxies followed by the SPA history fallback.
+      const paths = ["/api/v1/:path*", "/share/:path*", "/(.*)"];
+      if (!Array.isArray(config.rewrites) || config.rewrites.length !== paths.length) throw new Error();
+      for (const [index, path] of paths.entries()) {
+        const rule = config.rewrites[index];
+        if (rule.source !== path || typeof rule.destination !== "string" ||
+            Object.keys(rule).some(key => key !== "source" && key !== "destination")) throw new Error();
+        if (path === "/(.*)") {
+          if (rule.destination !== "/index.html") throw new Error();
+          continue;
+        }
+        const url = new URL(rule.destination);
         if (url.protocol !== "https:" || !publicHost(url.hostname) || url.username || url.password ||
             url.pathname !== path || url.search || url.hash) throw new Error();
         origins.add(url.origin);

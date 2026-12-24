@@ -8,6 +8,8 @@ import { CatalogAdmin } from "../admin/catalog.jsx";
 import { Showtimes, vietnamInput } from "./showtimes.jsx";
 import { SalesReport } from "./reports.jsx";
 
+// This suite checks report rows and filters. Playwright exercises the actual chart and chunk failure.
+vi.mock("./sales-chart.jsx", () => ({ default: () => null }));
 vi.mock("../../app/providers.jsx", () => ({ useSession: vi.fn() }));
 const response = data => ({ data: { data } });
 const list = (items, total = items.length) => response({ items, pagination: { page: 1, pageSize: 12, total } });

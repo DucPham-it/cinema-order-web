@@ -1,0 +1,18 @@
+{
+  "runId": "2095259e-8901-41b1-bb43-8ce7ff267d3f",
+  "group": "admin-cancel",
+  "scope": "local disposable Compose",
+  "startedAt": "2026-12-24T08:31:49.589Z",
+  "baseSha": "21927a2adce922c8f295993dbee529c80484f117",
+  "dirty": true,
+  "health": "passed",
+  "status": "passed",
+  "stats": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "retries": 0
+  },
+  "finishedAt": "2026-12-24T08:32:01.666Z"
+}

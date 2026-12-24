@@ -169,3 +169,21 @@ it("logout drops pending PATCH state and private queries before the server respo
     request.mockRestore();
   }
 });
+
+it("switching Admin to Manager invalidates the previous session and private queries", async () => {
+  vi.mocked(restoreSession).mockResolvedValueOnce({ role: "admin", id: "first" });
+  const login = vi.spyOn(client, "login").mockResolvedValue({ role: "manager", id: "second" });
+  const { result } = renderHook(() => ({ session: useSession(), cache: useQueryClient() }),
+    { wrapper: AppProviders });
+  try {
+    await waitFor(() => expect(result.current.session.user?.role).toBe("admin"));
+    const previous = result.current.session.version;
+    const key = ["cinema-ops", "first", "admin", null, previous, "/admin/cinemas"];
+    result.current.cache.setQueryData(key, { items: ["private"] });
+    expect(result.current.cache.getQueryData(key)).toBeDefined();
+    await act(async () => { await result.current.session.signIn({}); });
+    expect(result.current.session.user?.role).toBe("manager");
+    expect(result.current.session.isCurrent(previous)).toBe(false);
+    expect(result.current.cache.getQueryData(key)).toBeUndefined();
+  } finally { login.mockRestore(); }
+});

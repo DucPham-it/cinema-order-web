@@ -1,12 +1,12 @@
 {
   "auth-customer": {
-    "runId": "2a7a14cf-d304-4562-8743-7fc0c803e44a",
+    "runId": "7ade39d2-edc4-465a-ad87-cb5901fd01c2",
     "group": "auth-customer",
     "scope": "local disposable Compose",
-    "startedAt": "2026-12-23T12:44:53.845Z",
-    "finishedAt": "2026-12-23T12:45:10.494Z",
-    "baseSha": "7dd0d0355cae184e1fd308bbd0bbeb6885b4c29e",
-    "dirty": true,
+    "startedAt": "2026-12-24T08:28:12.173Z",
+    "finishedAt": "2026-12-24T08:28:24.286Z",
+    "baseSha": "21927a2adce922c8f295993dbee529c80484f117",
+    "dirty": false,
     "health": "passed",
     "status": "passed",
     "stats": {
@@ -18,13 +18,13 @@
     }
   },
   "auth-staff": {
-    "runId": "2a7a14cf-d304-4562-8743-7fc0c803e44a",
+    "runId": "7ade39d2-edc4-465a-ad87-cb5901fd01c2",
     "group": "auth-staff",
     "scope": "local disposable Compose",
-    "startedAt": "2026-12-23T12:44:01.153Z",
-    "finishedAt": "2026-12-23T12:44:19.088Z",
-    "baseSha": "7dd0d0355cae184e1fd308bbd0bbeb6885b4c29e",
-    "dirty": true,
+    "startedAt": "2026-12-24T08:27:42.294Z",
+    "finishedAt": "2026-12-24T08:27:54.277Z",
+    "baseSha": "21927a2adce922c8f295993dbee529c80484f117",
+    "dirty": false,
     "health": "passed",
     "status": "passed",
     "stats": {
@@ -36,13 +36,13 @@
     }
   },
   "operations": {
-    "runId": "2a7a14cf-d304-4562-8743-7fc0c803e44a",
+    "runId": "7ade39d2-edc4-465a-ad87-cb5901fd01c2",
     "group": "operations",
     "scope": "local disposable Compose",
-    "startedAt": "2026-12-23T12:45:31.467Z",
-    "finishedAt": "2026-12-23T12:45:47.545Z",
-    "baseSha": "7dd0d0355cae184e1fd308bbd0bbeb6885b4c29e",
-    "dirty": true,
+    "startedAt": "2026-12-24T08:28:41.789Z",
+    "finishedAt": "2026-12-24T08:28:48.050Z",
+    "baseSha": "21927a2adce922c8f295993dbee529c80484f117",
+    "dirty": false,
     "health": "passed",
     "status": "passed",
     "stats": {
@@ -54,13 +54,13 @@
     }
   },
   "booking": {
-    "runId": "2a7a14cf-d304-4562-8743-7fc0c803e44a",
+    "runId": "7ade39d2-edc4-465a-ad87-cb5901fd01c2",
     "group": "booking",
     "scope": "local disposable Compose",
-    "startedAt": "2026-12-23T12:46:18.440Z",
-    "finishedAt": "2026-12-23T12:46:59.393Z",
-    "baseSha": "7dd0d0355cae184e1fd308bbd0bbeb6885b4c29e",
-    "dirty": true,
+    "startedAt": "2026-12-24T08:29:05.641Z",
+    "finishedAt": "2026-12-24T08:29:38.203Z",
+    "baseSha": "21927a2adce922c8f295993dbee529c80484f117",
+    "dirty": false,
     "health": "passed",
     "status": "passed",
     "stats": {

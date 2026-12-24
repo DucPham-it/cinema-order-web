@@ -272,6 +272,26 @@ it("stops after one list refresh if Core still reports conflicting states", asyn
   expect(screen.queryByLabelText("Lý do hủy")).toBeNull();
 });
 
+it("keeps a paid order locked until Admin rechecks the 202 result in both views", async () => {
+  await start();
+  current = { ...order, status: "cancellation_pending" };
+  api.post.mockResolvedValue(result({ id: "b1", status: current.status }, 202));
+  await submit();
+  await checkBoth("Đang xử lý hủy");
+  await screen.findByText(/chưa xác nhận hoàn tiền/);
+  expect(screen.queryByText("Đã hủy đơn.")).toBeNull();
+  expect(screen.queryByLabelText("Lý do hủy")).toBeNull();
+
+  api.get.mockClear();
+  current = { ...current, status: "cancelled" };
+  await click("Kiểm tra lại trạng thái");
+  await checkBoth("Đã hủy");
+  for (const url of [path, path + "/b1"]) expect(api.get.mock.calls.some(([key]) => key === url)).toBe(true);
+  expect(screen.queryByText(/chưa xác nhận hoàn tiền/)).toBeNull();
+  expect(screen.queryByLabelText("Lý do hủy")).toBeNull();
+  expect(api.post).toHaveBeenCalledTimes(1);
+});
+
 it("replaces a 202 notice when detail GET already confirms cancellation", async () => {
   await start();
   api.post.mockResolvedValue(result({ id: "b1", status: "cancellation_pending" }, 202));
