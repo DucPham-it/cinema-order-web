@@ -326,3 +326,117 @@ for (const scenario of ["expired cookie", "different Staff account"]) {
     expect(identityChecks).toBe(expired ? 0 : 1);
   });
 }
+
+const catalogRows = (items = []) => ({ data: { items, pagination: { page: 1, pageSize: 12, total: items.length } } });
+const buttonNamed = (page, name) => page.getByRole("button", { name, exact: true });
+async function noPageOverflow(page) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
+test("release: mobile menu respects a dirty showtime across resize, dismissal and confirmation", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await restore(page, "admin");
+  await page.route("**/api/v1/admin/**", route => route.fulfill({ json: catalogRows() }));
+  await page.goto("/operations/showtimes");
+  await buttonNamed(page, "Tạo suất").click();
+  const time = page.locator('.panel [name="startsAt"]');
+  await time.fill("2030-08-01T15:30");
+  await page.setViewportSize({ width: 768, height: 800 });
+  await expect(time).toHaveValue("2030-08-01T15:30");
+  const menu = buttonNamed(page, "Menu");
+  await menu.press("Enter");
+  const link = page.getByRole("link", { name: "Soát vé", exact: true });
+  const prompts = [];
+  page.on("dialog", async dialog => {
+    prompts.push(dialog.message());
+    if (prompts.length === 1) await dialog.dismiss();
+    else await dialog.accept();
+  });
+  await link.press("Enter");
+  await expect.poll(() => prompts.length).toBe(1);
+  await expect(time).toHaveValue("2030-08-01T15:30");
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await expect(page).toHaveURL(/operations\/showtimes$/);
+  await link.press("Enter");
+  await expect(page).toHaveURL(/operations\/check-in$/);
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  expect(prompts).toEqual(Array(2).fill("Bỏ các thay đổi chưa lưu?"));
+});
+
+test("release: saving a cinema blocks menu navigation until the write completes", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 850 });
+  await restore(page, "admin");
+  const gate = Promise.withResolvers();
+  let writes = 0;
+  await page.route("**/api/v1/admin/cinemas*", async route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: catalogRows() });
+    writes++;
+    await gate.promise;
+    await route.fulfill({ status: 201, json: { data: {} } });
+  });
+  await page.goto("/admin/catalog");
+  await buttonNamed(page, "Thêm mới").click();
+  await page.locator('.panel [name="name"]').fill("Rạp thử");
+  await page.locator('.panel [name="address"]').fill("Địa chỉ thử");
+  await page.locator('.panel [name="status"]').selectOption("active");
+  try {
+    await buttonNamed(page, "Lưu").click();
+    await expect.poll(() => writes).toBe(1);
+    await buttonNamed(page, "Menu").click();
+    await page.getByRole("link", { name: "Soát vé", exact: true }).click();
+    await expect(page.locator('.panel [name="name"]')).toBeDisabled();
+    await expect(buttonNamed(page, "Lưu")).toBeDisabled();
+    await expect(page).toHaveURL(/admin\/catalog$/);
+  } finally { gate.resolve(); }
+  await expect(page.getByText("Đã cập nhật danh mục.")).toBeVisible();
+  await page.getByRole("link", { name: "Soát vé", exact: true }).click();
+  await expect(page).toHaveURL(/operations\/check-in$/);
+  expect(writes).toBe(1);
+});
+
+for (const width of [360, 768, 1280, 640]) {
+  // 640 CSS px also exercises the reflow width of a 1280 px viewport at 200%.
+  test("release: catalog loading, failure, empty, long rows and keyboard validation at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await restore(page, "admin");
+    const gate = Promise.withResolvers();
+    let calls = 0;
+    const name = "Rạp-" + "X".repeat(150);
+    await page.route("**/api/v1/admin/cinemas?*", async route => {
+      if (++calls === 1) {
+        await gate.promise;
+        return route.fulfill({ status: 503, json: { error: { code: "UNAVAILABLE" } } });
+      }
+      const items = calls === 2 ? [] : [{ id: "a", name, address: name, status: "active" }];
+      await route.fulfill({ json: catalogRows(items) });
+    });
+    await page.goto("/admin/catalog");
+    try {
+      await expect(page.getByText("Đang tải dữ liệu…")).toBeVisible();
+      await noPageOverflow(page);
+    } finally { gate.resolve(); }
+    const retry = buttonNamed(page, "Thử lại");
+    await expect(retry).toBeVisible();
+    await noPageOverflow(page);
+    await retry.press("Enter");
+    await expect(page.getByText("Không có dữ liệu phù hợp.")).toBeVisible();
+    await noPageOverflow(page);
+    await page.reload();
+    await expect(page.locator(".ops-scroll")).toContainText(name);
+    await noPageOverflow(page);
+    const add = buttonNamed(page, "Thêm mới");
+    await add.press("Enter");
+    await expect(page.locator(".panel")).toBeFocused();
+    await page.keyboard.press("Tab");
+    const first = page.locator('.panel [name="name"]');
+    await expect(first).toBeFocused();
+    await buttonNamed(page, "Lưu").press("Enter");
+    await expect(first).toBeFocused();
+    await expect(first).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator('.panel [role="alert"]').nth(1)).toBeVisible();
+    await noPageOverflow(page);
+    await buttonNamed(page, "Đóng").press("Enter");
+    await expect(add).toBeFocused();
+  });
+}

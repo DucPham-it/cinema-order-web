@@ -625,6 +625,8 @@ Các Notification job cũ trong PostgreSQL vẫn giữ nguyên trạng thái sen
 
 [W3-N5](task-briefs/tuan-3.md#w3-n5) · Owner N5
 
+[Kiểm tra trước phát hành trên nền 5e575a0](../evidence/release.md#n5-w3-readiness) bổ sung AC02, AC14–18, AC20–21 và AC23–24. Còn chờ SHA cuối, kết quả thật và xác nhận của reviewer.
+
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
 | [W3-N5-AC01](task-briefs/tuan-3.md#w3-n5-ac01) | Theo dõi tích hợp/blocker | QA-06, REP-01, QA-04 | [#51 · 3d3c77c](https://github.com/DucPham-it/cinema-order-web/pull/51) | [#49](https://github.com/DucPham-it/cinema-order-web/pull/49) và [#50](https://github.com/DucPham-it/cinema-order-web/pull/50) đã merge. [CI #51](https://github.com/DucPham-it/cinema-order-web/actions/runs/51351369078) đạt 5/5. [N1](https://github.com/DucPham-it/cinema-order-web/pull/51#pullrequestreview-6480973000) đề nghị cải thiện UI theo vai trò. [N3](https://github.com/DucPham-it/cinema-order-web/pull/51#pullrequestreview-6481129484) đề nghị đối chiếu QR, PATCH sau logout và chạy lại trên SHA sạch. Chờ N1 hiệu năng, N2 UI và DB demo, N4 hoàn tiền. [Theo dõi #52, #53 và UI](../evidence/release.md#n5-role-ui). N2 cần xác nhận tên phòng trong danh sách suất. N3/N4 xác minh kết quả hủy sau 202. | Chưa xác minh |

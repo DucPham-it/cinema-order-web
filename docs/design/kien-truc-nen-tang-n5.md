@@ -210,3 +210,29 @@ flowchart LR
 ```
 
 Test [reducer và phiên](../../apps/web/src/app/providers.test.jsx) đối chiếu các action của Booking Context. Test [SeatMap](../../apps/web/src/features/seatmap/page.test.jsx) bao phủ phản hồi muộn và đổi phiên. Combo thuộc Checkout của N4, không tạo thêm nguồn trạng thái ở N5.
+
+### Quyền hiển thị và chuyển trang khi đang chỉnh sửa
+
+| Vai trò | Điểm vào | Màn hình nghiệp vụ của N5 |
+|---|---|---|
+| Guest | Trang chủ | Phim và SeatMap công khai |
+| Customer | Trang chủ | Phim, SeatMap, hồ sơ và đổi mật khẩu |
+| Staff | Soát vé | Suất chiếu và soát vé theo rạp |
+| Manager | Soát vé | Suất chiếu, soát vé, đơn và doanh thu theo rạp |
+| Admin | Tạo nhân viên | Vận hành, danh mục, tạo và đặt lại mật khẩu nhân viên |
+
+Bảng mô tả các màn hình chính. Mọi tài khoản đăng nhập đều có hồ sơ và đổi mật khẩu. Quyền sửa từng bản ghi còn phụ thuộc vào Core.
+
+```mermaid
+flowchart LR
+  Link[Menu hoặc thanh bên] --> Block{usePanel}
+  Block -->|Đang lưu| Stay[Giữ trang và dữ liệu]
+  Block -->|Chưa lưu| Confirm{Bỏ thay đổi}
+  Confirm -->|Không| Stay
+  Confirm -->|Có| Route[Router chuyển trang]
+  Block -->|Không thay đổi| Route
+  Route -->|Đang mở Menu| Focus[Đóng Menu và focus main]
+  Stay --> Edit[Sửa tiếp hoặc chờ kết quả]
+```
+
+Khi đăng nhập bằng tài khoản khác, AppProviders xóa hold và lựa chọn đang chờ PATCH. Các action hết hạn hoặc đặt vé của hold cũ không được xóa lựa chọn mới dù hai suất dùng cùng mã ghế. [Kiểm thử điều hướng](../../tests/e2e/n5-operations-routes.spec.js) và [kiểm thử phiên](../../apps/web/src/app/providers.test.jsx).

@@ -2,6 +2,25 @@
 
 Ngày 23/12/2026, nhánh `test/w3-n5-integration-readiness` dựa trên [7dd0d03](https://github.com/DucPham-it/cinema-order-web/commit/7dd0d03). Các lần chạy local dưới đây dùng thay đổi chưa commit. Trạng thái nghiệm thu nằm ở [AC01 và AC24](../notes/ac-evidence.md#w3-n5-evidence).
 
+<a id="n5-w3-readiness"></a>
+## Kiểm tra trước phát hành · 24/12/2026
+
+Nhánh `test/w3-n5-release-readiness` dùng [UI 5e575a0](https://github.com/DucPham-it/cinema-order-web/commit/5e575a0) trên [#53](https://github.com/DucPham-it/cinema-order-web/pull/53). Các kết quả sau chạy local với thay đổi chưa commit. Các liên kết CI của #52 và #53 nằm ở [mục UI](#n5-role-ui).
+
+| Kiểm tra | Kết quả và giới hạn |
+|---|---|
+| Node N5, Python scanner | 76/76 và 12/12. Chạy `node --test test/n5-*.test.js` và `python test/n5-artifacts.py`. |
+| Vitest | 203/203. Đổi tài khoản khi PATCH đang chờ và nhận action cũ khi đã đổi suất. Combo do Checkout N4 quản lý. |
+| Playwright mock Edge | 96/96, không retry, skipped hoặc flaky. Kiểm form chưa lưu, resize, điều hướng khi lưu, loading, lỗi và thử lại, bảng trống, chuỗi dài, nhiều lỗi validation và trả focus ở 360/640/768/1280 px. |
+| Bản build | Dùng [lệnh ở mục UI](#n5-role-ui). Entry gzip 150,35 kB. Ba spec OpenAPI khớp. Đã quét bản build và báo cáo trình duyệt. |
+| Giao diện bản build với HTTP mô phỏng | axe-core theo quy trình ở mục UI, 18 mẫu và 12 trạng thái menu không ghi nhận vi phạm tự động hoặc tràn ngang. Ở Edge dùng hồ sơ tạm với zoom tab 200%, chiều rộng từ 1254 xuống 627 CSS px. Admin mở Danh mục, Suất chiếu, Soát vé, Doanh thu, Đơn đặt vé và Tạo nhân viên. Không tràn ngang toàn trang khi menu đóng và mở. Chưa kết luận WCAG AA toàn bộ. |
+| Compose | Quét và kiểm tra lại hai tệp lịch sử. [7dd0d03](w3-n5-compose.json) có thay đổi local, [ab226bf trên nhánh #52](https://github.com/DucPham-it/cinema-order-web/blob/e217dc8696884a6385bd0ecca5c7b3ab559dd32f/docs/evidence/w3-n5-db-compose.json) ghi nhận checkout sạch. Mỗi tệp có 17 test thuộc bốn nhóm. Không chạy lại Compose trong lượt này. |
+| Cloud | Blueprint đạt ngoại tuyến. Lệnh `origins` từ chối cấu hình chưa có đủ URL thật. Chưa kiểm tra dịch vụ đang chạy. |
+
+Các ca [kiểm tra minh chứng](../../test/n5-release.test.js) từ chối khóa trùng kể cả khi viết bằng Unicode escape và kiểm biên lệch giờ 5 phút. [Kiểm tra origin](../../test/n5-cloud-origins.test.js) và [kiểm tra cấu hình từng dịch vụ](../../test/n5-readiness.test.js) đối chiếu dấu / cuối theo từng client. Các ca này chạy ngoại tuyến.
+
+[Hướng dẫn xác minh](../../README.md#xác-minh-minh-chứng-tuần-3) yêu cầu SHA độc lập để đối chiếu bản sạch. Kết quả chỉ kiểm tính nhất quán của các trường đã lưu. Trước khi chốt cần đối chiếu nguồn artifact, CI trên SHA cuối, năm luồng API thật của nhóm, Compose demo từ clone sạch và URL triển khai.
+
 <a id="n5-role-ui"></a>
 ## Giao diện theo vai trò · 24/12/2026
 

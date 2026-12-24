@@ -17,6 +17,18 @@ class ArtifactChecks(unittest.TestCase):
         return subprocess.run([sys.executable, str(CHECK), *args], capture_output=True,
                               env={**os.environ, **settings})
 
+    def test_week_three_snapshots(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = Path(folder) / "w3-n5-compose.json"
+            second = Path(folder) / "w3-n5-db-compose.json"
+            first.write_text('{"dirty": true}', encoding="utf8")
+            self.assertEqual(self.invoke(first).returncode, 0)
+            marker = "private-fixture-123"
+            second.write_text(json.dumps({"booking": {"DEMO_SEED_PASSWORD": marker}}), encoding="utf8")
+            result = self.invoke(first, second)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn(marker.encode(), result.stderr + result.stdout)
+
     def test_artifacts(self):
         marker = "private-fixture-123"
         with tempfile.TemporaryDirectory() as tmp:

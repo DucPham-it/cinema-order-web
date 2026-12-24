@@ -169,6 +169,23 @@ function sample(profile) {
   };
 }
 
+test("offline service profiles normalize only the trailing slashes supported by each client", () => {
+  const core = sample("core");
+  const payment = sample("payment");
+  assert.deepEqual(checkCloud("payment", { ...payment, CORE_BASE_URL: url + "/" }), []);
+  assert.deepEqual(checkCloud("core", { ...core, PAYMENT_BASE_URL: url + "//", NOTIFICATION_BASE_URL: url + "/" }), []);
+  assert.ok(checkCloud("core", { ...core, NOTIFICATION_BASE_URL: url + "//" }).includes("NOTIFICATION_BASE_URL"));
+});
+
+test("origin-only settings reject paths, empty query marks and trailing slashes", () => {
+  for (const [profile, key] of [["core", "WEB_ORIGIN"], ["notification", "MAIL_ACTION_ORIGIN"]]) {
+    const env = sample(profile);
+    for (const suffix of ["/", "?", "#", "/login"]) {
+      assert.ok(checkCloud(profile, { ...env, [key]: env[key] + suffix }).includes(key));
+    }
+  }
+});
+
 test("cloud profiles accept isolated settings and reject test targets or unsafe TLS", () => {
   for (const profile of ["core", "payment", "notification"]) {
     const env = sample(profile);

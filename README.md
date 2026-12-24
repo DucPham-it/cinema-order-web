@@ -96,6 +96,16 @@ Nếu bước đo hoặc kiểm tra coverage lỗi, báo cáo mới ghi `unavail
 3. `npm run test:mock` kiểm schema các ví dụ, UUID liên kết phim, suất, ghế, hold, đơn, bộ lọc doanh thu và vé soát. Mock chỉ trả ví dụ theo status. Các test contract đối chiếu riêng input QR thô, output chuẩn và ví dụ lỗi. Playwright kiểm Catalog, Login và SeatMap ở 360, 768 và 1280 px.
 4. Trên nhánh có đủ runner và fixture benchmark N2, đặt biến repository `W2_API_PERF=true` để chạy `scripts/ci-api-perf.mjs` sau test backend. Script nạp fixture riêng trên DB test, gọi `scripts/perf/api.mjs` và xuất median/p95 vào job summary, mẫu đo và EXPLAIN vào artifact `api-perf`. Nếu thiếu runner, bật benchmark sẽ làm job thất bại. Không bật trên các nhánh thiếu mã N2. Xem [minh chứng W2-N5](docs/notes/ac-evidence.md#w2-n5-evidence).
 
+### Xác minh minh chứng tuần 3
+
+CI quét các tệp `docs/evidence/w3-n5*compose.json` và kiểm tra cấu trúc bốn nhóm. Để kiểm tra bản phát hành, truyền SHA đầy đủ lấy độc lập từ commit cần nghiệm thu và đường dẫn tới kết quả của chính lần chạy đó.
+
+```sh
+node scripts/n5-compose-evidence.mjs --release "$RELEASE_SHA" "$SNAPSHOT"
+```
+
+Nếu thiếu SHA, checkout có thay đổi hoặc nhóm test không khớp, lệnh trên từ chối minh chứng. Bỏ `--release` và SHA để kiểm tra lịch sử. Cả hai chế độ từ chối khóa JSON trùng ở mọi cấp và mốc chạy vượt quá giờ kiểm tra hơn 5 phút. Khoảng dung sai này dành cho lệch đồng hồ giữa máy chạy test và CI. Đối chiếu thêm log CI, nguồn artifact và [giới hạn nghiệm thu](docs/evidence/release.md#n5-w3-readiness).
+
 ## Kiểm tra Compose demo của N5
 
 `docker compose up` hiện chỉ khởi động DB phát triển, có thể bật thêm Mailpit. Cấu hình này vẫn dùng SQL cũ. Không dùng làm minh chứng full stack. Chạy `node scripts/demo-compose.mjs check` sau `npm ci` để kiểm tra cấu hình demo riêng, không tạo container. [Điều kiện khởi chạy demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) còn phụ thuộc runner N2. Để chạy ngay với API thật trên DB test tạm, dùng [bốn nhóm Compose](tests/e2e/README.md#running-all-compose-suites).
@@ -146,6 +156,12 @@ Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã
 - Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Trong `apps/web/vercel.json`, đổi cả hai hostname `replace-with-core.onrender.com` thành hostname Core thật. Commit thay đổi để Vercel build.
 - Frontend mặc định gọi `/api/v1` cùng origin. Giữ rewrite cho `/api/v1` và `/share` trước fallback `/index.html`. Khi Vercel cấp URL production khác URL dự kiến, cập nhật `WEB_ORIGIN` trên Render rồi deploy lại Core.
 - Thử URL frontend `/api/v1/movies`, điều hướng vào phim rồi reload URL chi tiết, mở trang chia sẻ và kiểm tra dữ liệu. Biến DB, JWT và khóa liên dịch vụ chỉ đặt ở backend. Với bản demo Vercel, để trống `VITE_API_BASE_URL` hoặc dùng `/api/v1`. Đặt hai rewrite API và share trỏ cùng Core trước quy tắc trả về SPA. Xem [kiểm tra trước triển khai](docs/runbooks/n5-cloud-readiness.md).
+
+### Đối chiếu cấu hình trước khi gọi cloud
+
+1. Chạy `node scripts/cloud-smoke.mjs blueprint` để kiểm tra ba service trong Render Blueprint. Chạy `node scripts/check-cloud.mjs` với từng đối số `core`, `payment`, `notification` hoặc `web` trong đúng môi trường riêng của từng service.
+2. Trong môi trường chỉ có cấu hình công khai, đặt `CORE_ORIGIN`, `PAYMENT_ORIGIN`, `NOTIFICATION_ORIGIN`, `WEB_ORIGIN` là các origin HTTPS chính xác, không có dấu / cuối. Dùng các giá trị VITE công khai của bản build. Sao chép thêm `CORE_BASE_URL`, `PAYMENT_BASE_URL`, `NOTIFICATION_BASE_URL`, `MAIL_ACTION_ORIGIN` để đối chiếu các đích đã cấu hình. Thiếu biến tùy chọn nào thì lệnh không đối chiếu biến đó. Với `CORE_BASE_URL` và `PAYMENT_BASE_URL`, công cụ bỏ các dấu / cuối trước khi so sánh. Với `NOTIFICATION_BASE_URL`, đường dẫn phải là `/api/v1` hoặc `/api/v1/`. Các biến origin giữ nguyên quy tắc không có dấu / cuối.
+3. Chạy `node scripts/cloud-smoke.mjs origins` ngoại tuyến. Hai rewrite API và SSR phải trỏ đúng Core trước fallback SPA. Khi đã triển khai, chạy `node scripts/cloud-smoke.mjs http` kiểm health, Swagger, SPA, proxy và trang chia sẻ. Xác minh riêng webhook Payment và email demo với người phụ trách theo [runbook](docs/runbooks/n5-cloud-readiness.md). Không lưu bí mật vào báo cáo.
 
 ## Kiểm tra mã
 
