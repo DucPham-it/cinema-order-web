@@ -42,6 +42,29 @@ export function createCatalogRepository(db) {
     return query;
   }
 
+  async function editPriceRule(ruleId, next) {
+    return db.transaction(async trx => {
+      const table = name => trx.withSchema("cinema_core").from(name);
+      // Opening sales takes a shared lock on each required rule before creating inventory.
+      const rule = await table("price_rules").where({ id: ruleId }).forUpdate().first();
+      if (!rule) return null;
+      const keepsCoverage = next?.active && next.cinemaId === rule.cinema_id
+        && next.format === rule.format && next.seatKind === rule.seat_kind;
+      if (rule.active && !keepsCoverage) {
+        const needed = await table("showtimes as s").join("auditoriums as a", "a.id", "s.auditorium_id")
+          .join("showtime_seats as seat", "seat.showtime_id", "s.id")
+          .where({ "s.status": "on_sale", "a.cinema_id": rule.cinema_id, "s.format": rule.format, "seat.seat_kind": rule.seat_kind })
+          .where("s.starts_at", ">", trx.fn.now()).first("s.id");
+        if (needed) throw new AppError(409, "RESOURCE_REFERENCED", "Suất đang mở bán cần giá vé này");
+      }
+      const target = table("price_rules").where({ id: ruleId });
+      if (!next) return target.del();
+      await target.update({ cinema_id: next.cinemaId, format: next.format, seat_kind: next.seatKind,
+        amount_vnd: next.amountVnd, active: next.active });
+      return { id: ruleId, ...next };
+    });
+  }
+
   async function paginate(query, columns, sort, page, pageSize) {
     const [{ count }] = await query.clone().count({ count: "*" });
     const items = await query.select(columns).orderBy(sort).limit(pageSize).offset((page - 1) * pageSize);
@@ -387,17 +410,9 @@ export function createCatalogRepository(db) {
       await from("price_rules").insert({ id: insertId, cinema_id: cinemaId, format, seat_kind: seatKind, amount_vnd: amountVnd, active });
       return { id: insertId, cinemaId, format, seatKind, amountVnd, active };
     },
-    async updatePriceRule(priceRuleId, { cinemaId, format, seatKind, amountVnd, active }) {
-      const exists = await from("price_rules").where({ id: priceRuleId }).first("id");
-      if (!exists) return null;
-      await from("price_rules").where({ id: priceRuleId }).update({ cinema_id: cinemaId, format, seat_kind: seatKind, amount_vnd: amountVnd, active });
-      return { id: priceRuleId, cinemaId, format, seatKind, amountVnd, active };
-    },
+    updatePriceRule: editPriceRule,
     async deletePriceRule(priceRuleId) {
-      const exists = await from("price_rules").where({ id: priceRuleId }).first("id");
-      if (!exists) return false;
-      await from("price_rules").where({ id: priceRuleId }).del();
-      return true;
+      return Boolean(await editPriceRule(priceRuleId));
     },
 
     /* ---------------- admin CRUD: combos ---------------- */

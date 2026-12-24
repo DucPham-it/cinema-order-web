@@ -189,6 +189,18 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     return actor ? req.set("Authorization", "Bearer " + actors[actor].token) : req;
   }
 
+  test("on-sale inventory keeps its active price when an admin edits or deletes the rule", async () => {
+    const rule = await insert("price_rules", { cinema_id: other.id, format: "2D", seat_kind: "standard", amount_vnd: 100 });
+    const path = "/admin/price-rules/" + rule.id;
+    const body = { cinemaId: other.id, format: "2D", seatKind: "standard", active: true, amountVnd: 0 };
+    await call("put", path, "admin").send(body).expect(200);
+    for (const change of [{ active: false }, { cinemaId: cinema.id }, { format: "3D" }, { seatKind: "vip" }]) {
+      await call("put", path, "admin").send({ ...body, ...change }).expect(409);
+    }
+    await call("delete", path, "admin").expect(409);
+    expect(await table("price_rules").where({ id: rule.id }).first()).toMatchObject({ active: true, amount_vnd: "0" });
+  });
+
   test("attendees are masked, paged and cinema-scoped", async () => {
     const path = `/operations/showtimes/${show.id}/attendees`;
     await call("get", path).expect(401);
