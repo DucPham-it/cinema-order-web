@@ -48,6 +48,28 @@ Leave `W3_SEED_PASSWORD` unset so each stack generates a temporary password. The
 - **Operations** uses the [N2 check-in scenario](../../docs/evidence/w3-n2-local.md). The runner requires N3's unused `cinema-booking-seed:ticket:free-customer` on the second demo showtime. In a transaction it moves the first screening to three hours ago and the second to 15 minutes from now, preserving both durations. N1's helper derives the eight-character code inside the test API container. The runner passes `W3_N2_E2E=1` and `W3_N2_CHECK_IN_CODE` to Playwright. Expect one Admin and one Operations test. Start fresh after any check-in attempt because a successful scan consumes the ticket.
 - **Booking** runs [N4's fixture script](../../scripts/seed-booking-e2e-fixtures.mjs) inside the test API container. The runner imports its temporary account and seat settings for six Booking Flow tests, three N1 payment tests and one Catalog smoke test.
 
+### AC06 Admin cancellation
+
+Use the same migration, seed and browser settings as above. Run the [N5 Admin test](../e2e-compose/n5-admin-cancel.spec.js) on a separate fresh stack because it consumes the same paid seat as the Guest test. The runner enables only this spec and records its result separately from the four groups.
+
+```powershell
+$adminRun = [guid]::NewGuid().ToString()
+node scripts/w2-compose.mjs
+if ($LASTEXITCODE) { throw "Stack startup failed" }
+try {
+  node scripts/w2-compose-check.mjs admin-cancel $adminRun
+  if ($LASTEXITCODE) { throw "Admin cancellation failed" }
+  python scripts/check-artifacts.py "test-results/n5-compose/$adminRun"
+  if ($LASTEXITCODE) { throw "Check the local report" }
+} finally {
+  docker compose -p cinema-w2-test -f docker-compose.w2-test.yml down
+}
+```
+
+Expect one pass. The Admin session must receive HTTP 202, then read the same booking via the refresh button until Core returns `cancelled`. Check the list and detail separately and require one cancellation POST. This covers booking status only.
+
+### Four-group summary
+
 Require all four summaries from the same checkout:
 
 ```text

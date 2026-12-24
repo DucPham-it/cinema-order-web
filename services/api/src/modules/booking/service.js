@@ -111,7 +111,7 @@ export function createBookingService({
   async function refreshBookingIfExpired(booking) {
     if (
       booking.status !== "pending_payment" ||
-      new Date(booking.expiresAt).getTime() > Date.now()
+      booking.isOverdue === false
     ) {
       return booking;
     }
@@ -119,8 +119,16 @@ export function createBookingService({
     return repository.withLockedShowtime(
       booking.showtimeId,
       async ({ trx, dbNow }) => {
-        await repository.expireStaleForShowtime(trx, booking.showtimeId, dbNow);
-        return repository.lockBookingById(trx, booking.id);
+        await repository.expireStaleForShowtime(
+          trx,
+          booking.showtimeId,
+          dbNow,
+        );
+
+        return repository.lockBookingById(
+          trx,
+          booking.id,
+        );
       },
     );
   }

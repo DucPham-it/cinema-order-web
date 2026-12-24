@@ -28,6 +28,51 @@ export function createCatalogRepository(db) {
     }
   }
 
+async function writeCatalog(operation) {
+  try {
+    return await operation();
+  } catch (error) {
+    const conflicts = {
+      combos_cinema_id_name_key: "Tên combo đã tồn tại trong rạp",
+      genres_name_key: "Tên thể loại đã tồn tại",
+      auditoriums_cinema_id_name_key: "Tên phòng đã tồn tại trong rạp",
+      price_rules_one_active: "Quy tắc giá đang hoạt động đã tồn tại",
+    };
+
+    if (
+      error.code === "23505" &&
+      Object.hasOwn(conflicts, error.constraint)
+    ) {
+      throw new AppError(
+        409,
+        "RESOURCE_CONFLICT",
+        conflicts[error.constraint],
+      );
+    }
+
+    const references = [
+      "booking_combos_combo_id_fkey",
+      "movie_genres_genre_id_fkey",
+      "showtimes_movie_id_fkey",
+      "showtimes_auditorium_id_fkey",
+      "seats_auditorium_id_fkey",
+    ];
+
+    if (
+      error.code === "23503" &&
+      references.includes(error.constraint)
+    ) {
+      throw new AppError(
+        409,
+        "RESOURCE_REFERENCED",
+        "Dữ liệu đang được sử dụng, không thể xóa",
+      );
+    }
+
+    throw error;
+  }
+}
+
   function moviesQuery({ q, genreId, status } = {}) {
     const query = from("movies").whereNot("movies.status", "archived");
     if (q) {
@@ -40,6 +85,29 @@ export function createCatalogRepository(db) {
       query.whereIn("movies.id", genre);
     }
     return query;
+  }
+
+  async function editPriceRule(ruleId, next) {
+    return db.transaction(async trx => {
+      const table = name => trx.withSchema("cinema_core").from(name);
+      // Opening sales takes a shared lock on each required rule before creating inventory.
+      const rule = await table("price_rules").where({ id: ruleId }).forUpdate().first();
+      if (!rule) return null;
+      const keepsCoverage = next?.active && next.cinemaId === rule.cinema_id
+        && next.format === rule.format && next.seatKind === rule.seat_kind;
+      if (rule.active && !keepsCoverage) {
+        const needed = await table("showtimes as s").join("auditoriums as a", "a.id", "s.auditorium_id")
+          .join("showtime_seats as seat", "seat.showtime_id", "s.id")
+          .where({ "s.status": "on_sale", "a.cinema_id": rule.cinema_id, "s.format": rule.format, "seat.seat_kind": rule.seat_kind })
+          .where("s.starts_at", ">", trx.fn.now()).first("s.id");
+        if (needed) throw new AppError(409, "RESOURCE_REFERENCED", "Suất đang mở bán cần giá vé này");
+      }
+      const target = table("price_rules").where({ id: ruleId });
+      if (!next) return target.del();
+      await target.update({ cinema_id: next.cinemaId, format: next.format, seat_kind: next.seatKind,
+        amount_vnd: next.amountVnd, active: next.active });
+      return { id: ruleId, ...next };
+    });
   }
 
   async function paginate(query, columns, sort, page, pageSize) {
@@ -387,17 +455,9 @@ export function createCatalogRepository(db) {
       await from("price_rules").insert({ id: insertId, cinema_id: cinemaId, format, seat_kind: seatKind, amount_vnd: amountVnd, active });
       return { id: insertId, cinemaId, format, seatKind, amountVnd, active };
     },
-    async updatePriceRule(priceRuleId, { cinemaId, format, seatKind, amountVnd, active }) {
-      const exists = await from("price_rules").where({ id: priceRuleId }).first("id");
-      if (!exists) return null;
-      await from("price_rules").where({ id: priceRuleId }).update({ cinema_id: cinemaId, format, seat_kind: seatKind, amount_vnd: amountVnd, active });
-      return { id: priceRuleId, cinemaId, format, seatKind, amountVnd, active };
-    },
+    updatePriceRule: editPriceRule,
     async deletePriceRule(priceRuleId) {
-      const exists = await from("price_rules").where({ id: priceRuleId }).first("id");
-      if (!exists) return false;
-      await from("price_rules").where({ id: priceRuleId }).del();
-      return true;
+      return Boolean(await editPriceRule(priceRuleId));
     },
 
     /* ---------------- admin CRUD: combos ---------------- */
@@ -411,21 +471,64 @@ export function createCatalogRepository(db) {
       return from("combos").where({ id: comboId }).first(["id", "cinema_id as cinemaId", "name", "price_vnd as priceVnd", "active"]);
     },
     async createCombo({ cinemaId, name, priceVnd, active }) {
-      const insertId = id();
-      await from("combos").insert({ id: insertId, cinema_id: cinemaId, name, price_vnd: priceVnd, active });
-      return { id: insertId, cinemaId, name, priceVnd, active };
+      return writeCatalog(async () => {
+        const insertId = id();
+
+        await from("combos").insert({
+          id: insertId,
+          cinema_id: cinemaId,
+          name,
+          price_vnd: priceVnd,
+          active,
+        });
+
+        return { id: insertId, cinemaId, name, priceVnd, active };
+      });
     },
     async updateCombo(comboId, { cinemaId, name, priceVnd, active }) {
-      const exists = await from("combos").where({ id: comboId }).first("id");
-      if (!exists) return null;
-      await from("combos").where({ id: comboId }).update({ cinema_id: cinemaId, name, price_vnd: priceVnd, active });
-      return { id: comboId, cinemaId, name, priceVnd, active };
+      return writeCatalog(() => db.transaction(async trx => {
+        const table = name => trx.withSchema("cinema_core").from(name);
+
+        const combo = await table("combos")
+          .where({ id: comboId })
+          .forUpdate()
+          .first("cinema_id");
+
+        if (!combo) return null;
+
+        if (
+          cinemaId !== combo.cinema_id &&
+          await table("booking_combos")
+            .where({ combo_id: comboId })
+            .first("booking_id")
+        ) {
+          throw new AppError(
+            409,
+            "RESOURCE_REFERENCED",
+            "Combo đã được đặt nên không thể chuyển rạp",
+          );
+        }
+
+        await table("combos")
+          .where({ id: comboId })
+          .update({
+            cinema_id: cinemaId,
+            name,
+            price_vnd: priceVnd,
+            active,
+          });
+
+        return { id: comboId, cinemaId, name, priceVnd, active };
+      }));
     },
     async deleteCombo(comboId) {
-      const exists = await from("combos").where({ id: comboId }).first("id");
-      if (!exists) return false;
-      await from("combos").where({ id: comboId }).del();
-      return true;
+      return writeCatalog(async () => {
+        const deleted = await from("combos")
+          .where({ id: comboId })
+          .del();
+
+        return Boolean(deleted);
+      });
     },
   };
 }

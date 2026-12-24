@@ -26,11 +26,11 @@ function validHoldResponse(data, showtimeId, requested, hold, user) {
 }
 
 function SeatMap({ showtimeId, checkoutEnabled }) {
-  const booking = useBooking();
+  const booking = useBooking(showtimeId);
   const session = useSession();
   const { user } = session;
-  const change = booking.change?.hold.showtimeId === showtimeId ? booking.change : null;
-  const hold = change?.hold ?? (booking.hold?.showtimeId === showtimeId ? booking.hold : null);
+  const change = booking.change;
+  const hold = change?.hold ?? booking.hold;
   const [selected, setSelected] = useState(change?.seatIds ?? hold?.seatIds ?? []);
   const [now, setNow] = useState(Date.now());
   const [pending, setPending] = useState(false);
@@ -153,7 +153,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       const next = updating ? { ...hold, seatIds: data.seatIds, version: data.version } : data;
       const nextDeadline = Date.parse(next.expiresAt);
       if (!Number.isFinite(nextDeadline) || nextDeadline <= Date.now()) {
-        booking.dispatch({ type: "clear" });
+        if (hold) booking.dispatch({ type: "expired", hold });
         setSelected([]);
         setError("Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại.");
         return;
@@ -175,7 +175,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
         const invalidHold = status === 404 ||
           (status === 409 && ["HOLD_EXPIRED", "HOLD_NOT_ACTIVE", "HOLD_VERSION_CONFLICT"].includes(code));
         if (updating && invalidHold) {
-          booking.dispatch({ type: "clear" });
+          booking.dispatch({ type: "expired", hold });
           setSelected([]);
           setError(code === "HOLD_VERSION_CONFLICT"
             ? "Phiên giữ ghế đã thay đổi. Dừng đổi ghế để tránh ghi đè. Vui lòng kiểm tra lại phiên đang giữ."
@@ -227,7 +227,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
         : <Button disabled={pending || !selected.length} onClick={save}>
           {pending ? "Đang giữ ghế…" : hold && remaining > 0 ? "Đổi ghế" : "Giữ ghế"}
         </Button>)}
-      {canCheckout && <p><Link className="underline" to="/checkout" onClick={event => {
+      {canCheckout && <p><Link className="underline" to="/checkout" state={{ showtimeId }} onClick={event => {
         if (Date.parse(hold.expiresAt) <= Date.now()) {
           event.preventDefault();
           booking.dispatch({ type: "expired", hold });
