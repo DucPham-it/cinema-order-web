@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { AppProviders, useSession } from "../../app/providers.jsx";
 import { StaffCreatePage, StaffPasswordPage } from "../admin/pages.jsx";
-import { PasswordPage, ProfilePage } from "./pages.jsx";
+import { PasswordPage, ProfilePage, ResetPasswordPage } from "./pages.jsx";
 import { CheckInPage } from "../operations/check-in.jsx";
 import { api, restoreSession } from "../../api/client.js";
 import { password } from "./validation.js";
@@ -121,7 +121,84 @@ describe("N5 mock forms", () => {
     const { user } = useSession();
     return <span>{user?.role ?? "guest"} at {useLocation().pathname}</span>;
   }
+  it("password reset clears revoked session and redirects to login", async () => {
+    vi.mocked(restoreSession).mockResolvedValueOnce({
+      role: "customer",
+    });
 
+    vi.spyOn(api, "post").mockResolvedValue({
+      data: { data: { updated: true } },
+    });
+
+    const get = vi.spyOn(api, "get")
+      .mockRejectedValue(failure(401));
+
+    mount(<><SessionProbe /><ResetPasswordPage /></>);
+
+    await screen.findByText("customer at /");
+
+    const user = userEvent.setup();
+
+    await user.type(
+      screen.getByLabelText("Mã đặt lại mật khẩu"),
+      "A".repeat(43),
+    );
+
+    await user.type(
+      screen.getByLabelText("Mật khẩu mới"),
+      "demo-new-pass",
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Xác nhận" }),
+    );
+
+    await screen.findByText("guest at /login");
+
+    expect(get).toHaveBeenCalledWith("/me", {
+      skipRefresh: true,
+    });
+});
+
+  it("password reset preserves another valid session", async () => {
+    vi.mocked(restoreSession).mockResolvedValueOnce({
+      role: "customer",
+    });
+
+    vi.spyOn(api, "post").mockResolvedValue({
+      data: { data: { updated: true } },
+    });
+
+    vi.spyOn(api, "get").mockResolvedValue({
+      data: { data: { role: "customer" } },
+    });
+
+    mount(<><SessionProbe /><ResetPasswordPage /></>);
+
+    await screen.findByText("customer at /");
+
+    const user = userEvent.setup();
+
+    await user.type(
+      screen.getByLabelText("Mã đặt lại mật khẩu"),
+      "A".repeat(43),
+    );
+
+    await user.type(
+      screen.getByLabelText("Mật khẩu mới"),
+      "demo-new-pass",
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Xác nhận" }),
+    );
+
+    await screen.findByText(
+      "Đã đặt lại mật khẩu. Vui lòng đăng nhập.",
+    );
+
+    expect(screen.getByText("customer at /")).toBeVisible();
+});
   it("changing own password clears the active session and redirects to login", async () => {
     vi.mocked(restoreSession).mockResolvedValueOnce({ role: "manager" });
     vi.spyOn(api, "put").mockResolvedValue({ data: { data: { updated: true } } });
