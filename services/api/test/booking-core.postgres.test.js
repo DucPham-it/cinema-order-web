@@ -254,6 +254,29 @@ function paymentOutbox(bookingId) {
     });
   }
 
+  test("customer history reports overdue pending bookings as expired before opening details", async () => {
+    const token = customerTokens[0];
+    const history = () => api.get("/api/v1/me/bookings").set("Authorization", `Bearer ${token}`).expect(200);
+    const reserve = async seat => {
+      const { body: { data: hold } } = await createHold(seat.id, { token }).expect(201);
+      const { body: { data: booking } } = await createBooking(hold, { token }).expect(201);
+      return booking.id;
+    };
+    const freeId = await reserve(fixtures.seats[1]);
+    const paidId = await reserve(fixtures.seats[0]);
+    const before = await history();
+    expect(before.body.data.items).toContainEqual(expect.objectContaining({ id: paidId, status: "pending_payment" }));
+
+    await table("bookings").whereIn("id", [paidId, freeId]).update({ expires_at: db.fn.now() });
+    const after = await history();
+    expect(after.body.data.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: paidId, status: "expired" }),
+      expect.objectContaining({ id: freeId, status: "confirmed" }),
+    ]));
+    const detail = await api.get(`/api/v1/bookings/${paidId}`).set("Authorization", `Bearer ${token}`).expect(200);
+    expect(detail.body.data.status).toBe("expired");
+  });
+
   describe("seat holds", () => {
     test("creates a guest hold and reserves the seat (201)", async () => {
       const seatId = fixtures.seats[0].id;

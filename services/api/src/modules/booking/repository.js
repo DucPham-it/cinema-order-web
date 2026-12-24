@@ -612,7 +612,9 @@ export function createBookingRepository(db) {
         ])
         .limit(pageSize)
         .offset((page - 1) * pageSize)
-        .select("*");
+        .select("id", "showtime_id", "total_vnd", "created_at", "expires_at",
+          db.raw(`CASE WHEN status = 'pending_payment' AND expires_at <= statement_timestamp()
+                       THEN 'expired' ELSE status END AS status`));
 
       return {
         items: rows.map((row) => {

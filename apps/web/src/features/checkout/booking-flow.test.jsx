@@ -133,6 +133,18 @@ it("renders empty Customer history", async () => {
   expect(await screen.findByText("Chưa có đơn đặt vé.")).toBeVisible();
 });
 
+it("refreshes an open Customer history when the payment deadline passes", async () => {
+  fixture.session.user = { role: "customer" };
+  const item = dto({ status: "pending_payment", expiresAt: new Date(Date.now() + 100).toISOString() });
+  const page = { items: [item], pagination: { page: 1, pageSize: 20, total: 1 } };
+  api.get.mockResolvedValueOnce(response(page))
+    .mockResolvedValue(response({ ...page, items: [{ ...item, status: "expired" }] }));
+  show(<BookingHistoryPage />);
+  expect(await screen.findByText(/Chờ thanh toán/)).toBeVisible();
+  expect(await screen.findByText(/Đã hết hạn/, {}, { timeout: 3000 })).toBeVisible();
+  expect(api.get).toHaveBeenCalledTimes(2);
+});
+
 it.each([401, 404])("keeps a Customer ticket hidden when Core returns %s", async status => {
   fixture.session.user = { role: "customer" };
   api.get.mockRejectedValue(failure(status));
