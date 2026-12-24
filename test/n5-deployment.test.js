@@ -561,16 +561,27 @@ test("pooler host labels have valid boundaries and at most 63 characters", () =>
   for (const label of ["a", "aws-0-region", "a".repeat(63)]) checkCoreUri(pool(label));
 });
 
-test("N5 AC21–23 link the clean Compose evidence and DB checklist", () => {
-  const doc = path => readFileSync(new URL("../docs/" + path, import.meta.url), "utf8");
-  const table = doc("notes/ac-evidence.md").split(/\r?\n/);
-  const evidence = "evidence/w3-n5-db-compose.json";
-  for (const number of [21, 22, 23]) {
-    const row = table.find(line => line.startsWith("| [W3-N5-AC" + number + "]"));
-    const target = number === 23 ? "runbooks/n5-cloud-readiness.md#" : evidence + ")";
-    assert.ok(row?.includes("](../" + target), "Missing DB reference for AC" + number);
-  }
-  const groups = JSON.parse(doc(evidence));
+const evidenceDoc = path => readFileSync(new URL("../docs/" + path, import.meta.url), "utf8");
+const dbCompose = "evidence/w3-n5-db-compose.json";
+
+// Each row must retain its DB handoff even when the frontend evidence is refreshed.
+for (const [number, targets] of [
+  [21, [dbCompose, "evidence/w3-n5-compose.json", "evidence/release.md#n5-admin-cancel"]],
+  [22, [dbCompose]],
+  [23, ["runbooks/n5-cloud-readiness.md#bàn-giao-db-trước-và-sau-migration"]],
+]) {
+  test(`N5 AC${number} retains DB and release references in its own row`, () => {
+    const table = evidenceDoc("notes/ac-evidence.md").split(/\r?\n/);
+    const rows = table.filter(line => line.startsWith(`| [W3-N5-AC${number}]`));
+    assert.equal(rows.length, 1, "Expected exactly one evidence row");
+    for (const target of [...targets.map(path => "../" + path), "#n5-db-clean"]) {
+      assert.ok(rows[0].includes(`](${target})`), `Missing AC${number} link to ${target}`);
+    }
+  });
+}
+
+test("N5 clean DB Compose evidence covers all four groups", () => {
+  const groups = JSON.parse(evidenceDoc(dbCompose));
   for (const name of ["auth-staff", "auth-customer", "operations", "booking"]) {
     assert.equal(groups[name].dirty, false);
     assert.equal(groups[name].status, "passed");
