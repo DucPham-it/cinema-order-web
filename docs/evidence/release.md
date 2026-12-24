@@ -2,6 +2,32 @@
 
 Ngày 23/12/2026, nhánh `test/w3-n5-integration-readiness` dựa trên [7dd0d03](https://github.com/DucPham-it/cinema-order-web/commit/7dd0d03). Các lần chạy local dưới đây dùng thay đổi chưa commit. Trạng thái nghiệm thu nằm ở [AC01 và AC24](../notes/ac-evidence.md#w3-n5-evidence).
 
+<a id="n5-role-ui"></a>
+## Giao diện theo vai trò · 24/12/2026
+
+N5 kiểm tra local trên nền [#53 · e063b86](https://github.com/DucPham-it/cinema-order-web/pull/53), có thay đổi chưa commit. [Góp ý N1](https://github.com/DucPham-it/cinema-order-web/pull/51#pullrequestreview-6480973000) thuộc [#51 đã merge](https://github.com/DucPham-it/cinema-order-web/commit/d4f31a59756f562657be5558f1d411a549351665).
+
+| Bản kiểm tra | Kết quả |
+|---|---|
+| [#52 · e217dc8](https://github.com/DucPham-it/cinema-order-web/pull/52) | [CI](https://github.com/DucPham-it/cinema-order-web/actions/runs/51474377452) và Vercel đạt 5/5. Phần DB có nhánh riêng. |
+| [#53 · e063b86](https://github.com/DucPham-it/cinema-order-web/pull/53) | [CI](https://github.com/DucPham-it/cinema-order-web/actions/runs/51475807905) và Vercel đạt 5/5. [Coverage Core](https://github.com/DucPham-it/cinema-order-web/actions/runs/51475807905/artifacts/17722557523) 2.107/2.490 dòng, 84,61% trên 47 file. [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/51475807905/artifacts/17722287764). |
+| Local sau thay đổi UI | Node 22.24.0, Edge. Vitest 201/201, Node N5 67/67, Playwright mock 90/90, không retry, flaky hoặc bỏ qua. Đối chiếu 3 spec, quét bản build và report đạt. |
+
+### Cách kiểm tra lại
+
+1. Cài dependency theo hai lockfile tại gốc và apps/web. Chạy `node --test test/n5-*.test.js`, `node apps/web/node_modules/vitest/vitest.mjs run --root apps/web --maxWorkers=2` và `npm run contracts:check`.
+2. Đặt `CI=true`, `GITHUB_ACTIONS=true`, `PLAYWRIGHT_CHANNEL=msedge` trên máy có Edge. Chạy `python scripts/check-artifacts.py --run node node_modules/@playwright/test/cli.js test --retries=0`. [Test điều hướng](../../tests/e2e/n5-responsive.spec.js) kiểm năm vai trò, Escape, focus, menu và chuyển kích thước. Sáu ca mới kiểm lần bấm đầu ngoài menu ở 360 và 768 px, tiêu điểm khi chuyển trang và đổi kích thước, URL viết hoa hoặc có dấu gạch chéo cuối. [Test hủy đơn](../../apps/web/src/features/operations/bookings.test.jsx) kiểm thông báo trung lập khi trạng thái vẫn là `cancellation_pending` sau HTTP 202 và xác nhận việc đọc lại đơn không gửi thêm yêu cầu hủy. [Test nghiệp vụ](../../tests/e2e/n5-operations-routes.spec.js) kiểm truy cập trực tiếp, đổi tài khoản, form, bảng và biểu đồ.
+3. Chạy `npm --prefix apps/web run build -- --manifest` và `node scripts/check-secrets.mjs`. Vite báo entry JS gzip 150,35 kB, module báo cáo 2,92 kB và biểu đồ tải riêng 120,95 kB. N1 đo lại tổng tải ban đầu, Lighthouse và CSR/SSR trên bản bàn giao.
+4. Kiểm tra bổ sung thủ công bằng Playwright trên preview của bản build với HTTP mô phỏng theo ví dụ Core, nạp axe-core 4.14.1 ngoài repo. Quét wcag2a, wcag2aa, wcag21a và wcag21aa ở 360, 768 và 1280 px, cao 850 px. Admin mở Doanh thu, Danh mục và Tạo nhân viên. Manager mở Suất chiếu và Đơn đặt vé. Staff mở Soát vé. Mở thêm Menu ở hai kích thước nhỏ. Sau khi gạch chân liên kết Trang chủ, không phát hiện vi phạm tự động hoặc tràn ngang toàn trang trong 18 mẫu và 12 trạng thái mở menu. Header đóng cao 56 px ở 360/768 và 64 px ở 1280. Vẫn cần nghiệm thu WCAG thủ công trên bản phát hành và API thật.
+
+### Kịch bản demo cá nhân N5
+
+- Trước khi quay, đối chiếu từng mục với STT trong sheet Tasks. Bật webcam, dùng caption ngắn theo STT đã xác nhận. Chỉ dùng tài khoản và dữ liệu demo, không quay thông tin đăng nhập, mã vé hoặc dữ liệu khách hàng.
+- **Điều hướng và phân quyền** · Mở giao diện khách, đăng nhập từng vai trò, minh họa Menu trên điện thoại và thanh bên trên desktop. Dùng Tab, Enter, Escape. Từ Staff thử mở thẳng trang doanh thu để minh họa chặn truy cập.
+- **Vận hành** · Tìm phim trong trang suất chiếu, lọc ngày, chuyển trang và soát vé demo. Với Manager, xem đơn và đối chiếu bảng với báo cáo. Với Admin, đổi rạp và nhóm báo cáo, mở form nhân sự. Sau HTTP 202 chỉ trình bày trạng thái đang xử lý tới khi có kết quả xác minh.
+- **SeatMap** · Minh họa chọn, giữ và đổi ghế, kiểm tra giao diện chỉ chuyển sang Checkout khi hold đã xác nhận. N4 phụ trách Checkout, combo và thanh toán.
+- **Minh chứng** · Truy cập GitHub trực tiếp, mở thống kê đóng góp, commit quan trọng từng tuần, PR liên quan, Issue nếu có và các lượt CI phía trên. Không dùng ảnh chụp sẵn. Chỉ ghi nhận phần UI mới khi có commit thực tế.
+
 <a name="n5-frontend-acceptance"></a>
 ## Kiểm tra frontend trên nền PR #51
 

@@ -163,3 +163,50 @@ flowchart TD
 ```
 
 Khi đổi ghế chưa có phản hồi, Checkout không nhận phiên bản hold chưa xác minh. Reducer đối chiếu đối tượng hold trước khi áp dụng sự kiện hết hạn hoặc đặt vé. Logout xóa dữ liệu truy vấn riêng tư và trạng thái giữ ghế ngay khi người dùng yêu cầu. Core quyết định phạm vi rạp. Giao diện Manager không gửi bộ lọc rạp và không hiện thao tác hủy của Admin.
+
+## Tuần 3 · Điều hướng theo vai trò
+
+```mermaid
+flowchart TD
+  Providers[AppProviders] --> Session[SessionContext]
+  Session --> Shell[Layout / CinemaShell]
+  Shell --> Header[Navigation]
+  Header --> Public[Phim và tra cứu]
+  Header -->|Customer| Customer[Vé của tôi]
+  Shell -->|Admin, Manager, Staff| Links[WorkLinks]
+  Links -->|Từ 64rem| Rail[Thanh bên trong khu vực làm việc]
+  Links -->|Dưới 64rem| Menu[Menu thu gọn]
+  Shell --> Outlet[Outlet]
+  Outlet --> Guard[RequireSession]
+  Guard -->|Đã đăng nhập| Profile[Hồ sơ và mật khẩu]
+  Guard -->|Admin| Accounts[Tạo và reset nhân viên]
+  Guard -->|Staff, Manager, Admin| CheckIn[CheckInPage]
+  Guard -->|Staff, Manager, Admin| Work[Workspace]
+  Work --> Show[Showtimes]
+  Work -->|Admin| Catalog[CatalogAdmin]
+  Work -->|Manager, Admin| Report[SalesReport]
+  Work -->|Manager, Admin| Orders[OperationsBookings]
+  Report --> Totals[Metrics theo totals]
+  Report --> Lazy[ChartBoundary / SalesChart theo trang]
+  Report --> Table[Results / Pager]
+  Orders --> Table
+  Show --> Table
+  Catalog --> Table
+```
+
+Menu dùng trạng thái cục bộ. Khi chuyển trang thành công từ Menu, giao diện đóng Menu và chuyển focus tới nội dung chính. Đổi tài khoản hoặc phiên tạo Navigation mới. Escape trả focus về Menu. Khi đổi kích thước, focus theo liên kết tương ứng nếu còn hiển thị, hoặc trở về nút Menu trên màn hình nhỏ. Đăng nhập đưa Admin tới tạo nhân viên, Staff và Manager tới soát vé, Customer về trang chủ. RequireSession kiểm tra truy cập trực tiếp cả khi không bấm menu. Core quyết định quyền và phạm vi rạp.
+
+```mermaid
+flowchart LR
+  Pick[SeatMap chọn ghế] -->|POST hợp lệ| Confirmed[Booking Context có hold]
+  Confirmed -->|changingSeats| Waiting[change giữ lựa chọn, hold ẩn khỏi Checkout]
+  Waiting -->|PATCH hợp lệ| Confirmed
+  Waiting -->|Timeout| Retry[Thử lại đúng lựa chọn và version]
+  Retry --> Waiting
+  Waiting -->|Thay hold| New[Giữ hold mới, bỏ phản hồi cũ]
+  Waiting -->|Logout hoặc hết hạn| Clear[Xóa dữ liệu giữ ghế]
+  Confirmed -->|Checkout N4| Combo[Checkout quản lý số lượng combo]
+  Combo -->|booked đúng hold| Clear
+```
+
+Test [reducer và phiên](../../apps/web/src/app/providers.test.jsx) đối chiếu các action của Booking Context. Test [SeatMap](../../apps/web/src/features/seatmap/page.test.jsx) bao phủ phản hồi muộn và đổi phiên. Combo thuộc Checkout của N4, không tạo thêm nguồn trạng thái ở N5.

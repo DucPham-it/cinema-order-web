@@ -325,7 +325,8 @@ it("cleans the dirty form and timeout warning after automatic reconciliation", a
     await screen.findByText(/ngoại tuyến/);
     current = { ...current, status: "cancellation_pending" };
     act(() => onlineManager.setOnline(true));
-    await checkBoth("Đang xử lý hủy");
+    await checkBoth("Đã yêu cầu hủy");
+    expect(screen.getByText(/xác minh riêng kết quả hoàn tiền/)).toBeVisible();
     await waitFor(() => expect(screen.queryByText(/Chưa rõ kết quả/)).toBeNull());
     window.confirm.mockClear();
     await click("Đóng");
@@ -334,4 +335,18 @@ it("cleans the dirty form and timeout warning after automatic reconciliation", a
   } finally {
     act(() => onlineManager.setOnline(true));
   }
+});
+
+it("does not imply work is still running when cancellation_pending persists after 202", async () => {
+  await start();
+  api.post.mockResolvedValue(result({ id: "b1", status: "cancellation_pending" }, 202));
+  current = { ...current, status: "cancellation_pending" };
+  await submit();
+  await screen.findByText(/chưa xác nhận hoàn tiền/);
+  expect(screen.queryAllByText(/đang xử lý|đang được xử lý/i)).toHaveLength(0);
+  await click("Kiểm tra lại trạng thái");
+  await checkBoth("Đã yêu cầu hủy");
+  expect(screen.getByText(/xác minh riêng kết quả hoàn tiền/)).toBeVisible();
+  expect(screen.queryByLabelText("Lý do hủy")).toBeNull();
+  expect(api.post).toHaveBeenCalledTimes(1);
 });

@@ -330,3 +330,18 @@ it("recovers from a report failure and keeps totals separate from the current pa
     expect(screen.getByText(/30\.000/)).toBeVisible();
   }
 });
+
+it("searches only the current showtime page without sending unsupported filters", async () => {
+  const original = api.get.getMockImplementation();
+  api.get.mockImplementation((path, params) => path.endsWith("/showtimes")
+    ? list([{ ...show, auditoriumName: "Phòng xanh" }]) : original(path, params));
+  mount(<Showtimes />, "staff");
+  expect(await screen.findByText("Rạp A · Phòng xanh")).toBeVisible();
+  const search = screen.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "Phim khác" } });
+  expect(screen.getByText("Không tìm thấy phim trong trang này.")).toBeVisible();
+  fireEvent.change(search, { target: { value: " PHIM a " } });
+  expect(screen.getByText("Rạp A · Phòng xanh")).toBeVisible();
+  expect(requests("/showtimes")).toHaveLength(1);
+  expect(requests("/admin/auditoriums")).toHaveLength(0);
+});

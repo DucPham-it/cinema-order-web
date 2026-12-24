@@ -1,6 +1,6 @@
+import { CinemaShell } from "./cinema-shell.jsx";
 import { createBrowserRouter, isRouteErrorResponse, Link, Navigate, Outlet, useRouteError } from "react-router";
 import { useSession } from "./providers.jsx";
-import { Button } from "../components/ui/button.jsx";
 
 // N4 ships the route manifest separately. Keep its pages lazy and omit links
 // when building the shared SPA without the manifest.
@@ -9,31 +9,7 @@ const bookingRoutes = manifests["../features/checkout/booking-routes.js"]?.booki
 const hasRoute = path => bookingRoutes.some(route => route.path === path);
 
 function Layout() {
-  const session = useSession();
-  return (
-    <>
-      <a className="skip-link" href="#main-content">Đến nội dung chính</a>
-      <header><nav className="container site-nav" aria-label="Điều hướng chính"><Link to="/">Cinema</Link>
-        <div className="nav-links">
-          {hasRoute("lookup") && <Link to="/lookup">Tra cứu đặt chỗ</Link>}
-          {session.ready && session.user?.role === "customer" && hasRoute("me/bookings") && <Link to="/me/bookings">Vé của tôi</Link>}
-          {!session.ready ? <span className="session-loading" role="status">Đang kiểm tra phiên…</span> : session.user ? <>
-            <Link to="/profile">Hồ sơ</Link><Link to="/account/password">Đổi mật khẩu</Link>
-            {session.user.role === "admin" && <><Link to="/admin/users/new">Tạo nhân viên</Link><Link to="/admin/users/password">Reset nhân viên</Link></>}
-            {["admin", "staff", "manager"].includes(session.user.role) && <><Link to="/operations/showtimes">Vận hành</Link><Link to="/operations/check-in">Soát vé</Link></>}
-            <Button variant="outline" onClick={session.signOut}>Đăng xuất</Button>
-          </> : <><Link to="/login">Đăng nhập</Link><Link to="/register">Đăng ký</Link></>}
-        </div>
-      </nav></header>
-      {import.meta.env.VITE_DATA_SOURCE === "mock" && <div className="mock-banner" role="note">Dữ liệu mô phỏng · Không dùng vé hoặc tài khoản thật</div>}
-      {session.logoutStatus === "pending" && <p className="container" role="status">Đang đăng xuất…</p>}
-      {session.ready && session.logoutStatus === "failed" && <div className="container">
-        <p role="alert">Đã xóa phiên trên thiết bị, nhưng chưa xác nhận đăng xuất với máy chủ.</p>
-        <Button variant="outline" onClick={session.signOut}>Thử lại đăng xuất</Button>
-      </div>}
-      <main id="main-content" tabIndex={-1} className="container"><Outlet /></main>
-    </>
-  );
+  return <CinemaShell hasRoute={hasRoute}><Outlet /></CinemaShell>;
 }
 
 function RequireSession({ roles }) {

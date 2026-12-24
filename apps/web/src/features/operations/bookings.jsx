@@ -12,7 +12,7 @@ import { LoadState, Results, localTime, money, useChoices, useFilteredList, useL
 const path = "/operations/bookings";
 const states = {
   pending_payment: "Chờ thanh toán", confirmed: "Đã xác nhận", expired: "Hết hạn",
-  payment_failed: "Thanh toán lỗi", cancellation_pending: "Đang xử lý hủy", cancelled: "Đã hủy",
+  payment_failed: "Thanh toán lỗi", cancellation_pending: "Đã yêu cầu hủy", cancelled: "Đã hủy",
 };
 const ticketStates = { valid: "Còn hiệu lực", checked_in: "Đã soát", void: "Vô hiệu" };
 const schema = z.object({
@@ -83,7 +83,7 @@ function Details({ id, admin, panel, busy, setBusy, list }) {
       if (!active.current) return;
       if (data.id !== id || !(status === 200 && data.status === "cancelled" ||
         status === 202 && data.status === "cancellation_pending")) throw new Error("Unexpected cancellation result");
-      setNotice({ locked: true, pending: status === 202, text: status === 200 ? "Đã hủy đơn." : "Đã nhận yêu cầu hủy. Đang xử lý, chưa xác nhận hoàn tiền." });
+      setNotice({ locked: true, pending: status === 202, text: status === 200 ? "Đã hủy đơn." : "Đã nhận yêu cầu hủy, chưa xác nhận hoàn tiền." });
       reset();
       panel.markClean();
     } catch (error) {
@@ -141,6 +141,8 @@ function Details({ id, admin, panel, busy, setBusy, list }) {
     </div>
     {denied && <p role="alert">{denied} Kiểm tra lại trạng thái để xác minh quyền Admin.</p>}
     {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+    {((notice?.pending && !settled) || (verified && order.status === "cancellation_pending")) &&
+      <p className="pending-notice">Chọn “Kiểm tra lại trạng thái” để cập nhật đơn. Cần xác minh riêng kết quả hoàn tiền với bộ phận phụ trách.</p>}
     {mismatch && listReady && <p role="alert">Trạng thái đơn chưa đồng bộ. Hãy kiểm tra lại.</p>}
     {!online || query.isPaused ? <p role="status">Đang ngoại tuyến. Cần kết nối để xác minh đơn.</p>
       : query.isFetching ? <p role="status">Đang tải chi tiết…</p>
@@ -200,7 +202,7 @@ function BookingList({ admin }) {
   return <>
     <h1 {...panel.headingProps}>Đơn đặt vé</h1>
     {choices.failed && <LoadState query={choices.failed} />}
-    <form className="ops-grid" onSubmit={handleSubmit(apply)} noValidate>
+    <form aria-label="Bộ lọc đơn đặt vé" className="ops-grid" onSubmit={handleSubmit(apply)} noValidate>
       {admin && <label>Rạp<select {...register("cinemaId")} disabled={busy || choices.pending}>
         <option value="">Tất cả rạp</option>
         {choices.lists.cinemas.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -221,7 +223,7 @@ function BookingList({ admin }) {
     <Results query={list.query} headings={["ID đơn", "Ngày tạo", "Trạng thái", "Tổng tiền", "Thao tác"]}
       disabled={busy || list.query.isFetching} onPage={page => { if (panel.change(null)) list.setPage(page); }}
       renderRow={item => <tr key={item.id}>
-        <td>{item.id}</td><td>{localTime(item.createdAt)}</td><td>{states[item.status]}</td><td>{money(item.totalVnd)}</td>
+        <td>{item.id}</td><td>{localTime(item.createdAt)}</td><td><span className="state-chip" data-state={item.status}>{states[item.status] ?? "Chưa rõ"}</span></td><td>{money(item.totalVnd)}</td>
         <td><Button disabled={busy || list.query.isFetching || item.id === panel.action} aria-label={"Xem đơn " + item.id}
           onClick={e => panel.change(item.id, e.currentTarget)}>Xem</Button></td>
       </tr>} />
