@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { BookingStatusCheck } from "../bookings/booking-status-check.jsx";
 import { api } from "../../api/client.js";
@@ -27,14 +27,24 @@ export function PaymentPanel({
   const path = "/bookings/" + encodeURIComponent(booking.id) + "/payments";
   const config = bookingCode ? guestBookingRequestConfig(bookingCode) : undefined;
   const pending = current.status === "pending_payment";
-  const expired =
-    now !== undefined &&
-    !(Date.parse(booking.expiresAt) > now);
+  const [localNow, setLocalNow] = useState(Date.now);
+
+  useEffect(() => {
+    if (now !== undefined || !pending) return;
+
+    const timer = setInterval(() => {
+      setLocalNow(Date.now());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [now, pending]);
+
+const expired =
+  pending &&
+  !(Date.parse(booking.expiresAt) > (now ?? localNow));
   async function submitPaymentAction(outcome) {
-    if (
-      now !== undefined &&
-      !(Date.parse(booking.expiresAt) > Date.now())
-    ) {
+    if (!(Date.parse(booking.expiresAt) > Date.now())) {
+      setLocalNow(Date.now());
       setError("Đơn đã hết hạn thanh toán.");
       return;
     }
@@ -64,11 +74,16 @@ export function PaymentPanel({
 
   return <section className="panel space-y-3">
     <h2 className="text-lg font-semibold">Thanh toán mô phỏng</h2>
-    <BookingSummary booking={current} showStatus={!(processing && pending)} />
-    {preparing && <p role="status">Đang chuẩn bị giao dịch…</p>}
+    <BookingSummary
+      booking={current}
+      showStatus={!(pending && (processing || expired))}
+    />
+    {preparing && !expired && (
+      <p role="status">Đang chuẩn bị giao dịch…</p>
+    )}
     {processing && pending && <p role="status">Đang chờ máy chủ xác nhận kết quả…</p>}
     {error && <p role="alert" className="field-error">{error}</p>}
-    {processing && pending && (
+    {pending && (processing || (expired && !busy)) && (
       <BookingStatusCheck
         booking={booking}
         code={bookingCode}

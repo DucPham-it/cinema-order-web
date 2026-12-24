@@ -75,8 +75,13 @@ async function installBookingFixture(page, { signedIn = false, free = false, can
       booked = true;
       status = free ? "confirmed" : "pending_payment";
       return reply(201, {
-        ...createdBooking, ...prices(bookedWithCombo), status, paymentRequired: !free,
-        bookingCode: signedIn ? null : code, tickets: free ? booking.tickets : [],
+        ...createdBooking,
+        ...prices(bookedWithCombo),
+        status,
+        expiresAt,
+        paymentRequired: !free,
+        bookingCode: signedIn ? null : code,
+        tickets: free ? booking.tickets : [],
       });
     }
     if (path.endsWith("/payments") || path.endsWith("/simulations")) {
