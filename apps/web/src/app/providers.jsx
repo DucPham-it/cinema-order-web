@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { clearSession, login, logout, restoreSession, onSessionExpired } from "../api/client.js";
+import { forgetCheckout } from "../features/checkout/checkout-recovery.js";
 import {
   loginVersionKey,
   logoutIntentKey,
@@ -62,6 +63,7 @@ export function AppProviders({ children }) {
     return guestId.current;
   }
   function advanceSession() {
+    forgetCheckout();
     guestId.current = null;
     sessionEpoch.current += 1;
     setSessionVersion(sessionEpoch.current);

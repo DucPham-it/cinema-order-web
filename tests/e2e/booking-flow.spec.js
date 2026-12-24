@@ -202,6 +202,32 @@ for (const width of [360, 768, 1280]) {
   });
 }
 
+for (const signedIn of [false, true]) {
+  test(`${signedIn ? "Customer" : "Guest"} resumes payment after reload without creating another booking`, async ({ page }) => {
+    let bookingsCreated = 0;
+    page.on("request", request => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/bookings") bookingsCreated++;
+    });
+    await installBookingFixture(page, { signedIn });
+    await selectSeat(page);
+    if (!signedIn) await fillGuestContact(page);
+    await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
+    const pay = page.getByRole("button", { name: "Tạo giao dịch" });
+    await expect(pay).toBeVisible();
+
+    await page.reload();
+    await pay.click();
+    await page.getByRole("button", { name: "Mô phỏng thành công" }).click();
+    const ticket = page.getByRole("img", { name: "Mã QR soát vé" });
+    await expect(ticket).toBeVisible();
+
+    await page.reload();
+    await expect(ticket).toBeVisible();
+    await expect(pay).toHaveCount(0);
+    expect(bookingsCreated).toBe(1);
+  });
+}
+
 test("Guest sees the booking result when checkout finishes after the hold expires", async ({ page }) => {
   const start = Date.now();
   const deadline = start + 60_000;
