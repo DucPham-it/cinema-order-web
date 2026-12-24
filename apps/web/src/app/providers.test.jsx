@@ -87,6 +87,25 @@ it("expires hold credentials at the deadline without a mounted SeatMap", async (
   } finally { vi.useRealTimers(); }
 });
 
+it("expires one showtime while preserving another showtime's pending seat change", async () => {
+  vi.useFakeTimers();
+  try {
+    const { result } = renderHook(() => ({ a: useBooking("A"), b: useBooking("B") }), { wrapper: AppProviders });
+    const holdA = { id: "a", showtimeId: "A", expiresAt: new Date(Date.now() + 1000).toISOString() };
+    const holdB = { id: "b", showtimeId: "B", expiresAt: new Date(Date.now() + 5000).toISOString() };
+    await act(async () => {
+      result.current.a.dispatch({ type: "confirmed", hold: holdA });
+      result.current.b.dispatch({ type: "confirmed", hold: holdB });
+      result.current.b.dispatch({ type: "changingSeats", hold: holdB, seatIds: ["B2"] });
+    });
+    act(() => vi.advanceTimersByTime(1000));
+    expect(result.current.a.hold).toBeNull();
+    expect(result.current.b.change).toEqual({ hold: holdB, seatIds: ["B2"] });
+    act(() => vi.advanceTimersByTime(4000));
+    expect(result.current.b.change).toBeUndefined();
+  } finally { vi.useRealTimers(); }
+});
+
 it("a delayed expiry callback cannot clear a replacement hold", async () => {
   vi.useFakeTimers();
   try {

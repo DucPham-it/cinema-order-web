@@ -189,6 +189,18 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     return actor ? req.set("Authorization", "Bearer " + actors[actor].token) : req;
   }
 
+  test("on-sale inventory keeps its active price when an admin edits or deletes the rule", async () => {
+    const rule = await insert("price_rules", { cinema_id: other.id, format: "2D", seat_kind: "standard", amount_vnd: 100 });
+    const path = "/admin/price-rules/" + rule.id;
+    const body = { cinemaId: other.id, format: "2D", seatKind: "standard", active: true, amountVnd: 0 };
+    await call("put", path, "admin").send(body).expect(200);
+    for (const change of [{ active: false }, { cinemaId: cinema.id }, { format: "3D" }, { seatKind: "vip" }]) {
+      await call("put", path, "admin").send({ ...body, ...change }).expect(409);
+    }
+    await call("delete", path, "admin").expect(409);
+    expect(await table("price_rules").where({ id: rule.id }).first()).toMatchObject({ active: true, amount_vnd: "0" });
+  });
+
   test("attendees are masked, paged and cinema-scoped", async () => {
     const path = `/operations/showtimes/${show.id}/attendees`;
     await call("get", path).expect(401);
@@ -202,6 +214,49 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     expect((await call("get", path + "?page=2", "admin").expect(200)).body.data.items).toEqual([]);
   });
 
+  test("only combos without a booking reference can move to another cinema", async () => {
+    const booked = await table("combos").where({ cinema_id: cinema.id, name: "Popcorn" }).first();
+    const body = { cinemaId: other.id, name: booked.name, priceVnd: 10000, active: true };
+    const update = (id, values) => call("put", "/admin/combos/" + id, "admin").send(values);
+    const conflict = await update(booked.id, body).expect(409);
+    expect(conflict.body.error.code).toBe("RESOURCE_REFERENCED");
+    await update(booked.id, { ...body, cinemaId: cinema.id }).expect(200);
+    const free = await insert("combos", { cinema_id: cinema.id, name: "Movable", price_vnd: 0 });
+    await update(free.id, { ...body, name: free.name }).expect(200);
+    expect(await table("combos").where({ id: free.id }).first("cinema_id")).toEqual({ cinema_id: other.id });
+  });
+  test("duplicate combo name returns 409", async () => {
+  const response = await call("post", "/admin/combos", "admin")
+    .send({
+      cinemaId: cinema.id,
+      name: "Popcorn",
+      priceVnd: 10000,
+      active: true,
+    })
+    .expect(409);
+
+  expect(response.body.error.code).toBe("RESOURCE_CONFLICT");
+});
+
+  test("cannot delete a referenced combo", async () => {
+    const combo = await table("combos")
+      .where({ cinema_id: cinema.id, name: "Popcorn" })
+      .first();
+
+    const response = await call(
+      "delete",
+      "/admin/combos/" + combo.id,
+      "admin",
+    ).expect(409);
+
+    expect(response.body.error.code).toBe("RESOURCE_REFERENCED");
+
+    const existing = await table("combos")
+      .where({ id: combo.id })
+      .first();
+
+    expect(existing).toBeDefined();
+  });
   test("auditorium moves reject missing or inactive destinations and duplicate names", async () => {
     const room = await insert("auditoriums", { cinema_id: cinema.id, name: "Transfer room" });
     const inactive = await insert("cinemas", { name: "Inactive " + suffix, address: "Test", status: "inactive" });

@@ -2,6 +2,34 @@
 
 Phạm vi AC03, AC05, AC08 và AC09. Các lệnh dưới đây chạy từ gốc dự án với Node 22, các gói từ hai lockfile và Python 3. Không sử dụng tài khoản hoặc cơ sở dữ liệu thật cho test. Xem [quy trình triển khai và email](deploy-free-and-email.md) và [cấu hình dự án](configuration.md).
 
+## Bàn giao DB trước và sau migration
+
+### Chuẩn bị riêng từng môi trường
+
+- DB test dùng PostgreSQL 17 tạm của Compose/CI. Chỉ dùng `migrate-w3.mjs` và `seed-w3.mjs` tại đây.
+- DB demo local dùng project `cinema-demo`. Chờ hai runner demo của N2 trước khi chạy `up`.
+- Supabase demo dùng project riêng. Đối chiếu project ref trực tiếp trên dashboard với người phụ trách. Công cụ này chỉ hỗ trợ ref 20 chữ/số thường, DB `postgres`. Không suy ra mục đích project từ hostname.
+- Sao chép bốn mẫu [Core](n5-db/core/.env.example), [Payment](n5-db/payment/.env.example), [Notification](n5-db/notification/.env.example), [kiểm kê](n5-db/inspect/.env.example) ra ngoài Git. Hạn chế quyền đọc, thay placeholder, mã hóa ký tự đặc biệt của mật khẩu. Dùng tên file như lệnh dưới đây. Không đặt secret trong dòng lệnh, log hoặc `VITE_*`.
+- Mỗi file chỉ chứa cấu hình DB theo mẫu, mỗi dòng một biến, mỗi tên chỉ xuất hiện một lần. Ghi rõ cổng trong URI. Nếu bỏ cổng, để trống `PGPORT` hoặc đặt `5432` cả khi kiểm tra và ở runtime. Không dùng mật khẩu mẫu hoặc ký tự điều khiển, kể cả khi đã mã hóa URL. Không ghép nhiều dịch vụ. Mỗi runtime dùng mật khẩu riêng. File kiểm kê dùng riêng một lần cho kết nối quản trị, không gắn lên Render. Direct hoặc session pooler cổng 5432 cho kiểm kê, user pooler là `postgres.<ref>`. Cú pháp runtime xem mục Supabase và Render.
+
+```sh
+# Đặt REF bằng mã project đã đối chiếu, không lấy từ URI cần kiểm tra.
+node scripts/n5-db-preflight.mjs profiles "$REF" /private/core.db.env /private/payment.db.env /private/notification.db.env
+node scripts/n5-db-preflight.mjs inspect "$REF" /private/inspect.db.env
+```
+
+`profiles` chạy offline, từ chối sai role, project, cổng, DB, cấu hình TLS và mật khẩu trùng. Chỉ ghép cấu hình DB đã kiểm tra vào đúng dịch vụ, không để biến URL khác ghi đè. Tiếp tục kiểm tra toàn bộ profile bằng `check-cloud.mjs`.
+
+`inspect` kết nối thật qua TLS xác minh chứng chỉ, chạy `BEGIN READ ONLY`, kiểm PostgreSQL 17 và thống kê metadata ba schema, ba role cùng bảng lịch sử rồi rollback. Không đọc dữ liệu khách hàng. Nếu thiếu quyền, kiểm tra lại với người quản trị. Mã 1 báo lỗi cấu hình/kết nối/kiểm kê. Mã 2 yêu cầu dừng để N2 rà soát đối tượng có sẵn. Mã 0 chỉ xác nhận không thấy đối tượng được kiểm kê, không chứng minh DB hoàn toàn trống hay cho phép tự động migration.
+
+### Checklist phối hợp
+
+- [ ] N5 xác nhận đúng project demo, kết nối TLS, thời điểm, SHA, kết quả kiểm kê và phương án khôi phục đã được thống nhất. Chỉ lưu kết quả đã che thông tin kết nối.
+- [ ] N2 bàn giao phiên bản DDL, thứ tự 001–005, điều kiện dữ liệu cũ, lệnh demo, cách chạy lại và rollback. N2/N4 xác nhận seed Payment, Refund và Webhook. Nếu có dữ liệu, chờ owner duyệt kế hoạch bảo toàn dữ liệu trước khi tiếp tục.
+- [ ] N5 chạy migration theo hướng dẫn đã duyệt. Dừng khi có lỗi, giữ log đã lọc và phối hợp N2 khôi phục. Chỉ seed sau khi N2 xác nhận schema. Ghi kết quả hai lượt trên DB demo được phép chạy lặp, so sánh phiên bản và số bản ghi với N2.
+- [ ] N5 kiểm tra từng profile bằng `cloud-smoke.mjs` theo mục xác minh cloud. N2 đối chiếu 9 cặp role/schema, quyền bảng và kết quả seed. Không dùng tài khoản quản trị cho runtime.
+- [ ] N5 lưu SHA, ngày giờ, môi trường, lệnh không chứa secret, kết quả health và đường dẫn CI vào AC21–23. Tách rõ Compose test, demo local và cloud.
+
 ## Supabase và Render
 
 1. N5 xác nhận đúng project Supabase Free dành cho demo và giữ riêng PostgreSQL test. Cùng N2 kiểm tra trạng thái schema, bảng lịch sử migration, dữ liệu hiện có và phương án phục hồi trước khi thay đổi DB.

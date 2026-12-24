@@ -3,17 +3,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useBooking, useSession } from "../../app/providers.jsx";
 import { api } from "../../api/client.js";
+import { fetchAllItems } from "../../api/list-items.js";
 import { Field, requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { BookingSummary, formatVnd } from "../bookings/booking-summary.jsx";
 import { TicketList } from "../tickets/ticket-list.jsx";
 import { PaymentPanel } from "../payment/payment-panel.jsx";
+import { fetchBookingDetails } from "../bookings/booking-api.js";
+import { readCheckout, rememberCheckout } from "./checkout-recovery.js";
 
 const millisecondsPerSecond = 1_000;
-const comboPageSize = 100;
 const maxComboQuantity = 2_147_483_647;
 const bookingsPath = "/bookings";
 const contactSchema = z.object({
@@ -30,7 +32,10 @@ export function CheckoutPage() {
 }
 
 function CheckoutContent({ session }) {
-  const { hold: activeHold, dispatch } = useBooking();
+  const { key: entry, state } = useLocation();
+  const { hold: activeHold, dispatch } = useBooking(state?.showtimeId);
+  const userId = session.user?.id ?? null;
+  const [saved] = useState(() => activeHold ? null : readCheckout(entry, userId));
   const [submission, setSubmission] = useState(null);
   const submittedHold = submission?.hold;
   // Core can commit before expiry while the response is still in transit.
@@ -48,16 +53,8 @@ function CheckoutContent({ session }) {
     return () => clearInterval(tick);
   }, [hold, order]);
 
-  if (order) return <div className="space-y-3">
-    <h1 className="text-2xl font-semibold">Đặt vé</h1>
-    {order.booking.bookingCode && <div className="panel">
-      <p>Mã dùng để tra cứu đặt chỗ</p>
-      <code className="break-all select-all">{order.booking.bookingCode}</code>
-      <p><Link to="/lookup" className="underline">Tra cứu đặt chỗ</Link></p>
-    </div>}
-    {order.booking.paymentRequired ? <PaymentPanel booking={order.booking} showtimeId={order.showtimeId} />
-      : <section className="panel"><BookingSummary booking={order.booking} /><TicketList booking={order.booking} /></section>}
-  </div>;
+  if (order) return <CheckoutResult {...order} />;
+  if (!hold && saved) return <RestoredCheckout saved={saved} version={session.version} />;
 
   const remaining = activeHold
     ? Math.max(0, Math.ceil((Date.parse(activeHold.expiresAt) - now) / millisecondsPerSecond))
@@ -75,9 +72,34 @@ function CheckoutContent({ session }) {
       return expiredError ? { expiredError, failedHold: hold } : null;
     })}
     onBooked={booking => {
+      if (booking.paymentRequired) rememberCheckout(entry, userId, booking);
       setOrder({ booking, showtimeId: hold.showtimeId });
       dispatch({ type: "booked", hold });
     }} />;
+}
+
+function RestoredCheckout({ saved, version }) {
+  const detail = useQuery({
+    queryKey: ["restored-checkout", version, saved.id],
+    queryFn: ({ signal }) => fetchBookingDetails(saved.id, saved.code, signal),
+    gcTime: 0,
+  });
+  if (detail.isPending) return <p role="status">Đang tải đơn đặt vé…</p>;
+  if (detail.isError) return <p role="alert">{requestMessage(detail.error)} <Button onClick={() => detail.refetch()}>Thử lại</Button></p>;
+  return <CheckoutResult booking={{ ...detail.data, bookingCode: saved.code }} showtimeId={detail.data.showtimeId} />;
+}
+
+function CheckoutResult({ booking, showtimeId }) {
+  return <div className="space-y-3">
+    <h1 className="text-2xl font-semibold">Đặt vé</h1>
+    {booking.bookingCode && <div className="panel">
+      <p>Mã dùng để tra cứu đặt chỗ</p>
+      <code className="break-all select-all">{booking.bookingCode}</code>
+      <p><Link to="/lookup" className="underline">Tra cứu đặt chỗ</Link></p>
+    </div>}
+    {booking.status === "pending_payment" ? <PaymentPanel booking={booking} showtimeId={showtimeId} />
+      : <section className="panel"><BookingSummary booking={booking} /><TicketList booking={booking} /></section>}
+  </div>;
 }
 
 function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBooked }) {
@@ -99,7 +121,7 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
     queryKey: ["checkout-combos", hold.showtimeId],
     queryFn: async ({ signal }) => {
       const { data: showtimeResponse } = await api.get("/showtimes/" + hold.showtimeId, { signal });
-      return (await api.get("/cinemas/" + showtimeResponse.data.cinemaId + "/combos", { signal, params: { pageSize: comboPageSize } })).data.data.items;
+      return fetchAllItems("/cinemas/" + showtimeResponse.data.cinemaId + "/combos", { signal });
     },
   });
 
