@@ -586,6 +586,7 @@ export function createBookingRepository(db) {
       const rows = await from(trx, "combos")
         .where({ cinema_id: cinemaId })
         .whereIn("id", comboIds)
+        .orderBy("id").forShare()
         .select(["id", "name", "price_vnd", "active"]);
       return new Map(
         rows.map((r) => [
