@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
 import { api } from "../../api/client.js";
+import { fetchAllItems } from "../../api/list-items.js";
 import { AccountForm } from "../auth/pages.jsx";
 import { staffSchema, password } from "../auth/validation.js";
 import { requestMessage } from "../../components/form.jsx";
@@ -9,7 +10,10 @@ import { Button } from "../../components/ui/button.jsx";
 
 export function StaffCreatePage() {
   const [created, setCreated] = useState(null);
-  const cinemas = useQuery({ queryKey: ["cinemas", "staff-form"], queryFn: async ({ signal }) => (await api.get("/cinemas", { signal, skipAuth: true, params: { pageSize: 100 } })).data.data.items });
+  const cinemas = useQuery({
+    queryKey: ["cinemas", "staff-form"],
+    queryFn: ({ signal }) => fetchAllItems("/cinemas", { signal, skipAuth: true }),
+  });
   if (cinemas.isPending) return <p role="status">Đang tải rạp…</p>;
   if (cinemas.isError) return <p role="alert">{requestMessage(cinemas.error)} <Button onClick={() => cinemas.refetch()}>Thử lại</Button></p>;
   if (!cinemas.data.length) return <p>Chưa có rạp để phân công nhân viên.</p>;

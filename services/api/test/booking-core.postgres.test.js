@@ -254,6 +254,230 @@ function paymentOutbox(bookingId) {
     });
   }
 
+  test.each(["guest", "customer"])(
+    "uses PostgreSQL time for %s booking expiry when Core clock is behind",
+    async (actor) => {
+      const token =
+        actor === "customer" ? customerTokens[0] : undefined;
+
+      const { body: { data: hold } } =
+        await createHold(fixtures.seats[0].id, {
+          token,
+        }).expect(201);
+
+      const { body: { data: booking } } =
+        await createBooking(hold, {
+          token,
+        }).expect(201);
+
+      expect(booking.status).toBe("pending_payment");
+
+      // Đặt thời hạn bằng thời gian hiện tại của PostgreSQL.
+      const [updated] = await table("bookings")
+        .where({ id: booking.id })
+        .update({
+          expires_at: db.fn.now(),
+        })
+        .returning("expires_at");
+
+      // Giả lập đồng hồ Core API chậm hơn DB 30 giây.
+      const clock = vi.spyOn(Date, "now").mockReturnValue(
+        new Date(updated.expires_at).getTime() - 30000,
+      );
+
+      try {
+        const result = actor === "guest"
+          ? await lookup(booking.bookingCode).expect(200)
+          : await api
+              .get(`/api/v1/bookings/${booking.id}`)
+              .set("Authorization", `Bearer ${token}`)
+              .expect(200);
+
+        expect(result.body.data.status).toBe("expired");
+
+        // Kiểm tra trạng thái thực tế trong DB.
+        const saved = await table("bookings")
+          .where({ id: booking.id })
+          .first();
+
+        expect(saved.status).toBe("expired");
+
+        // Ghế phải được giải phóng.
+        expect(await seatState()).toMatchObject(
+          availableSeat,
+        );
+      } finally {
+        clock.mockRestore();
+      }
+    },
+);
+
+  test("customer history reports overdue pending bookings as expired before opening details", async () => {
+    const token = customerTokens[0];
+    const history = () => api.get("/api/v1/me/bookings").set("Authorization", `Bearer ${token}`).expect(200);
+    const reserve = async seat => {
+      const { body: { data: hold } } = await createHold(seat.id, { token }).expect(201);
+      const { body: { data: booking } } = await createBooking(hold, { token }).expect(201);
+      return booking.id;
+    };
+    const freeId = await reserve(fixtures.seats[1]);
+    const paidId = await reserve(fixtures.seats[0]);
+    const before = await history();
+    expect(before.body.data.items).toContainEqual(expect.objectContaining({ id: paidId, status: "pending_payment" }));
+
+    await table("bookings").whereIn("id", [paidId, freeId]).update({ expires_at: db.fn.now() });
+    const after = await history();
+    expect(after.body.data.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: paidId, status: "expired" }),
+      expect.objectContaining({ id: freeId, status: "confirmed" }),
+    ]));
+    const detail = await api.get(`/api/v1/bookings/${paidId}`).set("Authorization", `Bearer ${token}`).expect(200);
+    expect(detail.body.data.status).toBe("expired");
+  });
+
+  test.each(["admin", "manager"])(
+  "operations bookings reports overdue bookings and filters correctly for %s",
+    async (role) => {
+      const actor = await insert(db, "users", {
+        role,
+        cinema_id: role === "manager" ? fixtures.cinema.id : null,
+        email: `${role}-${randomUUID()}@example.test`,
+        full_name: `Test ${role}`,
+        password_hash: "integration-fixture",
+        email_verified_at: new Date(),
+      });
+
+      try {
+        const auth = createAuthMiddleware({ db });
+        const token = await auth.issueAccessToken(actor);
+
+        const list = (params = {}) =>
+          api.get("/api/v1/operations/bookings")
+            .set("Authorization", `Bearer ${token}`)
+            .query({
+              showtimeId: showtime.id,
+              ...params,
+            })
+            .expect(200);
+
+        const customerToken = customerTokens[0];
+
+        const reserve = async seat => {
+          const { body: { data: hold } } =
+            await createHold(seat.id, {
+              token: customerToken,
+            }).expect(201);
+
+          const { body: { data: booking } } =
+            await createBooking(hold, {
+              token: customerToken,
+            }).expect(201);
+
+          return booking.id;
+        };
+
+        // Tạo một đơn miễn phí và một đơn chờ thanh toán.
+        const freeId = await reserve(fixtures.seats[1]);
+        const paidId = await reserve(fixtures.seats[0]);
+
+        // Trước khi hết hạn.
+        const before = await list({
+          status: "pending_payment",
+        });
+
+        expect(before.body.data.pagination.total).toBe(1);
+
+        expect(before.body.data.items).toContainEqual(
+          expect.objectContaining({
+            id: paidId,
+            status: "pending_payment",
+          }),
+        );
+
+        // Giả lập cả hai đơn đã qua thời hạn thanh toán.
+        await table("bookings")
+          .whereIn("id", [paidId, freeId])
+          .update({ expires_at: db.fn.now() });
+
+        // Danh sách không lọc trạng thái.
+        const all = await list();
+
+        expect(all.body.data.pagination.total).toBe(2);
+
+        expect(all.body.data.items).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              id: paidId,
+              status: "expired",
+            }),
+            expect.objectContaining({
+              id: freeId,
+              status: "confirmed",
+            }),
+          ]),
+        );
+
+        // Không còn đơn chờ thanh toán.
+        const pending = await list({
+          status: "pending_payment",
+        });
+
+        expect(pending.body.data.items).toEqual([]);
+        expect(pending.body.data.pagination.total).toBe(0);
+
+        // Lọc đơn hết hạn.
+        const expired = await list({
+          status: "expired",
+          page: 1,
+          pageSize: 1,
+        });
+
+        expect(expired.body.data.pagination.total).toBe(1);
+
+        expect(expired.body.data.items).toEqual([
+          expect.objectContaining({
+            id: paidId,
+            status: "expired",
+          }),
+        ]);
+
+        // Trang thứ hai phải rỗng nhưng total vẫn đúng.
+        const nextPage = await list({
+          status: "expired",
+          page: 2,
+          pageSize: 1,
+        });
+
+        expect(nextPage.body.data.items).toEqual([]);
+        expect(nextPage.body.data.pagination.total).toBe(1);
+
+        // Đơn đã xác nhận không bị chuyển thành expired.
+        const confirmed = await list({
+          status: "confirmed",
+        });
+
+        expect(confirmed.body.data.pagination.total).toBe(1);
+
+        expect(confirmed.body.data.items).toContainEqual(
+          expect.objectContaining({
+            id: freeId,
+            status: "confirmed",
+          }),
+        );
+
+        // Manager không được truy vấn rạp khác.
+        if (role === "manager") {
+          await api.get("/api/v1/operations/bookings")
+            .set("Authorization", `Bearer ${token}`)
+            .query({ cinemaId: randomUUID() })
+            .expect(403);
+        }
+      } finally {
+        await table("users").where({ id: actor.id }).delete();
+      }
+    },
+  );
+
   describe("seat holds", () => {
     test("creates a guest hold and reserves the seat (201)", async () => {
       const seatId = fixtures.seats[0].id;
