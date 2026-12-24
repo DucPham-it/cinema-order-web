@@ -23,6 +23,15 @@
 
 Ngày 23/12/2026, nhánh `test/w3-n5-integration-readiness` dựa trên [7dd0d03](https://github.com/DucPham-it/cinema-order-web/commit/7dd0d03). Các lần chạy local dưới đây dùng thay đổi chưa commit. Trạng thái nghiệm thu nằm ở [AC01 và AC24](../notes/ac-evidence.md#w3-n5-evidence).
 
+<a id="n5-admin-directory"></a>
+## Quản lý người dùng và tên phòng · 24/12/2026
+
+Kiểm tra local với thay đổi chưa commit trên [PR #59 tại c97f823](https://github.com/DucPham-it/cinema-order-web/commit/c97f8234fdfc8f93a5d5deb441b2db127f4b6e45), theo [góp ý N1](https://github.com/DucPham-it/cinema-order-web/pull/59#issuecomment-8033392465). Phạm vi W3-N5-AC04 và AC10. N1 giữ bộ E2E nghiệp vụ tài khoản.
+
+- Edge với Core và PostgreSQL trong Compose test riêng, dùng migration và seed tuần 3. Bổ sung tài khoản tạm qua API Admin để có hơn 12 dòng. Từ `/admin/users`, Admin sang trang 2, lọc Staff, chọn nhân viên để đặt mật khẩu, vẫn giữ phiên Admin, khóa rồi mở khóa, chuyển sang Manager tại rạp khác và tìm lại theo vai trò và rạp mới. Danh sách không tràn ngang toàn trang ở 360, 768 và 1280 px.
+- Staff và Manager mở trực tiếp `/admin/users` đều bị chặn. Khi xem lịch, mỗi vai trò nhận hai suất, cả hai đều thiếu `auditoriumName`. Không có request tới API Admin. Bảng hiện “Chưa có tên phòng”. Cần N2 bổ sung tên vào danh sách và contract, sau đó kiểm tra tên thật trên Core. [Truy vấn danh sách trên main](https://github.com/DucPham-it/cinema-order-web/blob/9e02b96/services/api/src/modules/showtimes/repository.js#L55-L70) chỉ có ID phòng, dù truy vấn chi tiết đã có tên.
+- [RTL tài khoản](../../apps/web/src/features/admin/users.test.jsx) và [Operations](../../apps/web/src/features/operations/workspace.test.jsx) nằm trong 234/234 Vitest đạt. [Playwright mock](../../tests/e2e/n5-responsive.spec.js) chạy cùng bộ 95/95 trên Edge, không retry hoặc bỏ qua. Kiểm tra tên phòng có dữ liệu trong RTL dùng phản hồi giả lập. Bản build và báo cáo đã qua quét artifact.
+
 <a id="n5-role-ui"></a>
 ## Giao diện theo vai trò · 24/12/2026
 

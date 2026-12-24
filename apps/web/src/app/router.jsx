@@ -73,6 +73,7 @@ export const router = createBrowserRouter([{
           { path: "operations/reports", lazy: async () => ({ Component: (await import("../features/operations/reports.jsx")).SalesReport }) },
         ] },
         { Component: () => <RequireSession roles={["admin"]} />, children: [
+          { path: "admin/users", lazy: async () => ({ Component: (await import("../features/admin/users.jsx")).AdminUsers }) },
           { path: "admin/catalog", lazy: async () => ({ Component: (await import("../features/admin/catalog.jsx")).CatalogAdmin }) },
         ] },
       ] },

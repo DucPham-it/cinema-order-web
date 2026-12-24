@@ -11,6 +11,7 @@ const screens = [
   ["/operations/bookings", "Đơn đặt vé", "M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4z M15 5v14", ["admin", "manager"]],
   ["/operations/reports", "Doanh thu", "M4 20V4 M4 20h17 M9 16v-5 M14 16V5 M19 16V8", ["admin", "manager"]],
   ["/admin/catalog", "Danh mục", "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z", ["admin"]],
+  ["/admin/users", "Người dùng", "M3 21v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2 M6 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0 M17 4a4 4 0 0 1 0 7 M18 14a5 5 0 0 1 4 5v2", ["admin"]],
   ["/admin/users/new", "Tạo nhân viên", "M15 21v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M19 8v6 M16 11h6", ["admin"]],
   ["/admin/users/password", "Reset nhân viên", "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3", ["admin"]],
 ];
@@ -107,7 +108,8 @@ function Navigation({ session, hasRoute, workspace, links }) {
           <div className="work-shortcuts">
             {links.length > 0 && <Link to="/operations/showtimes">Vận hành</Link>}
             {!workspace && links.length > 0 && <Link to="/operations/check-in">Soát vé</Link>}
-            {!workspace && role === "admin" && <><Link to="/admin/users/new">Tạo nhân viên</Link>
+            {!workspace && role === "admin" && <><Link to="/admin/users">Người dùng</Link>
+              <Link to="/admin/users/new">Tạo nhân viên</Link>
               <Link to="/admin/users/password">Reset nhân viên</Link></>}
           </div>
           <NavLink to="/profile">Hồ sơ</NavLink><NavLink to="/account/password">Đổi mật khẩu</NavLink>
@@ -120,7 +122,7 @@ function Navigation({ session, hasRoute, workspace, links }) {
 
 function WorkLinks({ links }) {
   return links.map(([path, title, icon]) =>
-    <NavLink key={path} to={path}><Icon path={icon} />{title}</NavLink>);
+    <NavLink key={path} to={path} end={path === "/admin/users"}><Icon path={icon} />{title}</NavLink>);
 }
 
 export function CinemaShell({ hasRoute, children }) {

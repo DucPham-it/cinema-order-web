@@ -345,3 +345,27 @@ it("searches only the current showtime page without sending unsupported filters"
   expect(requests("/showtimes")).toHaveLength(1);
   expect(requests("/admin/auditoriums")).toHaveLength(0);
 });
+
+it.each(["staff", "manager"])("does not expose auditorium UUIDs when Core omits the name for %s", async role => {
+  mount(<Showtimes />, role);
+  expect(await screen.findByText("Rạp A · Chưa có tên phòng")).toBeVisible();
+  await click("Khán giả");
+  expect(await screen.findByRole("heading", { name: /Danh sách khán giả.*Chưa có tên phòng/ })).toBeVisible();
+  expect(screen.queryByText(new RegExp(show.auditoriumId))).toBeNull();
+  expect(requests("/admin/auditoriums")).toHaveLength(0);
+});
+
+it("uses the Admin catalog when the showtime list only has a room ID", async () => {
+  mount(<Showtimes />, "admin");
+  expect(await screen.findByText("Rạp A · P1")).toBeVisible();
+});
+
+it("labels Manager room suggestions from the assigned cinema only", async () => {
+  const original = api.get.getMockImplementation();
+  api.get.mockImplementation((path, params) => path.endsWith("/showtimes")
+    ? list([{ ...show, auditoriumName: "Phòng 1" }]) : original(path, params));
+  mount(<Showtimes />, "manager");
+  await click("Sửa");
+  await waitFor(() => expect(document.querySelector("#room-ids option")).toHaveAttribute("label", "Phòng 1"));
+  expect(requests("/admin/auditoriums")).toHaveLength(0);
+});
