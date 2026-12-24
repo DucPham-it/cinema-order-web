@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { api } from "../../api/client.js";
@@ -32,10 +33,13 @@ export function StaffCreatePage() {
 }
 
 export function StaffPasswordPage() {
-  return <AccountForm title="Đặt lại mật khẩu Staff / Manager"
+  return <>
+    <p><Link className="underline" to="/admin/users">Chọn nhân viên từ danh sách</Link> để đặt mật khẩu, hoặc nhập ID bên dưới.</p>
+    <AccountForm title="Đặt lại mật khẩu Staff / Manager"
     schema={z.object({ userId: z.guid("ID nhân viên không hợp lệ."), newPassword: password })}
     defaults={{ userId: "", newPassword: "" }}
     fields={[{ name: "userId", label: "ID nhân viên" }, { name: "newPassword", label: "Mật khẩu mới", type: "password", autoComplete: "new-password" }]}
     submit={({ userId, newPassword }) => api.put(`/admin/users/${userId}/password`, { newPassword })}
-    success="Đã đặt lại mật khẩu nhân viên. Phiên Admin được giữ nguyên." />;
+    success="Đã đặt lại mật khẩu nhân viên. Phiên Admin được giữ nguyên." />
+  </>;
 }

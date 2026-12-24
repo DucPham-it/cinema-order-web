@@ -8,11 +8,11 @@ Chạy `npm run test:web` và `npx playwright test n5-forms n5-responsive`. Th�
 
 ## Vận hành trên Core thật
 
-Dùng [stack Compose test](../../../../../tests/e2e/README.md) với DB tạm. Từ thanh điều hướng chọn **Vận hành** sau khi xác thực.
+Dùng [stack Compose test](../../../../../tests/e2e/README.md) với DB tạm. Sau khi xác thực, chọn **Vận hành** trên desktop hoặc mở **Menu** ở màn hình nhỏ. Trên desktop, thanh bên hiển thị các trang được phép truy cập. Dùng Tab để chuyển mục, Enter để mở và Escape để đóng Menu. Liên kết đang chọn có thuộc tính `aria-current`.
 
 | Trang | Vai trò | Kiểm tra |
 |---|---|---|
-| `/operations/showtimes` | Staff, Manager, Admin | Lọc theo ngày, trạng thái, phân trang và mở **Khán giả**. Chỉ dùng tên đã che, ghế, trạng thái vé và thời điểm soát. Chọn **Cập nhật** để tải lại. |
+| `/operations/showtimes` | Staff, Manager, Admin | Lọc theo ngày, trạng thái, tìm tên phim trong trang hiện tại, phân trang và mở **Khán giả**. Chỉ dùng tên đã che, ghế, trạng thái vé và thời điểm soát. Chọn **Cập nhật** để tải lại. |
 | `/operations/showtimes` | Manager, Admin | Tạo, sửa, xóa suất nháp. Xác nhận lần lượt mở bán, bắt đầu và kết thúc theo điều kiện thời gian của Core. |
 | `/operations/reports` | Manager, Admin | Chọn khoảng tối đa 366 ngày, phim và nhóm ngày/rạp/phim. Admin có thêm bộ lọc rạp. Biểu đồ và bảng hiển thị trang hiện tại, số tổng lấy từ `totals` của toàn truy vấn. |
 
@@ -32,7 +32,7 @@ Mở **Vận hành → Đơn đặt vé** tại `/operations/bookings`. Đơn �
 
 - Manager xem trong phạm vi rạp do Core xác định. Admin có thể lọc thêm theo rạp. Bấm **Lọc đơn** để áp dụng trạng thái và UUID suất chiếu hoặc tải lại. Mỗi trang tối đa 12 đơn.
 - **Xem** mở chi tiết, hiển thị giờ Việt Nam, ghế, combo, số tiền và trạng thái vé. Dùng Escape để đóng. Khi có thay đổi, xác nhận trước khi bỏ nội dung.
-- Chỉ Admin thấy form cho đơn chờ thanh toán hoặc đã xác nhận. Lý do dài 1–500 ký tự sau khi bỏ khoảng trắng hai đầu. Core quyết định đơn còn được hủy hay không. Phản hồi 200 xác nhận hủy, 202 cho biết còn xử lý. Nếu mất kết nối, chờ tải lại danh sách và chi tiết. Khi kết quả còn chưa rõ, chọn **Kiểm tra lại trạng thái**. Giao diện không tự gửi lại yêu cầu hủy.
+- Chỉ Admin thấy form cho đơn chờ thanh toán hoặc đã xác nhận. Lý do dài 1–500 ký tự sau khi bỏ khoảng trắng hai đầu. Core quyết định đơn còn được hủy hay không. Phản hồi 200 xác nhận hủy, 202 chỉ xác nhận đã tiếp nhận yêu cầu. Đơn có thể giữ trạng thái cancellation_pending cả khi hoàn tiền thất bại và đã hết lượt thử lại. Nếu mất kết nối, chờ tải lại danh sách và chi tiết. Khi kết quả còn chưa rõ, chọn **Kiểm tra lại trạng thái**. Giao diện không tự gửi lại yêu cầu hủy.
 - Sau lỗi 401/403 khi hủy, chọn **Kiểm tra lại trạng thái** để xác minh tài khoản qua `GET /me`. Mở lại đơn hoặc tải được chi tiết chưa đủ để khôi phục quyền hủy. Nếu phiên hết hạn, đăng nhập lại.
 - Nếu mở chi tiết làm đơn hết hạn, danh sách được tải lại. Khi trạng thái hai nơi còn khác nhau, thao tác hủy bị khóa. Kiểm tra lại trước khi tiếp tục.
 
@@ -42,3 +42,9 @@ Mở **Vận hành → Đơn đặt vé** tại `/operations/bookings`. Đơn �
 2. Để kiểm tra với Core, dùng [Compose test](../../../../../tests/e2e/README.md#compose-test-stack) với DB tạm và seed tuần 3. Chỉ chạy bước khởi động stack. Đăng nhập bằng tài khoản test tương ứng, không dùng dữ liệu thật. Dừng stack theo hướng dẫn sau khi thử.
 3. Với Staff, truy cập thẳng URL và kiểm tra thông báo từ chối. Với Manager và Admin, tải lại URL, dùng Tab, Shift+Tab, Enter và Escape. Kiểm tra tiêu điểm về đúng nút **Xem** và bảng cuộn trong vùng riêng ở 360, 768, 1280 px.
 4. Trên stack mới, Admin lọc lần lượt đơn chờ thanh toán, đơn xác nhận 0 đồng và đơn đã thanh toán còn đủ điều kiện hủy. Chọn ba đơn riêng, xác nhận hủy, kiểm tra phản hồi 200, 200 và 202 tương ứng. Kiểm tra lại danh sách và chi tiết. Không suy ra kết quả hoàn tiền từ HTTP 202.
+
+### Giới hạn dữ liệu
+
+- Tìm phim trong trang chỉ lọc các hàng đang xem, không gửi tham số tìm kiếm đến Core. Tổng số mục là tổng từ API. Đổi trang hoặc áp dụng bộ lọc sẽ xóa từ khóa cục bộ.
+- Hiển thị tên phòng từ danh mục Admin hoặc trường auditoriumName khi có. Khi thiếu tên phòng, bảng lịch và tiêu đề danh sách khán giả hiển thị “Chưa có tên phòng”. Để xác minh tên thật cho Staff/Manager, cần N2 bổ sung `auditoriumName` vào phản hồi và contract của `GET /operations/showtimes`. Form quản lý suất vẫn dùng mã phòng để ghi dữ liệu, kèm nhãn gợi ý khi API có tên. Không gọi danh mục Admin bằng tài khoản Staff hoặc Manager.
+- Sau HTTP 202, dùng **Kiểm tra lại trạng thái** để đọc lại đơn. Chỉ xác nhận hủy khi Core xác nhận. Kết quả hoàn tiền cần được kiểm tra riêng với N3 và N4.

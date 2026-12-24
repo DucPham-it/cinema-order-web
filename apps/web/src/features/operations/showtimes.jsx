@@ -45,18 +45,24 @@ const showSchema = z.object({
   format: z.enum(["2D", "3D", "IMAX"], "Chọn định dạng."),
 });
 
+function roomName(row) {
+  return typeof row.auditoriumName === "string" ? row.auditoriumName.trim() : "";
+}
+
 function useManagerRooms() {
   const { user, version } = useSession();
   return useQuery({
     queryKey: ["cinema-ops", user.id, user.role, user.cinemaId, version, path, "rooms"],
     enabled: user.role === "manager", retry: false,
     queryFn: async ({ signal }) => {
-      const rooms = new Set();
+      const rooms = new Map();
       let count = 0;
       for (let page = 1; ; page++) {
         const { items, pagination } = (await api.get(path, { params: { page, pageSize: 100 }, signal })).data.data;
         for (const item of items) {
-          if (item.cinemaId === user.cinemaId) rooms.add(item.auditoriumId);
+          if (item.cinemaId === user.cinemaId && (roomName(item) || !rooms.has(item.auditoriumId))) {
+            rooms.set(item.auditoriumId, roomName(item));
+          }
         }
         count += items.length;
         if (!items.length || count >= pagination.total) return [...rooms];
@@ -87,7 +93,7 @@ function ShowForm({ row, lists, save, markDirty }) {
         </option>)}
       </select>{error("auditoriumId")}</label> : <label>Mã phòng của rạp
         <input {...field("auditoriumId")} required list="room-ids" title="Nhập UUID phòng do Admin cung cấp" />
-        <datalist id="room-ids">{rooms.data?.map(id => <option key={id} value={id} />)}</datalist>
+        <datalist id="room-ids">{rooms.data?.map(([id, name]) => <option key={id} value={id} label={name || undefined} />)}</datalist>
         {error("auditoriumId")}
       </label>}
       <label>Giờ chiếu (Việt Nam)<input type="datetime-local" step="1" required {...field("startsAt")} />{error("startsAt")}</label>
@@ -106,6 +112,7 @@ export function Showtimes() {
   const { user } = useSession();
   const admin = user.role === "admin";
   const manage = admin || user.role === "manager";
+  const [search, setSearch] = useState("");
   const { query, page, setPage, apply } = useFilteredList(path, {});
   const choices = useChoices(admin ? ["movies", "cinemas", "auditoriums"] : ["movies", "cinemas"]);
   const { lists } = choices;
@@ -135,18 +142,23 @@ export function Showtimes() {
     mutation.reset();
     return true;
   }
-  function changePage(value) { if (open(null)) setPage(value); }
+  function changePage(value) { if (open(null)) { setSearch(""); setPage(value); } }
   function filter(event) {
     event.preventDefault();
     if (query.isFetching || !open(null)) return;
+    setSearch("");
     apply(Object.fromEntries([...new FormData(event.currentTarget)].filter(([, value]) => value)));
   }
   const movie = r => lists.movies.find(m => m.id === r.movieId)?.title ?? r.movieId;
-  const place = r => [lists.cinemas.find(c => c.id === r.cinemaId)?.name ?? r.cinemaId,
-    lists.auditoriums?.find(a => a.id === r.auditoriumId)?.name ?? r.auditoriumId].join(" · ");
+  const place = r => {
+    const cinema = lists.cinemas.find(c => c.id === r.cinemaId)?.name || "Chưa có tên rạp";
+    const room = lists.auditoriums?.find(a => a.id === r.auditoriumId && a.cinemaId === r.cinemaId)?.name?.trim()
+      || roomName(r);
+    return cinema + " · " + (room || "Chưa có tên phòng");
+  };
   return <>
     <h1 {...panel.headingProps}>Suất chiếu</h1>
-    <form onSubmit={filter}><fieldset disabled={busy} className="ops-grid">
+    <form aria-label="Bộ lọc suất chiếu" onSubmit={filter}><fieldset disabled={busy} className="ops-grid">
       <label>Ngày chiếu<input type="date" name="date" /></label>
       {admin && <label>Rạp<select name="cinemaId"><option value="">Tất cả rạp</option>
         {lists.cinemas.map(c => <option value={c.id} key={c.id}>{c.name}</option>)}</select></label>}
@@ -173,9 +185,13 @@ export function Showtimes() {
         {operationMessage(mutation.error, next[action.row.status])}
       </p>}
     </section>}
-    <Results disabled={busy || query.isFetching} query={query} onPage={changePage} headings={["Phim và phòng", "Giờ Việt Nam", "Trạng thái", "Thao tác"]} renderRow={r =>
+    <label className="show-search">Tìm phim trong trang này
+      <input type="search" disabled={busy || !!action} value={search} onChange={e => setSearch(e.target.value)} />
+    </label>
+    <Results filterItem={search.trim() ? row => movie(row).toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi")) : null}
+      disabled={busy || query.isFetching} query={query} onPage={changePage} headings={["Phim và phòng", "Giờ Việt Nam", "Trạng thái", "Thao tác"]} renderRow={r =>
       <tr key={r.id}><td>{movie(r)} · {r.format}<small>{place(r)}</small></td><td>{localTime(r.startsAt)}</td>
-        <td>{statuses[r.status]}</td><td><fieldset className="ops-actions" disabled={busy}>
+        <td><span className="state-chip" data-state={r.status}>{statuses[r.status] ?? "Chưa rõ"}</span></td><td><fieldset className="ops-actions" disabled={busy}>
           <Button variant="outline" onClick={event => open("view", r, event)}>Khán giả</Button>
           {manage && r.status === "draft" && <>
             <Button disabled={choices.pending || !!choices.failed} variant="outline" onClick={event => open("edit", r, event)}>Sửa</Button>
