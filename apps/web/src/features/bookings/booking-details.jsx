@@ -5,7 +5,10 @@ import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { TicketList } from "../tickets/ticket-list.jsx";
-import { guestBookingRequestConfig } from "./booking-api.js";
+import {
+  fetchBookingDetails,
+  guestBookingRequestConfig,
+} from "./booking-api.js";
 import { BookingStatusCheck } from "./booking-status-check.jsx";
 import { BookingSummary } from "./booking-summary.jsx";
 import { PaymentPanel } from "../payment/payment-panel.jsx";
@@ -99,6 +102,45 @@ export function BookingDetails({ booking, code, onCancelled }) {
       const errorCode = failure.response?.data?.error?.code;
 
       if (errorCode === "CANCELLATION_NOT_ALLOWED") {
+        if (
+          failure.response?.status === 409 &&
+          booking.status === "pending_payment"
+        ) {
+          try {
+            const latest = await fetchBookingDetails(
+              booking.id,
+              code,
+            );
+
+            if (!session.isCurrent(session.version)) return;
+
+            if (
+              latest?.id === booking.id &&
+              latest.status !== booking.status
+            ) {
+              setConfirming(false);
+              setError("");
+              onCancelled(latest);
+
+              await Promise.all([
+                queryClient.invalidateQueries({
+                  queryKey: ["seatmap", booking.showtimeId],
+                }),
+                queryClient.invalidateQueries({
+                  queryKey: ["customer-bookings"],
+                }),
+              ]);
+
+              return;
+            }
+          } catch (refreshError) {
+            if (!session.isCurrent(session.version)) return;
+
+            setError(requestMessage(refreshError));
+            return;
+          }
+        }
+
         setError("Đơn đặt vé không đủ điều kiện hủy.");
       } else if (errorCode === "TICKET_ALREADY_USED") {
         setError("Đơn đã có vé được soát nên không thể hủy.");
