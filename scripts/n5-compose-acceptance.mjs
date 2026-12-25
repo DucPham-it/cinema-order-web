@@ -1,0 +1,175 @@
+// Run only on a fresh, disposable N5 Compose project. Never record auth or ticket data.
+import { chromium, expect } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+
+const project = process.env.N5_ACCEPTANCE_PROJECT;
+const origin = "http://localhost:4182";
+const widths = [360, 768, 1280];
+const endpoint = origin + "/api/v1/ticket-check-ins";
+let stage = "project";
+function compose(...args) {
+  return execFileSync("docker", ["compose", "-f", "compose.yaml", "-p", project, ...args],
+    { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "ignore"] }).trim();
+}
+
+async function audit(page, axe) {
+  if (!await page.evaluate(() => !!window.axe)) await page.addScriptTag({ content: axe.source });
+  const ids = await page.evaluate(async () => {
+    const result = await window.axe.run({
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+    });
+    return result.violations.map(rule => rule.id);
+  });
+  if (ids.length) console.error("Accessibility rules:", ids.join(", "));
+  assert.equal(ids.length, 0);
+}
+
+export async function checkFieldError(control, message, timeout = 5000) {
+  await expect(control).toHaveAttribute("aria-invalid", "true", { timeout });
+  await expect(control).toHaveAttribute("aria-describedby", /\S/, { timeout });
+  await expect(control).toHaveAccessibleDescription(message, { timeout });
+  await expect(control.page().getByText(message, { exact: true })).toBeVisible({ timeout });
+}
+
+async function checkForm(page, fields, button, axe) {
+  for (const width of widths) {
+    stage = "keyboard " + width + "px " + button;
+    await page.setViewportSize({ width, height: 850 });
+    await page.reload();
+    const controls = fields.map(([name]) => page.getByLabel(name, { exact: true }));
+    await expect(controls[0]).toBeVisible();
+    const max = await page.locator("a[href], button, input, select, [tabindex]").count();
+    for (let i = 0; i <= max; i++) {
+      await page.keyboard.press("Tab");
+      if (await page.locator("form :focus").count()) break;
+    }
+    for (const control of controls) {
+      await expect(control).toBeFocused();
+      await expect(control).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Tab");
+    }
+    await expect(page.getByRole("button", { name: button, exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(controls[0]).toBeFocused();
+    for (const [index, control] of controls.entries()) {
+      await checkFieldError(control, fields[index][1]);
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (axe) await audit(page, axe);
+  }
+}
+
+export function validRetryAfter(value) {
+  return typeof value === "string" && /^[0-9]+$/.test(value) && Number(value) >= 1 && Number(value) <= 300;
+}
+
+export function handleCheckIn(route, raw, attempt) {
+  const request = route.request();
+  // Fail closed without printing the request or forwarding unexpected data.
+  let body;
+  try {
+    body = JSON.parse(request.postData());
+  } catch {
+    return route.abort();
+  }
+  if (request.method() !== "POST" || !body || body.qrToken !== raw ||
+      Object.keys(body).length !== 1 || attempt < 1 || attempt > 6) {
+    return route.abort();
+  }
+  if (attempt === 6) return route.continue();
+  return route.continue({ postData: JSON.stringify({ qrToken: "INVALID0" }) });
+}
+
+async function checkErrors(page) {
+  const input = page.getByLabel("Mã vé", { exact: true });
+  const submit = page.getByRole("button", { name: "Kiểm tra vé" });
+  const alert = page.getByRole("alert");
+  let attempts = 0;
+  page.on("request", request => { if (request.url() === endpoint) attempts++; });
+  stage = "client validation";
+  await input.fill("INVALID0");
+  await submit.click();
+  await expect(page.getByText(/Mã vé gồm 8 ký tự hợp lệ/)).toBeVisible();
+  assert.equal(attempts, 0);
+
+  // Invalid input never leaves the form. Alter only the outbound body for five
+  // requests. All responses come from Core. The sixth request is unmodified.
+  const raw = " k7m9 - q3xa ";
+  let routed = 0;
+  await page.route(endpoint, route => handleCheckIn(route, raw, ++routed));
+  await input.fill(raw);
+  for (let i = 1; i <= 6; i++) {
+    stage = "check-in response " + i;
+    const [result] = await Promise.all([
+      page.waitForResponse(r => r.url() === endpoint && r.request().method() === "POST"),
+      submit.click(),
+    ]);
+    assert.equal(routed, i);
+    const limited = i === 6;
+    assert.equal(result.status(), limited ? 429 : 422);
+    assert.equal((await result.json()).error.code, limited ? "RATE_LIMITED" : "VALIDATION_ERROR");
+    if (limited) assert.ok(validRetryAfter(result.headers()["retry-after"]));
+    await expect(alert).toHaveText(limited ? "Bạn thao tác quá nhiều. Vui lòng thử lại sau."
+      : "Dữ liệu không hợp lệ. Vui lòng kiểm tra các trường.");
+    await expect(input).toHaveValue(raw);
+    await expect(submit).toBeEnabled();
+    await expect(page.getByText(/Soát vé thành công/)).toHaveCount(0);
+    assert.equal(attempts, i);
+  }
+  await input.clear();
+  await expect(alert).toHaveCount(0);
+  assert.equal(attempts, 6);
+}
+
+async function run() {
+  assert.match(project, /^n5-accept-[0-9]+-[0-9]+$/);
+  assert.equal(compose("port", "web", "80"), "127.0.0.1:4182");
+  const axe = process.env.N5_AXE === "1" ? createRequire(import.meta.url)("axe-core") : null;
+  const password = compose("run", "--rm", "--no-deps", "-T", "initialize", "node", "-e",
+    "process.stdout.write(require('/sandbox/initialize/env.json').W3_SEED_PASSWORD)");
+  assert.ok(password);
+  stage = "browser";
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
+  try {
+    const page = await browser.newPage({ baseURL: origin });
+    page.setDefaultTimeout(10000);
+    await page.goto("/login");
+    await checkForm(page, [
+      ["Email", "Email không hợp lệ."],
+      ["Mật khẩu", "Nhập mật khẩu."],
+    ], "Đăng nhập", axe);
+    stage = "Staff login";
+    await page.getByLabel("Email", { exact: true }).fill("staff@cinema.example");
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Soát vé" })).toBeVisible();
+    await checkForm(page, [["Mã vé", "Mã cần ít nhất 8 ký tự."]], "Kiểm tra vé", axe);
+    await checkErrors(page);
+    stage = "logout";
+    const [logout] = await Promise.all([
+      page.waitForResponse(r => r.url() === origin + "/api/v1/auth/logout" && r.request().method() === "POST"),
+      page.getByRole("button", { name: "Đăng xuất" }).click(),
+    ]);
+    assert.equal(logout.status(), 200);
+    assert.equal(await logout.finished(), null);
+    stage = "logout redirect";
+    await page.waitForURL(origin + "/login");
+    stage = "cookie removal";
+    assert.ok(!(await page.context().cookies()).some(c => c.name === "refresh_token"));
+    stage = "protected URL after logout";
+    await page.goto("/operations/check-in");
+    await page.waitForURL(origin + "/login");
+    await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+    console.log("PASS Compose: 6 keyboard cases, 5 Core 422, 1 Core 429, logout. Axe:", !!axe);
+  } finally {
+    await browser.close();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run().catch(() => {
+  console.error("Compose acceptance failed at", stage);
+  process.exitCode = 1;
+});

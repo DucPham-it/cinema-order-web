@@ -88,3 +88,40 @@ Keep failure screenshots and traces in `test-results/closeout-<group>` private. 
 Use a new UUID for each full run. Each group reserves its own file once under `test-results/n5-compose/<runId>/`. The running marker is replaced with an allowlisted summary when the check finishes. Both `health` and `status` must be `passed`. After a failure, start a new run with a fresh UUID. The summary command accepts only the four expected groups with the same run ID, HEAD and dirty flag, valid timestamps, passed health and exact passing counts. The dirty flag cannot distinguish different uncommitted edits. Keep the checkout unchanged during the run and use a clean release commit for final verification.
 
 Archive only the scanned `summary.json` from the current run. Individual checks without a UUID still write `test-results/n5-compose/<group>.json` for diagnostics. These files and old runs are excluded from the summary. See the [N5 checklist](../../docs/runbooks/n5-cloud-readiness.md).
+
+<a id="n5-compose-acceptance"></a>
+## N5 Compose acceptance
+
+Copy the entire subshell including both parentheses for automatic cleanup on success or failure. Run in a fresh Bash shell with Node 22, Python 3 and Docker Compose v2+. Start in the repository root with ports 4182 and 8028 free. This check uses a disposable sandbox and consumes the Staff check-in failure limit. Never point it at a shared project. Use a new project per run. Keep the four owner suites separate.
+
+```bash
+(
+set -eu
+npm ci
+npx playwright install chromium
+tools=$(mktemp -d)
+started=0
+cleanup() {
+  status=$?
+  if (( started )); then
+    "${dc[@]}" down -v || status=1
+  fi
+  rm -rf -- "$tools" || status=1
+  exit "$status"
+}
+trap cleanup EXIT
+npm install --prefix "$tools" --ignore-scripts --no-audit axe-core@4.14.1
+export NODE_PATH="$tools/node_modules" N5_AXE=1 N5_SANDBOX_LIVE=1
+export N5_ACCEPTANCE_PROJECT="n5-accept-$(date +%s)-$$"
+dc=(docker compose -f compose.yaml -p "$N5_ACCEPTANCE_PROJECT")
+docker compose config --quiet
+existing=$("${dc[@]}" ps -aq)
+test -z "$existing"
+started=1
+"${dc[@]}" up -d --build --wait --wait-timeout 240
+python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js test/n5-compose-acceptance.test.js
+python3 scripts/check-artifacts.py --run node scripts/n5-compose-acceptance.mjs
+)
+```
+
+The browser checks the login and Staff forms at three widths, then verifies client-side validation. Each invalid field must expose its own visible error through aria-describedby. All six original POST bodies must contain only the unmodified qrToken. The test changes only the outgoing body of five check-in POSTs to obtain actual 422 responses from Core. The sixth request is unchanged and must return 429 with Retry-After in whole seconds (1–300). No response is mocked. The script waits for logout completion and checks cookie removal and protected navigation. It never needs a valid ticket. Do not enable debug traces or publish the sandbox credentials. See [N5 results](../../docs/evidence/release.md#n5-compose-acceptance).

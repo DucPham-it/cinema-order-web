@@ -1,5 +1,41 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-compose-acceptance"></a>
+## N5 · Nghiệm thu Compose ngày 25/12/2026
+
+### AC17, AC22 · Clone từ remote
+
+Clone bằng `git clone --depth 1 --single-branch --branch chore/w3-n5-deployment-readiness https://github.com/DucPham-it/cinema-order-web.git`. Kiểm tra `git rev-parse HEAD` đúng [dfc4961](https://github.com/DucPham-it/cinema-order-web/commit/dfc4961ec235433a45a2485473744092e133f2ca). Không chép file local, .env hoặc node_modules vào clone. Kiểm tra project cinema-sandbox và hai cổng 4182, 8028 trống trước khi chạy.
+
+```sh
+docker compose up -d --build --wait --wait-timeout 180
+docker compose ps -a
+docker compose exec -T db psql -U cinema_test -d cinema_w2_test -c "select system_identifier from pg_control_system(); select (select count(*) from cinema_core.schema_migrations), (select count(*) from cinema_core.users), (select count(*) from cinema_core.movies);"
+docker compose down
+docker compose up -d --wait --wait-timeout 180
+```
+
+- Docker Compose chọn compose.yaml, có cảnh báo vì còn docker-compose.yml cho DB cũ. Ba job kết thúc mã 0, cả sáu dịch vụ healthy. Chạy lại truy vấn sau khi tạo lại container, định danh cụm PostgreSQL không đổi, hai lượt đều có 5 migration, 7 tài khoản và 5 phim.
+- Kiểm tra từ bên ngoài clone. Bộ sandbox có bật HTTP đạt 11/11, gồm health Core, Swagger, tài nguyên JS, OpenAPI và SPA. Edge đăng nhập Staff, reload khôi phục phiên, logout đều trả 200 ở cả hai lượt. Sau logout, không còn cookie refresh, truy cập đường dẫn soát vé quay về login và refresh trả 401. Git vẫn sạch.
+- Đã hạ riêng project và volume thử sau khi xác minh. Đây là kết quả tại SHA nhánh N5. Cần chạy lại trên SHA phát hành và chờ reviewer xác nhận.
+
+### AC03, AC11, AC15, AC18, AC20 · Kiểm tra mới trên nền dfc4961
+
+[Job Compose](../../.github/workflows/verify.yml) chạy một project riêng cho mỗi lượt GitHub Actions. [Bài kiểm tra trình duyệt](../../scripts/n5-compose-acceptance.mjs) dùng Chromium, HTTP thật và tài khoản Staff tạm. Log chỉ nêu bước và kết quả, không xuất mật khẩu, nội dung vé, ảnh hay trace. Xem [cách chạy lại](../../tests/e2e/README.md#n5-compose-acceptance).
+
+- Local với Chromium và Edge, mỗi lượt đạt 11/11 kiểm thử sandbox và 5/5 [kiểm thử hồi quy](../../test/n5-compose-acceptance.test.js). Kiểm tra Tab, focus, nhãn và thông báo lỗi khi gửi trống trên trang đăng nhập và soát vé ở 360, 768, 1280 px. Sáu mẫu sau validation không tràn ngang và axe-core 4.14.1 không báo vi phạm tự động WCAG 2.0/2.1 A, AA. Chưa kết luận toàn bộ WCAG hoặc giao diện bản cuối.
+- Form chặn mã sai định dạng trước khi gửi, quan sát 0 POST. Cả sáu yêu cầu gốc phải là POST và chỉ chứa trường qrToken giữ nguyên chữ thường, khoảng trắng và dấu gạch ngang. Để kiểm tra giao diện nhận 422, Playwright chỉ thay body của 5 POST đầu thành mã không hợp lệ. Core thật trả 5 lần 422 VALIDATION_ERROR. Không giả lập phản hồi. [Giới hạn của Core](../../services/api/src/modules/auth/check-in-limiter.js) tính 5 lỗi trong 5 phút. POST thứ sáu đi nguyên trạng và nhận 429 RATE_LIMITED cùng Retry-After là số giây nguyên từ 1 đến 300. Giao diện giữ nguyên mã đã nhập, hiển thị đúng lỗi, không báo thành công và xóa cảnh báo khi sửa. Đây là kiểm tra xử lý lỗi, chưa thay thế [minh chứng N2](w3-n2-local.md) về DB và các ca vé hợp lệ.
+- Lượt Edge ban đầu có lỗi khi kiểm tra logout. Đã chờ phản hồi logout hoàn tất trước khi xác minh cookie và kiểm tra lại đường dẫn bảo vệ. Cả Edge và Chromium đều đạt sau khi sửa. Test chạy trên stack mới để tránh dùng chung giới hạn tài khoản. Không tính nhóm này vào năm luồng nghiệp vụ của AC21.
+- Kiểm tra aria-invalid, aria-describedby và thông báo hiển thị của từng trường. Các ca hồi quy bao gồm mất hoặc gắn nhầm mô tả lỗi mật khẩu, sai dữ liệu gửi đi và Retry-After sai định dạng hoặc ngoài giới hạn. Kiểm thử hướng dẫn Bash mô phỏng các lệnh bên ngoài để xác nhận dọn dẹp khi thành công, khi khởi động hoặc kiểm thử thất bại và tránh tác động project đã có container.
+
+### AC01, AC19, AC24 · Đối chiếu phát hành
+
+| Nguồn | Kết quả và phần còn chờ |
+|---|---|
+| Local trên nền dfc4961 | `npm audit` ở gốc và `npm --prefix apps/web audit` đều 0 tại lần kiểm tra. [Kết quả trước khi push](#n5-deployment-readiness) gồm Vitest 243/243, mock 126/126 và preview 82/82. Chưa có run verify trên dfc4961 hoặc thay đổi CI mới. |
+| [PR #62 tại 7e00f08](https://github.com/DucPham-it/cinema-order-web/pull/62) | [Run 51689542271](https://github.com/DucPham-it/cinema-order-web/actions/runs/51689542271) thành công. Đã tải lại [artifact API](https://github.com/DucPham-it/cinema-order-web/actions/runs/51689542271/artifacts/17810089324) và đọc coverage-summary.json, 2.175/2.513 dòng trên 47 file, đạt 86,54%. Chỉ dùng cho SHA này, cần đo lại trên CI cuối. |
+| Tích hợp | [#60](https://github.com/DucPham-it/cinema-order-web/pull/60) còn yêu cầu sửa về tên phòng và DB. [#61](https://github.com/DucPham-it/cinema-order-web/pull/61) còn conflict. #62 chờ review. Còn thiếu kết quả năm luồng API thật trên bản cuối, URL cloud, webhook, email demo và xác nhận của reviewer. |
+
 <a id="n5-deployment-readiness"></a>
 ## N5 · Kiểm tra triển khai local ngày 25/12/2026
 

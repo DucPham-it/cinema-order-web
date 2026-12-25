@@ -148,6 +148,36 @@ jobs:
             playwright-report/
             test-results/
           if-no-files-found: warn
+  compose-acceptance:
+    name: Compose and real Core smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      N5_ACCEPTANCE_PROJECT: n5-accept-${{ github.run_id }}-${{ github.run_attempt }}
+      N5_SANDBOX_LIVE: '1'
+      N5_AXE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Install isolated accessibility checker
+        run: npm install --prefix "$RUNNER_TEMP/axe" --ignore-scripts --no-audit axe-core@4.14.1
+      - name: Validate default Compose and start a disposable project
+        id: start
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -p "$N5_ACCEPTANCE_PROJECT" up -d --build --wait --wait-timeout 240
+      - name: Verify live Core health, Swagger, OpenAPI and SPA
+        run: python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js test/n5-compose-acceptance.test.js
+      - name: Check keyboard, accessibility and real check-in error responses
+        run: NODE_PATH="$RUNNER_TEMP/axe/node_modules" python3 scripts/check-artifacts.py --run node scripts/n5-compose-acceptance.mjs
+      - name: Remove only this run's disposable Compose project
+        if: always() && steps.start.outcome != 'skipped'
+        run: docker compose -f compose.yaml -p "$N5_ACCEPTANCE_PROJECT" down -v
   audit:
     name: Dependency security gate
     runs-on: ubuntu-latest
