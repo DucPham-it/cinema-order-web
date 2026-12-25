@@ -25,6 +25,7 @@ const showtime = z.strictObject({
   id: uuid, cinemaId: uuid, startsAt: isoDateTimeSchema, endsAt: isoDateTimeSchema,
   status: operationsShowtimeFilters.shape.status.unwrap(),
 });
+const operationsShowtime = showtime.extend({ auditoriumName: z.string().min(1).max(500) });
 const showtimeSeat = z.strictObject({
   id: uuid, label: z.string().min(1).max(500),
   ...seatBody.pick({ rowLabel: true, seatNumber: true, segmentNo: true, kind: true, x: true, y: true }).shape,
@@ -33,7 +34,7 @@ const showtimeSeat = z.strictObject({
 
 // Keep the published examples and error responses while sharing validation with Core.
 export function catalogModule(baseline) {
-  function route(method, path, result, { query, param, body } = {}) {
+  function route(method, path, result, { query, param, body, responseExample } = {}) {
     const previous = baseline.paths[path][method];
     const status = method === "post" ? 201 : 200;
     return {
@@ -45,7 +46,9 @@ export function catalogModule(baseline) {
       },
       ...(body && { body, bodyExample: previous.requestBody.content[json].example }),
       retainBaselineErrors: true,
-      responses: { [status]: successResponse(status, result, previous.responses[status].content[json].example.data) },
+      responses: {
+        [status]: successResponse(status, result, responseExample ?? previous.responses[status].content[json].example.data),
+      },
     };
   }
 
@@ -63,6 +66,12 @@ export function catalogModule(baseline) {
   }
 
   const byShowtime = { param: "showtimeId" };
+  const withAuditoriumName = (example) => Array.isArray(example?.items)
+    ? { ...example, items: example.items.map((item) => ({ ...item, auditoriumName: item.auditoriumName ?? "Phòng 1" })) }
+    : { ...example, auditoriumName: example.auditoriumName ?? "Phòng 1" };
+  const operationsExample = (path, method) => withAuditoriumName(
+    baseline.paths[path][method].responses[method === "post" ? 201 : 200].content[json].example.data,
+  );
   return {
     service: "core",
     routes: [
@@ -75,11 +84,23 @@ export function catalogModule(baseline) {
       route("get", "/showtimes", paginated(showtime), { query: showtimeFilters }),
       route("get", "/showtimes/{showtimeId}", showtime, byShowtime),
       route("get", "/showtimes/{showtimeId}/seats", z.strictObject({ showtimeId: uuid, seats: z.array(showtimeSeat) }), byShowtime),
-      route("get", "/operations/showtimes", paginated(showtime), { query: operationsShowtimeFilters }),
-      route("post", "/operations/showtimes", showtime, { body: showtimeBody }),
-      route("put", "/operations/showtimes/{showtimeId}", showtime, { ...byShowtime, body: showtimeBody }),
+      route("get", "/operations/showtimes", paginated(operationsShowtime), {
+        query: operationsShowtimeFilters,
+        responseExample: operationsExample("/operations/showtimes", "get"),
+      }),
+      route("post", "/operations/showtimes", operationsShowtime, {
+        body: showtimeBody,
+        responseExample: operationsExample("/operations/showtimes", "post"),
+      }),
+      route("put", "/operations/showtimes/{showtimeId}", operationsShowtime, {
+        ...byShowtime, body: showtimeBody,
+        responseExample: operationsExample("/operations/showtimes/{showtimeId}", "put"),
+      }),
       route("delete", "/operations/showtimes/{showtimeId}", deleted, byShowtime),
-      route("put", "/operations/showtimes/{showtimeId}/status", showtime, { ...byShowtime, body: showtimeStatusBody }),
+      route("put", "/operations/showtimes/{showtimeId}/status", operationsShowtime, {
+        ...byShowtime, body: showtimeStatusBody,
+        responseExample: operationsExample("/operations/showtimes/{showtimeId}/status", "put"),
+      }),
       ...admin("cinemas", cinemaBody, page, cinema),
       ...admin("auditoriums", auditoriumBody, cinemaFilters),
       ...admin("seats", seatBody, auditoriumFilters),

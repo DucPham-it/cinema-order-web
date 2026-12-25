@@ -3,7 +3,9 @@ import { buildSpecs } from "../registry/build.mjs";
 import { inventory } from "../registry/inventory.mjs";
 import { baselines, modules } from "../registry/modules.mjs";
 import { catalogModule } from "../schemas/catalog.metadata.js";
-import { auditoriumFilters, cinemaFilters, movieBody, showtimeFilters, suggestions } from "../schemas/catalog.js";
+import {
+  auditoriumFilters, cinemaFilters, comboBody, movieBody, priceRuleBody, showtimeFilters, suggestions,
+} from "../schemas/catalog.js";
 
 test("N2 metadata replaces all 49 remaining operations and keeps the published examples and authorization", () => {
   const catalog = catalogModule(baselines.core);
@@ -39,4 +41,18 @@ test("shared Catalog validation preserves seed UUIDs and rejects invalid filters
   expect(showtimeFilters.safeParse({ date: "2026-12-24", fromTime: "18:00", toTime: "08:00" }).success).toBe(false);
   const movie = baselines.core.paths["/admin/movies"].post.requestBody.content["application/json"].example;
   expect(movieBody.safeParse({ ...movie, genreIds: undefined }).success).toBe(false);
+});
+
+test("price inputs accept numeric zero and reject values that coerce to zero", () => {
+  const priceRule = baselines.core.paths["/admin/price-rules"].post.requestBody.content["application/json"].example;
+  const combo = baselines.core.paths["/admin/combos"].post.requestBody.content["application/json"].example;
+  for (const [schema, key, example] of [
+    [priceRuleBody, "amountVnd", priceRule],
+    [comboBody, "priceVnd", combo],
+  ]) {
+    expect(schema.safeParse({ ...example, [key]: 0 }).success).toBe(true);
+    for (const value of [null, "", false, "0"]) {
+      expect(schema.safeParse({ ...example, [key]: value }).success, `${key}: ${String(value)}`).toBe(false);
+    }
+  }
 });

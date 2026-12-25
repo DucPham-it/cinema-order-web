@@ -65,13 +65,13 @@ export const priceRuleBody = z.object({
   cinemaId: uuid,
   format: z.enum(["2D", "3D", "IMAX"]),
   seatKind: z.enum(["standard", "vip", "couple"]),
-  amountVnd: z.coerce.number().int().min(0).max(9_007_199_254_740_991),
+  amountVnd: z.number().int().min(0).max(9_007_199_254_740_991),
   active: z.boolean(),
 });
 export const comboBody = z.object({
   cinemaId: uuid,
   name: z.string().min(1).max(500),
-  priceVnd: z.coerce.number().int().min(0).max(9_007_199_254_740_991),
+  priceVnd: z.number().int().min(0).max(9_007_199_254_740_991),
   active: z.boolean(),
 });
 

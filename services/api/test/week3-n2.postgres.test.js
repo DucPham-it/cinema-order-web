@@ -205,6 +205,42 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     expect(await table("price_rules").where({ id: rule.id }).first()).toMatchObject({ active: true, amount_vnd: "0" });
   });
 
+  test("operations showtime list returns room names and preserves role cinema scope", async () => {
+    const list = (actor, query = {}) => call("get", "/operations/showtimes", actor).query(query);
+    const staff = (await list("staff").expect(200)).body.data;
+    expect(staff.items).toHaveLength(1);
+    expect(staff.items[0]).toMatchObject({ cinemaId: cinema.id, auditoriumName: "A" });
+    await list("staff", { cinemaId: other.id }).expect(403);
+
+    const manager = (await list("manager").expect(200)).body.data;
+    expect(manager.items).toHaveLength(1);
+    expect(manager.items[0]).toMatchObject({ cinemaId: cinema.id, auditoriumName: "A" });
+    await list("manager", { cinemaId: other.id }).expect(403);
+
+    const otherStaff = (await list("otherStaff").expect(200)).body.data;
+    expect(otherStaff.items).toHaveLength(1);
+    expect(otherStaff.items[0]).toMatchObject({ cinemaId: other.id, auditoriumName: "B" });
+
+    const admin = (await list("admin").expect(200)).body.data;
+    expect(admin.items.map(({ cinemaId, auditoriumName }) => [cinemaId, auditoriumName])).toEqual(expect.arrayContaining([
+      [cinema.id, "A"], [other.id, "B"],
+    ]));
+    const adminFiltered = (await list("admin", { cinemaId: other.id }).expect(200)).body.data;
+    expect(adminFiltered.items.map(({ cinemaId, auditoriumName }) => [cinemaId, auditoriumName])).toEqual([[other.id, "B"]]);
+  });
+
+  test("price routes reject non-number values that coerce to zero", async () => {
+    const invalidValues = [null, "", false, "0"];
+    const priceRule = {
+      cinemaId: cinema.id, format: "2D", seatKind: "standard", active: true, amountVnd: 0,
+    };
+    const combo = { cinemaId: cinema.id, name: "Type boundary " + suffix, active: true, priceVnd: 0 };
+    for (const value of invalidValues) {
+      await call("post", "/admin/price-rules", "admin").send({ ...priceRule, amountVnd: value }).expect(422);
+      await call("post", "/admin/combos", "admin").send({ ...combo, priceVnd: value }).expect(422);
+    }
+  });
+
   test("attendees are masked, paged and cinema-scoped", async () => {
     const path = `/operations/showtimes/${show.id}/attendees`;
     await call("get", path).expect(401);
