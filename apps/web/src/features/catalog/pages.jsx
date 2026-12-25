@@ -45,12 +45,14 @@ export async function loadMovie({ request, params: { movieId } }) {
   return { movie, showtimes, cinemas, filters };
 }
 
+// Classic theater poster art palettes from docs/design/prototype.html (.p0 - .p5).
 const posterPalettes = [
-  "linear-gradient(155deg, #4E0C18 0%, #861429 45%, #16161D 100%)",
-  "linear-gradient(155deg, #0D5268 0%, #1789AE 45%, #16161D 100%)",
-  "linear-gradient(155deg, #4A2C0B 0%, #9E5912 45%, #16161D 100%)",
-  "linear-gradient(155deg, #252A3B 0%, #DF2144 55%, #16161D 100%)",
-  "linear-gradient(155deg, #103A4A 0%, #1BA5D1 48%, #1A1320 100%)",
+  "radial-gradient(circle at 50% 37%, #ffcf65 0 21%, #c65b2d 22% 32%, #241f42 72%)",
+  "repeating-linear-gradient(135deg, #0e3146 0px, #0e3146 18px, #376b80 20px, #123654 24px)",
+  "linear-gradient(145deg, #ecc879, #59744e 42%, #192927 43%, #213b39 60%, #e5cda2 61%)",
+  "linear-gradient(20deg, #172d4b 0 23%, #b33f2e 24% 55%, #e8ab5b 56%)",
+  "radial-gradient(circle at 35% 28%, #eedcaa 0 15%, #aebd7a 16% 36%, #466b52 37% 66%, #15334c 67%)",
+  "radial-gradient(circle at 60% 20%, #f0e3c4 0 10%, #203858 11% 40%, #0c192c 62%)",
 ];
 
 function posterBackground(seed = "") {
@@ -59,43 +61,30 @@ function posterBackground(seed = "") {
   return posterPalettes[hash % posterPalettes.length];
 }
 
-function ClockIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F5C518" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </svg>
-  );
-}
-
 function FilmFallbackArt({ movie }) {
   return (
     <div className="movie-poster-fallback" style={{ background: posterBackground(movie.id ?? movie.title) }} aria-hidden="true">
-      <div className="flex items-center justify-between">
-        <span className="rounded bg-black/45 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#F5C518]">
-          CineFilm
-        </span>
-        {movie.ageRating && (
-          <span className="rounded bg-[#DF2144] px-1.5 py-0.5 text-[11px] font-extrabold text-white">
-            {movie.ageRating}
-          </span>
-        )}
+      {movie.ageRating && <span className="movie-poster-badge">{movie.ageRating}</span>}
+      <div>
+        <span className="movie-poster-credit">CINEFILM PICTURES</span>
+        <p className="movie-poster-title">{movie.title}</p>
       </div>
-      <div className="my-auto text-center">
-        <svg className="mx-auto mb-2 opacity-80" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="4" width="20" height="16" rx="2.5" />
-          <path d="M7 4v16M17 4v16M2 9h5M17 9h5M2 15h5M17 15h5" />
-        </svg>
-        <p className="m-0 line-clamp-3 text-sm font-extrabold tracking-tight text-white drop-shadow">
-          {movie.title}
-        </p>
-      </div>
-      <div className="h-1 w-12 rounded-full bg-[#1EB7E8]/80" />
     </div>
   );
 }
 
-export function MovieSearch({ initial }) {
+function MoviePoster({ movie, width = 160, height = 240 }) {
+  const [broken, setBroken] = useState(false);
+  if (!movie.posterUrl || broken) return <FilmFallbackArt movie={movie} />;
+  return (
+    <>
+      <img src={movie.posterUrl} alt="" loading="lazy" width={width} height={height} onError={() => setBroken(true)} />
+      {movie.ageRating && <span className="movie-poster-badge">{movie.ageRating}</span>}
+    </>
+  );
+}
+
+export function MovieSearch({ initial, inputId = "movie-search" }) {
   const [text, setText] = useState(initial);
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
@@ -123,9 +112,9 @@ export function MovieSearch({ initial }) {
         }
       }}
     >
-      <label htmlFor="movie-search" className="sr-only">Tên phim</label>
+      <label htmlFor={inputId} className="sr-only">Tên phim</label>
       <input
-        id="movie-search"
+        id={inputId}
         name="q"
         type="search"
         autoComplete="off"
@@ -170,25 +159,21 @@ const cinemaFormats = [
     code: "IMAX",
     title: "IMAX Laser",
     desc: "Màn hình cong cực đại, độ tương phản sâu và hệ thống âm thanh vòm bao trùm từng khung hình.",
-    accent: "bg-[#DF2144]/18 text-[#FF8FA4] border border-[#DF2144]/40",
   },
   {
     code: "3D",
     title: "3D Dolby Atmos",
     desc: "Hiệu ứng chiều sâu sống động kết hợp âm thanh đa chiều chân thực đến từng chi tiết.",
-    accent: "bg-[#1EB7E8]/16 text-[#7EE0FF] border border-[#1EB7E8]/40",
   },
   {
     code: "2D",
     title: "2D Tiêu chuẩn",
     desc: "Hình ảnh sắc nét chuẩn rạp, suất chiếu liên tục cả ngày phù hợp mọi lịch trình.",
-    accent: "bg-[#F5C518]/15 text-[#FDE047] border border-[#F5C518]/35",
   },
   {
     code: "VIP",
     title: "Ghế VIP & Ghế Đôi",
     desc: "Vị trí trung tâm tầm nhìn lý tưởng, không gian rộng rãi riêng tư cho cặp đôi và gia đình.",
-    accent: "bg-[#34D399]/15 text-[#6EE7B7] border border-[#34D399]/35",
   },
 ];
 
@@ -213,53 +198,63 @@ const bookingSteps = [
 function CinemaShowcaseSections() {
   return (
     <div className="cinema-showcase-stack">
+      <section className="ticket-band" aria-label="Tra cứu vé đã đặt">
+        <div>
+          <h2>Tra cứu vé đã đặt</h2>
+          <p>Kiểm tra thông tin đơn đặt chỗ, mã QR vé điện tử hoặc gửi yêu cầu hủy bằng mã đặt chỗ.</p>
+        </div>
+        <Link to="/lookup" className="ticket-band-cta">
+          Tra cứu vé →
+        </Link>
+      </section>
+
       <section id="cinema-formats" aria-label="Trải nghiệm phòng chiếu">
         <div className="section-head">
           <div className="section-head-title">
             <span className="section-accent-bar" aria-hidden="true" />
-            <h2 className="m-0 text-xl font-bold">Trải nghiệm định dạng phòng chiếu</h2>
+            <h2 className="m-0 text-2xl">Trải nghiệm định dạng phòng chiếu</h2>
           </div>
           <span className="section-count">Chuẩn âm thanh &amp; hình ảnh rạp chiếu hiện đại</span>
         </div>
         <div className="cinema-format-grid">
           {cinemaFormats.map(item => (
             <article key={item.code} className="cinema-format-card">
-              <span className={`cinema-format-icon ${item.accent}`}>{item.code}</span>
-              <h3 className="m-0 text-base font-bold text-white">{item.title}</h3>
-              <p className="m-0 text-sm leading-relaxed text-[#B8BECB]">{item.desc}</p>
+              <span className="cinema-format-icon">{item.code}</span>
+              <h3 className="m-0 text-base font-bold text-[#212156]">{item.title}</h3>
+              <p className="m-0 text-sm leading-relaxed text-[#645E69]">{item.desc}</p>
             </article>
           ))}
         </div>
       </section>
 
       <section id="cinema-offers" className="cinema-promo-banner" aria-label="Ưu đãi và combo bắp nước">
-        <div className="space-y-3">
-          <span className="cinema-eyebrow">
-            <span className="cinema-eyebrow-dot" aria-hidden="true" />
+        <div className="space-y-2.5">
+          <span className="cinema-eyebrow text-[#FFDFA0]">
+            <span className="cinema-eyebrow-dot bg-[#EFB63F]" aria-hidden="true" />
             Combo Bắp Nước &amp; Ưu Đãi Rạp
           </span>
-          <h2 className="m-0 text-2xl font-extrabold text-white">
+          <h2 className="m-0 text-3xl text-[#FFF6E3]">
             Đặt kèm combo ngay lúc chọn ghế — nhận tại quầy không chờ đợi
           </h2>
-          <p className="m-0 text-sm leading-relaxed text-[#E2D4D8]">
+          <p className="m-0 text-sm leading-relaxed text-[#E8DCCD]">
             Tiết kiệm thời gian trước giờ chiếu khi thêm Combo Bắp Nước trực tiếp trong bước thanh toán. Hệ thống tự động
             tính tổng tiền minh bạch theo từng rạp và lưu chung trên một mã đặt chỗ duy nhất.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl bg-black/30 p-4 border border-white/12">
-            <p className="m-0 text-xs font-semibold uppercase tracking-wider text-[#F5C518]">Combo đơn</p>
-            <p className="mt-1 mb-0 text-lg font-extrabold text-white">Từ 65.000₫</p>
-            <p className="mt-1 mb-0 text-xs text-[#D4D7E0]">1 bắp giòn + 1 nước mát</p>
+          <div className="rounded-md bg-white/10 p-4 border border-white/15">
+            <p className="m-0 text-xs font-bold uppercase tracking-wider text-[#EFB63F]">Combo đơn</p>
+            <p className="mt-1 mb-0 text-lg font-extrabold text-[#FFFAF5]">Từ 65.000₫</p>
+            <p className="mt-1 mb-0 text-xs text-[#E8DCCD]">1 bắp giòn + 1 nước mát</p>
           </div>
-          <div className="rounded-xl bg-black/30 p-4 border border-white/12">
-            <p className="m-0 text-xs font-semibold uppercase tracking-wider text-[#7EE0FF]">Combo đôi</p>
-            <p className="mt-1 mb-0 text-lg font-extrabold text-white">Từ 85.000₫</p>
-            <p className="mt-1 mb-0 text-xs text-[#D4D7E0]">1 bắp lớn + 2 nước ngọt</p>
+          <div className="rounded-md bg-white/10 p-4 border border-white/15">
+            <p className="m-0 text-xs font-bold uppercase tracking-wider text-[#EFB63F]">Combo đôi</p>
+            <p className="mt-1 mb-0 text-lg font-extrabold text-[#FFFAF5]">Từ 85.000₫</p>
+            <p className="mt-1 mb-0 text-xs text-[#E8DCCD]">1 bắp lớn + 2 nước ngọt</p>
           </div>
-          <div className="col-span-2 rounded-xl bg-black/25 px-4 py-3 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F1F5F9]">
+          <div className="col-span-2 rounded-md bg-white/8 px-4 py-3 border border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F9EFE5]">
             <span>Hỗ trợ hủy &amp; hoàn vé linh hoạt trước giờ chiếu 120 phút</span>
-            <span className="font-bold text-[#7EE0FF]">Vé QR tức thì</span>
+            <span className="font-bold text-[#EFB63F]">Vé QR tức thì</span>
           </div>
         </div>
       </section>
@@ -268,7 +263,7 @@ function CinemaShowcaseSections() {
         <div className="section-head">
           <div className="section-head-title">
             <span className="section-accent-bar" aria-hidden="true" />
-            <h2 className="m-0 text-xl font-bold">Đặt vé dễ dàng trong 3 bước</h2>
+            <h2 className="m-0 text-2xl">Đặt vé dễ dàng trong 3 bước</h2>
           </div>
         </div>
         <div className="cinema-steps-grid">
@@ -276,8 +271,8 @@ function CinemaShowcaseSections() {
             <div key={item.step} className="cinema-step-card">
               <span className="cinema-step-num" aria-hidden="true">{item.step}</span>
               <div>
-                <h3 className="m-0 text-base font-bold text-white">{item.title}</h3>
-                <p className="mt-1.5 mb-0 text-sm leading-relaxed text-[#B8BECB]">{item.desc}</p>
+                <h3 className="m-0 text-base font-bold text-[#212156]">{item.title}</h3>
+                <p className="mt-1.5 mb-0 text-sm leading-relaxed text-[#645E69]">{item.desc}</p>
               </div>
             </div>
           ))}
@@ -285,34 +280,34 @@ function CinemaShowcaseSections() {
       </section>
 
       <section id="cinema-join" className="cinema-join-split" aria-label="Thành viên CineFilm">
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <span className="cinema-eyebrow">
             <span className="cinema-eyebrow-dot" aria-hidden="true" />
             Thành viên CineFilm
           </span>
-          <h2 className="m-0 text-2xl font-extrabold text-white">
+          <h2 className="m-0 text-3xl text-[#212156]">
             Quản lý toàn bộ vé điện tử và lịch sử đặt chỗ tại một nơi
           </h2>
-          <p className="m-0 text-sm leading-relaxed text-[#B8BECB]">
+          <p className="m-0 text-sm leading-relaxed text-[#645E69]">
             Tạo tài khoản khách hàng để lưu sẵn thông tin liên hệ khi đặt vé, xem lại mã QR mọi lúc trong mục Vé của tôi,
             hoặc tra cứu nhanh bằng mã đặt chỗ nếu bạn đặt vé với tư cách khách vãng lai.
           </p>
         </div>
         <div className="cinema-join-card">
-          <p className="m-0 text-lg font-extrabold text-white">Bắt đầu trải nghiệm ngay</p>
-          <p className="m-0 text-sm text-[#FCE9EC]/85">
+          <p className="m-0 text-lg font-extrabold text-[#212156]">Bắt đầu trải nghiệm ngay</p>
+          <p className="m-0 text-sm text-[#645E69]">
             Đặt vé không cần chờ đợi, giữ ghế trực tuyến theo thời gian thực.
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
             <Link
               to="/register"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#D61E40] px-5 py-2 text-sm font-bold text-white no-underline hover:bg-[#C21A39]"
+              className="inline-flex min-h-11 items-center justify-center rounded-[6px] bg-[#A52C20] px-5 py-2 text-sm font-bold text-white no-underline hover:bg-[#8E251B] hover:text-white"
             >
               Tạo tài khoản mới
             </Link>
             <Link
               to="/lookup"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/50 px-5 py-2 text-sm font-semibold text-white no-underline hover:border-[#1EB7E8] hover:bg-white/10"
+              className="inline-flex min-h-11 items-center justify-center rounded-[6px] border border-[#A52C20] bg-transparent px-5 py-2 text-sm font-bold text-[#A52C20] no-underline hover:bg-[#F3E5D7]"
             >
               Kiểm tra mã đặt chỗ
             </Link>
@@ -335,7 +330,7 @@ export function MoviesPage() {
           <div className="cinema-hero-copy">
             <div className="cinema-eyebrow">
               <span className="cinema-eyebrow-dot" aria-hidden="true" />
-              <span>Lịch chiếu trực tuyến</span>
+              <span>NOW SHOWING · Lịch chiếu trực tuyến</span>
             </div>
             <h1 className="cinema-hero-title">Phim</h1>
             <p className="cinema-hero-sub">
@@ -343,8 +338,8 @@ export function MoviesPage() {
             </p>
           </div>
           <div className="cinema-hero-pills" aria-hidden="true">
-            <span className="cinema-pill cinema-pill-amber">2D · 3D · IMAX</span>
-            <span className="cinema-pill cinema-pill-cyan">Vé điện tử QR</span>
+            <span className="cinema-pill cinema-pill-gold">2D · 3D · IMAX</span>
+            <span className="cinema-pill">Vé điện tử QR</span>
             <span className="cinema-pill">{pagination.total} tựa phim</span>
           </div>
         </div>
@@ -354,8 +349,8 @@ export function MoviesPage() {
         <div className="section-head">
           <div className="section-head-title">
             <span className="section-accent-bar" aria-hidden="true" />
-            <span className="text-base font-bold text-white">
-              {q ? `Kết quả cho "${q}"` : "Phim đang chiếu tại rạp"}
+            <span className="font-[family-name:var(--font-display)] text-2xl font-extrabold uppercase tracking-wide text-[#212156]">
+              {q ? `Kết quả cho "${q}"` : "Phim tại rạp"}
             </span>
           </div>
           <span className="section-count">
@@ -368,45 +363,24 @@ export function MoviesPage() {
             {items.map((movie) => (
               <li key={movie.id}>
                 <div className="movie-poster-frame">
-                  {movie.posterUrl ? (
-                    <>
-                      <img src={movie.posterUrl} alt="" loading="lazy" width="160" height="230" />
-                      {movie.ageRating && <span className="movie-poster-badge">{movie.ageRating}</span>}
-                    </>
-                  ) : (
-                    <FilmFallbackArt movie={movie} />
-                  )}
-                  <div className="movie-poster-overlay" aria-hidden="true">
-                    {movie.synopsis && (
-                      <p className="m-0 mb-2 line-clamp-3 text-xs leading-relaxed text-[#E2E8F0]">
-                        {movie.synopsis}
-                      </p>
-                    )}
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#7EE0FF]">
-                      Xem lịch chiếu →
-                    </span>
-                  </div>
-                </div>
-                <div className="movie-meta-bar" aria-hidden="true">
-                  <span className="movie-meta-item">
-                    <ClockIcon />
-                    <span>{movie.durationMinutes ? `${movie.durationMinutes} phút` : "Chiếu rạp"}</span>
-                  </span>
-                  <span className="rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-[#F8FAFC]">
-                    {movie.ageRating || "2D/3D"}
-                  </span>
+                  <MoviePoster movie={movie} width={160} height={240} />
                 </div>
                 <div className="movie-card-body">
                   <h2>
                     <Link to={`/movies/${movie.id}`}>{movie.title}</Link>
                   </h2>
+                  <p className="movie-meta-line" aria-hidden="true">
+                    {movie.durationMinutes ? `${movie.durationMinutes} phút` : "Chiếu rạp"}
+                    {movie.ageRating ? ` · ${movie.ageRating}` : " · 2D/3D"}
+                  </p>
+                  <span className="movie-card-cta" aria-hidden="true">Đặt vé ngay</span>
                 </div>
               </li>
             ))}
           </ul>
         ) : (
           <div className="panel text-center">
-            <p className="m-0 text-base text-[#D4D7E0]">Không có phim phù hợp.</p>
+            <p className="m-0 text-base text-[#645E69]">Không có phim phù hợp.</p>
           </div>
         )}
       </section>
@@ -523,19 +497,15 @@ export function MoviePage() {
 
   return (
     <>
-      <div className="mb-2">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#7EE0FF] no-underline hover:underline">
+      <div className="mb-3 text-sm text-[#645E69]">
+        <Link to="/" className="font-semibold text-[#A52C20] no-underline hover:underline">
           ← Danh sách phim
         </Link>
       </div>
 
       <section className="movie-detail-hero">
         <div className="movie-detail-poster">
-          {movie.posterUrl ? (
-            <img src={movie.posterUrl} alt="" width="240" height="345" />
-          ) : (
-            <FilmFallbackArt movie={movie} />
-          )}
+          <MoviePoster movie={movie} width={250} height={375} />
         </div>
 
         <div className="movie-detail-info">
@@ -545,22 +515,19 @@ export function MoviePage() {
           </div>
           <h1>{movie.title}</h1>
           <div className="movie-meta-pills">
-            <p className="cinema-pill cinema-pill-amber m-0">
-              <ClockIcon />
-              <span>
-                {movie.durationMinutes} phút {movie.ageRating && `· ${movie.ageRating}`}
-              </span>
+            <p className="cinema-pill m-0">
+              {movie.durationMinutes} phút {movie.ageRating && `· ${movie.ageRating}`}
             </p>
-            <span className="cinema-pill cinema-pill-cyan">2D · 3D · IMAX</span>
+            <span className="cinema-pill">2D · 3D · IMAX</span>
           </div>
-          {movie.synopsis && <p className="m-0 mb-4 max-w-2xl text-sm leading-relaxed text-[#D4D7E0]">{movie.synopsis}</p>}
+          {movie.synopsis && <p className="m-0 mb-4 max-w-2xl text-sm leading-relaxed text-[#24213D]">{movie.synopsis}</p>}
 
           <Trailer key={movie.id} title={movie.title} url={movie.trailerUrl} />
 
-          <div className="mt-4 pt-3 border-t border-white/10">
+          <div className="mt-4 pt-4 border-t border-dashed border-[#DED1C5]">
             <a
               href={`/share/movies/${movie.id}`}
-              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#1EB7E8] bg-[#1EB7E8]/10 px-4 py-2 text-sm font-semibold text-[#7EE0FF] no-underline hover:bg-[#1EB7E8]/20 hover:text-white"
+              className="inline-flex min-h-11 items-center justify-center rounded-[6px] border border-[#DED1C5] bg-[#FFFAF5] px-4 py-2 text-sm font-bold text-[#212156] no-underline hover:bg-[#F3E5D7] hover:text-[#A52C20]"
             >
               Trang chia sẻ phim
             </a>
@@ -568,45 +535,47 @@ export function MoviePage() {
         </div>
       </section>
 
-      <div className="section-head">
-        <div className="section-head-title">
-          <span className="section-accent-bar" aria-hidden="true" />
-          <h2 className="m-0 text-xl font-bold">Suất chiếu mở bán</h2>
+      <section className="panel">
+        <div className="section-head">
+          <div className="section-head-title">
+            <span className="section-accent-bar" aria-hidden="true" />
+            <h2 className="m-0 text-2xl">Suất chiếu mở bán</h2>
+          </div>
+          <span className="section-count">{total} suất chiếu</span>
         </div>
-        <span className="section-count">{total} suất chiếu</span>
-      </div>
 
-      <ShowtimeFilters key={JSON.stringify(filters)} cinemas={cinemas} filters={filters} />
+        <ShowtimeFilters key={JSON.stringify(filters)} cinemas={cinemas} filters={filters} />
 
-      {navigation.state !== "idle" && (
-        <p role="status" className="text-sm text-[#7EE0FF]">Đang tải suất chiếu…</p>
-      )}
+        {navigation.state !== "idle" && (
+          <p role="status" className="text-sm font-semibold text-[#212156]">Đang tải suất chiếu…</p>
+        )}
 
-      {showtimes.items.length ? (
-        <ul className="showtimes">
-          {showtimes.items.map(({ id, startsAt, format, cinemaId }) => (
-            <li key={id}>
-              <Link to={`/showtimes/${id}/seats`}>
-                <span>
-                  {names.get(cinemaId) ?? "Rạp chưa xác định"} · <time dateTime={startsAt}>{showtimeFormat.format(new Date(startsAt))}</time> · {format} · Chọn ghế
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="panel text-center">
-          <p className="m-0 text-[#B8BECB]">Chưa có suất chiếu mở bán.</p>
-        </div>
-      )}
+        {showtimes.items.length ? (
+          <ul className="showtimes">
+            {showtimes.items.map(({ id, startsAt, format, cinemaId }) => (
+              <li key={id}>
+                <Link to={`/showtimes/${id}/seats`}>
+                  <span>
+                    {names.get(cinemaId) ?? "Rạp chưa xác định"} · <time dateTime={startsAt}>{showtimeFormat.format(new Date(startsAt))}</time> · {format} · Chọn ghế
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="py-6 text-center">
+            <p className="m-0 text-[#645E69]">Chưa có suất chiếu mở bán.</p>
+          </div>
+        )}
 
-      {pages > 1 && (
-        <nav className="pager" aria-label="Phân trang suất chiếu">
-          {page > 1 && <Link to={href(page - 1)}>Trang trước</Link>}
-          <span>Trang {page}/{pages}</span>
-          {page < pages && <Link to={href(page + 1)}>Trang sau</Link>}
-        </nav>
-      )}
+        {pages > 1 && (
+          <nav className="pager" aria-label="Phân trang suất chiếu">
+            {page > 1 && <Link to={href(page - 1)}>Trang trước</Link>}
+            <span>Trang {page}/{pages}</span>
+            {page < pages && <Link to={href(page + 1)}>Trang sau</Link>}
+          </nav>
+        )}
+      </section>
     </>
   );
 }

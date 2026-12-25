@@ -20,9 +20,9 @@ const statusClass = {
 
 export function BookingSummary({ booking, showStatus = true }) {
   return (
-    <div className="space-y-2.5 rounded-xl bg-[#1A1A1F] border border-white/10 p-4 text-sm text-[#E2E8F0]">
+    <div className="space-y-2.5 rounded-lg bg-[#F9EFE5] border border-[#DED1C5] p-4 text-sm text-[#24213D]">
       {showStatus && (
-        <p className="m-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+        <p className="m-0 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#DED1C5] pb-2.5 font-semibold text-[#212156]">
           Trạng thái{" "}
           <strong className={statusClass[booking.status] ?? "status-chip"}>
             {bookingStatus[booking.status] ?? "Đang cập nhật"}
@@ -30,35 +30,35 @@ export function BookingSummary({ booking, showStatus = true }) {
         </p>
       )}
       {booking.showtime?.startsAt && (
-        <p className="m-0 font-medium text-white">
+        <p className="m-0 font-bold text-[#212156]">
           Suất chiếu {showtime.format(new Date(booking.showtime.startsAt))}
         </p>
       )}
       {booking.seats?.length > 0 && (
-        <p className="m-0 font-bold text-[#7EE0FF]">
+        <p className="m-0 font-bold text-[#A52C20]">
           Ghế {booking.seats.map(seat => seat.seatLabel).join(", ")}
         </p>
       )}
       {booking.combos?.length > 0 && (
-        <ul aria-label="Combo" className="m-0 list-disc pl-5 text-[#E2E8F0]">
+        <ul aria-label="Combo" className="m-0 list-disc pl-5 text-[#24213D]">
           {booking.combos.map(combo => (
             <li key={combo.comboId}>{combo.name} × {combo.quantity}</li>
           ))}
         </ul>
       )}
       {booking.contact && (
-        <p className="m-0 break-words text-[#D4D7E0]">
+        <p className="m-0 break-words text-[#645E69]">
           Liên hệ {booking.contact.name} · {booking.contact.email}
         </p>
       )}
       {booking.ticketSubtotalVnd !== undefined && (
-        <p className="m-0 text-[#D4D7E0]">Tiền vé {formatVnd(booking.ticketSubtotalVnd)}</p>
+        <p className="m-0 text-[#645E69]">Tiền vé {formatVnd(booking.ticketSubtotalVnd)}</p>
       )}
       {booking.comboSubtotalVnd !== undefined && (
-        <p className="m-0 text-[#D4D7E0]">Tiền combo {formatVnd(booking.comboSubtotalVnd)}</p>
+        <p className="m-0 text-[#645E69]">Tiền combo {formatVnd(booking.comboSubtotalVnd)}</p>
       )}
-      <p className="m-0 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-base font-semibold text-white">
-        Tổng tiền <strong className="text-lg font-extrabold text-[#F5C518]">{formatVnd(booking.totalVnd)}</strong>
+      <p className="m-0 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#DED1C5] pt-2.5 text-base font-bold text-[#212156]">
+        Tổng tiền <strong className="text-xl font-extrabold text-[#A52C20]">{formatVnd(booking.totalVnd)}</strong>
       </p>
     </div>
   );

@@ -251,14 +251,21 @@ describe("N5 mock forms", () => {
     expect(put).not.toHaveBeenCalled();
   });
 
-  it.each(["K7M9Q3XA", "k7m9q3xa", "k7m9-q3xa", " k7m9 - q3xa "])("check-in accepts raw input %s and sends only qrToken", async raw => {
+  it.each([
+    ["uppercase", "K7M9Q3XA"], ["lowercase", "k7m9q3xa"], ["dash", "k7m9-q3xa"], ["spaces", " k7m9 - q3xa "],
+  ])("check-in accepts %s and sends only qrToken", async (_, raw) => {
     const post = vi.spyOn(api, "post").mockResolvedValue({ data: { data: { seatLabel: "A1" } } });
     mount(<CheckInPage />);
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("Mã vé"), raw);
+    await user.click(screen.getByLabelText("Mã vé"));
+    await user.paste(raw);
     await user.click(screen.getByRole("button", { name: "Kiểm tra vé" }));
     await screen.findByRole("status");
-    expect(post).toHaveBeenCalledWith("/ticket-check-ins", { qrToken: raw });
+    expect(post).toHaveBeenCalledOnce();
+    const [path, body] = post.mock.calls[0];
+    expect(path).toBe("/ticket-check-ins");
+    expect(Object.keys(body)).toEqual(["qrToken"]);
+    expect(body.qrToken === raw).toBe(true);
   });
 
   it("check-in clears the previous ticket immediately and rejects an invalid replacement locally", async () => {
@@ -304,7 +311,8 @@ describe("N5 mock forms", () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Mã vé"), "K7M9-Q3XA");
     await user.click(screen.getByRole("button", { name: "Kiểm tra vé" }));
-    await screen.findByRole("alert");
+    expect(await screen.findByRole("alert")).toHaveTextContent(messages[status]);
+    expect(screen.getByLabelText("Mã vé").value === "K7M9-Q3XA").toBe(true);
     await waitFor(() => expect(screen.getByRole("button", { name: "Kiểm tra vé" })).toBeEnabled());
     expect(screen.queryByText(/Soát vé thành công/)).not.toBeInTheDocument();
   });
@@ -322,6 +330,8 @@ describe("N5 mock forms", () => {
     await user.type(screen.getByLabelText("Mã vé"), "K7M9-Q3XA");
     await user.click(screen.getByRole("button", { name: "Kiểm tra vé" }));
     expect(screen.getByRole("button", { name: "Đang kiểm tra…" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Đang kiểm tra…" }));
+    expect(post).toHaveBeenCalledOnce();
     resolve({ data: { data: { seatLabel: "A1" } } });
     await screen.findByRole("status");
   });

@@ -30,7 +30,7 @@ export function AccountForm({ title, schema, fields, defaults = {}, submit, subm
         <Button className="mt-1 w-full" type="submit">{form.formState.isSubmitting ? "Đang xử lý…" : submitLabel}</Button>
       </fieldset>
       {form.formState.errors.root && <p role="alert" className="field-error">{form.formState.errors.root.message}</p>}
-      {message && <p role="status" className="mt-3 rounded-lg border border-[#34D399]/35 bg-[#34D399]/10 px-3 py-2 text-sm font-medium text-[#6EE7B7]">{message}</p>}
+      {message && <p role="status" className="banner-success mt-3 mb-0">{message}</p>}
     </form>
   </section>;
 }
@@ -45,7 +45,7 @@ export function LoginPage() {
     fields={[emailField, passwordField]} defaults={{ email: "", password: "" }} submitLabel="Đăng nhập"
     success="Đăng nhập thành công"
     submit={async values => { const user = await session.signIn(values); window.setTimeout(() => navigate(roleHome(user.role), { replace: true }), 900); }} />
-    <p className="mt-4 text-center text-sm text-[#B8BECB]"><Link to="/register">Tạo tài khoản</Link> · <Link to="/forgot-password">Quên mật khẩu?</Link></p></>;
+    <p className="mt-4 text-center text-sm text-[#645E69]"><Link to="/register" className="font-bold underline">Tạo tài khoản</Link> · <Link to="/forgot-password" className="font-bold underline">Quên mật khẩu?</Link></p></>;
 }
 
 export function RegisterPage() {
@@ -251,9 +251,9 @@ function ProfileContent({ data, queryClient, session }) {
             <span className="profile-avatar-initial" aria-hidden="true">{initial}</span>
           )}
         </div>
-        <h2 className="mt-4 mb-1 text-xl font-extrabold text-white">{data.fullName || "Thành viên CineFilm"}</h2>
-        {data.email && <p className="m-0 text-sm text-[#B8BECB] break-all">{data.email}</p>}
-        <span className="mt-3 inline-flex items-center rounded-full border border-[#1EB7E8]/40 bg-[#1EB7E8]/12 px-3 py-1 text-xs font-bold text-[#7EE0FF]">
+        <h2 className="mt-4 mb-1 text-2xl font-extrabold text-[#212156]">{data.fullName || "Thành viên CineFilm"}</h2>
+        {data.email && <p className="m-0 text-sm text-[#645E69] break-all">{data.email}</p>}
+        <span className="mt-3 status-chip">
           {roleLabels[data.role] ?? data.role}
         </span>
 
@@ -276,9 +276,9 @@ function ProfileContent({ data, queryClient, session }) {
             </Button>
           )}
         </div>
-        <p className="mt-2.5 mb-0 text-xs text-[#9CA3B5]">Hỗ trợ PNG, JPG, WebP · Tối đa 2 MB</p>
+        <p className="mt-2.5 mb-0 text-xs text-[#645E69]">Hỗ trợ PNG, JPG, WebP · Tối đa 2 MB</p>
         {avatarError && <p role="alert" className="field-error">{avatarError}</p>}
-        {avatarStatus && <p role="status" className="mt-2 text-xs font-semibold text-[#6EE7B7]">{avatarStatus}</p>}
+        {avatarStatus && <p role="status" className="mt-2 text-xs font-bold text-[#205B36]">{avatarStatus}</p>}
       </div>
 
       <div className="panel profile-info-card">
@@ -303,7 +303,7 @@ function ProfileContent({ data, queryClient, session }) {
           </fieldset>
           {form.formState.errors.root && <p role="alert" className="field-error">{form.formState.errors.root.message}</p>}
           {message && (
-            <p role="status" className="mt-3 rounded-lg border border-[#34D399]/35 bg-[#34D399]/10 px-3 py-2 text-sm font-medium text-[#6EE7B7]">
+            <p role="status" className="banner-success mt-3 mb-0">
               {message}
             </p>
           )}

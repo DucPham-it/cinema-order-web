@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
@@ -38,23 +38,36 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   const mounted = useRef(false);
   const attempt = useRef(null);
   const mutation = useRef(null);
-  const previousDeadline = useRef(null);
-  useEffect(() => {
-    if (!hold && previousDeadline.current !== null && previousDeadline.current <= Date.now()) {
+  const previousHold = useRef(null);
+  useLayoutEffect(() => {
+    const previous = previousHold.current;
+    previousHold.current = hold;
+    if (!previous || previous === hold) return;
+    const expired = !hold && Date.parse(previous.expiresAt) <= Date.now();
+    // Another flow can replace the hold without unmounting this SeatMap.
+    // Detach the old PATCH before its result can overwrite the new handoff.
+    if (expired || mutation.current) {
       mutation.current?.abort();
       mutation.current = null;
       setPending(false);
       attempt.current = null;
-      setSelected([]);
-      setError("Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại.");
+      setSelected(change?.seatIds ?? hold?.seatIds ?? []);
+      setError(expired ? "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại." : "");
     }
-    previousDeadline.current = hold ? Date.parse(hold.expiresAt) : null;
-  }, [hold]);
+  }, [hold, change]);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; mutation.current?.abort(); };
   }, []);
-  useEffect(() => { attempt.current = null; setSelected(change?.seatIds ?? hold?.seatIds ?? []); setError(""); }, [session.version]);
+  useEffect(() => {
+    // A stale request can outlive logout. Release its UI lock even if the server never responds.
+    mutation.current?.abort();
+    mutation.current = null;
+    attempt.current = null;
+    setPending(false);
+    setSelected(change?.seatIds ?? hold?.seatIds ?? []);
+    setError("");
+  }, [session.version]);
   const stock = useQuery({ queryKey: ["seatmap", showtimeId],
     queryFn: async ({ signal }) => (await api.get(`/showtimes/${showtimeId}/seats`, { signal, skipAuth: true })).data.data,
     // Returning from checkout or cancellation can leave an available seat in cache.
@@ -195,14 +208,20 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     remaining > 0 && hold.id && Number.isInteger(hold.version) && (user || hold.holdToken) &&
     selected.length > 0 && sameSeats(hold.seatIds, selected);
   return <section className="panel space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+    <div className="stepper" aria-hidden="true">
+      <span className="on">1. Chọn ghế</span>
+      <span>2. Thông tin &amp; combo</span>
+      <span>3. Thanh toán</span>
+      <span>4. Vé điện tử</span>
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#DED1C5] pb-3">
       <div>
         <p className="cinema-eyebrow mb-1"><span className="cinema-eyebrow-dot" aria-hidden="true" />Sơ đồ phòng chiếu</p>
         <h1 className="m-0">Chọn ghế</h1>
       </div>
-      <p className="m-0 text-sm text-[#B8BECB]">Tối đa 8 vị trí ghế mỗi lần giữ.</p>
+      <p className="m-0 text-sm text-[#645E69]">Tối đa 8 vị trí ghế mỗi lần giữ.</p>
     </div>
-    {!seats.length ? <p className="text-[#B8BECB]">Chưa có ghế cho suất này.</p> : <>
+    {!seats.length ? <p className="text-[#645E69]">Chưa có ghế cho suất này.</p> : <>
       <div className="screen" aria-hidden="true">MÀN HÌNH</div>
       <div className="seat-legend" aria-hidden="true">
         <span className="seat-legend-item"><span className="seat-swatch" />Ghế trống</span>
@@ -211,25 +230,28 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       </div>
       <div className="seat-map-scroll"><div className="seat-map" aria-label="Sơ đồ ghế"
         style={{ gridTemplateColumns: `repeat(${Math.max(...seats.map(seat => (seat.x ?? 1) + offsetX))}, minmax(44px, 1fr))` }}>
-        {seats.map(seat => <Button key={seat.id} variant="outline" aria-pressed={selected.includes(seat.id)}
-          style={{ gridColumn: seat.x == null ? undefined : seat.x + offsetX, gridRow: seat.y == null ? undefined : seat.y + offsetY }}
-          disabled={!session.ready || pending || !!change || operational || (!selectable(seat) && !selected.includes(seat.id)) || (!selected.includes(seat.id) && selected.length >= 8)}
-          className={selected.includes(seat.id) ? "seat selected" : "seat"} onClick={() => toggle(seat.id)}>
-          {seat.label ?? `${seat.rowLabel}${seat.seatNumber}`}
-        </Button>)}
+        {seats.map(seat => {
+          const typeClass = seat.seatType === "vip" ? " vip" : seat.seatType === "couple" ? " couple" : "";
+          return <Button key={seat.id} variant="outline" aria-pressed={selected.includes(seat.id)}
+            style={{ gridColumn: seat.x == null ? undefined : seat.x + offsetX, gridRow: seat.y == null ? undefined : seat.y + offsetY }}
+            disabled={!session.ready || pending || !!change || operational || (!selectable(seat) && !selected.includes(seat.id)) || (!selected.includes(seat.id) && selected.length >= 8)}
+            className={selected.includes(seat.id) ? "seat selected" : `seat${typeClass}`} onClick={() => toggle(seat.id)}>
+            {seat.label ?? `${seat.rowLabel}${seat.seatNumber}`}
+          </Button>;
+        })}
       </div></div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#1A1A1F] border border-white/10 p-4">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#F3E5D7] border border-[#DED1C5] p-4">
         <div className="space-y-1">
-          <p className="m-0 font-semibold text-white">Đã chọn {selected.length}/8 vị trí ghế.</p>
-          {hold && <p role="status" className="m-0 text-sm font-semibold text-[#F5C518]">{remaining > 0 ? `Còn ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} giữ ghế` : "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại."}</p>}
+          <p className="m-0 font-bold text-[#212156]">Đã chọn {selected.length}/8 vị trí ghế.</p>
+          {hold && <p role="status" className="m-0 text-sm font-extrabold text-[#A52C20]">{remaining > 0 ? `Còn ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} giữ ghế` : "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại."}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {!change && (!session.ready ? <p role="status" className="m-0 text-sm text-[#B8BECB]">Đang kiểm tra phiên…</p>
-            : operational ? <p className="m-0 text-sm text-[#FF9CB0]">Tài khoản vận hành không thể đặt vé.</p>
+          {!change && (!session.ready ? <p role="status" className="m-0 text-sm text-[#645E69]">Đang kiểm tra phiên…</p>
+            : operational ? <p className="m-0 text-sm font-semibold text-[#9E201B]">Tài khoản vận hành không thể đặt vé.</p>
             : <Button disabled={pending || !selected.length} onClick={save}>
               {pending ? "Đang giữ ghế…" : hold && remaining > 0 ? "Đổi ghế" : "Giữ ghế"}
             </Button>)}
-          {canCheckout && <Link className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#1EB7E8] bg-[#1EB7E8]/15 px-5 py-2 text-sm font-bold text-[#7EE0FF] underline hover:bg-[#1EB7E8] hover:text-[#0B1116]" to="/checkout" state={{ showtimeId }} onClick={event => {
+          {canCheckout && <Link className="inline-flex min-h-11 items-center justify-center rounded-[6px] border border-[#EFB63F] bg-[#EFB63F] px-5 py-2 text-sm font-extrabold text-[#212156] no-underline hover:bg-[#E5AA30]" to="/checkout" state={{ showtimeId }} onClick={event => {
             if (Date.parse(hold.expiresAt) <= Date.now()) {
               event.preventDefault();
               booking.dispatch({ type: "expired", hold });
@@ -238,7 +260,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
         </div>
       </div>
     </>}
-    {change && <div className="space-y-2 rounded-xl border border-[#DF2144]/40 bg-[#4E0C18]/40 p-4">
+    {change && <div className="space-y-2 rounded-lg border border-[#E1A49C] bg-[#F6DFDA] p-4">
       {!pending && <p role="alert" className="field-error m-0">{error && `${error} `}Chưa xác nhận được kết quả đổi ghế. Vui lòng thử lại cùng lựa chọn trước khi đặt vé.</p>}
       <Button disabled={pending || !session.ready || operational} onClick={save}>
         {pending ? "Đang đổi ghế…" : "Thử lại đổi ghế"}

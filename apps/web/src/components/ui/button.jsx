@@ -2,20 +2,22 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva } from "class-variance-authority";
 import { cn } from "../../lib/utils.js";
 
-// Cinema City design system button variants (Crimson primary, Cyan secondary, subtle dark outline).
+// Classic theater button variants derived from docs/design/prototype.html & docs/design/ui.md.
 const variants = cva(
-  "cinema-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold tracking-wide transition-all duration-150 cursor-pointer disabled:pointer-events-none disabled:opacity-45 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#1EB7E8]",
+  "cinema-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-[6px] px-5 py-2.5 text-sm font-bold tracking-[0.01em] transition-all duration-150 cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-[#EFB63F]",
   {
     variants: {
       variant: {
         default:
-          "bg-[#D61E40] text-white border border-[#D61E40] shadow-[0_6px_20px_-6px_rgba(223,33,68,0.55)] hover:bg-[#C21A39] hover:border-[#C21A39] active:bg-[#A71631]",
+          "bg-[#A52C20] text-white border border-[#A52C20] shadow-[0_3px_0_rgba(112,32,23,0.25)] hover:bg-[#8E251B] hover:border-[#8E251B] hover:-translate-y-px active:translate-y-0",
+        gold:
+          "bg-[#EFB63F] text-[#212156] border border-[#EFB63F] hover:bg-[#E5AA30] hover:border-[#E5AA30] hover:-translate-y-px active:translate-y-0",
+        dark:
+          "bg-[#212156] text-[#F9EFE5] border border-[#212156] hover:bg-[#191944] hover:border-[#191944] hover:-translate-y-px active:translate-y-0",
         outline:
-          "border border-[#4B4E5C] bg-[#232327] text-[#F8FAFC] hover:border-[#1EB7E8] hover:bg-[#2B2C33] hover:text-white active:bg-[#1E1F25]",
-        cyan:
-          "border border-[#1EB7E8] bg-[#1EB7E8]/10 text-[#66D8FA] hover:bg-[#1EB7E8]/20 hover:text-white active:bg-[#1892BA]/30",
+          "border border-[#A52C20] bg-transparent text-[#A52C20] hover:bg-[#F3E5D7] hover:text-[#8E251B] active:bg-[#EBD7C4]",
         ghost:
-          "border border-transparent bg-transparent text-[#D6D8E0] hover:bg-white/8 hover:text-white",
+          "border border-[#DED1C5] bg-transparent text-[#24213D] hover:bg-[#F3E5D7] hover:border-[#C9B7A6]",
       },
     },
     defaultVariants: { variant: "default" },

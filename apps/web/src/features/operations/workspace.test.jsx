@@ -8,6 +8,8 @@ import { CatalogAdmin } from "../admin/catalog.jsx";
 import { Showtimes, vietnamInput } from "./showtimes.jsx";
 import { SalesReport } from "./reports.jsx";
 
+// This suite checks report rows and filters. Playwright exercises the actual chart and chunk failure.
+vi.mock("./sales-chart.jsx", () => ({ default: () => null }));
 vi.mock("../../app/providers.jsx", () => ({ useSession: vi.fn() }));
 const response = data => ({ data: { data } });
 const list = (items, total = items.length) => response({ items, pagination: { page: 1, pageSize: 12, total } });
@@ -327,4 +329,43 @@ it("recovers from a report failure and keeps totals separate from the current pa
     expect(screen.getByText(/90\.000/)).toBeVisible();
     expect(screen.getByText(/30\.000/)).toBeVisible();
   }
+});
+
+it("searches only the current showtime page without sending unsupported filters", async () => {
+  const original = api.get.getMockImplementation();
+  api.get.mockImplementation((path, params) => path.endsWith("/showtimes")
+    ? list([{ ...show, auditoriumName: "Phòng xanh" }]) : original(path, params));
+  mount(<Showtimes />, "staff");
+  expect(await screen.findByText("Rạp A · Phòng xanh")).toBeVisible();
+  const search = screen.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "Phim khác" } });
+  expect(screen.getByText("Không tìm thấy phim trong trang này.")).toBeVisible();
+  fireEvent.change(search, { target: { value: " PHIM a " } });
+  expect(screen.getByText("Rạp A · Phòng xanh")).toBeVisible();
+  expect(requests("/showtimes")).toHaveLength(1);
+  expect(requests("/admin/auditoriums")).toHaveLength(0);
+});
+
+it.each(["staff", "manager"])("does not expose auditorium UUIDs when Core omits the name for %s", async role => {
+  mount(<Showtimes />, role);
+  expect(await screen.findByText("Rạp A · Chưa có tên phòng")).toBeVisible();
+  await click("Khán giả");
+  expect(await screen.findByRole("heading", { name: /Danh sách khán giả.*Chưa có tên phòng/ })).toBeVisible();
+  expect(screen.queryByText(new RegExp(show.auditoriumId))).toBeNull();
+  expect(requests("/admin/auditoriums")).toHaveLength(0);
+});
+
+it("uses the Admin catalog when the showtime list only has a room ID", async () => {
+  mount(<Showtimes />, "admin");
+  expect(await screen.findByText("Rạp A · P1")).toBeVisible();
+});
+
+it("labels Manager room suggestions from the assigned cinema only", async () => {
+  const original = api.get.getMockImplementation();
+  api.get.mockImplementation((path, params) => path.endsWith("/showtimes")
+    ? list([{ ...show, auditoriumName: "Phòng 1" }]) : original(path, params));
+  mount(<Showtimes />, "manager");
+  await click("Sửa");
+  await waitFor(() => expect(document.querySelector("#room-ids option")).toHaveAttribute("label", "Phòng 1"));
+  expect(requests("/admin/auditoriums")).toHaveLength(0);
 });
