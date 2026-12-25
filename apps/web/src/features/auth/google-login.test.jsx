@@ -1,3 +1,4 @@
+
 import { StrictMode } from "react";
 
 import {
@@ -10,15 +11,20 @@ import {
 } from "vitest";
 
 import {
+  act,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 
 import userEvent from "@testing-library/user-event";
 
 import {
   MemoryRouter,
+  Route,
+  Routes,
   useLocation,
+  useNavigate,
 } from "react-router";
 
 import {
@@ -34,34 +40,71 @@ import { LoginPage } from "./pages.jsx";
 // 1. Mock Google SDK
 // ======================================================
 
-vi.mock("@react-oauth/google", () => ({
-  GoogleLogin: ({
-    nonce,
-    onSuccess,
-    onError,
-  }) => (
-    <>
-      <button
-        type="button"
-        data-nonce={nonce}
-        onClick={() =>
-          onSuccess({
-            credential: "mock-google-id-token",
-          })
-        }
-      >
-        Mock Google Login
-      </button>
-
-      <button
-        type="button"
-        onClick={onError}
-      >
-        Mock Google Error
-      </button>
-    </>
-  ),
+const googleSdk = vi.hoisted(() => ({
+  onSuccess: null,
+  onError: null,
+  scriptLoadFailed: false,
 }));
+
+vi.mock("@react-oauth/google", async () => {
+  const { useEffect } = await import("react");
+
+  return {
+    GoogleOAuthProvider: ({
+      children,
+      onScriptLoadSuccess,
+      onScriptLoadError,
+    }) => {
+      const failed = googleSdk.scriptLoadFailed;
+
+      useEffect(() => {
+        if (failed) {
+          onScriptLoadError?.();
+        } else {
+          onScriptLoadSuccess?.();
+        }
+      }, []);
+
+      return failed ? null : children;
+    },
+
+    GoogleLogin: ({
+      nonce,
+      onSuccess,
+      onError,
+    }) => {
+      // Giữ callback để có thể mô phỏng Google SDK
+      // trả kết quả sau khi component đã unmount.
+      useEffect(() => {
+        googleSdk.onSuccess = onSuccess;
+        googleSdk.onError = onError;
+      }, [onSuccess, onError]);
+
+      return (
+        <>
+          <button
+            type="button"
+            data-nonce={nonce}
+            onClick={() =>
+              onSuccess({
+                credential: "mock-google-id-token",
+              })
+            }
+          >
+            Mock Google Login
+          </button>
+
+          <button
+            type="button"
+            onClick={onError}
+          >
+            Mock Google Error
+          </button>
+        </>
+      );
+    },
+  };
+});
 
 // ======================================================
 // 2. Test fixtures
@@ -75,6 +118,22 @@ const CUSTOMER = {
   email: "customer@gmail.com",
   fullName: "Google Customer",
   role: "customer",
+};
+
+const PASSWORD_CUSTOMER = {
+  id: "00000000-0000-4000-8000-000000000002",
+  email: "password@example.test",
+  fullName: "Password Customer",
+  role: "customer",
+};
+
+const GOOGLE_CREDENTIAL = {
+  credential: "mock-google-id-token",
+};
+
+const PASSWORD_CREDENTIALS = {
+  email: PASSWORD_CUSTOMER.email,
+  password: "demo-password-123",
 };
 
 function challengeResponse(nonce = NONCE) {
@@ -91,25 +150,104 @@ function challengeResponse(nonce = NONCE) {
 function SessionProbe() {
   const session = useSession();
   const location = useLocation();
+  const navigate = useNavigate();
 
   return (
-    <span>
-      {session.user?.role ?? "guest"} at {location.pathname}
-    </span>
+    <>
+      <span>
+        {session.user?.role ?? "guest"} at {location.pathname}
+      </span>
+
+      <span data-testid="session-email">
+        {session.user?.email ?? ""}
+      </span>
+
+      <span data-testid="logout-status">
+        {session.logoutStatus}
+      </span>
+
+      <button
+        type="button"
+        onClick={() => navigate("/")}
+      >
+        Rời trang đăng nhập
+      </button>
+
+      {session.user && (
+        <button
+          type="button"
+          onClick={() => session.signOut()}
+        >
+          Đăng xuất kiểm thử
+        </button>
+      )}
+    </>
   );
 }
 
-function mount() {
+function mount({ routed = false } = {}) {
   return render(
     <StrictMode>
       <MemoryRouter initialEntries={["/login"]}>
         <AppProviders>
           <SessionProbe />
-          <LoginPage />
+
+          {routed ? (
+            <Routes>
+              <Route
+                path="/login"
+                element={<LoginPage />}
+              />
+
+              <Route
+                path="*"
+                element={<p>Trang khác</p>}
+              />
+            </Routes>
+          ) : (
+            <LoginPage />
+          )}
         </AppProviders>
       </MemoryRouter>
     </StrictMode>,
   );
+}
+
+// Mặc định mount giữ LoginPage tồn tại sau navigation.
+// Điều này giúp test session guard độc lập với unmount.
+//
+// routed: true mô phỏng router thực tế, LoginPage
+// sẽ unmount khi người dùng rời trang.
+
+async function fillPasswordForm(user) {
+  await user.type(
+    screen.getByLabelText("Email"),
+    PASSWORD_CREDENTIALS.email,
+  );
+
+  await user.type(
+    screen.getByLabelText("Mật khẩu"),
+    PASSWORD_CREDENTIALS.password,
+  );
+}
+
+async function captureGoogleCallback() {
+  await screen.findByRole("button", {
+    name: "Mock Google Login",
+  });
+
+  expect(googleSdk.onSuccess)
+    .toEqual(expect.any(Function));
+
+  // Lưu callback tại thời điểm hiện tại.
+  // Không đọc lại callback mới khi thực hiện test.
+  return googleSdk.onSuccess;
+}
+
+async function deliverGoogleCallback(callback) {
+  await act(async () => {
+    await callback(GOOGLE_CREDENTIAL);
+  });
 }
 
 beforeEach(() => {
@@ -117,6 +255,10 @@ beforeEach(() => {
     "VITE_GOOGLE_CLIENT_ID",
     "mock-client-id.apps.googleusercontent.com",
   );
+
+  googleSdk.onSuccess = null;
+  googleSdk.onError = null;
+  googleSdk.scriptLoadFailed = false;
 
   vi.mocked(client.restoreSession)
     .mockReset()
@@ -128,11 +270,10 @@ afterEach(() => {
 });
 
 // ======================================================
-// 3. Google Login tests
+// 3. Existing Google Login tests
 // ======================================================
 
 describe("Google Login frontend", () => {
-
   it("requests a challenge once under StrictMode", async () => {
     const post = vi.spyOn(
       client.api,
@@ -182,16 +323,18 @@ describe("Google Login frontend", () => {
       }),
     );
 
-    expect(login).toHaveBeenCalledWith(
-      {
-        credential: "mock-google-id-token",
-      },
+    expect(login).toHaveBeenCalledExactlyOnceWith(
+      GOOGLE_CREDENTIAL,
       "google",
     );
 
     expect(
       await screen.findByText("customer at /"),
     ).toBeVisible();
+
+    expect(
+      screen.getByTestId("session-email"),
+    ).toHaveTextContent(CUSTOMER.email);
   });
 
   it("requests a new challenge after the previous one is rejected", async () => {
@@ -333,7 +476,8 @@ describe("Google Login frontend", () => {
     vi.spyOn(client.api, "post")
       .mockResolvedValue(challengeResponse());
 
-    const login = vi.spyOn(client, "login");
+    const login = vi.spyOn(client, "login")
+      .mockResolvedValue(CUSTOMER);
 
     mount();
 
@@ -352,12 +496,20 @@ describe("Google Login frontend", () => {
     expect(login).not.toHaveBeenCalled();
   });
 
-  it("hides Google Login when Client ID is not configured", () => {
+  it("hides Google Login when Client ID is not configured", async () => {
     vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "");
 
     const post = vi.spyOn(client.api, "post");
 
     mount();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", {
+          name: "Đăng nhập",
+        }),
+      ).toBeEnabled();
+    });
 
     expect(
       screen.queryByRole("button", {
@@ -372,21 +524,21 @@ describe("Google Login frontend", () => {
     vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "");
 
     const login = vi.spyOn(client, "login")
-      .mockResolvedValue(CUSTOMER);
+      .mockResolvedValue(PASSWORD_CUSTOMER);
 
     mount();
 
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", {
+          name: "Đăng nhập",
+        }),
+      ).toBeEnabled();
+    });
+
     const user = userEvent.setup();
 
-    await user.type(
-      screen.getByLabelText("Email"),
-      "customer@gmail.com",
-    );
-
-    await user.type(
-      screen.getByLabelText("Mật khẩu"),
-      "demo-password-123",
-    );
+    await fillPasswordForm(user);
 
     await user.click(
       screen.getByRole("button", {
@@ -394,13 +546,478 @@ describe("Google Login frontend", () => {
       }),
     );
 
-    expect(login).toHaveBeenCalledWith({
-      email: "customer@gmail.com",
-      password: "demo-password-123",
+    expect(login).toHaveBeenCalledExactlyOnceWith(
+      PASSWORD_CREDENTIALS,
+    );
+
+    expect(
+      await screen.findByText("customer at /"),
+    ).toBeVisible();
+  });
+});
+
+// ======================================================
+// 4. Regression tests for stale Google callbacks
+// PR #66 - N5 review
+// ======================================================
+
+describe("Google Login stale callback protection", () => {
+  it("ignores a Google callback after LoginPage unmounts", async () => {
+    vi.spyOn(client.api, "post")
+      .mockResolvedValue(challengeResponse());
+
+    const login = vi.spyOn(client, "login")
+      .mockResolvedValue(CUSTOMER);
+
+    mount({ routed: true });
+
+    const staleCallback =
+      await captureGoogleCallback();
+
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Rời trang đăng nhập",
+      }),
+    );
+
+    expect(
+      await screen.findByText("Trang khác"),
+    ).toBeVisible();
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Mock Google Login",
+      }),
+    ).not.toBeInTheDocument();
+
+    // Google trả callback sau khi LoginPage đã unmount.
+    await deliverGoogleCallback(staleCallback);
+
+    expect(login).not.toHaveBeenCalled();
+
+    expect(
+      screen.getByText("guest at /"),
+    ).toBeVisible();
+
+    expect(
+      screen.getByTestId("session-email"),
+    ).toBeEmptyDOMElement();
+  });
+
+  it("does not replace the session after successful password login", async () => {
+    vi.spyOn(client.api, "post")
+      .mockResolvedValue(challengeResponse());
+
+    const login = vi.spyOn(client, "login")
+      .mockResolvedValueOnce(PASSWORD_CUSTOMER)
+      .mockResolvedValueOnce(CUSTOMER);
+
+    // Giữ LoginPage mounted để kiểm tra session guard,
+    // không chỉ kiểm tra việc component unmount.
+    mount();
+
+    const staleCallback =
+      await captureGoogleCallback();
+
+    const user = userEvent.setup();
+
+    await fillPasswordForm(user);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Đăng nhập",
+      }),
+    );
+
+    expect(
+      await screen.findByText("customer at /"),
+    ).toBeVisible();
+
+    expect(
+      screen.getByTestId("session-email"),
+    ).toHaveTextContent(
+      PASSWORD_CUSTOMER.email,
+    );
+
+    // Google callback của tài khoản B trả về muộn
+    // sau khi tài khoản A đã đăng nhập.
+    await deliverGoogleCallback(staleCallback);
+
+    expect(login).toHaveBeenCalledExactlyOnceWith(
+      PASSWORD_CREDENTIALS,
+    );
+
+    // Không được dispatch Google Login request.
+    expect(login).not.toHaveBeenCalledWith(
+      GOOGLE_CREDENTIAL,
+      "google",
+    );
+
+    // Phiên của tài khoản A phải được giữ nguyên.
+    expect(
+      screen.getByTestId("session-email"),
+    ).toHaveTextContent(
+      PASSWORD_CUSTOMER.email,
+    );
+  });
+
+  it("ignores a stale Google callback while password login is pending", async () => {
+    vi.spyOn(client.api, "post")
+      .mockResolvedValue(challengeResponse());
+
+    let finishPasswordLogin;
+
+    const pendingPasswordLogin = new Promise(
+      resolve => {
+        finishPasswordLogin = resolve;
+      },
+    );
+
+    const login = vi.spyOn(client, "login")
+      .mockReturnValueOnce(pendingPasswordLogin)
+      .mockResolvedValueOnce(CUSTOMER);
+
+    mount();
+
+    const staleCallback =
+      await captureGoogleCallback();
+
+    const user = userEvent.setup();
+
+    await fillPasswordForm(user);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Đăng nhập",
+      }),
+    );
+
+    await waitFor(() => {
+      expect(login).toHaveBeenCalledTimes(1);
+    });
+
+    // Password login chưa hoàn thành nhưng Google SDK
+    // đã trả callback từ lần đăng nhập trước.
+    await deliverGoogleCallback(staleCallback);
+
+    expect(login).toHaveBeenCalledTimes(1);
+
+    expect(login).not.toHaveBeenCalledWith(
+      GOOGLE_CREDENTIAL,
+      "google",
+    );
+
+    await act(async () => {
+      finishPasswordLogin(PASSWORD_CUSTOMER);
     });
 
     expect(
       await screen.findByText("customer at /"),
     ).toBeVisible();
+
+    expect(
+      screen.getByTestId("session-email"),
+    ).toHaveTextContent(
+      PASSWORD_CUSTOMER.email,
+    );
+  });
+
+  it("does not restore a session after logout using an old Google callback", async () => {
+    vi.spyOn(client.api, "post")
+      .mockResolvedValue(challengeResponse());
+
+    const login = vi.spyOn(client, "login")
+      .mockResolvedValueOnce(PASSWORD_CUSTOMER)
+      .mockResolvedValueOnce(CUSTOMER);
+
+    const logout = vi.spyOn(client, "logout")
+      .mockResolvedValue(undefined);
+
+    mount();
+
+    const staleCallback =
+      await captureGoogleCallback();
+
+    const user = userEvent.setup();
+
+    await fillPasswordForm(user);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Đăng nhập",
+      }),
+    );
+
+    expect(
+      await screen.findByText("customer at /"),
+    ).toBeVisible();
+
+    expect(
+      screen.getByTestId("session-email"),
+    ).toHaveTextContent(
+      PASSWORD_CUSTOMER.email,
+    );
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Đăng xuất kiểm thử",
+      }),
+    );
+
+    expect(
+      await screen.findByText("guest at /"),
+    ).toBeVisible();
+
+    await waitFor(() => {
+      expect(logout).toHaveBeenCalledTimes(1);
+
+      expect(
+        screen.getByTestId("logout-status"),
+      ).toHaveTextContent("idle");
+    });
+
+    // Google trả callback từ trước cả password login
+    // và logout.
+    await deliverGoogleCallback(staleCallback);
+
+    expect(login).toHaveBeenCalledExactlyOnceWith(
+      PASSWORD_CREDENTIALS,
+    );
+
+    expect(login).not.toHaveBeenCalledWith(
+      GOOGLE_CREDENTIAL,
+      "google",
+    );
+
+    // Sau logout không được tự động đăng nhập lại.
+    expect(
+      screen.getByText("guest at /"),
+    ).toBeVisible();
+
+    expect(
+      screen.getByTestId("session-email"),
+    ).toBeEmptyDOMElement();
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Đăng xuất kiểm thử",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("ignores callbacks belonging to a replaced Google challenge", async () => {
+    const post = vi.spyOn(client.api, "post")
+      .mockResolvedValueOnce(
+        challengeResponse(NONCE),
+      )
+      .mockResolvedValueOnce(
+        challengeResponse(SECOND_NONCE),
+      );
+
+    const login = vi.spyOn(client, "login")
+      .mockResolvedValue(CUSTOMER);
+
+    mount();
+
+    const staleCallback =
+      await captureGoogleCallback();
+
+    const staleErrorCallback =
+      googleSdk.onError;
+
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Mock Google Error",
+      }),
+    );
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Thử lại Google Login",
+      }),
+    );
+
+    const newGoogleButton =
+      await screen.findByRole("button", {
+        name: "Mock Google Login",
+      });
+
+    expect(newGoogleButton).toHaveAttribute(
+      "data-nonce",
+      SECOND_NONCE,
+    );
+
+    expect(post).toHaveBeenCalledTimes(2);
+
+    // Callback thành công thuộc nonce cũ.
+    await deliverGoogleCallback(staleCallback);
+
+    expect(login).not.toHaveBeenCalled();
+
+    // Callback lỗi cũ cũng không được vô hiệu hóa
+    // challenge mới.
+    await act(async () => {
+      staleErrorCallback?.();
+    });
+
+    expect(
+      screen.getByRole("button", {
+        name: "Mock Google Login",
+      }),
+    ).toHaveAttribute(
+      "data-nonce",
+      SECOND_NONCE,
+    );
+
+    // Challenge mới vẫn được phép đăng nhập.
+    await user.click(
+      screen.getByRole("button", {
+        name: "Mock Google Login",
+      }),
+    );
+
+    expect(login).toHaveBeenCalledExactlyOnceWith(
+      GOOGLE_CREDENTIAL,
+      "google",
+    );
+
+    expect(
+      await screen.findByText("customer at /"),
+    ).toBeVisible();
+  });
+});
+
+// ======================================================
+// 5. Google SDK script loading regression tests
+// PR #66 - N5 review
+// ======================================================
+
+describe("Google SDK script loading failures", () => {
+  it("shows SDK loading failure and retries with a new challenge", async () => {
+    googleSdk.scriptLoadFailed = true;
+
+    const post = vi.spyOn(client.api, "post")
+      .mockResolvedValueOnce(
+        challengeResponse(NONCE),
+      )
+      .mockResolvedValueOnce(
+        challengeResponse(SECOND_NONCE),
+      );
+
+    const login = vi.spyOn(client, "login")
+      .mockResolvedValue(CUSTOMER);
+
+    mount();
+
+    const alert =
+      await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent(
+      /Không thể tải Google Sign-In/,
+    );
+
+    expect(
+      screen.queryByRole("button", {
+        name: "Mock Google Login",
+      }),
+    ).not.toBeInTheDocument();
+
+    expect(login).not.toHaveBeenCalled();
+
+    const retry =
+      screen.getByRole("button", {
+        name: "Thử lại Google Login",
+      });
+
+    expect(retry).toBeEnabled();
+
+    // Mô phỏng mạng phục hồi và SDK tải lại thành công.
+    googleSdk.scriptLoadFailed = false;
+
+    await userEvent.click(retry);
+
+    const googleButton =
+      await screen.findByRole("button", {
+        name: "Mock Google Login",
+      });
+
+    expect(googleButton).toHaveAttribute(
+      "data-nonce",
+      SECOND_NONCE,
+    );
+
+    expect(post).toHaveBeenCalledTimes(2);
+
+    expect(
+      screen.queryByRole("alert"),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(googleButton);
+
+    expect(login).toHaveBeenCalledExactlyOnceWith(
+      GOOGLE_CREDENTIAL,
+      "google",
+    );
+
+    expect(
+      await screen.findByText("customer at /"),
+    ).toBeVisible();
+  });
+
+  it("preserves password login when Google SDK fails to load", async () => {
+    googleSdk.scriptLoadFailed = true;
+
+    vi.spyOn(client.api, "post")
+      .mockResolvedValue(challengeResponse());
+
+    const login = vi.spyOn(client, "login")
+      .mockResolvedValue(PASSWORD_CUSTOMER);
+
+    mount();
+
+    expect(
+      await screen.findByRole("alert"),
+    ).toHaveTextContent(
+      /Không thể tải Google Sign-In/,
+    );
+
+    const passwordButton =
+      screen.getByRole("button", {
+        name: "Đăng nhập",
+      });
+
+    expect(passwordButton).toBeEnabled();
+
+    expect(
+      screen.getByLabelText("Email"),
+    ).toBeEnabled();
+
+    expect(
+      screen.getByLabelText("Mật khẩu"),
+    ).toBeEnabled();
+
+    const user = userEvent.setup();
+
+    await fillPasswordForm(user);
+
+    await user.click(passwordButton);
+
+    expect(login).toHaveBeenCalledExactlyOnceWith(
+      PASSWORD_CREDENTIALS,
+    );
+
+    expect(
+      await screen.findByText("customer at /"),
+    ).toBeVisible();
+
+    expect(
+      screen.getByTestId("session-email"),
+    ).toHaveTextContent(
+      PASSWORD_CUSTOMER.email,
+    );
   });
 });
