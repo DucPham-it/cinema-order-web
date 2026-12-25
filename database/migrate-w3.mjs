@@ -7,6 +7,8 @@ const migrations = [
   "003_supabase_roles.sql",
   "004_core_auth_version.sql",
   "005_week3_contract.sql",
+  "006_google_auth.sql",
+  "007_google_login_challenges.sql",
 ];
 
 const url = new URL(process.env.DATABASE_URL);
