@@ -28,7 +28,15 @@ export function normalizeEndpoint(key, value) {
 }
 
 export function checkCloud(profile, env, webConfig) {
-  if (!profiles.includes(profile)) return ["profile (core, payment, notification, web)"];
+  // Opt-in comparison of the two public IDs only. Keep service secrets separate.
+  if (profile === "google") {
+    const { VITE_GOOGLE_CLIENT_ID: webId, ...other } = env;
+    if (hasPrivateFrontendVariable(other)) return ["private VITE variable"];
+    const id = env.GOOGLE_CLIENT_ID?.trim();
+    return id && !placeholder.test(id) && /^[a-z0-9]+(?:[-_][a-z0-9]+)*\.apps\.googleusercontent\.com$/i.test(id)
+      && id === webId?.trim() ? [] : ["GOOGLE_CLIENT_ID / VITE_GOOGLE_CLIENT_ID"];
+  }
+  if (!profiles.includes(profile)) return ["profile (core, payment, notification, web, google)"];
   const issues = new Set();
   const check = (label, validate) => {
     try { validate(); } catch { issues.add(label); }
