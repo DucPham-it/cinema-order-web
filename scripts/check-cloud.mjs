@@ -19,6 +19,14 @@ function publicHost(host) {
     && !/^\d+\.\d+\.\d+\.\d+$/.test(host);
 }
 
+// The notification client strips a single slash. Core and Payment strip all
+// trailing slashes before appending their endpoint. Origins must stay exact.
+export function normalizeEndpoint(key, value) {
+  if (key === "NOTIFICATION_BASE_URL") return value.replace(/\/$/, "");
+  if (key === "CORE_BASE_URL" || key === "PAYMENT_BASE_URL") return value.replace(/\/+$/, "");
+  return value;
+}
+
 export function checkCloud(profile, env, webConfig) {
   if (!profiles.includes(profile)) return ["profile (core, payment, notification, web)"];
   const issues = new Set();
@@ -32,7 +40,7 @@ export function checkCloud(profile, env, webConfig) {
   function endpoint(key, paths) {
     const url = URL.parse(env[key] ?? "");
     if (!url || url.protocol !== "https:" || !publicHost(url.hostname) || url.username || url.password ||
-        url.search || url.hash || !paths.includes(url.pathname.replace(/\/+$/, ""))) issues.add(key);
+        !paths.some(path => normalizeEndpoint(key, env[key]) === url.origin + path)) issues.add(key);
   }
   function secret(key) {
     required(key);
@@ -70,7 +78,7 @@ export function checkCloud(profile, env, webConfig) {
         }
         const url = new URL(rule.destination);
         if (url.protocol !== "https:" || !publicHost(url.hostname) || url.username || url.password ||
-            url.pathname !== path || url.search || url.hash) throw new Error();
+            url.pathname !== path || rule.destination !== url.origin + path) throw new Error();
         origins.add(url.origin);
       }
       if (origins.size !== 1) throw new Error();

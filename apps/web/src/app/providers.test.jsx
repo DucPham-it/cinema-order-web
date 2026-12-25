@@ -187,3 +187,36 @@ it("switching Admin to Manager invalidates the previous session and private quer
     expect(result.current.cache.getQueryData(key)).toBeUndefined();
   } finally { login.mockRestore(); }
 });
+
+it("switching customer identity discards the pending seat change before handing off to Checkout", async () => {
+  vi.mocked(restoreSession).mockResolvedValueOnce({ role: "customer", id: "first" });
+  const login = vi.spyOn(client, "login").mockResolvedValue({ role: "customer", id: "second" });
+  const { result } = renderHook(() => ({ session: useSession(), booking: useBooking() }), { wrapper: AppProviders });
+  try {
+    await waitFor(() => expect(result.current.session.user?.id).toBe("first"));
+    const hold = { id: "old", expiresAt: new Date(Date.now() + 60000).toISOString() };
+    act(() => {
+      result.current.booking.dispatch({ type: "confirmed", hold });
+      result.current.booking.dispatch({ type: "changingSeats", hold, seatIds: ["B1"] });
+    });
+    expect(result.current.booking.change.hold).toBe(hold);
+    await act(async () => { await result.current.session.signIn({}); });
+    expect(result.current.session.user.id).toBe("second");
+    expect(result.current.booking.change).toBeUndefined();
+    expect(result.current.booking.hold).toBeNull();
+  } finally { login.mockRestore(); }
+});
+
+it("an earlier showtime cannot clear a pending replacement even with the same seat IDs", () => {
+  const old = { id: "first", showtimeId: "morning" };
+  const next = { id: "second", showtimeId: "evening" };
+  const change = hold => ({ type: "changingSeats", hold, seatIds: ["B1"] });
+  const pending = bookingReducer({ hold: old }, change(old));
+  const replacement = bookingReducer(pending, { type: "confirmed", hold: next });
+  const editing = bookingReducer(replacement, change(next));
+  expect(editing).toEqual({ hold: null, change: { hold: next, seatIds: ["B1"] } });
+  for (const action of [change(old), { type: "expired", hold: old }, { type: "booked", hold: old }]) {
+    expect(bookingReducer(editing, action)).toBe(editing);
+  }
+  expect(bookingReducer(editing, { type: "expired", hold: next })).toEqual({ hold: null });
+});

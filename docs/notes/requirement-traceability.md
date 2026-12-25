@@ -6,6 +6,8 @@ Nguồn yêu cầu: [TECH/DB/API/SEC/QA/REP và FR](../design/yeu-cau-bat-buoc-v
 
 FR-GUEST, FR-CUSTOMER, FR-STAFF, FR-MANAGER và FR-ADMIN dùng chung [sơ đồ điều hướng, quyền và trạng thái](../design/kien-truc-nen-tang-n5.md). [Kết quả kiểm tra theo vai trò](../evidence/release.md#n5-role-ui) liên kết AC03, AC13, AC15, AC16, AC20 và AC25 với [bảng nghiệm thu](ac-evidence.md#w3-n5-evidence). Giữ riêng kết quả mock và nghiệm thu Core thật.
 
+[Đối chiếu trước phát hành](../evidence/release.md#n5-w3-readiness) liên kết QA-07 với kiểm tra điều hướng, bàn phím và zoom. AC18 và AC21 tách kiểm tra cấu trúc minh chứng Compose khỏi kết quả chạy trên SHA phát hành.
+
 ## Cách cập nhật
 
 Kế hoạch Tuần 2–3 sử dụng AC liên tục theo từng task; một AC có thể gồm nhiều assertion của cùng một đầu ra. **N5 trực tiếp triển khai/duy trì OpenAPI generator, registry, Redocly lint và drift check** theo thiết kế Tuần 1, tích hợp công cụ vào CI/CD; N1–N4 tự viết, sửa shared Zod/route metadata/validation tests trong module của mình. Khi lint/drift phát hiện bug schema nghiệp vụ, owner module sửa PR, **N5 không viết thay**.
