@@ -394,3 +394,27 @@ it("login still completes when both cookie writes and shared storage writes thro
   vi.spyOn(document, "cookie", "set").mockImplementation(denied);
   expect(() => publishLogin()).not.toThrow();
 });
+
+it("preserves the check-in body and idempotency header on a single authenticated retry", async () => {
+  const attempts = [];
+  const client = await signedInClient(async config => {
+    if (config.url === "/auth/refresh") return response(config, { data: { accessToken: "fresh" } });
+    if (config.url === "/me") return response(config, { data: { id: "A" } });
+    attempts.push([config.method, config.data, config.headers.get("Idempotency-Key"), config.headers.get("Authorization")]);
+    if (!config.retried) throw unauthorized(config);
+    return response(config);
+  });
+  const body = { qrToken: " k7m9 - q3xa " };
+  await client.api.post("/ticket-check-ins", body, { headers: { "Idempotency-Key": "local-attempt" } });
+  expect(attempts).toEqual(["expired", "fresh"].map(token =>
+    ["post", JSON.stringify(body), "local-attempt", "Bearer " + token]));
+});
+
+it.each([422, 429])("does not refresh or replay an authenticated check-in after HTTP %s", async status => {
+  const adapter = vi.fn(async config => {
+    throw new axios.AxiosError("Rejected", "ERR_BAD_REQUEST", config, null, { status, config });
+  });
+  const client = await signedInClient(adapter);
+  await expect(client.api.post("/ticket-check-ins", { qrToken: "K7M9-Q3XA" })).rejects.toMatchObject({ response: { status } });
+  expect(adapter).toHaveBeenCalledTimes(1);
+});

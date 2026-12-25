@@ -2,11 +2,41 @@
 
 React/Vite trên Vercel, ba dịch vụ Express trên Render và PostgreSQL Supabase. Xem [mục lục dự án](docs/README.md) để mở bản thiết kế, audit và phiếu giao việc ba tuần. Dùng [runbook Free và demo email](docs/runbooks/deploy-free-and-email.md) khi cấu hình cloud. Hướng dẫn dưới đây áp dụng cho mã trong gói này.
 
+## Chạy toàn bộ ứng dụng trên máy cá nhân
+
+Dùng Docker Compose v2 hoặc mới hơn ở thư mục gốc. Kiểm tra cổng 4182, 8028 và tên project `cinema-sandbox` chưa bị phiên khác sử dụng. Dùng checkout riêng, không đặt `COMPOSE_FILE` hoặc `COMPOSE_PROJECT_NAME` của dự án khác.
+
+```sh
+docker compose up -d --build --wait
+docker compose ps -a
+```
+
+Compose ưu tiên `compose.yaml`. Nếu thấy cảnh báo có nhiều file, có thể ghi rõ `docker compose -f compose.yaml up -d --build --wait`. Mở [SPA](http://localhost:4182), [API phim](http://localhost:4182/api/v1/movies) và [hộp thư thử](http://localhost:8028). Web và Mailpit chỉ mở trên loopback. DB và ba API không công bố cổng trực tiếp. Ba job `guard`, `keys` và `initialize` kết thúc với mã 0 là bình thường.
+
+Qua cùng cổng web, mở [Swagger UI](http://localhost:4182/docs/), [OpenAPI](http://localhost:4182/openapi.json) và [Core health](http://localhost:4182/health). Hai đường dẫn cuối phải trả JSON. Khi stack đang chạy, có thể kiểm tra cả nội dung phản hồi bằng Node 22 sau `npm ci` trong PowerShell.
+
+```powershell
+$env:N5_SANDBOX_LIVE = "1"
+try { node --test test/n5-sandbox.test.js } finally { Remove-Item Env:N5_SANDBOX_LIVE }
+```
+
+Nếu DB còn dữ liệu nhưng mất khóa gốc, hoặc các volume chứa cấu hình không khớp, quá trình khởi động sẽ dừng. Dùng `docker compose -f compose.yaml ps -a` để xem bước lỗi. Giữ nguyên volume và khôi phục đồng bộ DB cùng bộ khóa từ cùng bản sao lưu. Không tạo lại riêng mật khẩu hoặc sao chép khóa từ project khác. Nếu chỉ thiếu file cấu hình dịch vụ, job keys có thể tạo lại từ bộ khóa gốc hợp lệ.
+
+Stack này dùng chế độ test, thanh toán mô phỏng và SMTP Mailpit. PostgreSQL dùng volume riêng, runner tuần 3 chạy migration rồi seed. Chỉ dùng tài khoản thử. Khi khởi động lại, seed có thể cập nhật dữ liệu mẫu. Không dùng stack này cho môi trường công khai hoặc lưu dữ liệu thật.
+
+Đăng nhập bằng `admin@cinema.example`, `manager@cinema.example` hoặc `staff@cinema.example`. Trên PowerShell cá nhân, lệnh dưới đây sao chép mật khẩu seed cục bộ vào clipboard. Tắt đồng bộ và lịch sử clipboard trước khi dùng, xóa clipboard sau khi dán. Không đưa giá trị vào video, ảnh, log hoặc báo cáo.
+
+```powershell
+docker compose -f compose.yaml run --rm --no-deps -T initialize node -e "process.stdout.write(require('/sandbox/initialize/env.json').W3_SEED_PASSWORD)" | Set-Clipboard
+```
+
+Dừng bằng `docker compose -f compose.yaml down` để giữ dữ liệu và khóa trong các volume của project. Chỉ khi muốn xóa toàn bộ DB và khóa thử của chính mình, kiểm tra đúng project trước khi dùng `down -v`. [Xem kết quả kiểm tra và giới hạn](docs/evidence/release.md#n5-deployment-readiness).
+
 ## Kiểm tra tích hợp và bàn giao tuần 3
 
 Chọn môi trường trước khi chạy. Các lệnh dưới đây có phạm vi khác nhau.
 
-- `docker compose up -d --wait` dùng cấu hình phát triển. Chạy `docker compose config --services` để xem các dịch vụ mặc định. Chỉ có DB thì chưa thể kiểm tra SPA và ba API.
+- Cấu hình mặc định chạy toàn bộ ứng dụng trên máy cá nhân. Dùng `-f docker-compose.yml` nếu chỉ cần DB phát triển cũ.
 - Compose test dùng `database/migrate-w3.mjs` và `database/seed-w3.mjs`. Mỗi lượt chạy một nhóm trên DB test tạm. Các nhóm dùng chung giữa nhiều module chỉ cần chạy một lần trên cùng bản kiểm tra.
 - [Compose demo](#n5-demo-handoff) cần `database/migrate-demo.mjs` và `database/seed-demo.mjs` theo cấu hình mặc định. Không thay bằng runner test. Kiểm tra cấu hình thành công chưa xác nhận các runner đã có.
 - [Kiểm tra bàn phím và lỗi form](docs/evidence/release.md#n5-acceptance) chạy với HTTP mô phỏng, không cần DB.
@@ -21,7 +51,7 @@ Dùng Node 22 và Docker Compose. Sau khi clone, chạy `npm ci`, `npm --prefix 
 | N4 | [Thanh toán](services/payment/README.md) · [Checkout](apps/web/src/features/checkout/README.md) | `node scripts/w2-compose-check.mjs booking` |
 | N5 | [Core](services/api/README.md) · [OpenAPI](packages/contracts/README.md) · [Admin](apps/web/src/features/admin/README.md) · [Vận hành](apps/web/src/features/operations/README.md) | `npm run test:web`, `npm run test:e2e` chạy riêng với dữ liệu mô phỏng |
 
-## Thành phần đã triển khai
+## Phạm vi bản khởi đầu (lịch sử)
 
 | Thành phần | Điểm vào và phạm vi |
 |---|---|
@@ -115,7 +145,7 @@ Nếu thiếu SHA, checkout có thay đổi hoặc nhóm test không khớp, l�
 
 ## Kiểm tra Compose demo của N5
 
-`docker compose up` hiện chỉ khởi động DB phát triển, có thể bật thêm Mailpit. Cấu hình này vẫn dùng SQL cũ. Không dùng làm minh chứng full stack. Chạy `node scripts/demo-compose.mjs check` sau `npm ci` để kiểm tra cấu hình demo riêng, không tạo container. [Điều kiện khởi chạy demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) còn phụ thuộc runner N2. Để chạy ngay với API thật trên DB test tạm, dùng [bốn nhóm Compose](tests/e2e/README.md#running-all-compose-suites).
+`docker compose -f docker-compose.yml up` chỉ khởi động DB phát triển, có thể bật thêm Mailpit. Cấu hình này vẫn dùng SQL cũ. Không dùng làm minh chứng full stack. Chạy `node scripts/demo-compose.mjs check` sau `npm ci` để kiểm tra cấu hình demo riêng, không tạo container. [Điều kiện khởi chạy demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) còn phụ thuộc runner N2. Để chạy ngay với API thật trên DB test tạm, dùng [bốn nhóm Compose](tests/e2e/README.md#running-all-compose-suites).
 
 <a id="n5-demo-handoff"></a>
 ### Chạy thử demo khi đã có runner của N2
@@ -140,13 +170,13 @@ Sau khi up thành công, mở [SPA cục bộ](http://localhost:4181) và [Mailp
 
 Kết thúc phiên demo của mình bằng `node scripts/demo-compose.mjs down`. DB demo dùng bộ nhớ tạm, dữ liệu mất khi hạ stack. Nếu project cinema-demo đã tồn tại trước khi chạy, kiểm tra người sử dụng theo [runbook](docs/runbooks/n5-cloud-readiness.md#demo-compose) trước khi thao tác. Cần nghiệm thu riêng lệnh `docker compose up` trên bản phát hành.
 
-## Chạy local
+## Chạy từng dịch vụ với DB phát triển cũ
 
 Cần Node.js 22.22+ trong dòng 22 (theo yêu cầu React Router 8 trong lockfile) và Docker Compose. Chạy từ thư mục gốc:
 
 ```bash
 cp .env.example .env
-docker compose up -d --wait
+docker compose -f docker-compose.yml up -d --wait
 npm ci
 npm run dev:api
 ```
