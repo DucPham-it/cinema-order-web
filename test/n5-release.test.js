@@ -6,6 +6,34 @@ import { verifyAuthSnapshot, verifySnapshot } from "../scripts/n5-compose-eviden
 const sample = readFileSync(new URL("../docs/evidence/w3-n5-compose.json", import.meta.url), "utf8");
 const invalid = /Invalid Compose snapshot/;
 
+const catalogRun = "481e81ff-fb2b-443f-854f-8122e18398d2";
+const catalogSha = "360e6144329008e928138b933027e0bbc93f851d";
+const catalogRaw = readFileSync(new URL("../docs/evidence/w3-n5-catalog-compose.json", import.meta.url), "utf8");
+
+function checkCatalogSnapshot(raw) {
+  assert.deepEqual(verifySnapshot(raw), { baseSha: catalogSha, dirty: true, passed: 17 });
+  for (const row of Object.values(JSON.parse(raw))) assert.equal(row.runId, catalogRun);
+}
+
+test("Catalog integration snapshot matches its documented local run and cannot certify a release", () => {
+  checkCatalogSnapshot(catalogRaw);
+  assert.throws(() => verifySnapshot(catalogRaw, catalogSha), invalid);
+  const release = readFileSync(new URL("../docs/evidence/release.md", import.meta.url), "utf8");
+  const section = release.split('id="n5-catalog-acceptance"')[1].split("<a id=")[0];
+  for (const reference of [
+    catalogRun, "/commit/" + catalogSha, "/commit/f7ec2f221b771939488b53a234589043752afe53",
+    "6e5a896998e222ad363f31ab2792784817ebb29d", "](w3-n5-catalog-compose.json)",
+  ]) assert.ok(section.includes(reference), "Missing Catalog evidence reference: " + reference);
+});
+
+test("a different internally consistent Compose run cannot replace the Catalog snapshot", () => {
+  const snapshot = JSON.parse(catalogRaw);
+  for (const row of Object.values(snapshot)) row.runId = "11111111-1111-4111-8111-111111111111";
+  const replacement = JSON.stringify(snapshot);
+  assert.equal(verifySnapshot(replacement).passed, 17);
+  assert.throws(() => checkCatalogSnapshot(replacement), assert.AssertionError);
+});
+
 test("history is distinct from proof for a specific clean release", () => {
   const data = JSON.parse(sample);
   const { baseSha } = data.booking;
@@ -113,9 +141,11 @@ test("W3-N5 traceability separates AC, pull requests and test results", () => {
   const [, , , , ac, prs, results] = columns;
   assert.ok(ac.includes("ac-evidence.md#w3-n5-evidence"));
   assert.doesNotMatch(ac, /\/pull\/|release\.md/);
-  for (const number of [53, 58, 59, 62]) assert.ok(prs.includes("/pull/" + number + ")"));
+  for (const number of [53, 58, 59, 62, 64]) assert.ok(prs.includes("/pull/" + number + ")"));
   assert.doesNotMatch(prs, /release\.md|\/actions\/runs\//);
   const release = readFileSync(new URL("../docs/evidence/release.md", import.meta.url), "utf8");
+  assert.ok(results.includes("../evidence/release.md#n5-catalog-acceptance"));
+  assert.ok(release.includes('id="n5-catalog-acceptance"'));
   for (const section of ["verification", "core", "preview"]) {
     const id = "n5-role-" + section;
     assert.ok(results.includes("../evidence/release.md#" + id));

@@ -1,0 +1,74 @@
+{
+  "auth-customer": {
+    "runId": "481e81ff-fb2b-443f-854f-8122e18398d2",
+    "group": "auth-customer",
+    "scope": "local disposable Compose",
+    "startedAt": "2026-12-25T07:48:39.735Z",
+    "finishedAt": "2026-12-25T07:48:59.959Z",
+    "baseSha": "360e6144329008e928138b933027e0bbc93f851d",
+    "dirty": true,
+    "health": "passed",
+    "status": "passed",
+    "stats": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "retries": 0
+    }
+  },
+  "auth-staff": {
+    "runId": "481e81ff-fb2b-443f-854f-8122e18398d2",
+    "group": "auth-staff",
+    "scope": "local disposable Compose",
+    "startedAt": "2026-12-25T07:49:22.001Z",
+    "finishedAt": "2026-12-25T07:49:37.296Z",
+    "baseSha": "360e6144329008e928138b933027e0bbc93f851d",
+    "dirty": true,
+    "health": "passed",
+    "status": "passed",
+    "stats": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "retries": 0
+    }
+  },
+  "operations": {
+    "runId": "481e81ff-fb2b-443f-854f-8122e18398d2",
+    "group": "operations",
+    "scope": "local disposable Compose",
+    "startedAt": "2026-12-25T07:51:05.799Z",
+    "finishedAt": "2026-12-25T07:51:21.921Z",
+    "baseSha": "360e6144329008e928138b933027e0bbc93f851d",
+    "dirty": true,
+    "health": "passed",
+    "status": "passed",
+    "stats": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "retries": 0
+    }
+  },
+  "booking": {
+    "runId": "481e81ff-fb2b-443f-854f-8122e18398d2",
+    "group": "booking",
+    "scope": "local disposable Compose",
+    "startedAt": "2026-12-25T07:49:58.214Z",
+    "finishedAt": "2026-12-25T07:50:41.372Z",
+    "baseSha": "360e6144329008e928138b933027e0bbc93f851d",
+    "dirty": true,
+    "health": "passed",
+    "status": "passed",
+    "stats": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "retries": 0
+    }
+  }
+}

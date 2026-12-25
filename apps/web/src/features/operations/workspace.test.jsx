@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider, Link } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
@@ -343,6 +343,39 @@ it("searches only the current showtime page without sending unsupported filters"
   fireEvent.change(search, { target: { value: " PHIM a " } });
   expect(screen.getByText("Rạp A · Phòng xanh")).toBeVisible();
   expect(requests("/showtimes")).toHaveLength(1);
+  expect(requests("/admin/auditoriums")).toHaveLength(0);
+});
+
+it.each(["staff", "manager"])("uses the selected showtime for the room and attendees for %s", async role => {
+  const original = api.get.getMockImplementation();
+  const first = { ...show, auditoriumName: "  Phòng xanh  " };
+  const second = {
+    ...show, id: "show2", movieId: "00000000-0000-4000-8000-000000000004",
+    auditoriumId: "00000000-0000-4000-8000-000000000005", auditoriumName: "Phòng đỏ",
+  };
+  api.get.mockImplementation((path, params) => {
+    if (path.endsWith("/movies")) return list([
+      { id: first.movieId, title: "Phim A" }, { id: second.movieId, title: "Phim B" },
+    ]);
+    if (path.endsWith("/showtimes")) return list([first, second]);
+    if (path.endsWith("/show2/attendees")) {
+      return list([{ ticketId: "t2", seatLabel: "B2", contactNameMasked: "Bình T***", status: "valid" }]);
+    }
+    return original(path, params);
+  });
+  mount(<Showtimes />, role);
+  for (const [slot, film, seat, other] of [[second, "Phim B", "B2", first], [first, "Phim A", "A1", second]]) {
+    const row = await screen.findByRole("row", { name: new RegExp(film) });
+    const place = "Rạp A · " + slot.auditoriumName.trim();
+    expect(within(row).getByText(place)).toBeVisible();
+    fireEvent.click(within(row).getByRole("button", { name: "Khán giả" }));
+    const name = "Danh sách khán giả · " + film + " · " + place;
+    expect(await screen.findByRole("heading", { name })).toBeVisible();
+    expect(await screen.findByRole("cell", { name: seat })).toBeVisible();
+    expect(requests("/attendees").at(-1)[0]).toBe("/operations/showtimes/" + slot.id + "/attendees");
+    for (const item of [slot, other]) expect(document.body.textContent).not.toContain(item.auditoriumId);
+    await click("Đóng");
+  }
   expect(requests("/admin/auditoriums")).toHaveLength(0);
 });
 

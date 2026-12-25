@@ -1,5 +1,29 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-catalog-acceptance"></a>
+## W3-N5 · Tích hợp thử Catalog và Operations ngày 25/12/2026
+
+### Nguồn và cách tái hiện
+
+Lượt Compose `481e81ff-fb2b-443f-854f-8122e18398d2` dùng chung cho cả bốn nhóm. Mã lượt chạy và SHA nền nằm trong JSON. SHA N2 và cây Git bên dưới được đối chiếu riêng tại checkout tạm.
+
+Trong checkout tạm tại [360e614](https://github.com/DucPham-it/cinema-order-web/commit/360e6144329008e928138b933027e0bbc93f851d), ghép [#60 tại f7ec2f2](https://github.com/DucPham-it/cinema-order-web/commit/f7ec2f221b771939488b53a234589043752afe53) bằng `git merge --no-commit --no-ff f7ec2f2`. Giữ các dòng W3-N5-AC22–26 của N5 trong khối xung đột duy nhất ở ac-evidence.md và giữ các thay đổi N2 ngoài khối đó. Cây Git trước và sau bốn nhóm là `6e5a896998e222ad363f31ab2792784817ebb29d`. Không ghép #61 hay #63 vào lượt này.
+
+- **AC02.** Chạy [quy trình preview](#n5-w3-handoff) trên bản ghép. Registry thử dùng metadata cho 85/85 operation, cả ba spec khớp khi chạy lại với `--check`. Redocly còn ba cảnh báo URL localhost, không lỗi. Metadata N2 đạt 3/3. Chạy lại riêng bộ contracts đã bổ sung sau khi kết thúc Compose, đạt 18/18 với module N2 thật. GET /operations/showtimes yêu cầu auditoriumName kiểu chuỗi không rỗng và example có tên phòng. Ba spec chính thức vẫn dùng 36/85 operation từ metadata, 49 từ baseline. Sau khi #60 merge cần đăng ký module, sinh lại spec và đối chiếu inventory trước khi công bố.
+- **AC03, AC08, AC15.** Trên Edge và Core thật, đăng nhập lần lượt Staff, Manager, Admin. Tải lại /operations/showtimes ở 360, 768 và 1280 px cho mỗi vai trò. Tại từng kích thước, so khớp tên phòng của 2, 2 và 5 dòng với PostgreSQL theo auditoriumId. Mở Khán giả ở dòng đầu, kiểm tra HTTP 200, tiêu đề có tên phòng và trang không tràn ngang. Đạt 9/9 tổ hợp. Staff và Manager không gọi danh mục phòng Admin. Bộ RTL Operations đạt 25/25, gồm tên phòng thật và nhãn dự phòng khi thiếu tên.
+- **AC21.** Chạy [runner N5](../../tests/e2e/README.md#running-all-compose-suites) với Edge, bốn DB tạm độc lập và cùng run ID. [Tóm tắt đã quét](w3-n5-catalog-compose.json) ghi Auth Customer 3/3, Auth Staff 2/2, Booking 10/10, Operations 2/2. Health đạt cả bốn nhóm, không lỗi, bỏ qua, flaky hay retry. Các suite nghiệp vụ do N1, N2 và N4 bàn giao. Đây là lượt tích hợp local có `dirty: true`. Chạy lại trên SHA phát hành sạch và đối chiếu đủ năm luồng trước khi chốt.
+- **AC23.** Kiểm tra ngoại tuyến [Render](../../render.yaml) đạt với ba service Core, Payment và Notification, health /health và cấu hình TLS. [Vercel](../../apps/web/vercel.json) giữ thứ tự API, share, SPA nhưng hai rewrite đầu vẫn dùng replace-with-core. Còn thiếu SHA migration Supabase đã triển khai, project được xác nhận, URL và cấu hình thật. Xem [điều kiện trước deploy](../runbooks/n5-cloud-readiness.md#n5-catalog-cloud). Chưa chạy migration, webhook hoặc email trên cloud.
+
+### AC18, AC19, AC24 · CI của PR #64
+
+[PR #64](https://github.com/DucPham-it/cinema-order-web/pull/64) tại [f1e54df](https://github.com/DucPham-it/cinema-order-web/commit/f1e54df2d26ba24f7db048fe83a0ca13290e4f04) đạt 5/5 kiểm tra. Đọc lại bốn ZIP của [run 51747568308](https://github.com/DucPham-it/cinema-order-web/actions/runs/51747568308), CRC đều đạt. [API coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/51747568308/artifacts/17832828091) đạt 2.175/2.513 dòng (86,54%, ngưỡng 60%). [Playwright mock](https://github.com/DucPham-it/cinema-order-web/actions/runs/51747568308/artifacts/17833653298) đạt 104/104, không skip hoặc flaky. [Foundation](https://github.com/DucPham-it/cinema-order-web/actions/runs/51747568308/artifacts/17832219790) và [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/51747568308/artifacts/17833341987) thuộc cùng run. Cần quyền đọc GitHub Actions và artifact có thời hạn. Các số liệu này chỉ áp dụng cho #64, chưa bao gồm nhánh này hoặc bản ghép #60.
+
+### AC01, AC26 · Review và phụ thuộc
+
+- N2 #60 chuyển từ [yêu cầu sửa d6d9b1d](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6498288577) sang [approve f7ec2f2](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6505590278) sau khi kiểm tra tên phòng, phân quyền, UI và bàn giao DB. N4 còn yêu cầu thay đổi tại mốc kiểm tra.
+- [Approve #63 tại c8570db](https://github.com/DucPham-it/cinema-order-web/pull/63#pullrequestreview-6505618649) trong lượt riêng. Nạp SQL hai lần giữ 25 phim, 12 thể loại, 59 liên kết, 5 suất và 8 booking. Cả 20 phim TMDB xuất hiện ngay trên danh sách và SSR. Poster và oEmbed đạt 20/20, chưa xác nhận phát hết video. Phim mẫu không có suất hiện thông báo và không có liên kết chọn ghế. Đã đề nghị sửa mô tả PR.
+- [#62](https://github.com/DucPham-it/cinema-order-web/pull/62) đã merge vào main tại 844e37b. [#61](https://github.com/DucPham-it/cinema-order-web/pull/61) còn conflict và [#64](https://github.com/DucPham-it/cinema-order-web/pull/64) còn chờ review tại thời điểm kiểm tra. Các mục bên dưới ghi kết quả lịch sử theo từng SHA.
+
 <a id="n5-compose-acceptance"></a>
 ## N5 · Nghiệm thu Compose ngày 25/12/2026
 
