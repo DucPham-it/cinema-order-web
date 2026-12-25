@@ -451,6 +451,112 @@ export const authModule = {
       },
     },
 
+    {
+      method: "post",
+      path: "/auth/google",
+
+      operation: publicOperation(
+        "post_auth_google",
+        "Sign in with Google",
+
+        "Verify a Google ID token. " +
+          "Customers only. Create a new customer " +
+          "if the Google identity and email are not registered. " +
+          "Do not automatically link existing email accounts. " +
+          "Require Origin to match WEB_ORIGIN. " +
+          "Issue the standard access token and refresh cookie.",
+
+        {
+          parameters: [
+            ORIGIN_PARAMETER,
+          ],
+        },
+      ),
+
+      body: schemas.googleLoginSchema,
+
+      bodyExample: {
+        credential: "mock_google_id_token",
+      },
+
+      responses: {
+        200: successResponse(
+          200,
+          schemas.loginResponseSchema,
+          {
+            accessToken: "mock_access_token",
+            expiresIn: 900,
+            user: DEMO_USER,
+          },
+          REFRESH_COOKIE_HEADERS,
+        ),
+
+        ...errorResponses(
+          LOGIN_ERRORS,
+          {
+            401: {
+              code: "INVALID_CREDENTIALS",
+              message: "Invalid Google credential",
+            },
+
+            403: {
+              code: "FORBIDDEN",
+              message: "Google login is not available",
+              description:
+                "FORBIDDEN or ACCOUNT_NOT_ACTIVE",
+            },
+
+            409: {
+              code: "EMAIL_ALREADY_EXISTS",
+              message:
+                "Email already belongs to an existing account",
+            },
+          },
+        ),
+      },
+    },
+
+    {
+      method: "post",
+      path: "/auth/google/challenge",
+
+      operation: publicOperation(
+        "post_auth_google_challenge",
+        "Create Google login challenge",
+
+        "Create a single-use Google login nonce " +
+          "with a five-minute expiry. " +
+          "Bind the nonce to an HttpOnly cookie. " +
+          "Require Origin to match WEB_ORIGIN.",
+
+        {
+          parameters: [ORIGIN_PARAMETER],
+        },
+      ),
+
+      responses: {
+        200: successResponse(
+          200,
+          schemas.googleChallengeResponseSchema,
+          {
+            nonce: "a".repeat(64),
+            expiresIn: 300,
+          },
+          {
+            "Set-Cookie": {
+              schema: { type: "string" },
+              example:
+                "__Host-google_login_challenge=mock_token; " +
+                "Path=/; Max-Age=300; HttpOnly; " +
+                "Secure; SameSite=Strict",
+            },
+          },
+        ),
+
+        ...errorResponses([400, 403, 413, 429, 500]),
+      },
+    },
+
     // --------------------------------------------------
     // POST /auth/refresh
     // --------------------------------------------------
