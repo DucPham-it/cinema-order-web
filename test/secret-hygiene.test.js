@@ -75,3 +75,16 @@ test("bundle checks catch known backend values and private VITE names without re
   for (const key of ["VITE_SUPABASE_SERVICE_ROLE_KEY", "VITE_CORE_CREDENTIAL_KEY", "VITE_CORE_OUTBOX_KEY", "VITE_W3_SEED_PASSWORD", "VITE_DEMO_SEED_PASSWORD", "VITE_W3_N2_CHECK_IN_CODE"])
     assert.equal(hasPrivateFrontendVariable({ [key]: "fixture" }), true);
 });
+
+test("allows the public seat WebSocket endpoint and rejects embedded credentials", () => {
+  for (const VITE_SEAT_WS_URL of ["", "ws://localhost:3000/ws/seats", "wss://cinema.onrender.com/ws/seats"]) {
+    assert.equal(hasPrivateFrontendVariable({ VITE_SEAT_WS_URL }), false);
+  }
+  for (const VITE_SEAT_WS_URL of [
+    "wss://demo:password@cinema.onrender.com/ws/seats",
+    "wss://cinema.onrender.com/ws/seats?token=fixture",
+    "wss://cinema.onrender.com/ws/seats#fixture",
+  ]) {
+    assert.equal(hasPrivateFrontendVariable({ VITE_SEAT_WS_URL }), true);
+  }
+});
