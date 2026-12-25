@@ -25,7 +25,7 @@ node scripts/n5-db-preflight.mjs inspect "$REF" /private/inspect.db.env
 ### Checklist phối hợp
 
 - [ ] N5 xác nhận đúng project demo, kết nối TLS, thời điểm, SHA, kết quả kiểm kê và phương án khôi phục đã được thống nhất. Chỉ lưu kết quả đã che thông tin kết nối.
-- [ ] N2 bàn giao phiên bản DDL, thứ tự 001–005, điều kiện dữ liệu cũ, lệnh demo, cách chạy lại và rollback. N2/N4 xác nhận seed Payment, Refund và Webhook. Nếu có dữ liệu, chờ owner duyệt kế hoạch bảo toàn dữ liệu trước khi tiếp tục.
+- [ ] N2 bàn giao phiên bản DDL, thứ tự 001–007, điều kiện dữ liệu cũ, lệnh demo, cách chạy lại và rollback. N2/N4 xác nhận seed Payment, Refund và Webhook. Nếu có dữ liệu, chờ owner duyệt kế hoạch bảo toàn dữ liệu trước khi tiếp tục.
 - [ ] N5 chạy migration theo hướng dẫn đã duyệt. Dừng khi có lỗi, giữ log đã lọc và phối hợp N2 khôi phục. Chỉ seed sau khi N2 xác nhận schema. Ghi kết quả hai lượt trên DB demo được phép chạy lặp, so sánh phiên bản và số bản ghi với N2.
 - [ ] N5 kiểm tra từng profile bằng `cloud-smoke.mjs` theo mục xác minh cloud. N2 đối chiếu 9 cặp role/schema, quyền bảng và kết quả seed. Không dùng tài khoản quản trị cho runtime.
 - [ ] N5 lưu SHA, ngày giờ, môi trường, lệnh không chứa secret, kết quả health và đường dẫn CI vào AC21–23. Tách rõ Compose test, demo local và cloud.
@@ -33,7 +33,7 @@ node scripts/n5-db-preflight.mjs inspect "$REF" /private/inspect.db.env
 ## Supabase và Render
 
 1. N5 xác nhận đúng project Supabase Free dành cho demo và giữ riêng PostgreSQL test. Cùng N2 kiểm tra trạng thái schema, bảng lịch sử migration, dữ liệu hiện có và phương án phục hồi trước khi thay đổi DB.
-2. N2 xác nhận thứ tự và cách áp dụng DDL đích. [005_week3_contract.sql](../../database/005_week3_contract.sql) có điều kiện về dữ liệu cũ, cần đối chiếu sau 001–004 và trước khi nạp fixture. Với DB đã có giao dịch, phải có phương án chuyển dữ liệu và cấp lại vé từ owner. Hai runner `migrate-w3.mjs` và `seed-w3.mjs` chỉ dùng cho DB test cô lập. Không bỏ điều kiện bảo vệ để chạy trên Supabase.
+2. N2 xác nhận thứ tự và cách áp dụng DDL đích. [005_week3_contract.sql](../../database/005_week3_contract.sql) có điều kiện về dữ liệu cũ, cần đối chiếu sau 001–004 và trước khi nạp fixture. Với DB đã có giao dịch, phải có phương án chuyển dữ liệu và cấp lại vé từ owner. Sau migration 005, áp dụng [006_google_auth.sql](../../database/006_google_auth.sql) và [007_google_login_challenges.sql](../../database/007_google_login_challenges.sql) khi triển khai Google OAuth. N2 xác minh cột google_sub, constraint Customer-only, bảng challenge và quyền runtime trước khi N5 triển khai Core. Hai runner `migrate-w3.mjs` và `seed-w3.mjs` chỉ dùng cho DB test cô lập. Không bỏ điều kiện bảo vệ để chạy trên Supabase.
 3. N5 nhận quy trình migration/seed demo từ N2, thực thi trên môi trường đã được duyệt và lưu kết quả hai lượt chạy, không ghi URI. N2 xác minh schema và quyền. Kiểm tra ba tài khoản dịch vụ riêng chỉ được dùng schema tương ứng. Không dùng tài khoản owner cho runtime. Không mở các schema ứng dụng qua Data API. Xác nhận seed chung Payment/Refund/Webhook với N2 và N4.
 4. Đối chiếu [Render Blueprint](../../render.yaml). Mỗi service dùng `NODE_ENV=production`, `DB_SSL_MODE=verify-full` và một `DATABASE_URL` riêng. Nếu có biến DB theo service, mã khởi động ưu tiên biến đó. Dùng URI trực tiếp `db.<project>.supabase.co` với role `cinema_<service>_app` hoặc hostname pooler Supabase với user `cinema_<service>_app.<project>`. Mã hóa ký tự đặc biệt trong mật khẩu. Không kèm tham số query TLS. Dùng cổng `5432` cho kết nối trực tiếp hoặc session pooler. Khi URI không ghi cổng, để trống `PGPORT` hoặc đặt `5432`. Với shared transaction pooler, ghi rõ cổng `6543` trong URI để runtime chọn đúng chế độ.
    Nếu dùng `DB_SSL_CA_FILE`, chạy kiểm tra ở nơi đã gắn file CA. File phải đọc được và có nội dung. Vẫn cần kiểm tra kết nối TLS thật để xác nhận CA phù hợp với endpoint.
@@ -42,10 +42,10 @@ node scripts/n5-db-preflight.mjs inspect "$REF" /private/inspect.db.env
 
 | Nơi đặt | Cấu hình cần đối chiếu |
 |---|---|
-| Core | `WEB_ORIGIN` là origin HTTPS của SPA. `PAYMENT_BASE_URL` dùng origin hoặc thêm `/api/v1`. `NOTIFICATION_BASE_URL` kết thúc bằng `/api/v1`. Giữ riêng JWT, credential, outbox, ticket và khóa ký Core. |
+| Core | `WEB_ORIGIN` là origin HTTPS của SPA. Khi bật Google Sign-In, đặt `GOOGLE_CLIENT_ID` là Google OAuth Web Client ID và phải khớp `VITE_GOOGLE_CLIENT_ID` của frontend. `PAYMENT_BASE_URL` dùng origin hoặc thêm `/api/v1`. `NOTIFICATION_BASE_URL` kết thúc bằng `/api/v1`. Giữ riêng JWT, credential, outbox, ticket và khóa ký Core. |
 | Payment | `CORE_BASE_URL` là HTTPS của Core, có thể kèm `/api/v1`. Dùng public key Core, private key Payment. Đối chiếu hai API key theo chiều và webhook secret với Core. |
 | Notification | Public key Core và API key Core → Notification khớp với Core. Dùng Resend và inbox demo đã được duyệt. `MAIL_ACTION_ORIGIN` khớp origin SPA. Không mở Mailpit ra Internet. |
-| Web | Chỉ cho phép hai biến công khai sau với tiền tố VITE_. `VITE_API_BASE_URL` để trống hoặc đúng `/api/v1`, `VITE_DATA_SOURCE` để trống hoặc `api`. Đổi cả hai rewrite API và share trong [Vercel](../../apps/web/vercel.json) sang cùng origin Core thật sau khi có URL. Cấu hình demo dùng đúng ba rewrite vô điều kiện theo thứ tự API, share rồi SPA. Mỗi quy tắc chỉ có `source` và `destination`. Quy tắc cuối chuyển `/(.*)` về `/index.html` để tải lại URL trực tiếp. Kiểm tra offline sẽ từ chối URL API tuyệt đối để khớp với HTTP smoke. |
+| Web | Chỉ cho phép ba biến công khai với tiền tố VITE_: `VITE_API_BASE_URL`, `VITE_DATA_SOURCE` và `VITE_GOOGLE_CLIENT_ID`. `VITE_API_BASE_URL` để trống hoặc đúng `/api/v1`, `VITE_DATA_SOURCE` để trống hoặc `api`. Đổi cả hai rewrite API và share trong [Vercel](../../apps/web/vercel.json) sang cùng origin Core thật sau khi có URL. Cấu hình demo dùng đúng ba rewrite vô điều kiện theo thứ tự API, share rồi SPA. Mỗi quy tắc chỉ có `source` và `destination`. Quy tắc cuối chuyển `/(.*)` về `/index.html` để tải lại URL trực tiếp. Kiểm tra offline sẽ từ chối URL API tuyệt đối để khớp với HTTP smoke. |
 
 ## Kiểm tra ngoại tuyến
 
@@ -96,3 +96,211 @@ Với Core và Payment, `/docs/` phải có phần tử Swagger UI và ba script
 - Giới hạn 32 MiB mỗi tệp, 256 MiB cộng dồn và ba mức lồng. Không quét được thông tin hiển thị trong ảnh hoặc mọi định dạng nhị phân. Cần xem lại thủ công trước khi chia sẻ. Workflow chỉ upload từng nhóm artifact sau khi scan tương ứng thành công. Riêng bản build web và kết quả RTL cần cả bước Secret hygiene và bước quét frontend thành công. Nếu bị chặn, xử lý nơi sinh dữ liệu và thu hồi credential thật nếu đã bị lộ.
 - [Hai nhóm Compose](../../tests/e2e/README.md#running-all-compose-suites) dùng hai stack riêng. Kết quả mới nhất nằm trong `test-results/n5-compose/{operations,booking}.json`. Test mô phỏng metadata GitHub Actions dùng thư mục đầu ra tạm riêng. Playwright mock dùng riêng `test-results/mock/` và `playwright-report/mock/`, ghi JSON tại `test-results/e2e.json`. Hai fixture Playwright và lượt mock trong `verify:w2` loại bỏ biến môi trường chuyển hướng báo cáo. Khi gọi Playwright trực tiếp, kiểm tra biến môi trường và không đặt thư mục đầu ra về thư mục cha dùng chung. Chỉ sao chép bản tóm tắt đạt kiểm tra, không đưa trace, screenshot hay report thô vào Git. `baseSha` chỉ commit nền, `dirty` cho biết worktree có thay đổi khi bắt đầu. Health là kiểm tra stack trước fixture. Mỗi test được đếm một lần theo kết quả cuối, tách riêng flaky. Lỗi dự kiến vẫn tính là failed. Retries đếm số lượt chạy thêm. Khi khởi tạo lỗi, số liệu chưa có là `null`.
 - Kiểm tra bằng `node --test test/n5-readiness.test.js test/n5-compose.test.js`, `python test/n5-artifacts.py`, `node packages/contracts/registry/inventory.mjs`. Xem [hướng dẫn registry](../../packages/contracts/README.md) khi tiếp nhận metadata.
+
+
+## Triển khai Google OAuth
+
+Google Sign-In chỉ hỗ trợ Customer.
+
+N1 bàn giao implementation, schema migration, env keys,
+unit test và PostgreSQL integration test.
+
+N2 xác minh database contract, migration và role isolation.
+
+N5 chịu trách nhiệm cấu hình Google Cloud theo quyền được
+nhóm bàn giao, Render Core, Vercel frontend và triển khai
+trên môi trường demo/cloud.
+
+### 1. Chuẩn bị database
+
+Áp dụng theo thứ tự sau migration 005:
+
+1. `database/006_google_auth.sql`
+2. `database/007_google_login_challenges.sql`
+
+Migration 006 bổ sung google_sub vào cinema_core.users.
+
+Các ràng buộc:
+
+- UNIQUE google_sub.
+- google_sub có thể NULL.
+- google_sub chỉ khác NULL đối với Customer.
+
+Migration 007 bổ sung cinema_core.google_login_challenges:
+
+- nonce_hash là PRIMARY KEY.
+- expires_at là TIMESTAMPTZ NOT NULL.
+- Index expires_at.
+- Quyền SELECT, INSERT, DELETE cho cinema_core_app.
+
+N2 và N5 kiểm tra lịch sử migration và trạng thái database
+trước khi thay đổi schema.
+
+Không chạy lại các migration cũ đã được áp dụng.
+
+Không xóa dữ liệu hoặc chạy đè baseline để triển khai OAuth.
+
+Không sử dụng migrate-w3.mjs trực tiếp trên Supabase.
+
+### 2. Google Cloud
+
+Sử dụng OAuth Client ID loại Web application.
+
+Kiểm tra:
+
+- Branding.
+- Audience.
+- Test users nếu ứng dụng yêu cầu.
+- Authorized JavaScript origins.
+
+Local origin phải khớp frontend đang sử dụng.
+
+Production origin là origin HTTPS của SPA trên Vercel.
+
+Không thêm path hoặc query string vào authorized origin.
+
+Google ID Token flow hiện tại không cần Google Client Secret.
+
+### 3. Render Core
+
+Bổ sung environment variable:
+
+```env
+GOOGLE_CLIENT_ID=
+```
+
+Giá trị là OAuth Web Client ID đã được cấu hình.
+
+WEB_ORIGIN phải là origin HTTPS chính xác của frontend.
+
+Giữ nguyên các biến JWT, credential, ticket, outbox,
+database và Service JWT hiện có.
+
+Không cấu hình Google Client Secret trong Frontend.
+
+Nếu cập nhật Render Blueprint, N5 phải đồng bộ các kiểm tra
+Blueprint tương ứng và chạy lại deployment test.
+
+### 4. Vercel Frontend
+
+Bổ sung environment variable:
+
+```env
+VITE_GOOGLE_CLIENT_ID=
+```
+
+GOOGLE_CLIENT_ID và VITE_GOOGLE_CLIENT_ID phải khớp nhau.
+
+VITE_API_BASE_URL để trống hoặc /api/v1.
+
+VITE_DATA_SOURCE để trống hoặc api.
+
+Giữ nguyên same-origin routing và ba rewrite API,
+share và SPA.
+
+Google Client ID được đưa vào frontend tại build time.
+
+Rebuild và redeploy frontend sau khi cập nhật Client ID.
+
+Khi chưa cấu hình Client ID, Google Sign-In không được
+hiển thị và login mật khẩu vẫn hoạt động.
+
+### 5. Thứ tự triển khai
+
+1. Xác nhận đúng project database và kế hoạch phục hồi.
+2. N2 xác minh migration và quyền runtime.
+3. N5 áp dụng migration 006 và 007.
+4. Cấu hình Google OAuth Client và authorized origin.
+5. Cấu hình GOOGLE_CLIENT_ID trên Render Core.
+6. Deploy Core sau migration.
+7. Kiểm tra Core Health Check.
+8. Cấu hình VITE_GOOGLE_CLIENT_ID trên Vercel.
+9. Rebuild và redeploy frontend.
+10. Thực hiện kiểm thử Google Sign-In trên cloud.
+
+Giữ điều kiện triển khai một process/instance của các
+service hiện tại.
+
+Không deploy chồng worker hoặc thay đổi các secret đang
+được sử dụng bởi job chưa kết thúc.
+
+### 6. Kiểm tra bảo mật
+
+- Hai Google Client ID phải khớp nhau.
+- Core phải xác minh chữ ký và audience của ID Token.
+- Origin phải khớp WEB_ORIGIN.
+- Challenge cookie phải có HttpOnly, Secure,
+  SameSite=Strict và Path=/.
+- Nonce challenge có TTL 5 phút, consume một lần.
+- Không tự động liên kết tài khoản theo email trùng.
+- Không đăng nhập Google bằng tài khoản vận hành.
+- Không ghi Google credential hoặc challenge token vào log.
+- Không đưa token hoặc secret vào biến VITE_*.
+
+Không bỏ cookie Secure hoặc Origin validation để sửa
+lỗi cấu hình cloud.
+
+### 7. Kiểm thử sau triển khai
+
+- [ ] Migration 006 và 007 được áp dụng thành công.
+- [ ] Core runtime role có đúng quyền trên Google schema.
+- [ ] Core, Payment và Notification Health Check thành công.
+- [ ] SPA truy cập Core API qua same-origin proxy.
+- [ ] Nút Google Sign-In được hiển thị.
+- [ ] Google Challenge trả HTTP 200.
+- [ ] Google Login trả HTTP 200.
+- [ ] Customer mới có google_sub hợp lệ.
+- [ ] Đăng nhập lại không tạo Customer trùng.
+- [ ] Refresh session hoạt động sau khi tải lại trang.
+- [ ] Logout hoạt động.
+- [ ] Email trùng không được tự động account linking.
+- [ ] Tài khoản bị khóa bị từ chối.
+- [ ] Staff/Manager/Admin không được đăng nhập Google.
+- [ ] Login email/password vẫn hoạt động.
+- [ ] Email verification và password reset vẫn hoạt động.
+- [ ] Bundle và artifact không chứa credential hoặc secret.
+
+### 8. Kiểm tra repository
+
+Chạy từ thư mục gốc:
+
+```bash
+npm run contracts:check
+npm run contracts:lint
+npm run check:secrets
+
+node --test test/n5-readiness.test.js
+node --test test/n5-deployment.test.js
+node --test test/n5-cloud-origins.test.js
+```
+
+### 9. Xử lý khi cần tạm tắt Google Sign-In
+
+Có thể bỏ cấu hình VITE_GOOGLE_CLIENT_ID và rebuild frontend
+để ngừng hiển thị Google Sign-In.
+
+Phối hợp bỏ GOOGLE_CLIENT_ID tại Core nếu cần tắt backend
+Google authentication.
+
+Không xóa google_sub hoặc dữ liệu Customer Google nếu chưa
+có kế hoạch bảo toàn dữ liệu và khả năng đăng nhập của Customer.
+
+Các Customer Google có thể thiết lập mật khẩu bằng luồng
+password reset hiện có khi tài khoản đủ điều kiện.
+
+### 10. Minh chứng
+
+Chỉ ghi nhận:
+
+- Commit SHA.
+- Môi trường.
+- Thời điểm kiểm thử.
+- HTTP status.
+- Kết quả kiểm thử.
+- Kết luận PASS/FAIL.
+
+Không lưu Google ID Token, Refresh Token, challenge token,
+secret hoặc thông tin tài khoản cá nhân vào minh chứng.
+
+Unit test, PostgreSQL integration test và đăng nhập Google
+thành công trên localhost không thay thế nghiệm thu cloud.
