@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,7 +9,10 @@ import { useSession, roleHome } from "../../app/providers.jsx";
 import { Field, requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { email, password, fullName, token } from "./validation.js";
-import { GoogleLogin } from "@react-oauth/google";
+import {
+  GoogleLogin,
+  GoogleOAuthProvider,
+} from "@react-oauth/google";
 
 export function AccountForm({ title, schema, fields, defaults = {}, submit, submitLabel = "Xác nhận", success = "Thao tác thành công.", children, disabled=false}) {
   const [message, setMessage] = useState("");
@@ -38,42 +41,118 @@ export function AccountForm({ title, schema, fields, defaults = {}, submit, subm
 const emailField = { name: "email", label: "Email", type: "email", autoComplete: "email" };
 const passwordField = { name: "password", label: "Mật khẩu", type: "password", autoComplete: "current-password" };
 
+
 export function LoginPage() {
   const session = useSession();
   const navigate = useNavigate();
 
-  const googleEnabled = Boolean(
-    import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim(),
-  );
+  const googleClientId =
+    import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+
+  const googleEnabled = Boolean(googleClientId);
 
   const [googleError, setGoogleError] = useState("");
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
 
-  const [nonce, setNonce] = useState(null);
+  const [challenge, setChallenge] = useState(null);
+
   const [challengeLoading, setChallengeLoading] =
-    useState(googleEnabled);
+    useState(false);
 
   const [challengeAttempt, setChallengeAttempt] =
     useState(0);
 
-  const googleInFlight = useRef(false);
+  const [retryRequired, setRetryRequired] =
+    useState(false);
+
+  const [sdkReady, setSdkReady] = useState(false);
+
+  // Quản lý vòng đời của LoginPage.
+  const mounted = useRef(false);
+
+  // Challenge hiện tại được phép sử dụng.
+  const activeChallenge = useRef(null);
+
+  // Dùng chung request khi StrictMode chạy effect hai lần.
   const challengeRequest = useRef(null);
 
-  // Tạo challenge trước khi hiển thị nút Google.
+  // Không cho phép password login và Google login
+  // cùng bắt đầu trong một thời điểm.
+  const loginInFlight = useRef(false);
+
+  // Đọc trạng thái session hiện hành thay vì closure cũ.
+  const latestSession = useRef(session);
+
+  useLayoutEffect(() => {
+    latestSession.current = session;
+  }, [session]);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+
+      // Callback được lưu bởi Google SDK sẽ không
+      // còn hợp lệ sau khi LoginPage unmount.
+      activeChallenge.current = null;
+    };
+  }, []);
+
+  const canPrepareChallenge =
+    googleEnabled &&
+    session.ready &&
+    !session.user &&
+    session.logoutStatus === "idle" &&
+    !passwordBusy &&
+    !googleBusy &&
+    !retryRequired;
+
+  function invalidateChallenge() {
+    activeChallenge.current = null;
+    challengeRequest.current = null;
+    setChallenge(null);
+    setSdkReady(false);
+  }
+
+  function isCurrentChallenge(candidate) {
+    const currentSession = latestSession.current;
+
+    return (
+      mounted.current &&
+      candidate != null &&
+      activeChallenge.current === candidate &&
+      currentSession.isCurrent(candidate.version) &&
+      currentSession.ready &&
+      !currentSession.user &&
+      currentSession.logoutStatus === "idle" &&
+      Date.now() < candidate.expiresAt &&
+      !loginInFlight.current
+    );
+  }
+
   useEffect(() => {
-    if (!googleEnabled) return;
+    if (!canPrepareChallenge) return;
 
     let active = true;
     let expiryTimer;
+    let issuedChallenge;
+
+    const version = session.version;
 
     setChallengeLoading(true);
 
-    // Dùng chung request khi React StrictMode
-    // chạy effect hai lần.
-    if (!challengeRequest.current) {
+    const cached = challengeRequest.current;
+
+    if (
+      !cached ||
+      cached.version !== version ||
+      cached.attempt !== challengeAttempt
+    ) {
       const startedAt = Date.now();
 
-      challengeRequest.current = api.post(
+      const promise = api.post(
         "/auth/google/challenge",
         {},
         {
@@ -81,45 +160,69 @@ export function LoginPage() {
           withCredentials: true,
         },
       ).then(({ data }) => {
-        const challenge = data?.data;
+        const result = data?.data;
 
         if (
-          typeof challenge?.nonce !== "string" ||
-          !/^[a-f0-9]{64}$/.test(challenge.nonce) ||
-          challenge.expiresIn !== 300
+          typeof result?.nonce !== "string" ||
+          !/^[a-f0-9]{64}$/.test(result.nonce) ||
+          result.expiresIn !== 300
         ) {
           throw new Error("Invalid Google challenge");
         }
 
         return {
-          nonce: challenge.nonce,
-          expiresAt:
-            startedAt + challenge.expiresIn * 1000,
+          nonce: result.nonce,
+          expiresAt: startedAt + result.expiresIn * 1000,
+          version,
         };
       });
+
+      challengeRequest.current = {
+        version,
+        attempt: challengeAttempt,
+        promise,
+      };
     }
 
-    challengeRequest.current
-      .then((challenge) => {
-        if (!active) return;
-
-        const remaining =
-          challenge.expiresAt - Date.now();
-
-        if (remaining <= 0) {
-          setNonce(null);
-          setGoogleError(
-            "Phiên đăng nhập Google đã hết hạn.",
-          );
+    challengeRequest.current.promise
+      .then((result) => {
+        if (
+          !active ||
+          !mounted.current ||
+          !session.isCurrent(version)
+        ) {
           return;
         }
 
-        setNonce(challenge.nonce);
+        const remaining =
+          result.expiresAt - Date.now();
+
+        if (remaining <= 0) {
+          invalidateChallenge();
+          setRetryRequired(true);
+
+          setGoogleError(
+            "Phiên đăng nhập Google đã hết hạn.",
+          );
+
+          return;
+        }
+
+        issuedChallenge = result;
+
+        activeChallenge.current = result;
+        setChallenge(result);
 
         expiryTimer = setTimeout(() => {
-          if (!active) return;
+          if (
+            !active ||
+            activeChallenge.current !== result
+          ) {
+            return;
+          }
 
-          setNonce(null);
+          invalidateChallenge();
+          setRetryRequired(true);
 
           setGoogleError(
             "Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại.",
@@ -127,13 +230,14 @@ export function LoginPage() {
         }, remaining);
       })
       .catch((error) => {
-        if (!active) return;
+        if (!active || !mounted.current) return;
 
-        setNonce(null);
+        invalidateChallenge();
+        setRetryRequired(true);
         setGoogleError(requestMessage(error));
       })
       .finally(() => {
-        if (active) {
+        if (active && mounted.current) {
           setChallengeLoading(false);
         }
       });
@@ -141,48 +245,76 @@ export function LoginPage() {
     return () => {
       active = false;
       clearTimeout(expiryTimer);
-    };
-  }, [googleEnabled, challengeAttempt]);
 
-  // Tạo challenge mới sau khi hết hạn hoặc thất bại.
+      if (
+        activeChallenge.current === issuedChallenge
+      ) {
+        activeChallenge.current = null;
+      }
+    };
+  }, [
+    canPrepareChallenge,
+    challengeAttempt,
+    session.version,
+  ]);
+
   function retryGoogleChallenge() {
-    if (challengeLoading || googleInFlight.current) {
+    if (
+      loginInFlight.current ||
+      !mounted.current
+    ) {
       return;
     }
 
-    challengeRequest.current = null;
+    invalidateChallenge();
 
-    setNonce(null);
     setGoogleError("");
+    setRetryRequired(false);
     setChallengeLoading(true);
 
-    setChallengeAttempt((previous) => previous + 1);
+    setChallengeAttempt(
+      previous => previous + 1,
+    );
   }
 
-  async function handleGoogleSuccess(response) {
-    if (googleInFlight.current) return;
+  function rejectGoogleChallenge(candidate, message) {
+    if (!isCurrentChallenge(candidate)) return;
 
-    setGoogleError("");
+    invalidateChallenge();
 
-    if (!response.credential) {
-      setNonce(null);
+    setChallengeLoading(false);
+    setRetryRequired(true);
+    setGoogleError(message);
+  }
 
-      setGoogleError(
+  async function handleGoogleSuccess(
+    response,
+    candidate,
+  ) {
+    // Callback cũ, hết hạn, unmount, password login
+    // hoặc thay đổi session đều bị bỏ qua.
+    if (!isCurrentChallenge(candidate)) return;
+
+    if (typeof response?.credential !== "string" ||
+        !response.credential) {
+      rejectGoogleChallenge(
+        candidate,
         "Không nhận được thông tin từ Google.",
       );
 
       return;
     }
 
-    if (!nonce) {
-      setGoogleError(
-        "Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn.",
-      );
+    loginInFlight.current = true;
 
-      return;
-    }
+    // AppProviders.signIn tăng sessionEpoch đúng một lần
+    // khi bắt đầu một lần đăng nhập mới.
+    const expectedVersion = candidate.version + 1;
 
-    googleInFlight.current = true;
+    // Vô hiệu hóa callback ngay trước khi dispatch login.
+    invalidateChallenge();
+
+    setGoogleError("");
     setGoogleBusy(true);
 
     try {
@@ -193,24 +325,38 @@ export function LoginPage() {
         "google",
       );
 
+      if (
+        !mounted.current ||
+        !session.isCurrent(expectedVersion)
+      ) {
+        return;
+      }
+
       navigate(roleHome(user.role), {
         replace: true,
       });
 
     } catch (error) {
+      if (
+        !mounted.current ||
+        !session.isCurrent(expectedVersion)
+      ) {
+        return;
+      }
+
+      setRetryRequired(true);
+
       const code =
         error.response?.data?.error?.code;
-
-      // Challenge có thể đã được tiêu thụ.
-      // Yêu cầu challenge mới trước lần thử tiếp theo.
-      setNonce(null);
 
       if (code === "EMAIL_ALREADY_EXISTS") {
         setGoogleError(
           "Email đã có tài khoản. Vui lòng đăng nhập bằng mật khẩu.",
         );
 
-      } else if (code === "GOOGLE_CHALLENGE_INVALID") {
+      } else if (
+        code === "GOOGLE_CHALLENGE_INVALID"
+      ) {
         setGoogleError(
           "Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.",
         );
@@ -225,8 +371,49 @@ export function LoginPage() {
       }
 
     } finally {
-      googleInFlight.current = false;
-      setGoogleBusy(false);
+      loginInFlight.current = false;
+
+      if (mounted.current) {
+        setGoogleBusy(false);
+      }
+    }
+  }
+
+  async function handlePasswordLogin(values) {
+    if (loginInFlight.current) {
+      throw new Error("Đang thực hiện đăng nhập.");
+    }
+
+    loginInFlight.current = true;
+
+    const expectedVersion = session.version + 1;
+
+    // Vô hiệu hóa toàn bộ Google callback cũ
+    // trước khi bắt đầu đăng nhập mật khẩu.
+    invalidateChallenge();
+
+    setGoogleError("");
+    setRetryRequired(false);
+    setPasswordBusy(true);
+
+    try {
+      const user = await session.signIn(values);
+
+      if (
+        mounted.current &&
+        session.isCurrent(expectedVersion)
+      ) {
+        navigate(roleHome(user.role), {
+          replace: true,
+        });
+      }
+
+    } finally {
+      loginInFlight.current = false;
+
+      if (mounted.current) {
+        setPasswordBusy(false);
+      }
     }
   }
 
@@ -247,16 +434,14 @@ export function LoginPage() {
           password: "",
         }}
         submitLabel="Đăng nhập"
-        disabled={googleBusy}
-        submit={async (values) => {
-          const user = await session.signIn(values);
-
-          navigate(roleHome(user.role), {
-            replace: true,
-          });
-        }}
+        disabled={
+          googleBusy ||
+          passwordBusy ||
+          !session.ready
+        }
+        submit={handlePasswordLogin}
       >
-        {googleEnabled && (
+        {googleEnabled && !session.user && (
           <div className="google-sign-in">
 
             <div className="login-divider">
@@ -265,43 +450,90 @@ export function LoginPage() {
 
             {googleBusy ? (
               <p role="status">
-                Đang đăng nhập…
+                Đang đăng nhập Google…
               </p>
 
-            ) : challengeLoading ? (
+            ) : passwordBusy || !session.ready ? (
               <p role="status">
-                Đang chuẩn bị đăng nhập Google…
+                Đang xử lý phiên đăng nhập…
               </p>
 
-            ) : nonce ? (
-              <GoogleLogin
-                key={nonce}
-                nonce={nonce}
-                onSuccess={handleGoogleSuccess}
-                onError={() => {
-                  setNonce(null);
-
-                  setGoogleError(
-                    "Đăng nhập Google thất bại.",
-                  );
-                }}
-              />
-
-            ) : (
+            ) : retryRequired ? (
               <Button
                 type="button"
                 onClick={retryGoogleChallenge}
               >
                 Thử lại Google Login
               </Button>
+
+            ) : challengeLoading || !challenge ? (
+              <p role="status">
+                Đang chuẩn bị đăng nhập Google…
+              </p>
+
+            ) : challenge.version !== session.version ? (
+              <Button
+                type="button"
+                onClick={retryGoogleChallenge}
+              >
+                Thử lại Google Login
+              </Button>
+
+            ) : (
+              <GoogleOAuthProvider
+                key={challenge.nonce}
+                clientId={googleClientId}
+
+                onScriptLoadSuccess={() => {
+                  if (
+                    isCurrentChallenge(challenge)
+                  ) {
+                    setSdkReady(true);
+                  }
+                }}
+
+                onScriptLoadError={() => {
+                  rejectGoogleChallenge(
+                    challenge,
+                    "Không thể tải Google Sign-In. Vui lòng thử lại hoặc đăng nhập bằng mật khẩu.",
+                  );
+                }}
+              >
+                {!sdkReady && (
+                  <p role="status">
+                    Đang tải Google Sign-In…
+                  </p>
+                )}
+
+                <GoogleLogin
+                  key={challenge.nonce}
+                  nonce={challenge.nonce}
+
+                  onSuccess={(response) =>
+                    handleGoogleSuccess(
+                      response,
+                      challenge,
+                    )
+                  }
+
+                  onError={() =>
+                    rejectGoogleChallenge(
+                      challenge,
+                      "Đăng nhập Google thất bại.",
+                    )
+                  }
+                />
+              </GoogleOAuthProvider>
             )}
 
             {googleError && (
-              <p role="alert" className="field-error">
+              <p
+                role="alert"
+                className="field-error"
+              >
                 {googleError}
               </p>
             )}
-
           </div>
         )}
       </AccountForm>
@@ -320,6 +552,7 @@ export function LoginPage() {
     </>
   );
 }
+
 
 export function RegisterPage() {
   return <AccountForm title="Đăng ký" schema={z.object({ fullName, email, password })}
