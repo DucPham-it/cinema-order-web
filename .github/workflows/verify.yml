@@ -44,7 +44,7 @@ jobs:
           node --test test/n5-readiness.test.js test/n5-deployment.test.js test/n5-cloud-origins.test.js test/n5-release.test.js
           python3 test/n5-artifacts.py
           snapshots=(docs/evidence/w3-n5*compose.json)
-          python3 scripts/check-artifacts.py docs/evidence/n5-compose "${snapshots[@]}"
+          python3 scripts/check-artifacts.py docs/evidence/n5-compose docs/evidence/w3-n5-auth-ui.json "${snapshots[@]}"
           node scripts/n5-compose-evidence.mjs "${snapshots[@]}"
           node packages/contracts/registry/inventory.mjs
       - name: Generate, lint and reject OpenAPI drift

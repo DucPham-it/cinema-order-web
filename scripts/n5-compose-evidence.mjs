@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { collectEvidence } from "./w2-compose-check.mjs";
+import { collectAuthEvidence, collectEvidence } from "./w2-compose-check.mjs";
 
 const clockSkewMs = 5 * 60 * 1000;
 
@@ -27,13 +27,22 @@ function parseSnapshot(raw) {
 // A historical snapshot may come from a dirty checkout. Release checks must
 // supply an independent full SHA, never infer the release from the snapshot.
 export function verifySnapshot(raw, releaseSha) {
+  return verifyGroups(raw, releaseSha, collectEvidence);
+}
+
+export function verifyAuthSnapshot(raw, expectedSha) {
+  if (typeof expectedSha !== "string") throw new Error("Invalid Compose snapshot");
+  return verifyGroups(raw, expectedSha, collectAuthEvidence);
+}
+
+function verifyGroups(raw, releaseSha, collect) {
   try {
     const snapshot = parseSnapshot(raw);
     const { runId, baseSha, dirty } = snapshot["auth-customer"];
     if (typeof runId !== "string" || typeof baseSha !== "string" ||
         !/^[0-9a-f]{40}$/.test(baseSha) || /^0+$/.test(baseSha) || typeof dirty !== "boolean" ||
         (releaseSha !== undefined && (dirty || baseSha !== releaseSha))) throw new Error();
-    const validated = collectEvidence(runId, { baseSha, dirty },
+    const validated = collect(runId, { baseSha, dirty },
       path => JSON.stringify(snapshot[basename(path, ".json")]));
     if (!isDeepStrictEqual(snapshot, validated)) throw new Error();
     const latest = Date.now() + clockSkewMs;

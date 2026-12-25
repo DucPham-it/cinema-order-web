@@ -218,3 +218,30 @@ test("Admin selects an employee from the directory instead of typing an ID", asy
     await checkViewport(page, panel.getByLabel("Mật khẩu mới"));
   }
 });
+
+for (const width of [360, 768, 1280]) {
+  test("decorative poster keeps an accessible movie link at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await respond(page, "**/api/v1/movies?*", "/movies", "get", 200, body => {
+      body.data.items[0].posterUrl = "/n5-poster.svg";
+      return body;
+    });
+    await page.route("**/n5-poster.svg", route => route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="230"/>',
+    }));
+    await page.goto("/");
+    const poster = page.locator('main img[src="/n5-poster.svg"]');
+    await expect(poster).toHaveAttribute("alt", "");
+    const { id, title } = example("/movies", "get", 200).data.items[0];
+    const link = poster.locator("..").getByRole("link", { name: title, exact: true });
+    // Focusing the link directly would bypass tabindex.
+    await page.getByRole("button", { name: "Tìm phim", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    await checkViewport(page, link);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL("/movies/" + id);
+    await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+  });
+}

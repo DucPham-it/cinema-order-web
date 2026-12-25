@@ -188,9 +188,22 @@ function isCanonicalTimestamp(value) {
 }
 
 export function collectEvidence(runId, current = checkout(), read = readFileSync) {
+  return collectGroups(baseline, runId, current, read);
+}
+
+// Auth-only evidence cannot satisfy the four-group release summary.
+export function collectAuthEvidence(runId, current, read) {
+  assert.match(runId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, "Expected UUID v4");
+  return collectGroups({
+    "auth-staff": baseline["auth-staff"],
+    "auth-customer": baseline["auth-customer"],
+  }, runId, current, read);
+}
+
+function collectGroups(required, runId, current, read) {
   const directory = runDirectory(runId);
   const summary = {};
-  for (const [group, files] of Object.entries(baseline)) {
+  for (const [group, files] of Object.entries(required)) {
     // Parser diagnostics and assertion diffs can include untrusted evidence contents.
     const invalid = new Error("Invalid Compose evidence for " + group);
     let item;

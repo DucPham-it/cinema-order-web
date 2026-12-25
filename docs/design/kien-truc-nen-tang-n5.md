@@ -38,7 +38,7 @@ flowchart LR
 - **Tài khoản:** `/profile` và `/account/password`. Customer xem vé qua `/me/bookings` và `/me/bookings/:bookingId` của N4.
 - **Staff, Manager, Admin:** `/operations/check-in` (nhập/dán mã vé), `/operations/showtimes` (lịch và khán giả). Chỉ Manager và Admin quản lý suất.
 - **Manager và Admin:** `/operations/reports` (doanh thu, lấp đầy) và `/operations/bookings` (lọc, xem đơn). Core giới hạn Manager theo rạp.
-- **Admin:** `/admin/catalog`, `/admin/users/new`, `/admin/users/password`. Hủy hỗ trợ nằm trong chi tiết đơn vận hành.
+- **Admin:** `/admin/catalog`, `/admin/users`, `/admin/users/new`, `/admin/users/password`. Hủy hỗ trợ nằm trong chi tiết đơn vận hành.
 
 #### Các thành phần vận hành và luồng dữ liệu tuần 3
 
@@ -184,6 +184,7 @@ flowchart TD
   Guard -->|Staff, Manager, Admin| Work[Workspace]
   Work --> Show[Showtimes]
   Work -->|Admin| Catalog[CatalogAdmin]
+  Work -->|Admin| Users[AdminUsers]
   Work -->|Manager, Admin| Report[SalesReport]
   Work -->|Manager, Admin| Orders[OperationsBookings]
   Report --> Totals[Metrics theo totals]
@@ -219,7 +220,7 @@ Test [reducer và phiên](../../apps/web/src/app/providers.test.jsx) đối chi�
 | Customer | Trang chủ | Phim, SeatMap, hồ sơ và đổi mật khẩu |
 | Staff | Soát vé | Suất chiếu và soát vé theo rạp |
 | Manager | Soát vé | Suất chiếu, soát vé, đơn và doanh thu theo rạp |
-| Admin | Tạo nhân viên | Vận hành, danh mục, tạo và đặt lại mật khẩu nhân viên |
+| Admin | Tạo nhân viên | Vận hành, danh mục, quản lý người dùng, tạo và đặt lại mật khẩu nhân viên |
 
 Bảng mô tả các màn hình chính. Mọi tài khoản đăng nhập đều có hồ sơ và đổi mật khẩu. Quyền sửa từng bản ghi còn phụ thuộc vào Core.
 
@@ -236,3 +237,28 @@ flowchart LR
 ```
 
 Khi đăng nhập bằng tài khoản khác, AppProviders xóa hold và lựa chọn đang chờ PATCH. Các action hết hạn hoặc đặt vé của hold cũ không được xóa lựa chọn mới dù hai suất dùng cùng mã ghế. [Kiểm thử điều hướng](../../tests/e2e/n5-operations-routes.spec.js) và [kiểm thử phiên](../../apps/web/src/app/providers.test.jsx).
+
+<a id="n5-users-state"></a>
+### Quản lý người dùng và phiên sau #59
+
+[CinemaShell](../../apps/web/src/app/cinema-shell.jsx) hiển thị liên kết theo vai trò. [RequireSession](../../apps/web/src/app/router.jsx) kiểm tra cả URL trực tiếp. Admin vào /admin/users/new sau đăng nhập và có thể chọn Người dùng để mở /admin/users.
+
+~~~mermaid
+flowchart TD
+  Admin[Admin] --> Guard{RequireSession}
+  Guard -->|Được phép| Workspace[Workspace]
+  Workspace --> Users[AdminUsers]
+  Users --> Query[Danh sách theo phiên và bộ lọc]
+  Query --> Editor[UserEditor]
+  Editor -->|Cập nhật quyền| Access[PUT access]
+  Editor -->|Reset nhân viên| Reset[PUT password]
+  Access -->|Thành công| Invalidate[Làm mới danh sách cùng phiên]
+  Access -->|Tự khóa| Forget[forgetSession]
+  Reset -->|Thành công| Keep[Giữ phiên Admin]
+  Forget --> Clear[Xóa user và cache truy vấn]
+  Forget --> Dispatch[BookingContext dispatch clear]
+  Dispatch --> Reducer[showtimeBookingsReducer]
+  Reducer --> Empty[Map rỗng cho mọi suất]
+~~~
+
+[AdminUsers](../../apps/web/src/features/admin/users.jsx) giữ bộ lọc và dòng đang sửa trong màn hình. Nút lưu bị chặn khi dữ liệu dòng đã thay đổi. Phản hồi của phiên trước được bỏ qua. Cache danh sách gắn với user, role, cinemaId và phiên. [AppProviders](../../apps/web/src/app/providers.jsx) quản lý phiên và tách lựa chọn ghế theo showtimeId. Reset mật khẩu nhân viên giữ phiên người thao tác. Khi tự đổi mật khẩu thành công, người dùng phải đăng nhập lại.
