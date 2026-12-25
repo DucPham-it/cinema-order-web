@@ -46,7 +46,7 @@ export function createApiClient({ adapter } = {}) {
     for (const notify of expiryListeners) notify();
   }
 
-  async function login(credentials) {
+  async function login(credentials, method="password") {
     clearSession();
     const started = revision;
     const pendingLogout = readLogoutIntent();
@@ -56,7 +56,15 @@ export function createApiClient({ adapter } = {}) {
     }
     const { accessToken: token, user } = await writeSession(async () => {
       if (!loginIsCurrent()) throw new axios.CanceledError("Login cancelled before dispatch");
-      const { data } = await sessionApi.post("/auth/login", credentials);
+      const endpoint =
+        method === "google"
+          ? "/auth/google"
+          : "/auth/login";
+
+      const { data } = await sessionApi.post(
+        endpoint,
+        credentials,
+      );
       if (!loginIsCurrent()) throw new axios.CanceledError("Session changed during login");
       const session = data?.data;
       if (typeof session?.accessToken !== "string" || !session.accessToken || !session.user?.id) {

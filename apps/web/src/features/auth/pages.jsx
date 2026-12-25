@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,8 +9,9 @@ import { useSession, roleHome } from "../../app/providers.jsx";
 import { Field, requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { email, password, fullName, token } from "./validation.js";
+import { GoogleLogin } from "@react-oauth/google";
 
-export function AccountForm({ title, schema, fields, defaults = {}, submit, submitLabel = "Xác nhận", success = "Thao tác thành công." }) {
+export function AccountForm({ title, schema, fields, defaults = {}, submit, submitLabel = "Xác nhận", success = "Thao tác thành công.", children, disabled=false}) {
   const [message, setMessage] = useState("");
   const form = useForm({ resolver: zodResolver(schema), defaultValues: defaults });
   async function onSubmit(values) {
@@ -23,13 +24,14 @@ export function AccountForm({ title, schema, fields, defaults = {}, submit, subm
   }
   return <section className="panel form-panel"><h1>{title}</h1>
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <fieldset disabled={form.formState.isSubmitting}>
+      <fieldset disabled={disabled || form.formState.isSubmitting}>
         {fields.map(field => <Field key={field.name} {...field} register={form.register} errors={form.formState.errors} />)}
         <Button type="submit">{form.formState.isSubmitting ? "Đang xử lý…" : submitLabel}</Button>
       </fieldset>
       {form.formState.errors.root && <p role="alert" className="field-error">{form.formState.errors.root.message}</p>}
       {message && <p role="status">{message}</p>}
     </form>
+    {children}
   </section>;
 }
 
@@ -39,10 +41,284 @@ const passwordField = { name: "password", label: "Mật khẩu", type: "password
 export function LoginPage() {
   const session = useSession();
   const navigate = useNavigate();
-  return <><AccountForm title="Đăng nhập" schema={z.object({ email, password: z.string().min(1, "Nhập mật khẩu.") })}
-    fields={[emailField, passwordField]} defaults={{ email: "", password: "" }} submitLabel="Đăng nhập"
-    submit={async values => { const user = await session.signIn(values); navigate(roleHome(user.role), { replace: true }); }} />
-    <p><Link to="/register">Tạo tài khoản</Link> · <Link to="/forgot-password">Quên mật khẩu?</Link></p></>;
+
+  const googleEnabled = Boolean(
+    import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim(),
+  );
+
+  const [googleError, setGoogleError] = useState("");
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  const [nonce, setNonce] = useState(null);
+  const [challengeLoading, setChallengeLoading] =
+    useState(googleEnabled);
+
+  const [challengeAttempt, setChallengeAttempt] =
+    useState(0);
+
+  const googleInFlight = useRef(false);
+  const challengeRequest = useRef(null);
+
+  // Tạo challenge trước khi hiển thị nút Google.
+  useEffect(() => {
+    if (!googleEnabled) return;
+
+    let active = true;
+    let expiryTimer;
+
+    setChallengeLoading(true);
+
+    // Dùng chung request khi React StrictMode
+    // chạy effect hai lần.
+    if (!challengeRequest.current) {
+      const startedAt = Date.now();
+
+      challengeRequest.current = api.post(
+        "/auth/google/challenge",
+        {},
+        {
+          skipAuth: true,
+          withCredentials: true,
+        },
+      ).then(({ data }) => {
+        const challenge = data?.data;
+
+        if (
+          typeof challenge?.nonce !== "string" ||
+          !/^[a-f0-9]{64}$/.test(challenge.nonce) ||
+          challenge.expiresIn !== 300
+        ) {
+          throw new Error("Invalid Google challenge");
+        }
+
+        return {
+          nonce: challenge.nonce,
+          expiresAt:
+            startedAt + challenge.expiresIn * 1000,
+        };
+      });
+    }
+
+    challengeRequest.current
+      .then((challenge) => {
+        if (!active) return;
+
+        const remaining =
+          challenge.expiresAt - Date.now();
+
+        if (remaining <= 0) {
+          setNonce(null);
+          setGoogleError(
+            "Phiên đăng nhập Google đã hết hạn.",
+          );
+          return;
+        }
+
+        setNonce(challenge.nonce);
+
+        expiryTimer = setTimeout(() => {
+          if (!active) return;
+
+          setNonce(null);
+
+          setGoogleError(
+            "Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại.",
+          );
+        }, remaining);
+      })
+      .catch((error) => {
+        if (!active) return;
+
+        setNonce(null);
+        setGoogleError(requestMessage(error));
+      })
+      .finally(() => {
+        if (active) {
+          setChallengeLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+      clearTimeout(expiryTimer);
+    };
+  }, [googleEnabled, challengeAttempt]);
+
+  // Tạo challenge mới sau khi hết hạn hoặc thất bại.
+  function retryGoogleChallenge() {
+    if (challengeLoading || googleInFlight.current) {
+      return;
+    }
+
+    challengeRequest.current = null;
+
+    setNonce(null);
+    setGoogleError("");
+    setChallengeLoading(true);
+
+    setChallengeAttempt((previous) => previous + 1);
+  }
+
+  async function handleGoogleSuccess(response) {
+    if (googleInFlight.current) return;
+
+    setGoogleError("");
+
+    if (!response.credential) {
+      setNonce(null);
+
+      setGoogleError(
+        "Không nhận được thông tin từ Google.",
+      );
+
+      return;
+    }
+
+    if (!nonce) {
+      setGoogleError(
+        "Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn.",
+      );
+
+      return;
+    }
+
+    googleInFlight.current = true;
+    setGoogleBusy(true);
+
+    try {
+      const user = await session.signIn(
+        {
+          credential: response.credential,
+        },
+        "google",
+      );
+
+      navigate(roleHome(user.role), {
+        replace: true,
+      });
+
+    } catch (error) {
+      const code =
+        error.response?.data?.error?.code;
+
+      // Challenge có thể đã được tiêu thụ.
+      // Yêu cầu challenge mới trước lần thử tiếp theo.
+      setNonce(null);
+
+      if (code === "EMAIL_ALREADY_EXISTS") {
+        setGoogleError(
+          "Email đã có tài khoản. Vui lòng đăng nhập bằng mật khẩu.",
+        );
+
+      } else if (code === "GOOGLE_CHALLENGE_INVALID") {
+        setGoogleError(
+          "Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.",
+        );
+
+      } else if (code === "INVALID_CREDENTIALS") {
+        setGoogleError(
+          "Không thể xác thực tài khoản Google.",
+        );
+
+      } else {
+        setGoogleError(requestMessage(error));
+      }
+
+    } finally {
+      googleInFlight.current = false;
+      setGoogleBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <AccountForm
+        title="Đăng nhập"
+        schema={z.object({
+          email,
+          password: z.string().min(
+            1,
+            "Nhập mật khẩu.",
+          ),
+        })}
+        fields={[emailField, passwordField]}
+        defaults={{
+          email: "",
+          password: "",
+        }}
+        submitLabel="Đăng nhập"
+        disabled={googleBusy}
+        submit={async (values) => {
+          const user = await session.signIn(values);
+
+          navigate(roleHome(user.role), {
+            replace: true,
+          });
+        }}
+      >
+        {googleEnabled && (
+          <div className="google-sign-in">
+
+            <div className="login-divider">
+              <span>hoặc</span>
+            </div>
+
+            {googleBusy ? (
+              <p role="status">
+                Đang đăng nhập…
+              </p>
+
+            ) : challengeLoading ? (
+              <p role="status">
+                Đang chuẩn bị đăng nhập Google…
+              </p>
+
+            ) : nonce ? (
+              <GoogleLogin
+                key={nonce}
+                nonce={nonce}
+                onSuccess={handleGoogleSuccess}
+                onError={() => {
+                  setNonce(null);
+
+                  setGoogleError(
+                    "Đăng nhập Google thất bại.",
+                  );
+                }}
+              />
+
+            ) : (
+              <Button
+                type="button"
+                onClick={retryGoogleChallenge}
+              >
+                Thử lại Google Login
+              </Button>
+            )}
+
+            {googleError && (
+              <p role="alert" className="field-error">
+                {googleError}
+              </p>
+            )}
+
+          </div>
+        )}
+      </AccountForm>
+
+      <p>
+        <Link to="/register">
+          Tạo tài khoản
+        </Link>
+
+        {" · "}
+
+        <Link to="/forgot-password">
+          Quên mật khẩu?
+        </Link>
+      </p>
+    </>
+  );
 }
 
 export function RegisterPage() {

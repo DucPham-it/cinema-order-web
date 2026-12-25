@@ -75,3 +75,25 @@ test("bundle checks catch known backend values and private VITE names without re
   for (const key of ["VITE_SUPABASE_SERVICE_ROLE_KEY", "VITE_CORE_CREDENTIAL_KEY", "VITE_CORE_OUTBOX_KEY", "VITE_W3_SEED_PASSWORD", "VITE_DEMO_SEED_PASSWORD", "VITE_W3_N2_CHECK_IN_CODE"])
     assert.equal(hasPrivateFrontendVariable({ [key]: "fixture" }), true);
 });
+
+test("allows public Google client ID but rejects Google secrets", () => {
+  assert.equal(
+    hasPrivateFrontendVariable({
+      VITE_GOOGLE_CLIENT_ID: "example.apps.googleusercontent.com",
+    }),
+    false,
+  );
+
+  for (const key of [
+    "VITE_GOOGLE_CLIENT_SECRET",
+    "VITE_GOOGLE_ACCESS_TOKEN",
+    "VITE_GOOGLE_REFRESH_TOKEN",
+    "VITE_GOOGLE_ID_TOKEN",
+    "VITE_GOOGLE_PRIVATE_KEY",
+  ]) {
+    assert.equal(
+      hasPrivateFrontendVariable({ [key]: "fixture" }),
+      true,
+    );
+  }
+});
