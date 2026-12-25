@@ -231,10 +231,12 @@ for (const width of [360, 768, 1280]) {
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="230"/>',
     }));
     await page.goto("/");
-    const poster = page.locator('main img[src="/n5-poster.svg"]');
+    const image = page.locator('img[src="/n5-poster.svg"]');
+    const card = page.getByRole("main").getByRole("listitem").filter({ has: image });
+    const poster = card.locator("img");
     await expect(poster).toHaveAttribute("alt", "");
     const { id, title } = example("/movies", "get", 200).data.items[0];
-    const link = poster.locator("..").getByRole("link", { name: title, exact: true });
+    const link = card.getByRole("link", { name: title, exact: true });
     // Focusing the link directly would bypass tabindex.
     await page.getByRole("button", { name: "Tìm phim", exact: true }).focus();
     await page.keyboard.press("Tab");

@@ -1,5 +1,58 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-w3-handoff"></a>
+## W3-N5 · Thử bàn giao ngày 25/12/2026
+
+Nền [a3ae7da](https://github.com/DucPham-it/cinema-order-web/commit/a3ae7da30d3edf009ca4554a043ade3995370110) kế thừa #62. Hai phép thử bên dưới dùng bản sao tạm riêng. Kết quả chưa thay thế nghiệm thu trên SHA phát hành.
+
+### AC02 · Registry và đặc tả
+
+N5 ghép thử [#60 tại d6d9b1d](https://github.com/DucPham-it/cinema-order-web/pull/60) với nền trên bằng git merge-tree và giải nén cây kết quả. Chỉ bổ sung công cụ và kiểm thử của N5. Không nhập schema N2 vào nhánh N5. Trên checkout đã có metadata N2, chạy từ thư mục gốc sau khi cài dependency.
+
+~~~sh
+npm run contracts:generate -- --catalog-preview
+npm run contracts:check -- --catalog-preview
+npx redocly lint packages/contracts/dist/catalog-preview/openapi.core.json packages/contracts/dist/catalog-preview/openapi.payment.json packages/contracts/dist/catalog-preview/openapi.notification.json
+node --test test/contracts.test.js
+npx vitest run packages/contracts/test/catalog-metadata.test.js
+~~~
+
+Preview chỉ ghi vào `packages/contracts/dist/catalog-preview/`, tách khỏi ba spec công bố và hai thư mục báo cáo trình duyệt. Nếu đã dùng bản thử cũ, kiểm tra xem `test-results/n5-catalog-preview/` còn chứa spec mẫu hay không trước khi quét báo cáo. Không tải các spec thử lên cùng artifact Playwright. Giữ nguyên quy tắc quét.
+
+Lệnh từ chối cờ không hỗ trợ, cờ lặp và kết hợp `--catalog-preview` với `--output`. Khi thiếu metadata N2, lệnh preview phải thất bại. Trên nhánh chưa có #60, kiểm thử dùng ví dụ baseline để kiểm tra công cụ, không dùng fixture đó làm minh chứng nghiệm thu schema N2. Khi Catalog đã đăng ký, generator kiểm tra đủ tập route và so sánh đặc tả sinh từ cả hai bản. Nếu khác nhau, cần đối chiếu bàn giao trước khi tiếp tục.
+
+| Nội dung | Kết quả |
+|---|---|
+| Registry mặc định trên nhánh N5 | 36/85 operation dùng metadata, còn 49 operation lấy từ baseline. |
+| Preview có export catalogModule của N2 | 85/85 dùng metadata, gồm Core 81, Payment 3, Notification 1. Không còn operation lấy nguyên từ baseline. |
+| So sánh ba JSON với bản đang công bố | Core thay đổi. Payment và Notification giữ nguyên. Kiểm tra drift trong thư mục preview khớp cả ba spec. Chèn một khoảng trắng vào Core thử nghiệm làm lệnh kiểm tra trả mã 1. Khôi phục thì đạt. |
+| Redocly | Không lỗi, còn ba cảnh báo URL localhost. Schema Showtime được giữ khi còn tham chiếu và bỏ khi không dùng. |
+| Kiểm thử | 17/17 ca contracts trên từng bản N5 và ghép thử. Hai ca metadata của N2 đạt trên bản ghép. |
+
+Sau khi N2 bàn giao, kiểm tra lại tên phòng trong GET /operations/showtimes, hướng dẫn migration và minh chứng DB. Khi được tích hợp chính thức, đăng ký module trong registry, sinh lại đặc tả, đối chiếu thay đổi và cập nhật inventory được duyệt. Không dùng kết quả preview để đánh dấu AC05 tuần 2 hoàn tất.
+
+### AC17, AC22 và AC23 · Demo và hạ tầng
+
+Dùng bản ghép #60, Docker Desktop cục bộ, DB tạm cinema_demo và mật khẩu seed sinh ngẫu nhiên. Chạy theo [hướng dẫn demo](../../README.md#n5-demo-handoff). Kết quả kiểm tra ngày 25/12/2026 như sau.
+
+- Initialize thoát mã 0. PostgreSQL có 5 migration, 5 phim và 7 người dùng. Cả Core, Payment và Notification trả HTTP 200 tại /health.
+- Qua cổng 4181, / và /login trả HTML của SPA. GET /api/v1/movies, /api/v1/cinemas và /api/v1/showtimes trả 200 với lần lượt 5, 5 và 1 mục. Đăng nhập qua SPA bằng bốn vai trò mẫu trả 200.
+- Chạy database/verify-w3-roles.sql trong transaction chỉ đọc từ từng container dịch vụ, đối chiếu bằng hàm isolated của N5. Mỗi runtime login đạt ma trận 9 cặp role/schema. Đã hạ stack bằng lệnh down của demo.
+- Rà soát liên kết tệp trong README gốc, runbook cloud và hướng dẫn E2E. Đường dẫn tệp đều tồn tại. Chưa xác nhận quyền truy cập của người chấm.
+- Trên nhánh N5, cloud-smoke.mjs blueprint đạt cho ba dịch vụ Render. Kiểm tra origins và check-cloud.mjs web chưa đạt vì chưa có bộ origin thật và hai rewrite Vercel còn dùng replace-with-core.onrender.com. Cần cấu hình URL và bí mật riêng từng service, kiểm tra role trên Supabase bằng đúng runtime login, rồi xác minh HTTPS, Swagger, SSR, webhook và email demo. Không chuyển mật khẩu hay URI của DB demo lên cloud.
+
+Đây là stack do scripts/demo-compose.mjs tạo với hai runner từ #60. Vẫn cần xác minh docker compose up từ clone sạch theo đề bài. Chưa triển khai cloud.
+
+### AC03, AC15 và AC20 · Thử tương thích giao diện
+
+Bản ghép [#61 tại 73272ac](https://github.com/DucPham-it/cinema-order-web/pull/61) có bốn xung đột. Thử giữ phiên bản N5 của app/router.jsx, features/operations/reports.jsx, features/operations/workspace.css và styles.css trong apps/web/src. Các file còn lại theo kết quả tự ghép. Chạy preview HTTP mock bằng Edge.
+
+1. Lần đầu dừng ở ngưỡng 5 lỗi, 51 đạt, 1 bị ngắt, 3 chưa chạy. Trang chủ mất ô tìm kiếm do #61 chuyển MovieSearch lên router. Việc giữ nguyên router N5 bỏ mất điểm gắn mới.
+2. Chỉ trong bản thử, gắn lại MovieSearch ở route trang chủ, giữ CinemaShell và các guard N5. Chọn thẻ phim theo mục danh sách, dùng nhãn chính xác cho mật khẩu mới. Lần này đạt 58/60. Bộ test N5 cuối nhận diện poster theo thẻ danh sách và điền thêm ô xác nhận nếu có. Chạy lại đạt 59/60, gồm menu, logout Admin/Manager và bàn phím chọn poster. Trên nhánh N5 riêng, preview đạt 60/60. Sau khi sửa công cụ preview, bộ Node gồm N5, contracts và secret hygiene đạt 113/113. Playwright mock với CI=true và không retry đạt 104/104. Bộ quét kiểm tra 38 tệp và mục trong archive của báo cáo trình duyệt, không phát hiện mẫu bị chặn. Đây là kết quả local.
+3. Ở 360 px, liên kết phim đầu tiên không nằm trọn trong màn hình ban đầu. Cần kiểm tra bố cục sau khi hợp nhất CSS, giữ kiểm tra vùng nhìn thấy. Ca hai tab có kết quả khác nhau giữa hai lượt. Kiểm tra riêng trên preview ghép thử bằng Customer cho thấy bấm Đổi mật khẩu ngay khi liên kết hiện ra thì vào /account/password rồi về / sau 1,3 giây. Nếu chờ 1,1 giây trước khi bấm thì vẫn ở /account/password sau cùng khoảng quan sát. LoginPage của #61 hẹn navigate sau 900 ms. Cần hủy điều hướng trễ khi người dùng đã chuyển trang và giữ kiểm tra không gửi lại yêu cầu của tài khoản A bằng phiên B.
+
+Kết quả này chỉ áp dụng cho phương án ghép thử. Chờ N3 giải quyết xung đột rồi chạy lại trên commit đã tích hợp.
+
 <a id="n5-role-verification"></a>
 ## W3-N5 · Kiểm tra sau khi tích hợp #59 · 25/12/2026
 
