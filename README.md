@@ -4,15 +4,22 @@ React/Vite trên Vercel, ba dịch vụ Express trên Render và PostgreSQL Supa
 
 ## Kiểm tra tích hợp và bàn giao tuần 3
 
+Chọn môi trường trước khi chạy. Các lệnh dưới đây có phạm vi khác nhau.
+
+- `docker compose up -d --wait` dùng cấu hình phát triển. Chạy `docker compose config --services` để xem các dịch vụ mặc định. Chỉ có DB thì chưa thể kiểm tra SPA và ba API.
+- Compose test dùng `database/migrate-w3.mjs` và `database/seed-w3.mjs`. Mỗi lượt chạy một nhóm trên DB test tạm. Các nhóm dùng chung giữa nhiều module chỉ cần chạy một lần trên cùng bản kiểm tra.
+- [Compose demo](#n5-demo-handoff) cần `database/migrate-demo.mjs` và `database/seed-demo.mjs` theo cấu hình mặc định. Không thay bằng runner test. Kiểm tra cấu hình thành công chưa xác nhận các runner đã có.
+- [Kiểm tra bàn phím và lỗi form](docs/evidence/release.md#n5-acceptance) chạy với HTTP mô phỏng, không cần DB.
+
 Dùng Node 22 và Docker Compose. Sau khi clone, chạy `npm ci`, `npm --prefix apps/web ci`, rồi `npx playwright install chromium`. Kiểm tra cấu hình và quy trình [bàn giao bản phát hành](docs/evidence/release.md). Chạy [bốn nhóm Compose tách biệt](tests/e2e/README.md#running-all-compose-suites) để kiểm tra SPA với Core, Payment, Notification và PostgreSQL tạm. Không dùng DB cloud cho các lệnh này.
 
 | Phạm vi | Tài liệu | Kiểm tra trên stack test mới |
 |---|---|---|
-| N1 | [Auth](services/api/src/modules/auth/README.md) · [Notification](services/notification/README.md) | `node scripts/w2-compose-check.mjs auth-staff` và `auth-customer` ở hai lượt riêng |
-| N2 | [Catalog](services/api/src/modules/catalog/README.md) · [Report](services/api/src/modules/reporting/README.md) | `node scripts/w2-compose-check.mjs operations` |
-| N3 | [Booking](services/api/src/modules/booking/README.md) · [Tickets](services/api/src/modules/tickets/README.md) | Fixture vé dùng cho `operations`, luồng đặt chỗ dùng `booking` |
+| N1 | [Auth](services/api/src/modules/auth/README.md) · [Users](services/api/src/modules/users/README.md) · [Notification](services/notification/README.md) | `node scripts/w2-compose-check.mjs auth-staff` và `auth-customer` ở hai lượt riêng |
+| N2 | [Catalog](services/api/src/modules/catalog/README.md) · [Showtimes](services/api/src/modules/showtimes/README.md) · [Report](services/api/src/modules/reporting/README.md) | `node scripts/w2-compose-check.mjs operations` |
+| N3 | [Booking](services/api/src/modules/booking/README.md) · [Tickets](services/api/src/modules/tickets/README.md) | Trên hai stack riêng, chạy `node scripts/w2-compose-check.mjs operations` với fixture vé và `node scripts/w2-compose-check.mjs booking` cho đặt chỗ |
 | N4 | [Thanh toán](services/payment/README.md) · [Checkout](apps/web/src/features/checkout/README.md) | `node scripts/w2-compose-check.mjs booking` |
-| N5 | [Core](services/api/README.md) · [OpenAPI](packages/contracts/README.md) · [Vận hành](apps/web/src/features/operations/README.md) | `npm run test:web`, `npm run test:e2e` chạy riêng với dữ liệu mô phỏng |
+| N5 | [Core](services/api/README.md) · [OpenAPI](packages/contracts/README.md) · [Admin](apps/web/src/features/admin/README.md) · [Vận hành](apps/web/src/features/operations/README.md) | `npm run test:web`, `npm run test:e2e` chạy riêng với dữ liệu mô phỏng |
 
 ## Thành phần đã triển khai
 

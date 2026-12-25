@@ -1,5 +1,48 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-acceptance"></a>
+## N5 · Kiểm tra form và clone sạch ngày 25/12/2026
+
+Nền [d786e5a](https://github.com/DucPham-it/cinema-order-web/commit/d786e5a2df9767055ccfb3a65afbf14eac02f4ba). Phần UI dùng thay đổi local trên nền này. Phần Compose dùng clone sạch đúng SHA trên. Xem [bảng AC](../notes/ac-evidence.md#w3-n5-evidence) để đối chiếu trạng thái.
+
+### AC03, AC11, AC15 và AC20
+
+[Playwright](../../tests/e2e/n5-acceptance.spec.js) trên bản build SPA với HTTP mô phỏng, Node 22 và Edge. Chạy sau khi cài dependency theo [README](../../README.md). Trong phiên PowerShell riêng, dùng thư mục tạm cho axe-core để giữ nguyên lockfile của dự án.
+
+```powershell
+$tools = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+npm install --prefix $tools --ignore-scripts axe-core@4.14.1
+$env:NODE_PATH = Join-Path $tools "node_modules"
+$env:N5_AXE = "1"
+$env:PLAYWRIGHT_CHANNEL = "msedge"
+$env:CI = "true"
+node node_modules/@playwright/test/cli.js test --config playwright.n5-preview.config.js
+```
+
+- Preview đạt 82/82, không retry. Trong đó có 18 ca bàn phím và 4 ca kiểm tra phản hồi check-in. Mặc định không có `N5_AXE=1` thì chỉ chạy các assertion Playwright.
+- Guest đăng nhập, Staff soát vé, Customer và Manager đổi mật khẩu, Admin tạo và reset nhân viên. Tại 360, 768 và 1280 px, kiểm tra nhãn, dùng Tab để vào form và đi đến nút gửi, Shift+Tab trở về ô đầu, Enter khi form trống, focus trở lại ô lỗi đầu tiên, mô tả lỗi và tràn ngang. Quét trước và sau khi gửi, tổng cộng 36 mẫu. Axe-core không báo vi phạm tự động theo các nhóm WCAG 2.0/2.1 A và AA, gồm kiểm tra tương phản. Vẫn cần kiểm tra thủ công và chạy lại trên bản cuối.
+- Khi HTTP 422 hoặc 429, kiểm tra toàn bộ thông báo đúng với từng lỗi, giữ nguyên chữ thường, dấu gạch và khoảng trắng, không báo thành công. Với 422, sửa mã rồi gửi. Với 429, người dùng chủ động thử lại cùng mã. Dùng Playwright Clock cho thời gian trình duyệt tiến thêm 3 giây sau lỗi và 3 giây sau khi nhận 201. Hai lần bấm tạo đúng hai POST và cảnh báo biến mất. Hai ca khác gửi bằng Enter rồi chỉ sửa mã. Sau 3 giây mô phỏng vẫn chỉ có một POST trong mỗi ca. Cần N2 đối chiếu hai lỗi với Core thật và trạng thái DB trước khi chốt AC11.
+
+Kiểm tra đối chứng trong bản sao tạm trên preview, tách khỏi bộ test chính. Cả 9 ca đều phát hiện lỗi được đưa vào có chủ đích. Ba ca đặt `tabIndex=-1` trên ô Email của trang đăng nhập ở ba kích thước. Bốn ca thêm POST sau 1.200 ms kể từ lần gửi đầu tiên ở hai kịch bản 422 và 429. Một ca thêm POST sau lần gửi thứ hai ở kịch bản 429. Ca cuối thay thông báo 429 bằng lỗi sai mật khẩu có cùng cụm “thử lại sau”.
+
+Bộ mock riêng trên dev server đạt 126/126 với `--retries=0`. Cả hai lượt Playwright không có ca flaky hoặc bỏ qua. Lệnh `python scripts/check-artifacts.py playwright-report test-results` quét 40 tệp và mục trong archive, không phát hiện mẫu bị chặn. Bộ Node N5, contracts và secret hygiene đạt 113/113. Bộ Python kiểm tra scanner đạt 12/12. Đây là kết quả local, chưa có CI cho thay đổi này.
+
+### AC17, AC22 và AC24
+
+Từ clone sạch, dùng tên project Compose riêng chưa tồn tại và cổng 15432 trống. Chỉ hạ project tạm được tạo cho lần kiểm tra này.
+
+```sh
+docker compose -p n5ac22d786 config --services
+docker compose -p n5ac22d786 up -d --wait --wait-timeout 80
+docker compose -p n5ac22d786 ps
+docker compose -p n5ac22d786 exec -T db psql -U cinema_local -d cinema_local -c "select count(*) from information_schema.tables where table_schema not in ('pg_catalog','information_schema');"
+docker compose -p n5ac22d786 down -v
+npm ci
+node scripts/demo-compose.mjs check
+```
+
+Kết quả local của cấu hình mặc định chỉ có `db` (PostgreSQL 17, healthy), truy vấn trả 26. Không có SPA hoặc ba API để chạy smoke. Đã hạ stack và volume tạm. Kiểm tra demo trả `PASS demo configuration only`. Cặp runner test tuần 3 đã có. Hai runner demo mặc định chỉ có trên [#60 tại d6d9b1d](https://github.com/DucPham-it/cinema-order-web/pull/60). Sau khi nhận runner, vẫn cần xác minh riêng lệnh Compose mặc định có đủ dịch vụ, migration, seed và health trên bản phát hành. Chưa chốt AC22, URL cloud, quyền người chấm hay năm luồng API thật.
+
 <a id="n5-w3-handoff"></a>
 ## W3-N5 · Thử bàn giao ngày 25/12/2026
 

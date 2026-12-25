@@ -5,7 +5,7 @@ import mock from "./playwright.config.js";
 // Keep this report separate from CI smoke and Compose evidence.
 export default defineConfig({
   ...mock,
-  testMatch: /n5-(responsive|catalog|operations-routes|session)\.spec\.js$/,
+  testMatch: /n5-(responsive|catalog|operations-routes|session|acceptance)\.spec\.js$/,
   workers: 2,
   retries: 0,
   outputDir: "test-results/n5-preview",
