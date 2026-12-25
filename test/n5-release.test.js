@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { verifySnapshot } from "../scripts/n5-compose-evidence.mjs";
+import { verifyAuthSnapshot, verifySnapshot } from "../scripts/n5-compose-evidence.mjs";
 
 const sample = readFileSync(new URL("../docs/evidence/w3-n5-compose.json", import.meta.url), "utf8");
 const invalid = /Invalid Compose snapshot/;
@@ -65,4 +65,75 @@ test("rejects future evidence in history and release beyond five minutes of cloc
     later.operations.startedAt = later.operations.finishedAt = "2099-01-01T00:00:00.000Z";
     assert.throws(() => verifySnapshot(JSON.stringify(later), sha), invalid);
   }
+});
+
+const auth = readFileSync(new URL("../docs/evidence/w3-n5-auth-ui.json", import.meta.url), "utf8");
+const authSha = "7e00f0881a23a437c10d17fd70beb3f49656955f";
+
+test("PR #62 Auth evidence matches its clean source and stays separate from release", () => {
+  assert.deepEqual(verifyAuthSnapshot(auth, authSha), { baseSha: authSha, dirty: false, passed: 5 });
+  assert.throws(() => verifySnapshot(auth), invalid);
+  assert.throws(() => verifyAuthSnapshot(auth), invalid);
+  assert.throws(() => verifyAuthSnapshot(auth, "b".repeat(40)), invalid);
+  const workflow = readFileSync(new URL("../.github/workflows/verify.yml", import.meta.url), "utf8");
+  assert.match(workflow, /^\s*node --test .*test\/n5-release\.test\.js/m);
+  assert.match(workflow, /^\s*python3 scripts\/check-artifacts\.py .*docs\/evidence\/w3-n5-auth-ui\.json/m);
+});
+
+test("Auth evidence rejects incomplete, mixed, dirty or malformed runs", () => {
+  const future = new Date(Date.now() + 3600000).toISOString();
+  for (const mutate of [
+    s => delete s["auth-staff"],
+    s => s.booking = s["auth-staff"],
+    s => s["auth-customer"].runId = "00000000-0000-4000-8000-000000000000",
+    s => Object.values(s).forEach(row => row.runId = "0".repeat(36)),
+    s => s["auth-staff"].baseSha = "f".repeat(40),
+    s => Object.values(s).forEach(row => row.dirty = true),
+    s => s["auth-staff"].stats.passed = 3,
+    s => s["auth-customer"].stats.retries = 1,
+    s => s["auth-customer"].health = "failed",
+    s => s["auth-staff"].startedAt = "bad date",
+    s => s["auth-staff"].finishedAt = "2020-01-01T00:00:00.000Z",
+    s => s["auth-customer"].finishedAt = future,
+  ]) {
+    const snapshot = JSON.parse(auth);
+    mutate(snapshot);
+    assert.throws(() => verifyAuthSnapshot(JSON.stringify(snapshot), authSha), invalid);
+  }
+  const duplicate = auth.replace('"dirty":', '"dir\\u0074y":true,"dirty":');
+  assert.throws(() => verifyAuthSnapshot(duplicate, authSha), invalid);
+});
+
+test("W3-N5 traceability separates AC, pull requests and test results", () => {
+  const rows = readFileSync(new URL("../docs/notes/requirement-traceability.md", import.meta.url), "utf8")
+    .split(/\r?\n/).filter(row => row.startsWith("| [W3-N5]"));
+  assert.equal(rows.length, 1);
+  const columns = rows[0].split("|").map(cell => cell.trim());
+  assert.equal(columns.length, 9);
+  const [, , , , ac, prs, results] = columns;
+  assert.ok(ac.includes("ac-evidence.md#w3-n5-evidence"));
+  assert.doesNotMatch(ac, /\/pull\/|release\.md/);
+  for (const number of [53, 58, 59, 62]) assert.ok(prs.includes("/pull/" + number + ")"));
+  assert.doesNotMatch(prs, /release\.md|\/actions\/runs\//);
+  const release = readFileSync(new URL("../docs/evidence/release.md", import.meta.url), "utf8");
+  for (const section of ["verification", "core", "preview"]) {
+    const id = "n5-role-" + section;
+    assert.ok(results.includes("../evidence/release.md#" + id));
+    assert.ok(release.includes('id="' + id + '"'));
+  }
+});
+
+test("preview builds before serving the same isolated output with mock settings", async () => {
+  const { default: preview } = await import("../playwright.n5-preview.config.js");
+  const [mock, web] = preview.webServer;
+  assert.equal(web.reuseExistingServer, false);
+  assert.equal(mock.reuseExistingServer, false);
+  const stages = web.command.split(/\s*&&\s*/);
+  assert.equal(stages.length, 2);
+  assert.match(stages[0], /run build -- --outDir test-results\/n5-preview$/);
+  assert.match(stages[1], /run preview -- --outDir test-results\/n5-preview .*--strictPort/);
+  assert.equal(web.env.CORE_DEV_ORIGIN, new URL(mock.url).origin);
+  assert.equal(web.env.VITE_API_BASE_URL, "/api/v1");
+  assert.equal(web.env.VITE_DATA_SOURCE, "mock");
+  assert.equal(web.env.NODE_ENV, "production");
 });

@@ -1,5 +1,53 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-role-verification"></a>
+## W3-N5 · Kiểm tra sau khi tích hợp #59 · 25/12/2026
+
+Phạm vi gồm bản [7e00f08](https://github.com/DucPham-it/cinema-order-web/commit/7e00f0881a23a437c10d17fd70beb3f49656955f) của #62 và các kiểm thử giao diện bổ sung tại local. [Bảng AC](../notes/ac-evidence.md#w3-n5-evidence) theo dõi các điều kiện còn thiếu. Cần chạy lại trên SHA phát hành.
+
+### AC01, AC02, AC18, AC19 và AC24 · Đối chiếu GitHub
+
+| PR và SHA đầu nhánh | Kết quả verify trên SHA đó | Phạm vi |
+|---|---|---|
+| [#53 · 82d044c](https://github.com/DucPham-it/cinema-order-web/pull/53) | [Không đạt](https://github.com/DucPham-it/cinema-order-web/actions/runs/51575073611) | Kiểm tra readiness và các bước quét artifact thất bại. Kết quả trước đó trên d411f64 chỉ áp dụng cho commit đó. |
+| [#58 · 92c4a84](https://github.com/DucPham-it/cinema-order-web/pull/58) | [Đạt](https://github.com/DucPham-it/cinema-order-web/actions/runs/51581942808) | Khôi phục minh chứng DB AC21–23 và kiểm tra liên kết. |
+| [#59 · 6598f25](https://github.com/DucPham-it/cinema-order-web/pull/59) | [Đạt](https://github.com/DucPham-it/cinema-order-web/actions/runs/51614877190) | Quản lý người dùng và xử lý khi API chưa trả tên phòng. Đã merge vào main tại a4f0753. |
+| [#62 · 7e00f08](https://github.com/DucPham-it/cinema-order-web/pull/62) | [Đạt](https://github.com/DucPham-it/cinema-order-web/actions/runs/51689542271) | 3 job verify và 2 check Vercel thành công. Đang chờ review tại thời điểm kiểm tra. |
+
+Đã tải và kiểm tra CRC của cả bốn ZIP trên run 51689542271. Các đường dẫn artifact cần quyền đọc GitHub Actions và có thời hạn lưu.
+
+- [Contracts, unit, RTL và build](https://github.com/DucPham-it/cinema-order-web/actions/runs/51689542271/job/159784313870) có [foundation-results](https://github.com/DucPham-it/cinema-order-web/actions/runs/51689542271/artifacts/17810207413) gồm bản build và kết quả Vitest, frontend 238/238. [api-coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/51689542271/artifacts/17810089324) ghi nhận 2.175/2.513 dòng trên 47 file của services/api, đạt 86,54% so với ngưỡng 60%. [api-perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/51689542271/artifacts/17810601465) có results.json, cần N2 xác nhận số đo cuối.
+- [Playwright mock smoke](https://github.com/DucPham-it/cinema-order-web/actions/runs/51689542271/job/159784313523) và [playwright-results](https://github.com/DucPham-it/cinema-order-web/actions/runs/51689542271/artifacts/17809174095) khớp 101/101, không skip, flaky hay lỗi.
+- [Dependency security gate](https://github.com/DucPham-it/cinema-order-web/actions/runs/51689542271/job/159784313957) dùng npm audit với ngưỡng high. Backend 0 cảnh báo. Frontend còn 1 cảnh báo moderate của Axios [GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r). Cần kiểm tra lại dependency trước phát hành.
+
+<a id="n5-role-core"></a>
+### AC05, AC09, AC10 và AC12 · SPA với Core thật
+
+Chạy hai nhóm Auth của N1 theo [quy trình Compose](../../tests/e2e/README.md#running-all-compose-suites) trên hai DB tạm độc lập, cùng UUID, worktree sạch tại 7e00f08. [Tóm tắt hai nhóm](w3-n5-auth-ui.json) đã quét thông tin xác thực. [Kiểm thử N5](../../test/n5-release.test.js) xác minh riêng hai nhóm Auth theo SHA của #62. Không gộp với bốn nhóm lịch sử hoặc tính là năm luồng E2E phát hành.
+
+| Nguồn | Kết quả | Điều đã xác minh |
+|---|---|---|
+| [N1 Staff](../../tests/e2e-compose/auth-staff.spec.js) | 2/2 | Admin tạo Staff và Manager bằng form, Core trả 201 đúng role và cinemaId, đăng nhập trực tiếp. Kiểm tra qua HTTP gồm email trùng 409, dữ liệu sai 422 và truy cập ngoài quyền 403. Staff tự đổi mật khẩu 200 rồi về login. Admin reset 200, kiểm tra thu hồi phiên Staff cũ. |
+| [N1 Customer](../../tests/e2e-compose/auth-customer.spec.js) | 3/3 | Logout từ SPA trả 200, cookie refresh bị xóa, refresh khi thiếu phiên trả 401. [Ca PostgreSQL của N1](../../services/api/test/auth-postgres.integration.test.js#L1413) xác minh cả hai bản ghi phiên đã thu hồi và dùng lại cookie tại thời điểm logout trả 401. [CI #62](https://github.com/DucPham-it/cinema-order-web/actions/runs/51689542271/job/159784313870) đạt 49/49 ca của file này. |
+
+Kiểm tra bổ sung bằng Edge trên stack tạm thứ ba, cùng mã SPA và Core, không chặn HTTP. Có thể tái hiện bằng tài khoản Admin seed của stack và email thử mới.
+
+1. Tại /admin/users/new, gửi form trống. Email có aria-invalid và không gửi POST. Điền đủ trường, chọn rạp và tạo Staff. Core trả 201, ô mật khẩu trống lại. Điền lại mật khẩu và gửi cùng email, Core trả 409 và form báo trùng.
+2. Tại /admin/users/password, reset cho Staff vừa tạo. PUT trả 200, ô mật khẩu trống, Admin vẫn có nút Đăng xuất và vào được /account/password.
+3. Nhập sai mật khẩu hiện tại của Admin. PUT trả 401 INVALID_CREDENTIALS, hiện cảnh báo, không phát sinh refresh và phiên Admin vẫn hoạt động.
+4. Đăng xuất trả 200, trình duyệt về /login, không còn cookie refresh_token. Truy cập trực tiếp /admin/users lại chuyển về /login.
+
+<a id="n5-role-preview"></a>
+### AC03, AC15 và AC20 · Kiểm tra bản build với HTTP mô phỏng
+
+Dùng Node 22, Edge và [cấu hình preview](../../playwright.n5-preview.config.js) trên bản build của 7e00f08 với ba ca kiểm tra poster bổ sung local. Chạy từ thư mục gốc với cổng 4010 và 4173 còn trống. Playwright tự build vào apps/web/test-results/n5-preview trước khi mở preview. Bản build dùng /api/v1 và proxy đến mock cục bộ trên cổng 4010. Nếu build lỗi, preview dừng.
+
+~~~
+npx playwright test --config playwright.n5-preview.config.js
+~~~
+
+Kết quả preview 60/60, không retry. Đã thử với VITE_API_BASE_URL và CORE_DEV_ORIGIN bên ngoài trỏ tới cổng local không phục vụ, cấu hình preview vẫn dùng mock. Trên cùng nhánh local, Playwright mock dùng dev server đạt 104/104 với CI=true và không retry, Node N5 đạt 92/92, Python đạt 12/12. Các lượt này không thay đổi kết quả CI của #62. [Responsive](../../tests/e2e/n5-responsive.spec.js) kiểm 360/768/1280 px, nhãn form, tương phản trang login, bàn phím, focus, tràn ngang và poster trang trí có alt rỗng cạnh liên kết tên phim. Từ nút Tìm phim, Tab đến liên kết đầu tiên rồi Enter phải mở đúng URL và tiêu đề phim. [Operations](../../tests/e2e/n5-operations-routes.spec.js) kiểm menu khi còn thay đổi chưa lưu và khi đang ghi. [Catalog](../../tests/e2e/n5-catalog.spec.js) và [Session](../../tests/e2e/n5-session.spec.js) kiểm tìm kiếm và phiên giữa các tab. Đây là kiểm tra có chọn lọc. Chưa xác nhận WCAG AA toàn trang hoặc nghiệm thu API thật trên bản phát hành.
+
 ## PR #53 · 24/12/2026
 
 [PR #53](https://github.com/DucPham-it/cinema-order-web/pull/53) đã đồng bộ main sau [góp ý của N3 trên e063b86](https://github.com/DucPham-it/cinema-order-web/pull/53#pullrequestreview-6491670781). Kết quả hiện tại dùng [21927a2](https://github.com/DucPham-it/cinema-order-web/commit/21927a2adce922c8f295993dbee529c80484f117).
