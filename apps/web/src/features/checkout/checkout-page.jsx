@@ -14,6 +14,7 @@ import { TicketList } from "../tickets/ticket-list.jsx";
 import { PaymentPanel } from "../payment/payment-panel.jsx";
 import { fetchBookingDetails } from "../bookings/booking-api.js";
 import { readCheckout, rememberCheckout } from "./checkout-recovery.js";
+import { BookingTimeline } from "../../components/booking-timeline.jsx";
 
 const millisecondsPerSecond = 1_000;
 const maxComboQuantity = 2_147_483_647;
@@ -91,6 +92,7 @@ function RestoredCheckout({ saved, version }) {
 
 function CheckoutResult({ booking, showtimeId }) {
   return <div className="space-y-3">
+    <BookingTimeline step={booking.status === "pending_payment" ? 3 : 4} />
     <h1 className="text-2xl font-semibold">Đặt vé</h1>
     {booking.bookingCode && <div className="panel">
       <p>Mã dùng để tra cứu đặt chỗ</p>
@@ -162,7 +164,7 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
     }
   }
 
-  return <section className="panel form-panel">
+  return <><BookingTimeline step={2} /><section className="panel form-panel">
     <h1>Thông tin đặt vé</h1>
     {remaining > 0 ? <p>Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
       : <p role="status">Đang chờ kết quả đặt vé…</p>}
@@ -189,5 +191,5 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
       {error && <p role="alert" className="field-error">{error}</p>}
       <div><Button disabled={isSubmitting}>{isSubmitting ? "Đang tạo đơn…" : "Xác nhận đặt vé"}</Button></div>
     </form>
-  </section>;
+  </section></>;
 }

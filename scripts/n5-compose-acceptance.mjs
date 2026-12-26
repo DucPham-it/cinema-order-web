@@ -11,8 +11,57 @@ const widths = [360, 768, 1280];
 const endpoint = origin + "/api/v1/ticket-check-ins";
 let stage = "project";
 function compose(...args) {
-  return execFileSync("docker", ["compose", "-f", "compose.yaml", "-p", project, ...args],
+  return docker("compose", "-f", "compose.yaml", "-p", project, ...args);
+}
+
+function docker(...args) {
+  return execFileSync("docker", args,
     { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "ignore"] }).trim();
+}
+
+// Read only. The caller enables cleanup only after a successful preflight.
+export function checkResources(name, phase, docker) {
+  assert.match(name, /^n5-accept-[0-9]+-[0-9]+$/);
+  assert.ok(["--preflight", "--check-cleanup"].includes(phase));
+  const fresh = phase === "--preflight";
+  const dc = ["compose", "-f", "compose.yaml", "-p", name];
+  const config = JSON.parse(docker(...dc, "config", "--format", "json"));
+  assert.equal(config.name, name);
+  if (fresh) assert.ok(!docker(...dc, "ps", "-aq"), "existing containers");
+  for (const kind of ["volume", "network"]) {
+    const entries = Object.entries(config[kind + "s"]);
+    assert.ok(entries.length);
+    const label = "com.docker.compose.project";
+    if (fresh) {
+      assert.ok(!docker(kind, "ls", "-q", "--filter", "label=" + label + "=" + name),
+        "existing project " + kind);
+    }
+    // Manually created resources can share the generated name without a Compose label.
+    const existing = docker(kind, "ls", "--format", "{{.Name}}").split(/\r?\n/);
+    for (const [key, resource] of entries) {
+      assert.ok(!resource.external && resource.name === name + "_" + key);
+      if (!existing.includes(resource.name)) continue;
+      assert.ok(!fresh, "existing " + kind + " name");
+      const labels = JSON.parse(docker(kind, "inspect", "--format", "{{json .Labels}}", resource.name));
+      assert.ok(labels?.[label] === name && labels["com.docker.compose." + kind] === key,
+        "unverified " + kind + " ownership");
+    }
+  }
+}
+
+export function failureSummary(error) {
+  // Never copy error.message, request data, matcher values or stack traces into CI.
+  const type = error?.name === "TimeoutError" ? "timeout"
+    : error?.code === "ERR_ASSERTION" ? "assertion"
+    : error?.matcherResult ? "browser assertion" : "operation";
+  return "Compose acceptance failed at " + stage + " (" + type + ")";
+}
+
+export function expectStatus(actual, expected, step) {
+  const status = Number.isInteger(actual) && actual >= 100 && actual <= 599 ? actual : "invalid";
+  stage = step + " HTTP expected " + expected + ", received " + status;
+  assert.equal(status, expected);
+  stage = step;
 }
 
 async function audit(page, axe) {
@@ -39,6 +88,7 @@ async function checkForm(page, fields, button, axe) {
     stage = "keyboard " + width + "px " + button;
     await page.setViewportSize({ width, height: 850 });
     await page.reload();
+    const keyboard = stage;
     const controls = fields.map(([name]) => page.getByLabel(name, { exact: true }));
     await expect(controls[0]).toBeVisible();
     const max = await page.locator("a[href], button, input, select, [tabindex]").count();
@@ -46,18 +96,23 @@ async function checkForm(page, fields, button, axe) {
       await page.keyboard.press("Tab");
       if (await page.locator("form :focus").count()) break;
     }
-    for (const control of controls) {
+    for (const [index, control] of controls.entries()) {
+      stage = keyboard + " focus field " + (index + 1);
       await expect(control).toBeFocused();
       await expect(control).toBeInViewport({ ratio: 1 });
       await page.keyboard.press("Tab");
     }
+    stage = keyboard + " submit";
     await expect(page.getByRole("button", { name: button, exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(controls[0]).toBeFocused();
     for (const [index, control] of controls.entries()) {
+      stage = keyboard + " validation field " + (index + 1);
       await checkFieldError(control, fields[index][1]);
     }
+    stage = keyboard + " overflow";
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    stage = keyboard + " axe";
     if (axe) await audit(page, axe);
   }
 }
@@ -109,7 +164,7 @@ async function checkErrors(page) {
     ]);
     assert.equal(routed, i);
     const limited = i === 6;
-    assert.equal(result.status(), limited ? 429 : 422);
+    expectStatus(result.status(), limited ? 429 : 422, stage);
     assert.equal((await result.json()).error.code, limited ? "RATE_LIMITED" : "VALIDATION_ERROR");
     if (limited) assert.ok(validRetryAfter(result.headers()["retry-after"]));
     await expect(alert).toHaveText(limited ? "Bạn thao tác quá nhiều. Vui lòng thử lại sau."
@@ -126,6 +181,13 @@ async function checkErrors(page) {
 
 async function run() {
   assert.match(project, /^n5-accept-[0-9]+-[0-9]+$/);
+  assert.ok(!process.env.DEBUG && !process.env.PWDEBUG, "Disable debug logging before using the sandbox");
+  assert.equal(process.env.COMPOSE_PROJECT_NAME, project);
+  const phase = process.argv[2];
+  if (phase) {
+    stage = phase === "--preflight" ? "resource preflight" : "cleanup ownership";
+    return checkResources(project, phase, docker);
+  }
   assert.equal(compose("port", "web", "80"), "127.0.0.1:4182");
   const axe = process.env.N5_AXE === "1" ? createRequire(import.meta.url)("axe-core") : null;
   const password = compose("run", "--rm", "--no-deps", "-T", "initialize", "node", "-e",
@@ -153,7 +215,7 @@ async function run() {
       page.waitForResponse(r => r.url() === origin + "/api/v1/auth/logout" && r.request().method() === "POST"),
       page.getByRole("button", { name: "Đăng xuất" }).click(),
     ]);
-    assert.equal(logout.status(), 200);
+    expectStatus(logout.status(), 200, stage);
     assert.equal(await logout.finished(), null);
     stage = "logout redirect";
     await page.waitForURL(origin + "/login");
@@ -169,7 +231,7 @@ async function run() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run().catch(() => {
-  console.error("Compose acceptance failed at", stage);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) run().catch(error => {
+  console.error(failureSummary(error));
   process.exitCode = 1;
 });

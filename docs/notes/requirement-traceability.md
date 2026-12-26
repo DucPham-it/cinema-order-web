@@ -8,7 +8,7 @@ FR-GUEST, FR-CUSTOMER, FR-STAFF, FR-MANAGER và FR-ADMIN dùng chung [sơ đồ 
 
 [Đối chiếu trước phát hành](../evidence/release.md#n5-w3-readiness) liên kết QA-07 với kiểm tra điều hướng, bàn phím và zoom. AC18 và AC21 tách kiểm tra cấu trúc minh chứng Compose khỏi kết quả chạy trên SHA phát hành.
 
-[Kiểm tra bổ sung của N5](../evidence/release.md#n5-acceptance) đối chiếu QA-07 với AC03/15/20 trên năm vai trò. API-06 và SEC-03 ở AC11 còn cần Core thật và đối chiếu DB. TECH-11 và DB-01 ở AC22 cần phân biệt cấu hình phát triển, stack test và demo. AC17/24/26 dùng cùng [bảng minh chứng](ac-evidence.md#w3-n5-evidence).
+[Kiểm tra bổ sung của N5](../evidence/release.md#n5-acceptance) đối chiếu QA-07 với AC03/15/20 trên năm vai trò. API-06 và SEC-03 ở AC11 còn cần Core thật và đối chiếu DB. TECH-11 và DB-01 ở AC22 cần phân biệt cấu hình phát triển, stack test và demo. [Hồi quy sau #75](../evidence/release.md#n5-ac-26-12) ghi riêng kết quả mock, coverage và phần chờ API thật. AC17/24/26 dùng cùng [bảng minh chứng](ac-evidence.md#w3-n5-evidence).
 
 ## Cách cập nhật
 

@@ -104,24 +104,25 @@ started=0
 cleanup() {
   status=$?
   if (( started )); then
-    "${dc[@]}" down -v || status=1
+    node scripts/n5-compose-acceptance.mjs --check-cleanup && "${dc[@]}" down -v || status=1
   fi
   rm -rf -- "$tools" || status=1
   exit "$status"
 }
 trap cleanup EXIT
 npm install --prefix "$tools" --ignore-scripts --no-audit axe-core@4.14.1
-export NODE_PATH="$tools/node_modules" N5_AXE=1 N5_SANDBOX_LIVE=1
+export NODE_PATH="$tools/node_modules" N5_AXE=1 N5_SANDBOX_LIVE=1 N5_SANDBOX_BROWSER=1
 export N5_ACCEPTANCE_PROJECT="n5-accept-$(date +%s)-$$"
+export COMPOSE_PROJECT_NAME="$N5_ACCEPTANCE_PROJECT"
 dc=(docker compose -f compose.yaml -p "$N5_ACCEPTANCE_PROJECT")
-docker compose config --quiet
-existing=$("${dc[@]}" ps -aq)
-test -z "$existing"
+node scripts/n5-compose-acceptance.mjs --preflight
 started=1
 "${dc[@]}" up -d --build --wait --wait-timeout 240
 python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js test/n5-compose-acceptance.test.js
 python3 scripts/check-artifacts.py --run node scripts/n5-compose-acceptance.mjs
 )
 ```
+
+The project name must match the project used by the session tests. The guard checks project labels and resolved volume and network names before startup. If ownership cannot be verified again before cleanup, it stops without removing the stack. Inspect the project manually before retrying. Use LF line endings when copying the Bash block. The scanner checks both output streams before printing the test logs. The Admin, Manager and Staff sessions use separate browser contexts to verify login, cookie rotation, logout and refresh rejection. These checks cover the Swagger routes only. Run the [strict operation comparison](../../README.md#chạy-toàn-bộ-ứng-dụng-trên-máy-cá-nhân) separately on a running sandbox.
 
 The browser checks the login and Staff forms at three widths, then verifies client-side validation. Each invalid field must expose its own visible error through aria-describedby. All six original POST bodies must contain only the unmodified qrToken. The test changes only the outgoing body of five check-in POSTs to obtain actual 422 responses from Core. The sixth request is unchanged and must return 429 with Retry-After in whole seconds (1–300). No response is mocked. The script waits for logout completion and checks cookie removal and protected navigation. It never needs a valid ticket. Do not enable debug traces or publish the sandbox credentials. See [N5 results](../../docs/evidence/release.md#n5-compose-acceptance).

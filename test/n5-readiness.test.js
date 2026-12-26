@@ -250,6 +250,31 @@ test("preflight CLI reports only the CA variable for a missing file", () => {
   assert.equal(result.stderr.trim(), "Missing or invalid configuration: DB_SSL_CA_FILE");
 });
 
+test("opt-in Google preflight compares public IDs without logging values", () => {
+  const id = "123456-test.apps.googleusercontent.com";
+  const pair = { GOOGLE_CLIENT_ID: id, VITE_GOOGLE_CLIENT_ID: id };
+  assert.deepEqual(checkCloud("google", pair), []);
+  assert.deepEqual(checkCloud("google", { ...pair, VITE_GOOGLE_CLIENT_SECRET: "sensitive" }),
+    ["private VITE variable"]);
+  for (const invalid of ["---", "_", "-abc", "abc-", "a..b", "abc/def", "a b"]) {
+    const value = invalid + ".apps.googleusercontent.com";
+    assert.deepEqual(checkCloud("google", { GOOGLE_CLIENT_ID: value, VITE_GOOGLE_CLIENT_ID: value }),
+      ["GOOGLE_CLIENT_ID / VITE_GOOGLE_CLIENT_ID"]);
+  }
+  for (const env of [{}, { GOOGLE_CLIENT_ID: id }, { VITE_GOOGLE_CLIENT_ID: id },
+    { ...pair, GOOGLE_CLIENT_ID: "9" + id },
+    { GOOGLE_CLIENT_ID: "replace-me", VITE_GOOGLE_CLIENT_ID: "replace-me" }]) {
+    assert.deepEqual(checkCloud("google", env), ["GOOGLE_CLIENT_ID / VITE_GOOGLE_CLIENT_ID"]);
+  }
+  const cli = fileURLToPath(new URL("../scripts/check-cloud.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [cli, "google"], {
+    env: { ...pair, VITE_GOOGLE_CLIENT_ID: "sensitive" }, encoding: "utf8",
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.equal(result.stderr.trim(), "Missing or invalid configuration: GOOGLE_CLIENT_ID / VITE_GOOGLE_CLIENT_ID");
+});
+
 test("offline errors contain labels only and reject unsafe mail, service and SPA settings", () => {
   const core = sample("core");
   assert.ok(checkCloud("core", { ...core, DOWNSTREAM_TIMEOUT_MS: "0" }).length);

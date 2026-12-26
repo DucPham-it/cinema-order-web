@@ -28,6 +28,20 @@ test("sandbox has its own database and exposes only loopback SPA and inbox", () 
   assert.equal(services.notification.network_mode, "service:api");
 });
 
+test("Core image contains the shared SeatMap parser and writable sandbox directories for the node user", () => {
+  const dockerfile = readFileSync("Dockerfile", "utf8");
+  const parser = "apps/web/src/features/seatmap/seat-websocket-url.js";
+  assert.ok(existsSync(parser));
+  assert.ok(dockerfile.includes(`COPY ${parser} ./${parser}`));
+  const setup = dockerfile.split(/\r?\n/).find(line => line.startsWith("RUN mkdir -p /sandbox/"));
+  assert.ok(setup);
+  for (const volume of services.keys.volumes) {
+    assert.ok(setup.split(" ").includes(volume.split(":")[1]), volume);
+  }
+  assert.match(setup, /chown -R node:node \/sandbox/);
+  assert.ok(dockerfile.indexOf(setup) < dockerfile.lastIndexOf("USER node"));
+});
+
 test("the default stack requires keys, a healthy database, migration, seed and three healthy APIs", () => {
   assert.equal(services.db.depends_on.keys.condition, "service_completed_successfully");
   assert.equal(services.initialize.depends_on.db.condition, "service_healthy");
@@ -177,6 +191,118 @@ test("nginx forwards Core and Swagger assets without swallowing SPA navigation",
   assert.match(nginx, /try_files \$uri \$uri\/ \/index.html/);
 });
 
+test("the legacy developer DB remains distinct from the default sandbox", () => {
+  const dev = parse(readFileSync("docker-compose.yml", "utf8"), { merge: true });
+  assert.equal(dev.name, "cinema-local");
+  assert.notEqual(dev.name, name);
+  const db = dev.services.db;
+  assert.equal(db.environment.POSTGRES_USER, "cinema_local");
+  assert.equal(db.environment.POSTGRES_DB, "cinema_local");
+  assert.deepEqual(db.ports, ["127.0.0.1:15432:5432"]);
+  assert.ok(db.volumes.includes("cinema_local_data:/var/lib/postgresql/data"));
+  assert.equal(services.db.ports, undefined);
+  assert.equal(services.db.environment.POSTGRES_USER, "cinema_test");
+  assert.ok(!services.db.volumes.some(v => v.startsWith("cinema_local_data:")));
+  const guide = readFileSync("README.md", "utf8");
+  assert.ok(guide.includes("docker compose -f docker-compose.yml up -d db"));
+  assert.ok(guide.includes("docker compose -f docker-compose.yml exec -T db"));
+});
+
+function operations(spec) {
+  const methods = new Set(["get", "put", "post", "delete", "options", "head", "patch", "trace"]);
+  return new Set(Object.entries(spec.paths).flatMap(([path, item]) =>
+    Object.keys(item).filter(key => methods.has(key)).map(key => key.toUpperCase() + " " + path)));
+}
+
+function operationDrift(expected, actual) {
+  const registry = operations(expected);
+  const live = operations(actual);
+  assert.ok(registry.size > 0, "empty Core registry");
+  return {
+    missing: [...registry].filter(op => !live.has(op)).sort(),
+    extra: [...live].filter(op => !registry.has(op)).sort(),
+  };
+}
+
+test("Swagger comparison ignores metadata but detects method swaps even with equal counts", () => {
+  const registry = { paths: { "/movies": { get: {}, parameters: [] }, "/auth/google": { post: {} } } };
+  const live = { paths: { "/auth/google": { post: {}, summary: "OAuth" }, "/movies": { get: {} } } };
+  assert.deepEqual(operationDrift(registry, live), { missing: [], extra: [] });
+  delete live.paths["/auth/google"].post;
+  assert.deepEqual(operationDrift(registry, live), { missing: ["POST /auth/google"], extra: [] });
+  live.paths["/auth/google"].get = {};
+  assert.deepEqual(operationDrift(registry, live), {
+    missing: ["POST /auth/google"], extra: ["GET /auth/google"],
+  });
+  assert.throws(() => operationDrift({ paths: {} }, live), /empty Core registry/);
+});
+
+if (process.env.N5_SANDBOX_CONTRACT === "1") {
+  test("live Core Swagger matches every registry operation", async () => {
+    const registry = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+    const response = await fetch("http://localhost:4182/openapi.json", {
+      redirect: "error", signal: AbortSignal.timeout(8000),
+    });
+    assert.equal(response.status, 200);
+    const drift = operationDrift(registry, await response.json());
+    assert.deepEqual(drift, { missing: [], extra: [] }, JSON.stringify(drift));
+  });
+}
+
+if (process.env.N5_SANDBOX_BROWSER === "1") {
+  test("browser session on the local Compose stack", async t => {
+    assert.ok(!process.env.DEBUG && !process.env.PWDEBUG, "Disable debug logging before testing credentials");
+    const { chromium } = await import("@playwright/test");
+    function compose(...args) {
+      const result = spawnSync("docker", ["compose", "-f", "compose.yaml", ...args],
+        { encoding: "utf8", timeout: 45000 });
+      assert.equal(result.status, 0, "Check the running sandbox and COMPOSE_PROJECT_NAME");
+      return result.stdout.trim();
+    }
+    assert.equal(compose("port", "web", "80"), "127.0.0.1:4182");
+    const password = compose("run", "--rm", "--no-deps", "-T", "initialize", "node", "-e",
+      "process.stdout.write(require('/sandbox/initialize/env.json').W3_SEED_PASSWORD)");
+    assert.ok(password.length > 0);
+    const browser = await chromium.launch({
+      channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+      args: ["--host-resolver-rules=MAP localhost 127.0.0.1"],
+    });
+    t.after(() => browser.close());
+    for (const role of ["admin", "manager", "staff"]) {
+      await t.test(role, async sub => {
+        const context = await browser.newContext();
+        sub.after(() => context.close());
+        const page = await context.newPage();
+        // Use a same-origin document without the SPA's automatic refresh.
+        await page.goto("http://localhost:4182/health");
+        assert.equal(page.url(), "http://localhost:4182/health");
+        const email = role + "@cinema.example";
+        const post = (step, body = {}) => page.evaluate(async ({ step, body }) => {
+          const res = await fetch("/api/v1/auth/" + step, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(10000),
+          });
+          const data = (await res.json()).data;
+          return { status: res.status, role: data?.user?.role, email: data?.user?.email,
+            token: typeof data?.accessToken === "string" && data.accessToken.length > 0 };
+        }, { step, body });
+        const cookie = async () => (await context.cookies("http://localhost:4182/api/v1/auth/refresh"))
+          .find(item => item.name === "refresh_token");
+        assert.deepEqual(await post("login", { email, password }), { status: 200, role, email, token: true });
+        const first = await cookie();
+        assert.ok(first?.httpOnly && first.secure && first.sameSite === "Strict");
+        const refreshed = await post("refresh");
+        assert.ok(refreshed.status === 200 && refreshed.token);
+        const next = await cookie();
+        assert.ok(next?.httpOnly && next.secure && next.value !== first.value);
+        assert.equal((await post("logout")).status, 200);
+        assert.ok(!(await cookie()));
+        assert.equal((await post("refresh")).status, 401);
+      });
+    }
+  });
+}
+
 if (process.env.N5_SANDBOX_LIVE === "1") {
   test("live sandbox returns real Core payloads and keeps SPA deep links", async () => {
     async function get(path, type) {
@@ -193,6 +319,14 @@ if (process.env.N5_SANDBOX_LIVE === "1") {
     for (const path of ["/docs", "/docs/"]) assert.match(await get(path, "text/html"), /id="swagger-ui"/);
     assert.match(await get("/docs/swagger-ui-init.js", "javascript"), /SwaggerUIBundle/);
     assert.match(await get("/login", "text/html"), /id="root"/);
+    const movies = await get("/api/v1/movies", "application/json");
+    const movie = movies.data.items[0];
+    assert.ok(movie?.id, "sandbox seed must include a movie");
+    const id = encodeURIComponent(movie.id);
+    assert.match(await get("/movies/" + id, "text/html"), /id="root"/);
+    const share = await get("/share/movies/" + id, "text/html");
+    assert.match(share, /<meta property="og:title" content="[^"]+"/);
+    assert.doesNotMatch(share, /id="root"/);
   });
 }
 

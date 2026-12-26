@@ -2,6 +2,23 @@
 
 React/Vite trên Vercel, ba dịch vụ Express trên Render và PostgreSQL Supabase. Xem [mục lục dự án](docs/README.md) để mở bản thiết kế, audit và phiếu giao việc ba tuần. Dùng [runbook Free và demo email](docs/runbooks/deploy-free-and-email.md) khi cấu hình cloud. Hướng dẫn dưới đây áp dụng cho mã trong gói này.
 
+## Chọn môi trường
+
+| Mục đích | Cách chạy | Dữ liệu |
+|---|---|---|
+| Chạy cả ứng dụng local | `docker compose up -d --build --wait` | `compose.yaml`, PostgreSQL riêng có volume, seed thử, Mailpit và thanh toán mô phỏng |
+| Chỉ dùng DB để phát triển | `docker compose -f docker-compose.yml up -d --wait` | DB phát triển cũ, chạy ứng dụng riêng |
+| Test tích hợp | [Các nhóm Playwright Compose](tests/e2e/README.md#running-all-compose-suites) | DB test tạm, chạy từng nhóm trên stack mới |
+| Demo local | [Kiểm tra và chạy demo](#n5-demo-handoff) | Runner demo riêng, cấu hình tách biệt với test |
+| Cloud | [Hướng dẫn triển khai](#triển-khai) | Supabase, ba API Render và SPA Vercel. Xác minh riêng URL, quyền và cấu hình từng dịch vụ |
+
+**Lưu ý cho người chạy Core hoặc Auth riêng.** Từ khi có `compose.yaml`, lệnh `docker compose up -d db` mặc định chọn sandbox với DB `cinema_w2_test` không mở cổng ra host. Khi tài liệu module yêu cầu `cinema_local` trên `127.0.0.1:15432`, chỉ định file phát triển cho cả lệnh khởi động và các lệnh tiếp theo. Bỏ các biến `COMPOSE_FILE` và `COMPOSE_PROJECT_NAME` của project khác trước khi chạy.
+
+```sh
+docker compose -f docker-compose.yml up -d db
+docker compose -f docker-compose.yml exec -T db pg_isready -U cinema_local -d cinema_local
+```
+
 ## Chạy toàn bộ ứng dụng trên máy cá nhân
 
 Dùng Docker Compose v2 hoặc mới hơn ở thư mục gốc. Kiểm tra cổng 4182, 8028 và tên project `cinema-sandbox` chưa bị phiên khác sử dụng. Dùng checkout riêng, không đặt `COMPOSE_FILE` hoặc `COMPOSE_PROJECT_NAME` của dự án khác.
@@ -20,7 +37,33 @@ $env:N5_SANDBOX_LIVE = "1"
 try { node --test test/n5-sandbox.test.js } finally { Remove-Item Env:N5_SANDBOX_LIVE }
 ```
 
+Kiểm tra HTTP trên chỉ xác nhận các đường dẫn và nội dung cơ bản. Để nghiệm thu Swagger, chạy riêng lệnh dưới đây. Test so sánh từng cặp phương thức và đường dẫn của Core với `contracts/openapi.core.json`. Nếu có chênh lệch, lệnh trả mã lỗi và liệt kê `missing` cùng `extra`. Cần xử lý cả khi tổng số operation bằng nhau.
+
+```powershell
+$env:N5_SANDBOX_CONTRACT = "1"
+try { node --test test/n5-sandbox.test.js } finally { Remove-Item Env:N5_SANDBOX_CONTRACT }
+```
+
+Để thử phiên trên trình duyệt thật, dùng PowerShell mới tại thư mục gốc với Edge đã cài. Nếu dùng Chromium do Playwright quản lý, chạy `npx playwright install chromium` sau `npm ci` và bỏ dòng đặt `PLAYWRIGHT_CHANNEL`. Không bật DEBUG hoặc PWDEBUG. Nếu đã dựng bằng `-p`, đặt `COMPOSE_PROJECT_NAME` đúng tên project đó trong phiên này. Test kiểm tra cổng web rồi lấy mật khẩu seed từ container dùng một lần, không cần clipboard.
+
+```powershell
+$env:PLAYWRIGHT_CHANNEL = "msedge"
+$env:N5_SANDBOX_BROWSER = "1"
+try { node --test test/n5-sandbox.test.js } finally {
+  Remove-Item Env:N5_SANDBOX_BROWSER
+  Remove-Item Env:PLAYWRIGHT_CHANNEL -ErrorAction SilentlyContinue
+}
+```
+
+Mỗi vai trò Admin, Manager và Staff dùng một phiên trình duyệt riêng. Test gọi API qua proxy cùng origin, kiểm tra cookie khi đăng nhập, xoay cookie khi refresh, xóa cookie khi logout và HTTP 401 khi refresh sau logout. Đây là kiểm tra phiên qua API trình duyệt. Luồng thao tác trên giao diện được kiểm tra riêng bằng Playwright E2E.
+
+**Giới hạn quyền DB.** Các dịch vụ sandbox dùng chung tài khoản PostgreSQL `cinema_test` có quyền superuser. Kết quả chạy local không xác nhận phân quyền từng dịch vụ hoặc quyền trên Supabase. Không dùng cấu hình này cho cloud.
+
 Nếu DB còn dữ liệu nhưng mất khóa gốc, hoặc các volume chứa cấu hình không khớp, quá trình khởi động sẽ dừng. Dùng `docker compose -f compose.yaml ps -a` để xem bước lỗi. Giữ nguyên volume và khôi phục đồng bộ DB cùng bộ khóa từ cùng bản sao lưu. Không tạo lại riêng mật khẩu hoặc sao chép khóa từ project khác. Nếu chỉ thiếu file cấu hình dịch vụ, job keys có thể tạo lại từ bộ khóa gốc hợp lệ.
+
+Ca kiểm tra trực tiếp đọc health, Swagger, phim đã seed, trang chia sẻ SSR và đường dẫn SPA. Chỉ chạy khi cổng 4182 thuộc stack vừa dựng. Xem [kết quả tích hợp và giới hạn Swagger](docs/evidence/release.md#n5-stack-77).
+
+Cấu hình mặc định chạy migration 001–007, gồm các bảng và cột phục vụ Google OAuth. Google Sign-In và WebSocket ghế mặc định tắt trong stack này. Dùng đăng nhập bằng mật khẩu. SeatMap vẫn cập nhật qua HTTP. Không đưa khóa cloud hoặc URI Supabase vào sandbox. Xem [cấu hình OAuth](docs/runbooks/n5-cloud-readiness.md) và [WebSocket](docs/runbooks/seat-websocket.md) khi kiểm tra các tính năng tùy chọn.
 
 Stack này dùng chế độ test, thanh toán mô phỏng và SMTP Mailpit. PostgreSQL dùng volume riêng, runner tuần 3 chạy migration rồi seed. Chỉ dùng tài khoản thử. Khi khởi động lại, seed có thể cập nhật dữ liệu mẫu. Không dùng stack này cho môi trường công khai hoặc lưu dữ liệu thật.
 
@@ -38,7 +81,7 @@ Chọn môi trường trước khi chạy. Các lệnh dưới đây có phạm 
 
 - Cấu hình mặc định chạy toàn bộ ứng dụng trên máy cá nhân. Dùng `-f docker-compose.yml` nếu chỉ cần DB phát triển cũ.
 - Compose test dùng `database/migrate-w3.mjs` và `database/seed-w3.mjs`. Mỗi lượt chạy một nhóm trên DB test tạm. Các nhóm dùng chung giữa nhiều module chỉ cần chạy một lần trên cùng bản kiểm tra.
-- [Compose demo](#n5-demo-handoff) cần `database/migrate-demo.mjs` và `database/seed-demo.mjs` theo cấu hình mặc định. Không thay bằng runner test. Kiểm tra cấu hình thành công chưa xác nhận các runner đã có.
+- [Compose demo](#n5-demo-handoff) cần `database/migrate-demo.mjs` và `database/seed-demo.mjs` theo cấu hình mặc định. Không thay bằng runner test. Hai runner đã vào main qua #60. Lệnh check chỉ xác nhận cấu hình.
 - [Kiểm tra bàn phím và lỗi form](docs/evidence/release.md#n5-acceptance) chạy với HTTP mô phỏng, không cần DB.
 
 Dùng Node 22 và Docker Compose. Sau khi clone, chạy `npm ci`, `npm --prefix apps/web ci`, rồi `npx playwright install chromium`. Kiểm tra cấu hình và quy trình [bàn giao bản phát hành](docs/evidence/release.md). Chạy [bốn nhóm Compose tách biệt](tests/e2e/README.md#running-all-compose-suites) để kiểm tra SPA với Core, Payment, Notification và PostgreSQL tạm. Không dùng DB cloud cho các lệnh này.
@@ -51,17 +94,17 @@ Dùng Node 22 và Docker Compose. Sau khi clone, chạy `npm ci`, `npm --prefix 
 | N4 | [Thanh toán](services/payment/README.md) · [Checkout](apps/web/src/features/checkout/README.md) | `node scripts/w2-compose-check.mjs booking` |
 | N5 | [Core](services/api/README.md) · [OpenAPI](packages/contracts/README.md) · [Admin](apps/web/src/features/admin/README.md) · [Vận hành](apps/web/src/features/operations/README.md) | `npm run test:web`, `npm run test:e2e` chạy riêng với dữ liệu mô phỏng |
 
-## Phạm vi bản khởi đầu (lịch sử)
+## Phạm vi tích hợp tuần 3
 
-| Thành phần | Điểm vào và phạm vi |
+| Thành phần | Chức năng có trong mã nguồn |
 |---|---|
-| Core | `services/api/src/server.js`, 9 API đọc phim, thể loại, rạp, combo, suất chiếu và ghế. `/docs/` (Swagger UI), `/openapi.json`, `/share/movies/:movieId` (HTML phía server). |
-| Payment và Notification | Hai entry point Express và probe riêng. Notification có endpoint nội bộ gửi email demo và tạo tệp QR. Payment còn ở mức health/readiness. |
-| Web | `apps/web/src/main.jsx`, Router, danh sách/tìm phim, trang chi tiết và lịch chiếu, trailer, liên kết chia sẻ. Axios xác lập sẵn nơi tích hợp session. |
-| Cấu hình dùng chung | `packages/server/config.js`, `db.js`, `http.js`, `bootstrap.js`. Kiểm tra biến môi trường, Knex pool/TLS, lỗi thống nhất, request ID và graceful shutdown. |
-| Hạ tầng | `render.yaml`, `apps/web/vercel.json`, `docker-compose.yml` cho PostgreSQL local, hai SQL ở `database/` và CI kiểm tra build. |
+| [Core](services/api/README.md) | Auth, quản lý tài khoản, danh mục và suất chiếu, giữ ghế, đặt đơn, vé, soát vé và báo cáo. Swagger UI tại `/docs/`, OpenAPI tại `/openapi.json`, trang chia sẻ tại `/share/movies/:movieId`. |
+| [Payment](services/payment/README.md) | [Thanh toán và mô phỏng](services/payment/src/modules/payments/README.md), [hoàn tiền](services/payment/src/modules/refunds/README.md) và [webhook](services/payment/src/modules/webhooks/README.md). |
+| [Notification](services/notification/README.md) | [Xử lý hàng đợi](services/notification/src/modules/jobs/README.md), email và QR. |
+| [Web](apps/web/README.md) | Điều hướng theo vai trò, đăng nhập, tra cứu phim, SeatMap, checkout, tra cứu vé, Admin và Operations. |
+| Hạ tầng | [Compose phát triển](docker-compose.yml), [Compose test](docker-compose.w2-test.yml), [Supabase](supabase/README.md), [Render](render.yaml), [Vercel](apps/web/vercel.json) và [CI](.github/workflows/verify.yml). |
 
-Bản này đủ để deploy hạ tầng và chạy luồng duyệt phim. Các module đăng nhập, quản trị, giữ ghế, thanh toán và soát vé vẫn cần phát triển. Core còn cần nối email vào các luồng nghiệp vụ. Swagger public chỉ liệt kê các endpoint đã có code. Contract đầy đủ và mock giữ ở `contracts/` và `scripts/mock.mjs`.
+Đối chiếu [bảng nghiệm thu N5](docs/notes/ac-evidence.md#w3-n5-evidence) với [kết quả kiểm thử](docs/evidence/release.md#n5-ac-26-12) trước khi bàn giao. Playwright mock và preview dùng API mô phỏng cùng phông hệ thống. Kiểm tra riêng các luồng Compose với API thật, phông web trên bản triển khai, URL công khai và quyền truy cập của người chấm.
 
 ## N5 Tuần 2: tooling và UI mock
 
@@ -98,7 +141,13 @@ Tài khoản fixture: `admin@example.test`, `staff@example.test`, `manager@examp
 
 Routes N5: `/login`, `/register`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password`, `/profile`, `/account/password`, `/admin/users/new`, `/admin/users/password`, `/operations/check-in`, `/showtimes/:showtimeId/seats`. Checkout/Payment/Bookings/Tickets chờ exports N4. Booking Context lưu hold đã được response xác nhận trong RAM (`id`, `showtimeId`, `seatIds`, `version`, `expiresAt`, `holdToken` nếu có); PATCH giữ token cũ khi response không cấp lại. Không lưu access/hold token trong localStorage.
 
-OpenAPI generator/registry và interface bàn giao: [packages/contracts](packages/contracts/README.md). Hiện các operation chưa được owner chuyển sang Zod vẫn lấy từ baseline W1, nên AC05 chưa hoàn tất. Playwright shared helpers/runner: [tests/e2e](tests/e2e/README.md).
+OpenAPI generator/registry và interface bàn giao: [packages/contracts](packages/contracts/README.md). Chạy `npm run contracts:check` để đối chiếu ba spec. Xem [kết quả bàn giao](docs/notes/ac-evidence.md) để phân biệt registry chính và bản thử ghép Catalog. Playwright shared helpers/runner: [tests/e2e](tests/e2e/README.md).
+
+### Cập nhật ghế theo thời gian thực
+
+SeatMap dùng WebSocket của trình duyệt và thư viện `ws` trên Core API. Sau khi giao dịch PostgreSQL thay đổi ghế được commit, các trình duyệt đang xem cùng suất chiếu nhận `seats.updated` và đọc lại SeatMap qua REST. SeatMap vẫn đọc định kỳ mỗi 3 giây để phục hồi khi mất kết nối và phát hiện hold quá hạn theo thời gian.
+
+Core mặc định tắt tính năng. Đặt `SEAT_WS_ENABLED=true` và `WEB_ORIGIN=http://localhost:5173` cho Core. `SEAT_WS_MAX_CONNECTIONS` mặc định là `500`. Đặt `VITE_SEAT_WS_URL=ws://localhost:3000/ws/seats` cho web ở chế độ `api`. Dùng `wss://` khi triển khai. Xem [giao thức và kiểm thử hai trình duyệt bằng PowerShell](docs/runbooks/seat-websocket.md).
 
 ### Compose test riêng của N5
 
@@ -145,7 +194,7 @@ Nếu thiếu SHA, checkout có thay đổi hoặc nhóm test không khớp, l�
 
 ## Kiểm tra Compose demo của N5
 
-`docker compose -f docker-compose.yml up` chỉ khởi động DB phát triển, có thể bật thêm Mailpit. Cấu hình này vẫn dùng SQL cũ. Không dùng làm minh chứng full stack. Chạy `node scripts/demo-compose.mjs check` sau `npm ci` để kiểm tra cấu hình demo riêng, không tạo container. [Điều kiện khởi chạy demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) còn phụ thuộc runner N2. Để chạy ngay với API thật trên DB test tạm, dùng [bốn nhóm Compose](tests/e2e/README.md#running-all-compose-suites).
+`docker compose -f docker-compose.yml up` chỉ khởi động DB phát triển, có thể bật thêm Mailpit. Cấu hình này vẫn dùng SQL cũ. Không dùng làm minh chứng full stack. Chạy `node scripts/demo-compose.mjs check` sau `npm ci` để kiểm tra cấu hình demo riêng, không tạo container. Đối chiếu [điều kiện demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) trước khi dùng runner N2 đã bàn giao qua #60. Để chạy ngay với API thật trên DB test tạm, dùng [bốn nhóm Compose](tests/e2e/README.md#running-all-compose-suites).
 
 <a id="n5-demo-handoff"></a>
 ### Chạy thử demo khi đã có runner của N2
@@ -199,7 +248,7 @@ Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã
 
 ### 1. Supabase
 
-- N5 tạo project Supabase; N2 viết baseline DDL hoàn chỉnh cả ba schema theo Database Contract, không dùng SQL starter làm đích. N5 thực thi runner/baseline N2 bàn giao, N2 xác minh schema/role. Bật LOGIN với mật khẩu riêng cho ba role theo runbook. Seed N1/N3/N4 và N2 được N2 tích hợp, chạy sau migration, chỉ dùng demo/local/test. Xem runbook cloud; file SQL hiện tại chưa đạt schema đích.
+- Với project đã liên kết, làm theo [quy trình Supabase](supabase/README.md) và [bàn giao DB](docs/runbooks/n5-cloud-readiness.md). N5 đối chiếu đúng project, kiểm tra migration chờ bằng dry-run và phối hợp N2 xác nhận schema, role và quyền sau migration. Không reset DB cloud, chạy lại baseline hay dùng runner test/demo local trên Supabase.
 - Trong Supabase **Connect**, sao chép hostname **Session pooler (5432)** của project và tạo URI theo role của từng dịch vụ. Nếu dùng role giới hạn quyền, cấp `USAGE` trên schema và quyền cần thiết trên bảng. Dùng URI đã được URL-encode đúng mật khẩu.
 - `5432` phù hợp mặc định cho Node/Knex chạy thường trực. Với shared transaction pooler `6543`, tránh query pg có `name` và phụ thuộc vào cấu hình phiên. Code dùng tên schema trực tiếp và bỏ session timeout ở mode này. Nếu cần timeout cho `6543`, dùng mặc định cấp role hoặc timeout cục bộ của transaction.
 
@@ -213,7 +262,8 @@ Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã
 
 ### 3. Vercel
 
-- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Trong `apps/web/vercel.json`, đổi cả hai hostname `replace-with-core.onrender.com` thành hostname Core thật. Commit thay đổi để Vercel build.
+- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Hai rewrite trong [vercel.json](apps/web/vercel.json) hiện trỏ đến `cinema-core.onrender.com`. Đối chiếu cả API và share với origin Render Core được cấp trước khi deploy. Giữ fallback SPA ở cuối.
+- Khi bật Google Sign-In, cấu hình cùng Web Client ID cho `GOOGLE_CLIENT_ID` trên Core và `VITE_GOOGLE_CLIENT_ID` trên Vercel. Kiểm tra bằng profile `google` trong [runbook N5](docs/runbooks/n5-cloud-readiness.md), sau đó kiểm tra đăng nhập trên origin HTTPS đã đăng ký. Không đưa client secret vào SPA.
 - Frontend mặc định gọi `/api/v1` cùng origin. Giữ rewrite cho `/api/v1` và `/share` trước fallback `/index.html`. Khi Vercel cấp URL production khác URL dự kiến, cập nhật `WEB_ORIGIN` trên Render rồi deploy lại Core.
 - Thử URL frontend `/api/v1/movies`, điều hướng vào phim rồi reload URL chi tiết, mở trang chia sẻ và kiểm tra dữ liệu. Biến DB, JWT và khóa liên dịch vụ chỉ đặt ở backend. Với bản demo Vercel, để trống `VITE_API_BASE_URL` hoặc dùng `/api/v1`. Đặt hai rewrite API và share trỏ cùng Core trước quy tắc trả về SPA. Xem [kiểm tra trước triển khai](docs/runbooks/n5-cloud-readiness.md).
 

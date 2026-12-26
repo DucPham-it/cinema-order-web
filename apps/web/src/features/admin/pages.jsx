@@ -34,7 +34,7 @@ export function StaffCreatePage() {
 
 export function StaffPasswordPage() {
   return <>
-    <p><Link className="underline" to="/admin/users">Chọn nhân viên từ danh sách</Link> để đặt mật khẩu, hoặc nhập ID bên dưới.</p>
+    <p><Link style={{ textDecoration: "underline" }} to="/admin/users">Chọn nhân viên từ danh sách</Link> để đặt mật khẩu, hoặc nhập ID bên dưới.</p>
     <AccountForm title="Đặt lại mật khẩu Staff / Manager"
     schema={z.object({ userId: z.guid("ID nhân viên không hợp lệ."), newPassword: password })}
     defaults={{ userId: "", newPassword: "" }}

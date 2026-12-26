@@ -21,10 +21,28 @@ function Icon({ path }) {
     strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"><path d={path} /></svg>;
 }
 
+function useTheme() {
+  const [dark, setDark] = useState(() =>
+    typeof document !== "undefined" && document.documentElement.dataset.theme === "dark"
+  );
+  function toggleTheme() {
+    setDark((prev) => {
+      const next = !prev;
+      if (typeof document !== "undefined") {
+        document.documentElement.dataset.theme = next ? "dark" : "light";
+      }
+      try {
+        localStorage.setItem("starlight-theme", next ? "dark" : "light");
+      } catch {}
+      return next;
+    });
+  }
+  return { dark, toggleTheme };
+}
+
 function useNavigationFocus(toggle, header, close) {
   useEffect(() => {
     const wide = window.matchMedia("(min-width: 64rem)");
-    // CSS can hide the focused link before matchMedia fires.
     let last = document.activeElement;
     function remember(event) { last = event.target; }
     function resize() {
@@ -37,7 +55,6 @@ function useNavigationFocus(toggle, header, close) {
         toggle.current.focus();
         return;
       }
-      // The header shortcut and the workspace link can share a URL.
       const sameTarget = link => link.href === previous.href && link.getClientRects().length;
       const equivalent = Array.from(document.querySelectorAll(".work-rail a")).find(sameTarget)
         ?? Array.from(header.current.querySelectorAll("#cinema-links a")).find(sameTarget);
@@ -60,10 +77,10 @@ function Navigation({ session, hasRoute, workspace, links }) {
   const header = useRef(null);
   const { user, ready } = session;
   const role = user?.role;
+  const { dark, toggleTheme } = useTheme();
   useNavigationFocus(toggle, header, setOpenedAt);
 
   useLayoutEffect(() => {
-    // Wait for the router to commit. A dirty form can block navigation.
     if (open && openedAt !== key) {
       setOpenedAt(null);
       document.getElementById("main-content")?.focus();
@@ -72,7 +89,6 @@ function Navigation({ session, hasRoute, workspace, links }) {
 
   useEffect(() => {
     if (!open) return;
-    // Collapsing on pointerdown/blur would move the target before pointerup.
     function outside(event) {
       if (!header.current?.contains(event.target)) setOpenedAt(null);
     }
@@ -95,7 +111,8 @@ function Navigation({ session, hasRoute, workspace, links }) {
   return <header ref={header} className="cinema-header" onKeyDown={handleKey}>
     <div className="cinema-bar">
       <Link className="cinema-brand" to="/">
-        <Icon path="M2 4h20v16H2z M6 4v16 M18 4v16 M2 9h4 M2 15h4 M18 9h4 M18 15h4 M10 9l4 3-4 3z" />Cinema
+        <span className="logo-reel" aria-hidden="true" />
+        Starlight Cinema
       </Link>
       {role && <span className="role-label">{roles[role]}</span>}
       <button className="cinema-toggle" type="button" ref={toggle} aria-expanded={open} aria-controls="cinema-links"
@@ -115,6 +132,16 @@ function Navigation({ session, hasRoute, workspace, links }) {
           <NavLink to="/profile">Hồ sơ</NavLink><NavLink to="/account/password">Đổi mật khẩu</NavLink>
           <Button variant="outline" onClick={session.signOut}>Đăng xuất</Button>
         </> : <><NavLink to="/login">Đăng nhập</NavLink><NavLink to="/register">Đăng ký</NavLink></>}
+        <button
+          type="button"
+          className="theme-toggle-btn"
+          aria-label={dark ? "Giao diện sáng" : "Giao diện tối"}
+          title={dark ? "Giao diện sáng" : "Giao diện tối"}
+          aria-pressed={dark}
+          onClick={toggleTheme}
+        >
+          {dark ? "☀" : "☾"}
+        </button>
       </nav>
     </div>
   </header>;
@@ -151,5 +178,17 @@ export function CinemaShell({ hasRoute, children }) {
         {children}
       </main>
     </div>
+    <footer className="cinema-footer">
+      <div className="cinema-footer-inner">
+        <div>
+          <div className="cinema-footer-brand">STARLIGHT CINEMA</div>
+          <p>{workspace ? "Hệ thống vận hành rạp chiếu phim" : "Trải nghiệm điện ảnh, theo cách của bạn."}</p>
+        </div>
+        <div className="cinema-footer-links">
+          {!workspace && hasRoute("lookup") && <Link to="/lookup">Tra cứu đặt chỗ</Link>}
+          <span>© 2026 Starlight</span>
+        </div>
+      </div>
+    </footer>
   </>;
 }

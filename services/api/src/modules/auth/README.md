@@ -1,259 +1,215 @@
+
 # Auth Module — Authentication & Authorization
 
-**Auth policy:** Customer phải verify email trước login; Staff/Manager active do Admin tạo trực tiếp với password login/refresh ngay dù emailVerified=false/email_verified_at NULL; disabled/locked vẫn từ chối, giữ auth_version/rotation/revoke/role/cinema scope. Không activation token/link/TTL/endpoint/resend. Password bcrypt, từ 8 ký tự đến 72 byte UTF-8, Zod refinement; không lưu/log/trả password thô/hash, không gửi password qua email. Test create→login→refresh→scope→lock denied.
+Auth Module thuộc Core API Service, chịu trách nhiệm xác thực người dùng, quản lý phiên đăng nhập, bảo vệ thông tin định danh và kiểm soát quyền truy cập trong hệ thống Cinema Order Web.
 
 ## 1. Chức năng
 
-Auth Module thuộc Core API Service, chịu trách nhiệm xác thực người dùng, quản lý phiên đăng nhập và cung cấp thông tin định danh để kiểm tra quyền truy cập.
-
-Module hỗ trợ:
-
-- Đăng ký tài khoản Customer.
-- Xác thực địa chỉ email.
+- Đăng ký tài khoản Customer bằng email và mật khẩu.
+- Xác thực email và gửi lại email xác thực.
+- Đăng ký và đăng nhập Customer bằng Google.
 - Đăng nhập và đăng xuất.
-- Cấp và làm mới Access Token.
-- Đặt lại mật khẩu.
-- Admin tạo trực tiếp tài khoản Staff/Manager active với mật khẩu ban đầu được hash bằng bcrypt.
-- Xác thực JWT và kiểm tra quyền theo vai trò, rạp và chủ sở hữu tài nguyên.
-- Mã hóa và lưu sự kiện gửi email xác thực/đặt lại mật khẩu vào Auth outbox.
-- Tự động xử lý Auth outbox, gửi yêu cầu đến Notification Service và hỗ trợ retry/recovery khi xảy ra lỗi.
-
-### Trạng thái triển khai
-
-**Đã triển khai hiện tại:**
-
-- `readAccessConfig()` kiểm tra cấu hình JWT và `createAuthMiddleware()` cung cấp `authenticate`, `optionalAuthenticate`, `issueAccessToken`.
-- Middleware `authorize()`, `cinemaScope()`, `assertCinemaScope()` và `scopeToCinema()` để kiểm soát role/cinema scope.
-- JWT access authentication, kiểm tra `iss`, `aud`, `exp`, `auth_version` và trạng thái tài khoản hiện hành.
-- Middleware kiểm tra Origin đối với Refresh/Logout.
-- Core HTTP security, rate limiting và Check-in account limiter.
-- Credential HMAC helpers cho Hold/Booking và Ticket.
-- Đăng ký Customer, xác thực email, yêu cầu gửi lại email xác thực và đặt lại mật khẩu.
-- Đăng nhập, refresh token rotation, phát hiện reuse, thu hồi refresh family và logout.
-- Xác thực cho GET/PUT `/me` và PUT `/me/password` thuộc [Users Module](../users/README.md).
-- Phân quyền Admin cho danh sách tài khoản, tạo Staff/Manager, cập nhật quyền và đặt lại mật khẩu nhân viên.
-- Staff/Manager được Admin tạo trực tiếp ở trạng thái active, đăng nhập được mà không cần email verification dành cho Customer.
-- Mã hóa email action bằng AES-256-GCM và ghi sự kiện `notification.send` vào `outbox_events`.
-- Auth outbox worker xử lý các email `verify_email` và `reset_password`, kiểm tra token còn hợp lệ trước khi gửi, thực hiện retry và startup recovery.
-- Notification client gọi REST API bằng `X-API-Key`, Service JWT Ed25519 và `Idempotency-Key`.
-- Tích hợp JWT/role/cinema scope vào Showtime Operations.
-
-**Giới hạn nghiệm thu:**
-
-- Unit test và API test với mock không thay thế PostgreSQL integration test.
-- Các luồng Auth có phụ thuộc PostgreSQL và Notification phải được kiểm tra trên môi trường tích hợp riêng.
-- Khi thiếu `TEST_DATABASE_URL` hoặc `NOTIFICATION_TEST_DATABASE_URL`, những integration test tương ứng sẽ bị skip.
-- Việc có implementation không đồng nghĩa toàn bộ E2E và nghiệm thu tích hợp đã hoàn tất.
-
-Các quy tắc nghiệp vụ chi tiết tiếp tục tuân theo API Contract và Database Contract.
+- Cấp Access Token và Refresh Token.
+- Refresh Token rotation và phát hiện token reuse.
+- Đặt lại mật khẩu và thay đổi mật khẩu.
+- Quản lý phiên đăng nhập.
+- Xác thực JWT và phân quyền theo role, cinema scope và ownership.
+- Admin tạo trực tiếp tài khoản Staff/Manager.
+- Admin quản lý quyền, trạng thái và mật khẩu của Staff/Manager.
+- Tích hợp Notification Service thông qua Auth Outbox.
+- Bảo vệ API bằng Origin validation, rate limiting và nonce challenge.
 
 ### 1.1. Các nhóm người dùng
 
-Hệ thống có năm nhóm truy cập:
-
 | Nhóm | Mô tả |
 |---|---|
-| Guest | Người dùng chưa đăng nhập; không phải role được lưu trong bảng `users`. |
+| Guest | Người dùng chưa đăng nhập, không phải role trong database. |
 | Customer | Khách hàng có tài khoản, được đặt vé và quản lý đơn của mình. |
-| Staff | Nhân viên được phân công tại một rạp, có quyền đọc dữ liệu vận hành và soát vé trong phạm vi rạp đó. |
-| Manager | Quản lý rạp, có quyền của Staff và quản lý suất chiếu, đơn, báo cáo trong phạm vi rạp được phân công. |
-| Admin | Quản trị viên toàn hệ thống, có quyền quản lý tài khoản và các tài nguyên theo chính sách hệ thống. |
+| Staff | Nhân viên thực hiện các nghiệp vụ vận hành và soát vé tại rạp được phân công. |
+| Manager | Quản lý suất chiếu, đơn đặt vé và báo cáo trong phạm vi rạp được phân công. |
+| Admin | Quản trị viên có quyền quản lý tài khoản và tài nguyên toàn hệ thống. |
 
-Guest và Customer được tham gia quy trình đặt vé. Staff, Manager và Admin không được đặt vé với tư cách tài khoản vận hành.
+Guest và Customer được tham gia quy trình đặt vé.
+
+Staff, Manager và Admin không được đặt vé với tư cách tài khoản vận hành.
 
 Staff và Manager bắt buộc có `cinema_id` hợp lệ.
 
-### 1.2. User stories
+### 1.2. Chính sách xác thực
 
-**Guest**
-
-- Là khách vãng lai, tôi muốn xem danh sách phim và lịch chiếu mà không cần đăng nhập.
-- Tôi muốn đặt vé bằng phiên Guest và tra cứu đơn bằng mã đặt chỗ.
-
-**Customer**
-
-- Tôi muốn đăng ký và xác thực email để sử dụng tài khoản.
-- Tôi muốn đăng nhập, chỉnh sửa hồ sơ và xem các đơn đặt vé của mình.
-- Tôi muốn đặt lại mật khẩu khi quên mật khẩu.
-
-**Staff**
-
-- Tôi muốn xem danh sách suất chiếu và khán giả của rạp được phân công.
-- Tôi muốn soát vé QR hợp lệ tại đúng rạp.
-
-**Manager**
-
-- Tôi muốn quản lý suất chiếu và xem báo cáo của rạp mình.
-- Tôi không được truy cập dữ liệu vận hành thuộc rạp khác.
-
-**Admin**
-
-- Tôi muốn tạo tài khoản Staff/Manager và chỉ định rạp làm việc.
-- Tôi muốn tạo Staff/Manager có mật khẩu ban đầu, thay đổi quyền hợp lệ hoặc khóa tài khoản mà không cần email kích hoạt.
-- Tôi muốn hỗ trợ hủy đơn theo cùng chính sách hủy vé của hệ thống.
+- Customer đăng nhập bằng mật khẩu phải xác thực email trước khi sử dụng tài khoản.
+- Customer đăng nhập bằng Google được xác thực email sau khi Core xác minh Google ID Token và quyền xác thực email của Google.
+- Staff/Manager được Admin tạo trực tiếp ở trạng thái active, không cần xác thực email trước khi đăng nhập.
+- Tài khoản bị khóa không được đăng nhập hoặc refresh session.
+- Google Sign-In chỉ dành cho Customer.
+- Không hỗ trợ đăng nhập Google cho Staff, Manager và Admin.
+- Không tự động liên kết Google với tài khoản đã tồn tại chỉ dựa trên email trùng.
+- Không lưu hoặc trả mật khẩu thô, password hash, refresh token hoặc secret trong response JSON.
+- Không sử dụng activation token hoặc email kích hoạt cho Staff/Manager.
 
 ---
 
-## 2. API và phân quyền
+## 2. Kiến trúc
+
+Auth Module thuộc Core Service và sử dụng các thành phần:
+
+| Thành phần | Trách nhiệm |
+|---|---|
+| `routes.js` | Định nghĩa HTTP endpoints. |
+| `service.js` | Xử lý nghiệp vụ xác thực và quản lý phiên. |
+| `repository.js` | Truy vấn PostgreSQL và quản lý transaction. |
+| `middleware.js` | Xác thực JWT, Origin và phân quyền. |
+| `cookies.js` | Quản lý refresh cookie và Google challenge cookie. |
+| `google.js` | Xác minh Google ID Token. |
+| `password.js` | Hash và kiểm tra mật khẩu bằng bcrypt. |
+| `email-actions.js` | Tạo email action và mã hóa payload outbox. |
+| `outbox-repository.js` | Quản lý các bản ghi Auth Outbox. |
+| `outbox-worker.js` | Xử lý gửi email, retry và recovery. |
+| `notification-client.js` | Giao tiếp với Notification Service. |
+| `email-action-queue.js` | Điều phối các thao tác email theo recipient. |
+
+Công nghệ sử dụng:
+
+- Node.js.
+- Express.js.
+- PostgreSQL.
+- Knex.js.
+- Zod.
+- bcrypt.
+- jose.
+- google-auth-library.
+- Google Identity Services.
+- @react-oauth/google.
+- Vitest.
+- Supertest.
+
+---
+
+## 3. API và phân quyền
 
 Tất cả endpoint sử dụng prefix `/api/v1`.
 
-Nguồn đặc tả chính thức:
+Nguồn đặc tả:
 
 - `contracts/openapi.core.json`
 - `docs/design/api-contract.md`
-- `docs/design/yeu-cau-bat-buoc-va-nghiem-thu.md`
+- `docs/design/database-contract.md`
 
-### 2.1. Authentication APIs
+### 3.1. Authentication APIs
 
 | Method | Endpoint | Chức năng | Quyền |
 |---|---|---|---|
 | POST | `/auth/register` | Đăng ký Customer | Public |
 | POST | `/auth/email-verifications` | Xác thực email | Public + token |
 | POST | `/auth/email-verification-requests` | Gửi lại email xác thực | Public |
-| POST | `/auth/login` | Đăng nhập | Public |
-| POST | `/auth/refresh` | Làm mới phiên đăng nhập | Refresh cookie |
-| POST | `/auth/logout` | Đăng xuất | Refresh cookie |
+| POST | `/auth/login` | Đăng nhập bằng mật khẩu | Public |
+| POST | `/auth/google/challenge` | Cấp Google nonce challenge | Public + Origin |
+| POST | `/auth/google` | Đăng ký hoặc đăng nhập bằng Google | Public + Origin + challenge cookie |
+| POST | `/auth/refresh` | Làm mới phiên đăng nhập | Refresh cookie + Origin |
+| POST | `/auth/logout` | Đăng xuất | Refresh cookie + Origin |
 | POST | `/auth/password-reset-requests` | Yêu cầu đặt lại mật khẩu | Public |
 | POST | `/auth/password-resets` | Đặt mật khẩu mới | Public + token |
 
-### 2.2. User & Admin APIs
+### 3.2. User & Admin APIs
 
 | Method | Endpoint | Chức năng | Quyền |
 |---|---|---|---|
-| GET | `/me` | Đọc hồ sơ bản thân | Authenticated User |
-| PUT | `/me` | Cập nhật hồ sơ bản thân | Authenticated User |
-| PUT | `/me/password` | Tự đổi mật khẩu bằng currentPassword/newPassword | User active |
-| GET | `/admin/users` | Danh sách tài khoản | Admin |
-| POST | `/admin/users` | Admin tạo Staff/Manager active, request có `password` bắt buộc | Admin |
-| PUT | `/admin/users/{userId}/access` | Quản lý quyền, trạng thái và rạp được phân công | Admin |
-| PUT | `/admin/users/{userId}/password` | Đặt lại mật khẩu Staff/Manager (newPassword) | Admin |
+| GET | `/me` | Xem hồ sơ cá nhân | Authenticated User |
+| PUT | `/me` | Cập nhật hồ sơ cá nhân | Authenticated User |
+| PUT | `/me/password` | Thay đổi mật khẩu | Authenticated User |
+| GET | `/admin/users` | Xem danh sách tài khoản | Admin |
+| POST | `/admin/users` | Tạo Staff/Manager | Admin |
+| PUT | `/admin/users/{userId}/access` | Quản lý quyền và trạng thái | Admin |
+| PUT | `/admin/users/{userId}/password` | Đặt lại mật khẩu Staff/Manager | Admin |
 
-Request body, response schema, validation, status code và error code chi tiết phải tuân theo OpenAPI.
+### 3.3. Ma trận phân quyền
 
-### 2.3. Ma trận phân quyền
-
-Ký hiệu:
-
-- `Public`: Không yêu cầu đăng nhập.
-- `Own`: Chỉ tài nguyên của chính người dùng.
-- `Cinema`: Chỉ rạp được phân công.
-- `All`: Toàn hệ thống.
-- `—`: Không có quyền.
-
-| Hành động | Guest | Customer | Staff | Manager | Admin |
+| Chức năng | Guest | Customer | Staff | Manager | Admin |
 |---|---|---|---|---|---|
-| Xem danh mục phim | Public | Public | Public | Public | Public |
-| Giữ ghế và đặt vé | Có | Có | — | — | — |
-| Xem lịch sử đặt vé cá nhân | — | Own | — | — | — |
-| Tra cứu đơn Guest bằng mã | Có mã | Có mã | Có mã | Có mã | Có mã |
-| Xem danh sách suất vận hành | — | — | Cinema (GET) | Cinema | All |
-| Xem danh sách khán giả | — | — | Cinema | Cinema | All |
-| Soát vé QR | — | — | Cinema | Cinema | All |
-| Tạo và quản lý suất chiếu | — | — | — | Cinema | All |
-| Xem báo cáo doanh thu | — | — | — | Cinema | All |
-| Quản lý tài khoản | — | — | — | — | All |
-| Hủy đơn hỗ trợ | — | — | — | — | All, theo policy |
-| Xem/sửa hồ sơ cá nhân | — | Own | Own | Own | Own |
-| Tự đổi mật khẩu | — | Own | Own | Own | Own |
-| Reset mật khẩu Staff/Manager | — | — | — | — | All (chỉ Staff/Manager) |
-| Hủy đơn của mình | Có mã | Own | — | — | — |
-| Xem đơn vận hành | — | — | — | Cinema | All |
-| Quản lý phim, rạp, phòng, giá | — | — | — | — | All |
+| Xem phim và lịch chiếu | Có | Có | Có | Có | Có |
+| Đăng nhập Google | Có | Có | Không | Không | Không |
+| Giữ ghế và đặt vé | Có | Có | Không | Không | Không |
+| Xem lịch sử đặt vé cá nhân | Không | Own | Không | Không | Không |
+| Tra cứu đơn bằng mã đặt chỗ | Có mã | Có mã | Có mã | Có mã | Có mã |
+| Xem suất chiếu vận hành | Không | Không | Cinema | Cinema | All |
+| Xem danh sách khán giả | Không | Không | Cinema | Cinema | All |
+| Soát vé | Không | Không | Cinema | Cinema | All |
+| Quản lý suất chiếu | Không | Không | Không | Cinema | All |
+| Xem báo cáo doanh thu | Không | Không | Không | Cinema | All |
+| Quản lý tài khoản | Không | Không | Không | Không | All |
+| Cập nhật hồ sơ cá nhân | Không | Own | Own | Own | Own |
+| Thay đổi mật khẩu | Không | Own | Own | Own | Own |
+| Reset mật khẩu Staff/Manager | Không | Không | Không | Không | All |
 
-Việc sở hữu mã Guest không tự động cấp quyền đọc lịch sử đặt vé của tài khoản Customer.
+Trong đó:
 
-Những thao tác Public có credential, như tra cứu đơn Guest, vẫn yêu cầu credential hợp lệ theo endpoint.
+- `Own`: Chỉ tài nguyên thuộc chính người dùng.
+- `Cinema`: Chỉ tài nguyên thuộc rạp được phân công.
+- `All`: Phạm vi toàn hệ thống.
 
+### 3.4. Phân quyền phía server
 
+Core API sử dụng:
 
-### 2.4. Phân quyền phía server
+- `authenticate`: Xác thực Access JWT.
+- `optionalAuthenticate`: Xác thực khi request có Access JWT.
+- `authorize`: Kiểm tra role.
+- `cinemaScope`: Xác định phạm vi rạp.
+- `assertCinemaScope`: Kiểm tra tài nguyên thuộc phạm vi rạp.
+- `scopeToCinema`: Giới hạn truy vấn theo rạp.
 
-Việc xác thực và kiểm tra quyền phải được thực hiện ở Core API, không dựa vào việc frontend ẩn hoặc hiển thị nút.
+Core phải kiểm tra role, trạng thái tài khoản, auth_version và cinema scope từ dữ liệu phía server.
 
-Các lớp kiểm tra dự kiến:
-
-1. `authenticate`: Xác thực Access JWT, kiểm tra chữ ký, hạn và thông tin định danh.
-2. `authorize`: Kiểm tra vai trò có quyền truy cập endpoint.
-3. `scopeToCinema`: Giới hạn tài nguyên vận hành theo rạp được phân công.
-4. `checkOwnership`: Kiểm tra quyền sở hữu đơn đặt vé hoặc tài nguyên liên quan.
-
-Core phải kiểm tra trạng thái tài khoản, `auth_version` và quyền hiện hành từ server. Không tin tưởng `role`, `cinemaId` hoặc `userId` do client tự khai báo để cấp quyền.
-
-**Nguyên tắc phạm vi rạp**
-
-- Staff chỉ được GET các suất và dữ liệu vận hành được phép của rạp mình.
-- Staff không được tạo, sửa hoặc xóa suất chiếu.
-- Manager chỉ quản lý suất, đơn và báo cáo thuộc rạp được phân công.
-- Admin có phạm vi toàn hệ thống nhưng vẫn phải tuân thủ các quy tắc nghiệp vụ.
-
-**Nguyên tắc sở hữu đơn**
-
-- Customer chỉ được xem hoặc thao tác đơn thuộc tài khoản mình.
-- Guest chứng minh quyền qua mã đặt chỗ/hold credential theo từng endpoint.
-- Không trả thông tin về sự tồn tại của đơn cho người không có quyền.
-- Admin hỗ trợ hủy đơn theo cùng chính sách hủy thông thường, không được bỏ qua điều kiện thời hạn hoặc trạng thái vé.
-
-### 2.5. HTTP status và lỗi bảo mật
-
-| HTTP | Ý nghĩa | Ví dụ |
-|---|---|---|
-| 400 | JSON không hợp lệ | Request body sai cú pháp |
-| 401 | Xác thực thiếu hoặc không hợp lệ | Sai thông tin login, JWT không hợp lệ |
-| 403 | Không đủ quyền hoặc trạng thái tài khoản không cho phép | Customer truy cập Admin API; Customer chưa verify email hoặc tài khoản bị khóa |
-| 404 | Tài nguyên không tồn tại hoặc được che giấu vì sai chủ/phạm vi | Customer đọc đơn của người khác |
-| 409 | Xung đột nghiệp vụ | Token xác thực đã dùng, chuyển role không hợp lệ |
-| 422 | Dữ liệu không hợp lệ | Email sai định dạng, password không đạt yêu cầu |
-| 429 | Vượt giới hạn request | Quá nhiều lần thử đăng nhập |
-| 500 | Lỗi hệ thống | Lỗi nội bộ, không lộ stack hoặc thông tin DB |
-
-Lỗi `401`, `403` và `404` phải được áp dụng nhất quán với Booking/Tickets và Operations theo OpenAPI.
+Không tin tưởng role, userId hoặc cinemaId do frontend tự khai báo để cấp quyền.
 
 ---
 
-## 3. Dữ liệu và vòng đời xác thực
+## 4. Database
 
-### 3.1. Database ownership
-
-Auth Module sử dụng 3 bảng: users, refresh_sessions, email_tokens thuộc schema `cinema_core`, outbox_events dùng chung của Core Service
+Auth Module sử dụng các bảng thuộc schema `cinema_core`.
 
 | Bảng | Mục đích |
 |---|---|
-| `users` | Thông tin tài khoản, mật khẩu hash, role, rạp, trạng thái và phiên bản xác thực |
-| `refresh_sessions` | Quản lý refresh token, token family, hạn và trạng thái đã sử dụng/thu hồi |
-| `email_tokens` | Quản lý token xác thực email và đặt lại mật khẩu Customer; không có token Staff activation |
-| `outbox_events` | Lưu sự kiện yêu cầu gửi email, bảo vệ action URL và hỗ trợ retry liên dịch vụ. Đây là bảng dùng chung của Core.
+| `users` | Lưu tài khoản và thông tin xác thực. |
+| `refresh_sessions` | Quản lý refresh token family và rotation. |
+| `email_tokens` | Lưu token xác thực email và đặt lại mật khẩu. |
+| `google_login_challenges` | Quản lý nonce challenge dùng một lần. |
+| `outbox_events` | Lưu sự kiện gửi email và hỗ trợ retry. |
 
-Các bảng và ràng buộc tham chiếu `docs/design/database-contract.md`.
-
-**users**
+### 4.1. Bảng users
 
 Các trường liên quan:
 
+| Trường | Kiểu dữ liệu | Mô tả |
+|---|---|---|
+| id | UUID | Khóa chính. |
+| email | TEXT | Email duy nhất đã chuẩn hóa. |
+| password_hash | TEXT | Mật khẩu được hash bằng bcrypt. |
+| full_name | TEXT | Họ tên người dùng. |
+| phone | TEXT | Số điện thoại, có thể NULL. |
+| role | TEXT | customer, staff, manager hoặc admin. |
+| cinema_id | UUID | Rạp được phân công. |
+| email_verified_at | TIMESTAMPTZ | Thời điểm xác thực email. |
+| disabled_at | TIMESTAMPTZ | Thời điểm khóa tài khoản. |
+| auth_version | INTEGER | Phiên bản xác thực. |
+| created_at | TIMESTAMPTZ | Thời điểm tạo tài khoản. |
+| google_sub | TEXT | Định danh Google, có thể NULL. |
+
+Ràng buộc:
+
+- Email là UNIQUE và được chuẩn hóa.
+- `google_sub` là UNIQUE.
+- `google_sub` chỉ được khác NULL đối với Customer.
+- Staff/Manager bắt buộc có cinema_id.
+- Customer/Admin không có cinema_id.
+- Password hash không được NULL.
+- auth_version tối thiểu bằng 1.
+
+### 4.2. Bảng refresh_sessions
+
+Các trường chính:
+
 - `id`
-- `email`
-- `password_hash`
-- `full_name`
-- `phone`
-- `role`
-- `cinema_id`
-- `email_verified_at`
-- `disabled_at`
-- `auth_version`
-
-Quy tắc:
-
-- Email phải duy nhất sau khi chuẩn hóa.
-- Staff/Manager bắt buộc thuộc một rạp.
-- Customer/Admin không thuộc phạm vi rạp qua `cinema_id`.
-- Không chuyển Customer thành tài khoản vận hành.
-- Bảo vệ Admin đang hoạt động cuối cùng.
-- Mật khẩu chỉ được lưu dưới dạng hash.
-
-**refresh_sessions**
-
-Lưu:
-
 - `user_id`
 - `family_id`
 - `token_hash`
@@ -261,101 +217,163 @@ Lưu:
 - `used_at`
 - `revoked_at`
 
-Refresh token thô không được lưu trực tiếp vào database.
+Refresh token thô không được lưu trực tiếp trong database.
 
-**email_tokens**
+### 4.3. Bảng email_tokens
 
-Gồm các mục đích:
+Hỗ trợ hai mục đích:
 
-- `verify_email`
-- `reset_password`
+| Purpose | Thời hạn |
+|---|---|
+| verify_email | 24 giờ |
+| reset_password | 30 phút |
 
-Token được tạo ngẫu nhiên, lưu hash, có thời hạn và chỉ dùng thành công một lần.
+Token được tạo ngẫu nhiên, lưu dưới dạng hash và chỉ được sử dụng thành công một lần.
 
-### 3.2. Chính sách mật khẩu
+Không sử dụng purpose `activate_staff`.
+
+### 4.4. Bảng google_login_challenges
+
+| Trường | Kiểu dữ liệu | Ràng buộc |
+|---|---|---|
+| nonce_hash | TEXT | PRIMARY KEY, SHA-256 dạng 64 ký tự hex |
+| expires_at | TIMESTAMPTZ | NOT NULL, có index |
+
+Quy tắc:
+
+- Challenge có thời hạn 5 phút.
+- Challenge chỉ được consume một lần.
+- Không lưu challenge token thô trong database.
+- Challenge còn hạn được consume nguyên tử bằng transaction.
+- Challenge hết hạn được dọn dẹp khi cấp challenge mới.
+- Challenge đã consume không được khôi phục nếu bước đăng nhập tiếp theo thất bại.
+- Role `cinema_core_app` có quyền SELECT, INSERT và DELETE trên bảng.
+
+### 4.5. Google OAuth migrations
+
+| Migration | Nội dung |
+|---|---|
+| `006_google_auth.sql` | Bổ sung google_sub và các ràng buộc UNIQUE, Customer-only. |
+| `007_google_login_challenges.sql` | Tạo bảng challenge, index và cấp quyền runtime. |
+
+Hai migration được bổ sung vào `database/migrate-w3.mjs` theo thứ tự sau migration 005.
+
+Migration runner Week 3 chỉ được sử dụng trên database test cô lập. Production migration cần được N2/N5 phối hợp thực hiện.
+
+---
+
+## 5. Quản lý mật khẩu
 
 - Mật khẩu tối thiểu 8 ký tự.
-- Giới hạn tối đa 72 byte UTF-8 khi xử lý với bcrypt.
-- Mật khẩu được hash bằng bcrypt.
-- Không trả mật khẩu hoặc `password_hash` qua API.
-- Không gửi mật khẩu nhân viên trong email.
-- Khi reset mật khẩu thành công, tăng `auth_version` và thu hồi các refresh family của tài khoản.
+- Mật khẩu tối đa 72 byte UTF-8.
+- Validation bằng Zod.
+- Hash bằng bcrypt.
+- Không lưu hoặc ghi log mật khẩu thô.
+- Không trả password_hash qua API.
+- Không gửi mật khẩu Staff/Manager qua email.
 
-### 3.3. Vòng đời Access Token
+Customer được tạo bằng Google có password hash của một mật khẩu ngẫu nhiên không được cung cấp cho người dùng.
 
-Access Token sử dụng JWT ký bằng HS256.
+Customer có thể thiết lập mật khẩu thông qua chức năng quên mật khẩu hiện có.
 
-Chính sách:
+Khi đổi hoặc đặt lại mật khẩu:
+
+1. Cập nhật password_hash.
+2. Tăng auth_version.
+3. Thu hồi toàn bộ refresh token family của tài khoản.
+4. Vô hiệu hóa reset token cũ chưa sử dụng.
+5. Yêu cầu đăng nhập lại.
+
+Các thao tác được thực hiện trong transaction.
+
+---
+
+## 6. Access Token
+
+Access Token sử dụng JWT.
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Thời hạn | 15 phút |
-| Vị trí lưu ở frontend | Memory |
 | Thuật toán | HS256 |
-| Truyền đến Core | `Authorization: Bearer <token>` |
+| Thời hạn | 900 giây |
+| Issuer mặc định | cinema-core |
+| Audience mặc định | cinema-web |
+| Vị trí lưu frontend | Memory |
+| Header | Authorization: Bearer token |
 
-Khi xác thực JWT, server cần kiểm tra:
+Core kiểm tra:
 
 - Chữ ký.
-- Thuật toán cho phép.
-- `iss` và `aud`.
-- `exp`.
-- Định danh tài khoản.
-- `auth_version`.
-- Trạng thái tài khoản và quyền hiện hành.
+- Thuật toán.
+- Issuer.
+- Audience.
+- Expiration.
+- User ID.
+- auth_version.
+- Trạng thái tài khoản.
+- Role và cinema scope.
 
-Không lưu Access Token trong `localStorage`.
+Không lưu Access Token vào localStorage.
 
-- Khóa ký JWT được lấy từ biến môi trường, có độ dài tối thiểu 32 byte.
-- Không hardcode hoặc commit khóa ký vào Git.
-- Chỉ chấp nhận thuật toán HS256 theo contract.
+Access Token của Google không được sử dụng để thay thế Access JWT của hệ thống.
 
-### 3.4. Vòng đời Refresh Token
+---
 
-- Refresh token được sinh bằng randomBytes(32), biểu diễn dưới dạng base64url và lưu hash SHA-256.
-- Refresh rotation phải thực hiện trong transaction.
-- Max-Age của cookie sau rotation không vượt quá thời gian còn lại của refresh family.
-- Tài khoản disabled/locked hoặc **Customer** chưa xác thực email không được refresh (HTTP 401). **Staff/Manager active** do Admin tạo trực tiếp được refresh khi `emailVerified=false` (`email_verified_at IS NULL`); giữ `auth_version`, refresh rotation/reuse revoke và role/cinema scope.
+## 7. Refresh Token
 
-Chính sách:
+Refresh Token được sinh bằng 32 byte ngẫu nhiên, mã hóa base64url và lưu hash SHA-256 trong database.
+
+### 7.1. Chính sách
 
 - Refresh family có thời hạn tuyệt đối 7 ngày.
-- Mỗi lần refresh hợp lệ phải xoay vòng token.
-- Token cũ được giữ trạng thái `used_at` để phát hiện sử dụng lại.
-- Nếu phát hiện token đã dùng bị sử dụng lại, thu hồi toàn bộ family và trả `401`.
-- Không gia hạn thời hạn tuyệt đối của family khi rotate.
-- Logout thu hồi refresh family hiện tại.
-- Reset password hoặc khóa tài khoản thu hồi các refresh session liên quan.
+- Refresh token được rotate sau mỗi lần sử dụng thành công.
+- Không gia hạn thời điểm hết hạn tuyệt đối của family.
+- Token cũ được đánh dấu used_at.
+- Reuse token cũ làm thu hồi toàn bộ family.
+- Refresh rotation được thực hiện trong transaction.
+- Tài khoản bị khóa không được refresh.
 
-Refresh token được truyền bằng cookie:
+### 7.2. Refresh Cookie
 
 ```http
 Set-Cookie: refresh_token=<token>; Path=/api/v1/auth; HttpOnly; Secure; SameSite=Strict
 ```
 
-Đối với cloud, sử dụng HTTPS và same-origin routing.
+Refresh token không được trả trong response JSON.
 
-Các request `/auth/refresh` và `/auth/logout` phải kiểm tra header `Origin` khớp cấu hình `WEB_ORIGIN`.
+Refresh và Logout yêu cầu Origin khớp WEB_ORIGIN.
 
-Origin không hợp lệ trả `403`.
+---
 
-### 3.5. Luồng đăng nhập
+## 8. Đăng nhập bằng email và mật khẩu
 
-1. Client gửi email và password đến `POST /auth/login`.
-2. Core chuẩn hóa email và tìm tài khoản.
-3. Core kiểm tra password bằng bcrypt.
-4. Core kiểm tra tài khoản không disabled/locked; chỉ **Customer** bắt buộc đã xác thực email. Staff/Manager active được Admin tạo trực tiếp vẫn đăng nhập dù `emailVerified=false`, không giả lập verified=true.
-5. Core cấp Access JWT hạn 15 phút.
-6. Core tạo refresh session và trả refresh cookie.
-7. Response chỉ trả các trường User an toàn.
+Endpoint:
 
-Các trường hợp:
+```http
+POST /api/v1/auth/login
+```
 
-- Sai email/password: `401 INVALID_CREDENTIALS`.
-- **Customer** chưa xác thực email hoặc tài khoản disabled/locked: `403 ACCOUNT_NOT_ACTIVE`; **Staff/Manager active** chưa xác thực email được đăng nhập và sử dụng phiên bình thường theo role/cinema scope.
-- Đăng nhập thành công: HTTP `200`, có Access JWT, User DTO và `Set-Cookie`.
+Request:
 
-Ví dụ thành công:
+```json
+{
+  "email": "customer@example.test",
+  "password": "example-password"
+}
+```
+
+Quy trình:
+
+1. Validate request.
+2. Chuẩn hóa email.
+3. Tìm tài khoản.
+4. Kiểm tra mật khẩu bằng bcrypt.
+5. Kiểm tra trạng thái và chính sách xác thực email.
+6. Cấp Access JWT.
+7. Tạo refresh session.
+8. Trả refresh cookie và User DTO.
+
+Response thành công:
 
 ```json
 {
@@ -363,13 +381,13 @@ Ví dụ thành công:
   "statusCode": 200,
   "message": "OK",
   "data": {
-    "accessToken": "mock_access_token",
+    "accessToken": "<access-token>",
     "expiresIn": 900,
     "user": {
       "id": "00000000-0000-4000-8000-000000000001",
-      "fullName": "Nguyễn Linh",
-      "email": "linh@example.test",
-      "phone": "0900000000",
+      "fullName": "Customer",
+      "email": "customer@example.test",
+      "phone": null,
       "role": "customer",
       "cinemaId": null,
       "emailVerified": true,
@@ -379,90 +397,312 @@ Ví dụ thành công:
 }
 ```
 
-Ví dụ login sai:
+Staff/Manager active do Admin tạo không bị chặn bởi bước xác thực email dành cho Customer.
+
+---
+
+## 9. Đăng ký và đăng nhập bằng Google
+
+Google Sign-In sử dụng Google Identity Services kết hợp với Google ID Token verification tại Core API.
+
+Chức năng chỉ hỗ trợ Customer và sử dụng chung hệ thống quản lý phiên với đăng nhập bằng mật khẩu.
+
+Không yêu cầu Google Client Secret trong luồng xác thực Google ID Token hiện tại.
+
+### 9.1. Luồng tổng quát
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Web as Frontend
+    participant Core as Core API
+    participant Google
+    participant DB as PostgreSQL
+
+    User->>Web: Mở trang đăng nhập
+    Web->>Core: POST /auth/google/challenge
+    Core->>DB: Lưu nonce hash và expiry
+    Core-->>Web: Nonce + challenge cookie
+    User->>Web: Chọn đăng nhập Google
+    Web->>Google: Google Sign-In với nonce
+    Google-->>Web: Google ID Token
+    Web->>Core: POST /auth/google + credential
+    Core->>Google: Xác minh Google ID Token
+    Core->>DB: Consume challenge
+    Core->>DB: Tìm hoặc tạo Customer
+    Core->>DB: Tạo refresh session
+    Core-->>Web: Access JWT + Refresh Cookie
+    Web-->>User: Đăng nhập thành công
+```
+
+### 9.2. Cấp Google Challenge
+
+Endpoint:
+
+```http
+POST /api/v1/auth/google/challenge
+```
+
+Quy trình:
+
+1. Kiểm tra Origin.
+2. Kiểm tra rate limit.
+3. Sinh challenge token bằng 32 byte ngẫu nhiên.
+4. Tạo nonce bằng SHA-256 của challenge token.
+5. Lưu nonce hash và thời hạn vào PostgreSQL.
+6. Thiết lập challenge cookie.
+7. Trả nonce cho frontend.
+
+Response thành công:
 
 ```json
 {
-  "success": false,
-  "statusCode": 401,
-  "message": "Sai thông tin đăng nhập",
-  "error": {
-    "code": "INVALID_CREDENTIALS",
-    "details": []
-  },
-  "requestId": "req_demo"
+  "success": true,
+  "statusCode": 200,
+  "message": "OK",
+  "data": {
+    "nonce": "<sha256-hex>",
+    "expiresIn": 300
+  }
 }
 ```
 
-Response JSON không được chứa `password_hash`, refresh token, token hash hoặc các secret cấu hình.
-
-### 3.6. Luồng refresh và logout
-
-**Refresh**
-
-1. Client gửi `POST /auth/refresh` kèm refresh cookie và Origin hợp lệ.
-2. Core xác minh hash, family, trạng thái và hạn token.
-3. Core đánh dấu token cũ đã sử dụng.
-4. Core cấp refresh token mới thuộc cùng family.
-5. Core trả Access JWT mới và `Set-Cookie`.
-
-**Logout**
-
-1. Client gửi `POST /auth/logout` với cookie và Origin hợp lệ.
-2. Core thu hồi refresh family.
-3. Core trả HTTP `200` và cookie xóa phiên.
-4. Client xóa Access JWT khỏi memory và chuyển sang trạng thái chưa đăng nhập.
-5. Token refresh cũ không còn dùng được.
-
-Cookie xóa phiên:
+Challenge cookie:
 
 ```http
-Set-Cookie: refresh_token=; Path=/api/v1/auth; Max-Age=0; HttpOnly; Secure; SameSite=Strict
+Set-Cookie: __Host-google_login_challenge=<token>; Path=/; Max-Age=300; HttpOnly; Secure; SameSite=Strict
 ```
 
-Access JWT đã cấp trước logout có thể còn hiệu lực đến `exp` (tối đa 15 phút). Logout không mặc nhiên khiến mọi access JWT cũ trả `401` ngay lập tức.
+Frontend không cần đọc challenge token từ cookie.
 
-### 3.7. Xác thực email và đặt lại mật khẩu
+Frontend sử dụng nonce được trả về khi khởi tạo Google Sign-In.
 
-| Token | Thời hạn | Sử dụng |
-|---|---|---|
-| `verify_email` | 24 giờ | Một lần |
-| `reset_password` | 30 phút | Một lần |
+### 9.3. Xác thực Google ID Token
 
-**Xác thực email**
+Endpoint:
 
-- Customer đăng ký qua `/auth/register`.
-- Core tạo token xác thực và bản ghi outbox trong cùng transaction.
-- Notification gửi email chứa liên kết xác thực.
-- Customer gọi `/auth/email-verifications` với token hợp lệ.
-- Core đánh dấu token đã dùng và xác thực email.
+```http
+POST /api/v1/auth/google
+```
 
-**Đặt lại mật khẩu**
+Request:
 
-- Client gửi email tới `/auth/password-reset-requests`.
-- Core trả response chấp nhận yêu cầu mà không tiết lộ email có tài khoản hay không.
-- Notification gửi link reset.
-- Người dùng gửi token và mật khẩu mới tới `/auth/password-resets`.
-- Core kiểm tra token, cập nhật password hash, tăng `auth_version` và thu hồi refresh family.
+```json
+{
+  "credential": "<google-id-token>"
+}
+```
 
-Token sai, hết hạn hoặc đã sử dụng bị từ chối theo OpenAPI.
+Core sử dụng `google-auth-library` để xác minh Google ID Token.
 
-**Gửi lại email xác thực**
+Các thông tin được kiểm tra:
 
-- Client gọi POST /auth/email-verification-requests.
-- Luôn trả HTTP 202 để tránh dò tìm tài khoản.
-- Chỉ gửi email cho Customer chưa xác thực.
-- Token mới có hạn 24 giờ.
-- Vô hiệu hóa token xác thực cũ.
-- Tạo token và outbox trong cùng transaction.
+- Chữ ký của Google.
+- Issuer.
+- Audience khớp GOOGLE_CLIENT_ID.
+- Expiration.
+- Google subject (`sub`).
+- Email.
+- email_verified.
+- Nonce.
 
-### 3.8. Admin tạo Staff/Manager trực tiếp
+Chỉ chấp nhận email mà Google có thẩm quyền xác minh:
 
-Chỉ **Admin** được tạo tài khoản vận hành; không có luồng kích hoạt email, token `activate_staff`, endpoint activation/resend, TTL kích hoạt hoặc trạng thái chờ kích hoạt riêng cho nhân viên.
+- Địa chỉ Gmail.
+- Tài khoản Google Workspace có claim hd phù hợp.
 
-**Endpoint:** `POST /admin/users`.
+Không tự động tin cậy địa chỉ email bên thứ ba chỉ dựa trên email_verified.
 
-**Body bắt buộc** (có thể kèm `phone`):
+### 9.4. Chống replay
+
+Sau khi xác minh Google ID Token:
+
+1. Core đọc challenge cookie.
+2. Tính SHA-256 từ challenge token.
+3. Đối chiếu kết quả với nonce trong Google ID Token.
+4. Consume challenge còn hạn trong database.
+5. Từ chối nếu challenge không tồn tại, hết hạn, đã sử dụng hoặc không khớp.
+
+Challenge được consume nguyên tử.
+
+Hai request sử dụng cùng challenge không thể cùng thành công.
+
+Challenge không được khôi phục nếu các bước đăng nhập tiếp theo thất bại.
+
+Frontend phải yêu cầu challenge mới khi thử lại.
+
+### 9.5. Tạo Customer mới
+
+Nếu google_sub chưa tồn tại:
+
+1. Kiểm tra email chưa được sử dụng.
+2. Tạo Customer mới.
+3. Lưu google_sub từ Google ID Token.
+4. Lưu email đã chuẩn hóa.
+5. Lưu full_name.
+6. Tạo bcrypt password hash của giá trị ngẫu nhiên.
+7. Đánh dấu email_verified_at.
+8. Tạo phiên đăng nhập.
+
+Customer mới không cần thực hiện lại luồng gửi email xác thực.
+
+### 9.6. Đăng nhập Customer đã tồn tại
+
+Nếu google_sub đã tồn tại:
+
+- Tìm tài khoản theo google_sub.
+- Kiểm tra role là Customer.
+- Kiểm tra tài khoản không bị khóa.
+- Tạo phiên đăng nhập mới.
+
+Không tạo trùng Customer sau mỗi lần đăng nhập Google.
+
+### 9.7. Xử lý email trùng
+
+Nếu email đã được sử dụng bởi tài khoản khác nhưng chưa liên kết với google_sub tương ứng:
+
+- Không tự động liên kết tài khoản.
+- Không ghi đè google_sub.
+- Không ghi đè mật khẩu.
+- Không cấp phiên đăng nhập.
+- Trả HTTP 409 đối với xung đột Customer.
+
+Tài khoản vận hành không được đăng nhập Google và bị từ chối theo chính sách phân quyền.
+
+### 9.8. Quản lý phiên sau Google Login
+
+Sau khi Google Login thành công:
+
+- Access Token được Core phát hành.
+- Refresh Token được Core phát hành.
+- Session được lưu trong refresh_sessions.
+- Refresh Token rotation hoạt động như login mật khẩu.
+- Logout hoạt động như login mật khẩu.
+- auth_version và session revocation được giữ nguyên.
+
+Không lưu Google ID Token, Google Access Token hoặc Google Refresh Token vào database.
+
+### 9.9. Rate limiting
+
+- Google Challenge sử dụng rate limiter riêng.
+- Google Login sử dụng chung login limiter với đăng nhập mật khẩu.
+- Hai endpoint yêu cầu Origin hợp lệ.
+- Request vượt giới hạn bị trả HTTP 429.
+
+---
+
+## 10. Refresh và Logout
+
+### 10.1. Refresh
+
+```http
+POST /api/v1/auth/refresh
+```
+
+Quy trình:
+
+1. Kiểm tra Origin và refresh cookie.
+2. Hash refresh token.
+3. Tìm refresh session.
+4. Kiểm tra thời hạn và trạng thái.
+5. Kiểm tra người dùng.
+6. Phát hiện token reuse.
+7. Rotate refresh token.
+8. Cấp Access JWT mới.
+9. Trả refresh cookie mới.
+
+Nếu phát hiện token reuse, Core thu hồi toàn bộ refresh family.
+
+### 10.2. Logout
+
+```http
+POST /api/v1/auth/logout
+```
+
+Quy trình:
+
+1. Kiểm tra Origin và refresh cookie.
+2. Thu hồi refresh family hiện tại.
+3. Xóa refresh cookie.
+4. Frontend xóa Access Token và trạng thái phiên.
+
+Access JWT đã cấp trước logout có thể còn hiệu lực đến expiration, tối đa 15 phút.
+
+---
+
+## 11. Email Verification và Password Reset
+
+### 11.1. Đăng ký Customer
+
+```http
+POST /api/v1/auth/register
+```
+
+Core:
+
+- Validate thông tin đăng ký.
+- Hash mật khẩu.
+- Tạo Customer chưa xác thực email.
+- Tạo verify_email token.
+- Tạo Auth Outbox event trong cùng transaction.
+
+### 11.2. Xác thực email
+
+```http
+POST /api/v1/auth/email-verifications
+```
+
+Token hợp lệ được sử dụng để cập nhật email_verified_at và đánh dấu token đã sử dụng.
+
+### 11.3. Gửi lại email xác thực
+
+```http
+POST /api/v1/auth/email-verification-requests
+```
+
+- Trả HTTP 202.
+- Chỉ gửi email cho Customer hợp lệ chưa xác thực.
+- Vô hiệu hóa token cũ.
+- Tạo token mới có thời hạn 24 giờ.
+- Tạo outbox event trong cùng transaction.
+
+### 11.4. Yêu cầu đặt lại mật khẩu
+
+```http
+POST /api/v1/auth/password-reset-requests
+```
+
+- Không tiết lộ sự tồn tại của tài khoản.
+- Chỉ tạo reset token cho Customer đủ điều kiện.
+- Token có thời hạn 30 phút.
+- Gửi email thông qua Notification Service.
+
+### 11.5. Đặt lại mật khẩu
+
+```http
+POST /api/v1/auth/password-resets
+```
+
+Khi token hợp lệ:
+
+- Cập nhật password_hash.
+- Đánh dấu token đã sử dụng.
+- Tăng auth_version.
+- Thu hồi toàn bộ refresh family.
+
+Quy trình được thực hiện nguyên tử bằng transaction.
+
+---
+
+## 12. Admin quản lý Staff và Manager
+
+### 12.1. Tạo tài khoản
+
+```http
+POST /api/v1/admin/users
+```
+
+Request mẫu:
 
 ```json
 {
@@ -470,270 +710,575 @@ Chỉ **Admin** được tạo tài khoản vận hành; không có luồng kíc
   "fullName": "Nhân viên",
   "role": "staff",
   "cinemaId": "00000000-0000-4000-8000-000000000003",
-  "password": "demo-staff-pass-123"
+  "password": "example-password"
 }
 ```
 
-Core xác thực Admin, kiểm tra email hợp lệ và **UNIQUE**, họ tên, role chỉ `staff`/`manager`, `cinemaId` thuộc rạp active, password ít nhất 8 ký tự và tối đa 72 byte UTF-8 theo policy hiện tại; hash mật khẩu ban đầu bằng **bcrypt**, tạo user **active** trong DB và trả HTTP 201 User DTO an toàn. Không lưu mật khẩu thô, không ghi vào log, gửi email hoặc trả `password`/`password_hash` trong response. `email_verified_at` giữ NULL khi chưa xác thực thực tế; Staff/Manager được **đăng nhập ngay** và không bị chặn bởi bước xác minh email dành riêng cho Customer. Không bắt buộc đổi password ngay, không thêm endpoint mới.
+- Chỉ Admin được thực hiện.
+- Role chỉ được là staff hoặc manager.
+- Cinema ID phải hợp lệ và thuộc rạp active.
+- Mật khẩu phải đạt chính sách bảo mật.
+- Tài khoản được tạo ở trạng thái active.
+- Không sử dụng activation token.
+- Không gửi mật khẩu qua email.
+- Không cần xác thực email trước login.
 
-Ca nghiệm thu: tạo hợp lệ rồi logout và login bằng Staff/Manager mới; kiểm tra đúng role/cinema scope, hash bcrypt không lộ; duplicate email 409, password/role/cinema không hợp lệ 422/409 theo API contract, non-admin 403, tài khoản disabled không login; không chuyển Customer thành Staff/Manager.
+### 12.2. Quản lý quyền
 
-**Quản lý quyền sau khi tạo:**
+```http
+PUT /api/v1/admin/users/{userId}/access
+```
 
-`PUT /admin/users/{userId}/access`
+Admin có thể:
 
-Chỉ Admin được chuyển **Staff ↔ Manager** theo chính sách đã chốt, thay rạp phù hợp hoặc khóa/mở khóa tài khoản; không chuyển Customer/Admin thành tài khoản vận hành hoặc ngược lại. Bảo vệ Admin active cuối cùng trong transaction. Thay đổi role, cinemaId hoặc disabled tăng `auth_version` và thu hồi refresh sessions liên quan.
+- Chuyển Staff thành Manager và ngược lại.
+- Thay đổi rạp được phân công.
+- Khóa hoặc mở khóa tài khoản theo chính sách.
 
-### 3.8.1. Đổi mật khẩu và Admin đặt lại mật khẩu
+Không chuyển Customer thành tài khoản vận hành hoặc ngược lại.
 
-`PUT /me/password`: User active (Customer/Staff/Manager/Admin) tự đổi mật khẩu với currentPassword/newPassword. Kiểm bcrypt mật khẩu hiện tại dưới user lock; sai 401 INVALID_CREDENTIALS. Thành công 200 data.updated=true, clear refresh cookie như logout; client xóa access/session/cache, yêu cầu login lại. Không tự refresh/retry khi INVALID_CREDENTIALS. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+Bảo vệ Admin active cuối cùng.
 
-`PUT /admin/users/{userId}/password`: Chỉ Admin active đặt lại mật khẩu Staff/Manager theo userId với newPassword, không cần mật khẩu hiện tại của target. Target Customer/Admin trả 403 FORBIDDEN, không tồn tại 404 NOT_FOUND. Target disabled có thể reset nhưng không tự mở khóa. Thành công 200 data.updated=true, không clear phiên Admin. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+Thay đổi role, cinema scope hoặc trạng thái bảo mật làm tăng auth_version và thu hồi session liên quan.
 
-N1 backend/test/E2E, N5 form mock T2 và API thật T3.
+### 12.3. Admin đặt lại mật khẩu
 
-### 3.9. Tích hợp Notification Service
+```http
+PUT /api/v1/admin/users/{userId}/password
+```
 
-Auth chỉ sử dụng Notification Service cho **Customer** verification `verify_email` và password reset `reset_password`. Auth/Core tạo token ngẫu nhiên, lưu hash, bảo vệ actionUrl trong outbox bằng AES-256-GCM với CORE_OUTBOX_KEY ngẫu nhiên (base64 decode đúng 32 byte, Core-only, độc lập với các khóa khác), envelope `{iv,ciphertext,tag}` base64, IV mới 12 byte mỗi lần mã hóa, tag 16 byte, AAD `cinema:email-action:v1:<outboxId>:<template>`, không keyring/version/rotation. Validate khóa lúc startup, giữ cố định qua restart/deploy khi còn job cần retry, giải mã xác minh tag/AAD, lỗi không gửi email; retry cùng link, xóa envelope khi sent/expired, không log secret/token/plaintext. Auth/Core quản lý expiry/replay; Notification nhận qua REST xác thực để gửi thư. Không gửi email kích hoạt Staff/Manager. Notification còn template `ticket_issued` do Booking/Tickets Core phát hành, không phải Auth.
-**Xác thực giao tiếp Core → Notification**
+- Chỉ hỗ trợ Staff/Manager.
+- Không cần mật khẩu hiện tại của target.
+- Không tự động mở khóa tài khoản.
+- Không làm mất phiên của Admin thực hiện thao tác.
+- Tăng auth_version và thu hồi session của target.
 
-Core gửi `POST /api/v1/internal/notifications` với ba header:
+### 12.4. Người dùng đổi mật khẩu
 
-- `X-API-Key`: Sử dụng `CORE_TO_NOTIFICATION_API_KEY`.
-- `Authorization: Bearer <service_jwt>`: JWT do Core ký bằng private key Ed25519.
-- `Idempotency-Key`: UUID của sự kiện Auth outbox.
+```http
+PUT /api/v1/me/password
+```
 
-Các claim Service JWT:
+- Yêu cầu mật khẩu hiện tại.
+- Kiểm tra bcrypt.
+- Validate mật khẩu mới.
+- Cập nhật password_hash trong transaction.
+- Tăng auth_version.
+- Thu hồi refresh family.
+- Vô hiệu reset token cũ.
+- Yêu cầu đăng nhập lại.
 
-| Claim | Giá trị |
+---
+
+## 13. Tích hợp Notification Service
+
+Auth Module sử dụng Notification Service cho:
+
+| Template | Mục đích |
 |---|---|
-| `iss` | `SERVICE_TOKEN_ISSUER`, mặc định `cinema-services` |
-| `aud` | `cinema-notification` |
-| `scope` | `notifications:send` |
-| `iat`, `exp` | Thời hạn tối đa 60 giây |
+| verify_email | Xác thực email Customer |
+| reset_password | Đặt lại mật khẩu Customer |
 
-Notification xác minh chữ ký bằng public key tương ứng của Core và so sánh API key theo thời gian cố định.
+Template ticket_issued thuộc Booking/Ticket Module.
 
-**Phân biệt hai loại JWT:**
+### 13.1. Auth Outbox
 
-- **User Access JWT:** HS256, `JWT_ISSUER` mặc định `cinema-core`, `JWT_AUDIENCE` mặc định `cinema-web`, thời hạn 15 phút.
-- **Service JWT:** Ed25519/EdDSA, `SERVICE_TOKEN_ISSUER` mặc định `cinema-services`, audience `cinema-notification`, thời hạn tối đa 60 giây.
+Khi tạo email token, Core tạo outbox event trong cùng transaction.
 
-Hai loại JWT có mục đích, cấu hình và thuật toán ký khác nhau; không sử dụng thay thế cho nhau.
-Đối chiếu request/response và payload ở [Notification OpenAPI](../../../../../contracts/openapi.notification.json).
+Email action URL được mã hóa bằng AES-256-GCM với CORE_OUTBOX_KEY.
 
-## 4. Kiểm thử
+Cấu hình mã hóa:
 
-### 4.1. Tuần 1 — Smoke Mock API
+- Key base64 decode đúng 32 byte.
+- IV ngẫu nhiên 12 byte.
+- Authentication tag 16 byte.
+- AAD: cinema:email-action:v1:<outboxId>:<template>.
+- Không lưu token thô hoặc action URL plaintext.
+- Không ghi secret vào log.
+- Giữ nguyên CORE_OUTBOX_KEY khi còn job cần retry.
 
-Chạy mock server từ thư mục gốc repository:
+### 13.2. Core-to-Notification authentication
+
+Core gửi request:
+
+```http
+POST /api/v1/internal/notifications
+```
+
+Headers:
+
+```http
+X-API-Key: <core-notification-api-key>
+Authorization: Bearer <service-jwt>
+Idempotency-Key: <outbox-event-id>
+```
+
+Service JWT sử dụng:
+
+- Ed25519 / EdDSA.
+- Issuer mặc định cinema-services.
+- Audience cinema-notification.
+- Scope notifications:send.
+- Thời hạn tối đa 60 giây.
+
+Service JWT và User Access JWT không được sử dụng thay thế cho nhau.
+
+### 13.3. Retry và recovery
+
+Auth Outbox Worker:
+
+- Khôi phục processing job về pending khi Core khởi động.
+- Kiểm tra email token còn hiệu lực trước khi gửi.
+- Xử lý claim job trong transaction.
+- Giữ nguyên job khi truy vấn token gặp lỗi.
+- Retry các lỗi tạm thời sau 5, 30 và 120 giây.
+- Sử dụng cùng Idempotency-Key khi retry.
+- Xử lý HTTP 202 bằng cách kiểm tra lại job theo Retry-After.
+- Dừng khi token hết hạn hoặc vượt replay window 23 giờ.
+- Xóa encrypted envelope khi job kết thúc.
+- Không log token, plaintext URL hoặc secret.
+
+Chỉ chạy một Core Worker trên cấu hình triển khai hiện tại.
+
+Dừng Core và Notification Service đang chạy trước khi thực hiện PostgreSQL integration test trên database test tương ứng.
+
+---
+
+## 14. HTTP Status
+
+| Status | Ý nghĩa |
+|---|---|
+| 200 | Thực hiện thành công. |
+| 201 | Tạo tài khoản nhân viên thành công. |
+| 202 | Chấp nhận yêu cầu đăng ký hoặc gửi email. |
+| 400 | JSON hoặc request không hợp lệ. |
+| 401 | Thông tin xác thực, token hoặc challenge không hợp lệ. |
+| 403 | Không đủ quyền, Origin không hợp lệ hoặc tài khoản không active. |
+| 404 | Tài nguyên không tồn tại. |
+| 409 | Xung đột nghiệp vụ hoặc email đã được sử dụng. |
+| 413 | Request body vượt giới hạn. |
+| 422 | Validation thất bại. |
+| 429 | Vượt rate limit. |
+| 500 | Lỗi nội bộ. |
+
+Các endpoint sử dụng HTTP status, response envelope và error code theo OpenAPI.
+
+Không trả stack trace hoặc thông tin database trong response lỗi.
+
+---
+
+## 15. Cấu hình môi trường
+
+### 15.1. Core API
+
+Bổ sung vào file `.env`:
+
+```env
+GOOGLE_CLIENT_ID=
+```
+
+Google Client ID phải là OAuth Client ID loại Web application.
+
+Các cấu hình Auth và Notification liên quan:
+
+| Biến | Mục đích |
+|---|---|
+| GOOGLE_CLIENT_ID | Google OAuth Web Client ID |
+| WEB_ORIGIN | Origin frontend hợp lệ |
+| JWT_ACCESS_SECRET | Khóa ký Access JWT |
+| JWT_ISSUER | JWT issuer |
+| JWT_AUDIENCE | JWT audience |
+| CORE_DATABASE_URL | Kết nối PostgreSQL Core |
+| CORE_OUTBOX_KEY | Khóa mã hóa Auth Outbox |
+| CORE_TO_NOTIFICATION_API_KEY | API key Core-to-Notification |
+| CORE_SERVICE_PRIVATE_KEY | Private key ký Service JWT |
+| NOTIFICATION_BASE_URL | Địa chỉ Notification API |
+
+Các secret phải được cấu hình riêng theo môi trường và không commit vào repository.
+
+### 15.2. Frontend
+
+Bổ sung vào `apps/web/.env`:
+
+```env
+VITE_GOOGLE_CLIENT_ID=
+```
+
+Giá trị phải khớp với GOOGLE_CLIENT_ID của Core.
+
+Nếu không cấu hình VITE_GOOGLE_CLIENT_ID:
+
+- Không hiển thị Google Sign-In.
+- Đăng nhập bằng email và mật khẩu vẫn hoạt động.
+
+Không đưa Google Client Secret, token, mật khẩu hoặc private key vào biến VITE_*.
+
+### 15.3. Google Cloud
+
+1. Tạo Google Cloud Project.
+2. Cấu hình Google Auth Platform.
+3. Cấu hình Branding và Audience.
+4. Tạo OAuth Client ID loại Web application.
+5. Thêm Authorized JavaScript origins.
+6. Sao chép Client ID vào cấu hình Core và Frontend.
+
+Ví dụ môi trường local:
+
+```text
+http://localhost
+http://localhost:5173
+```
+
+Môi trường production sử dụng origin HTTPS thực tế của frontend.
+
+Không cần Google Client Secret cho luồng Google ID Token hiện tại.
+
+---
+
+## 16. Chạy local
+
+Cài dependencies:
 
 ```bash
 npm ci
-npm run mock
+npm --prefix apps/web ci
 ```
 
-Mock Core API sử dụng địa chỉ `http://localhost:4010/api/v1`.
-
-**Đăng nhập thành công**
+Khởi động PostgreSQL:
 
 ```bash
-curl -i -X POST http://localhost:4010/api/v1/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"linh@example.test","password":"demo-pass-123"}'
+docker compose up -d db
 ```
 
-Kết quả kỳ vọng:
+Chuẩn bị database đã áp dụng đầy đủ migration theo hướng dẫn của N2.
 
-- HTTP 200.
-- Success envelope đúng OpenAPI.
-- Có accessToken, expiresIn và User DTO.
-- Có header Set-Cookie đúng đặc tả.
-- Không chứa password hash hoặc refresh token trong JSON.
-
-**Đăng nhập thất bại**
+Khởi động Core API:
 
 ```bash
-curl -i -X POST "http://localhost:4010/api/v1/auth/login?__status=401" \
-  -H "Content-Type: application/json" \
-  -d '{"email":"linh@example.test","password":"wrong-password"}'
+npm run dev:api
 ```
 
-Kết quả kỳ vọng:
-
-- HTTP 401.
-- Error code `INVALID_CREDENTIALS`.
-- Error envelope đúng OpenAPI.
-
-Mock chỉ trả response mẫu từ OpenAPI, không thực hiện xác thực, kiểm tra mật khẩu hoặc phân quyền thực tế.
-
-Mock API chỉ phục vụ kiểm tra contract, response mẫu và lỗi HTTP giả lập. Mock không xác thực JWT thật, không kiểm tra mật khẩu, không thực hiện transaction và không truy vấn PostgreSQL.
-
-Auth Module hiện đã có implementation và các bộ kiểm thử riêng cho schema, logic nghiệp vụ, phân quyền, session, HTTP security và PostgreSQL integration.
-
-Các bài smoke mock trong mục này được giữ lại làm minh chứng kiểm thử contract Tuần 1, không thay thế các bài kiểm thử Auth API thật ở Tuần 2.
-
-
-Kết quả nghiệm thu theo dõi tại [Bảng minh chứng AC](../../../../../docs/notes/ac-evidence.md)
-
-
-
-### 4.2. Kiểm thử Auth Middleware và Security
-
-Chạy từ thư mục gốc repository:
+Khởi động frontend tại terminal khác:
 
 ```bash
-npm test
+npm --prefix apps/web run dev
 ```
 
-Chạy riêng từng bộ test:
+Nếu kiểm tra các chức năng gửi email hoặc thanh toán, khởi động thêm các service liên quan theo cấu hình local.
+
+Frontend gọi Core API thông qua same-origin proxy.
+
+---
+
+## 17. Kiểm thử
+
+### 17.1. Backend unit test
 
 ```bash
-# JWT, HTTP security và middleware
-npx vitest run test/core-security.test.js
+npx vitest run services/api/test/auth-google.test.js
+```
 
-# Giới hạn check-in theo tài khoản
-npx vitest run test/check-in-limiter.test.js
+Phạm vi:
 
-# Phân quyền và cinema scope
-npx vitest run test/showtimes.scope.test.js
+- Tạo Customer lần đầu bằng Google.
+- Đăng nhập lại Customer đã tồn tại.
+- Google ID Token không hợp lệ.
+- Email chưa được Google xác thực.
+- Email trùng tài khoản cũ.
+- Tài khoản Staff/Manager/Admin.
+- Tài khoản bị khóa.
+- Challenge thiếu, hết hạn hoặc không phù hợp.
+- Challenge đã được sử dụng.
+- Origin validation.
+- HTTP rate limiting.
+- Quản lý refresh session.
 
-# Credential HMAC và cấu hình secret
-npx vitest run services/api/test/credentials.test.js
+Google verifier được giả lập trong unit test.
 
-# Shared Zod schema, Auth/Users route metadata
+### 17.2. Contract test
+
+```bash
 npx vitest run services/api/test/auth-users-schema.test.js
+```
 
-# Login và Profile API với mock repository
-npx vitest run services/api/test/auth-login-profile.test.js
+Kiểm tra:
 
-# Quyền quản lý tài khoản Admin
-npx vitest run services/api/test/users-admin.test.js
+- Zod schema.
+- Auth và Users metadata.
+- Số lượng Auth route.
+- HTTP response status.
+- Operation ID.
+- OpenAPI security metadata.
+- Không trùng method/path.
 
-# Mã hóa email action và outbox
-npx vitest run services/api/test/auth-email-actions.test.js
+### 17.3. Frontend test
 
-# PostgreSQL integration
+```bash
+npm --prefix apps/web run test -- src/features/auth/google-login.test.jsx
+```
+
+Phạm vi:
+
+- Hiển thị Google Sign-In khi có cấu hình.
+- Ẩn Google Sign-In khi không có cấu hình.
+- Cấp nonce challenge.
+- Không gửi request challenge trùng không cần thiết.
+- Xử lý Google Login thành công.
+- Xử lý challenge lỗi và thử lại.
+- Xử lý email trùng.
+- Xử lý lỗi Google SDK.
+- Không ảnh hưởng luồng đăng nhập mật khẩu.
+
+### 17.4. PostgreSQL integration test
+
+Database test phải:
+
+- Được chạy local.
+- Có tên kết thúc bằng `_test`.
+- Được áp dụng đầy đủ migration.
+- Tách biệt với database development và production.
+
+Ví dụ chuẩn bị database mới trên Windows PowerShell:
+
+```powershell
+docker compose up -d db
+
+docker compose exec -T db createdb -U cinema_local cinema_google_test
+
+$env:NODE_ENV = "test"
+
+$env:DATABASE_URL = "postgresql://cinema_local:cinema_local@127.0.0.1:15432/cinema_google_test"
+
+$env:TEST_DATABASE_URL = $env:DATABASE_URL
+
+node database/migrate-w3.mjs
+```
+
+Chỉ tạo database nếu chưa tồn tại. Không chạy lại toàn bộ migration trên database đã có schema nhưng chưa có lịch sử migration tương ứng.
+
+Chạy Google OAuth integration:
+
+```bash
+npx vitest run services/api/test/auth-google.postgres.test.js
+```
+
+Phạm vi:
+
+- Tạo Customer và refresh session trên PostgreSQL thật.
+- UNIQUE constraint của google_sub.
+- Không tạo trùng Customer.
+- Concurrent Google Login.
+- Consume challenge nguyên tử.
+- Chống replay.
+- Xử lý email trùng.
+- Refresh và Logout.
+- Từ chối tài khoản bị khóa.
+
+Google verifier được giả lập trong integration test; database và transaction là thật.
+
+### 17.5. Auth regression integration
+
+Chuẩn bị thêm Notification database test đã áp dụng migration và cấu hình:
+
+```env
+TEST_DATABASE_URL=
+NOTIFICATION_TEST_DATABASE_URL=
+```
+
+Sau đó chạy:
+
+```bash
 npx vitest run --no-file-parallelism services/api/test/auth-postgres.integration.test.js
 ```
 
-**Kiểm tra contract và coverage:**
+Kiểm tra các chức năng Auth hiện có không bị ảnh hưởng bởi Google OAuth.
+
+Các test phụ thuộc database bị SKIP khi thiếu cấu hình không được tính là PASS.
+
+### 17.6. Regression toàn hệ thống
 
 ```bash
+npm run contracts:generate
 npm run contracts:check
 npm run contracts:lint
-npm run coverage:api
-npm run coverage:check
-```
 
-**Chạy toàn bộ kiểm thử repository:**
-
-```bash
 npm test
+npm run test:web
+
+npm --prefix apps/web run build
+
+npm run check:secrets
+git diff --check
 ```
 
-**Các trường hợp đã kiểm thử:**
+### 17.7. Manual Google Sign-In
 
-- JWT thật được xác minh qua Core Router.
-- JWT sai issuer/audience, hết hạn hoặc sai `auth_version` bị từ chối.
-- Customer không có quyền gọi API vận hành.
-- Staff/Manager chỉ được truy cập Showtime theo cinema scope.
-- Staff chưa verify email vẫn được xác thực JWT nếu tài khoản active.
-- Tài khoản disabled và Customer chưa verify bị từ chối.
-- Origin không hợp lệ bị từ chối.
-- HTTP 413/429 và IP limiter hoạt động.
-- Check-in account limiter đếm lỗi 404/422, khóa sau 5 lần sai trong 5 phút.
-- Concurrent requests cùng tài khoản được xử lý tuần tự.
-- Credential HMAC và cấu hình các khóa bí mật được kiểm thử.
+- [ ] Hiển thị nút đăng nhập Google.
+- [ ] Cấp challenge thành công.
+- [ ] Đăng nhập Google lần đầu.
+- [ ] Tạo đúng một Customer.
+- [ ] Đăng nhập lại cùng Google account.
+- [ ] Không tạo Customer trùng.
+- [ ] Tải lại trang vẫn giữ phiên hợp lệ.
+- [ ] Đăng xuất thành công.
+- [ ] Đăng nhập mật khẩu vẫn hoạt động.
+- [ ] Email trùng tài khoản cũ bị từ chối.
+- [ ] Tài khoản bị khóa không được đăng nhập.
+- [ ] Không hiển thị token hoặc secret trong log.
 
-**Phạm vi và giới hạn kiểm thử:**
+---
 
-- Unit test kiểm tra shared Zod schema, validation, credentials và logic nghiệp vụ Auth/Users.
-- API test sử dụng Supertest và mock repository để kiểm tra HTTP status, authentication, authorization và response.
-- PostgreSQL integration test kiểm tra transaction, refresh rotation, session revocation, email verification, password reset, quản lý tài khoản và các trường hợp cạnh tranh.
-- Một số integration test Auth outbox yêu cầu đồng thời `TEST_DATABASE_URL` và `NOTIFICATION_TEST_DATABASE_URL`.
-- Database test phải là PostgreSQL local riêng, tên database kết thúc bằng `_test`.
-- Khi thiếu cấu hình database test, các bài kiểm thử phụ thuộc database sẽ bị skip và không được xem là đã nghiệm thu thành công.
-- Kết quả PASS/SKIP phải được ghi nhận theo lần chạy thực tế.
+## 18. Triển khai Production
 
-Check-in account limiter đã được tích hợp vào
-Check-in endpoint thuộc Operations Module tại PR #29.
+### 18.1. Database — N2/N5
 
-PR #29 đã merge vào main. Việc mount Operations
-Router vào Core API và kiểm thử tích hợp PostgreSQL
-được thực hiện tại PR #34, hiện đang chờ merge.
-### 4.3. Worker Auth outbox → Notification
+Áp dụng các migration theo thứ tự sau migration 005:
 
-Khi khởi động Core bằng `node --env-file=.env.core --watch services/api/src/server.js` (local) hoặc `npm start` (với biến môi trường đã được cấu hình), Auth outbox worker được khởi tạo và chạy cùng Core Service.
+1. `database/006_google_auth.sql`
+2. `database/007_google_login_challenges.sql`
 
-Core thực hiện startup recovery trước khi mở HTTP listener. Worker bắt đầu xử lý sau khi HTTP server đã sẵn sàng và dừng khi Core thực hiện graceful shutdown. Worker chỉ nhận `notification.send` của
-`verify_email` và `reset_password`. Trước khi mở HTTP listener, Core đưa các job Auth
-`processing` về `pending`, giữ UUID, payload, lịch chạy và số lượt đã ghi nhận.
-Chạy một process Core và dừng process cũ trước khi khởi động process mới.
+Kiểm tra:
 
-- Core cần `NOTIFICATION_BASE_URL` kết thúc bằng `/api/v1`, ví dụ
-  `http://localhost:3002/api/v1` khi chạy local hoặc URL HTTPS khi triển khai.
-- Đặt `CORE_TO_NOTIFICATION_API_KEY` và `SERVICE_TOKEN_ISSUER` khớp giữa hai dịch vụ.
-  Core đọc khóa Ed25519 từ `CORE_SERVICE_PRIVATE_KEY` hoặc `CORE_SERVICE_PRIVATE_KEY_FILE`.
-  Notification dùng khóa công khai tương ứng và `MAIL_ACTION_ORIGIN` trùng origin của `WEB_ORIGIN`.
-- Giữ `CORE_OUTBOX_KEY` cố định qua restart để giải mã cùng link. Core gửi UUID outbox
-  làm `Idempotency-Key`, dùng JWT EdDSA 60 giây và giới hạn thời gian request ở 15 giây.
-- Trước mỗi lần gọi Notification, worker kiểm tra token theo ID và mục đích trong
-  `email_tokens`. Token đã dùng, bị thay thế hoặc hết hạn sẽ dừng job với mã
-  `AUTH_OUTBOX_TOKEN_INACTIVE` nếu job chưa bị chặn bởi TTL của outbox.
-- Kiểm tra token chạy trong transaction claim. Lỗi truy vấn giữ job ở `pending`
-  với số lượt cũ để worker thử lại ở vòng tiếp theo.
-- Resend và lần gửi đang chạy của cùng địa chỉ được xử lý tuần tự trong Core.
-  Nếu worker đã gọi Notification, thao tác resend đợi lời gọi hoàn tất rồi mới
-  vô hiệu hóa token cũ. Nhà cung cấp vẫn có thể chuyển thư đã nhận tới inbox muộn.
-- HTTP 200 xác nhận `sent`. HTTP 202 hẹn kiểm tra lại cùng UUID theo `Retry-After`
-  hoặc sau 5 giây và hoàn lại lượt claim. Lỗi tạm thời được thử lại sau 5, 30 và
-  120 giây. Worker dừng khi hết TTL của link, qua cửa sổ 23 giờ hoặc gặp lỗi terminal
-  như HTTP 409. Job terminal được xóa envelope và log chỉ dùng mã lỗi nội bộ với UUID.
+- Cột users.google_sub.
+- UNIQUE constraint.
+- Customer-only CHECK constraint.
+- Bảng google_login_challenges.
+- Index expires_at.
+- Quyền truy cập của cinema_core_app.
 
-Schema do N2 quản lý cần có `dedup_key` và `last_error_code` trong
-`cinema_core.outbox_events`, `auth_version` trong `cinema_core.users` và
-`last_error_code` trong `cinema_notification.notification_jobs` theo Database Contract.
+Không chạy trực tiếp migration runner dành cho test trên Supabase.
 
-Đặt `TEST_DATABASE_URL` và `NOTIFICATION_TEST_DATABASE_URL` trỏ tới PostgreSQL test local
-có tên kết thúc bằng `_test`. Lệnh bên dưới và `npm test` chạy tuần tự theo file
-vì test recovery của Notification cập nhật toàn bảng job trong DB test dùng chung.
+Không chạy lại migration cũ đã được áp dụng.
 
-```bash
-npx vitest run --no-file-parallelism services/api/test/auth-email-actions.test.js services/api/test/auth-postgres.integration.test.js services/notification/test
+### 18.2. Render Core — N5
+
+Cập nhật environment variable:
+
+```env
+GOOGLE_CLIENT_ID=
 ```
 
-### 4.4. Seed Users và Auth
+Đồng thời bảo đảm WEB_ORIGIN khớp origin frontend production.
 
-Sau khi nạp schema Core theo Database Contract và hai rạp demo số 1, 2, chạy
-[`seed-users.sql`](../../../../../database/seed-users.sql) trước
-[`seed-auth.sql`](../../../../../database/seed-auth.sql). N2 có thể dùng hai file này
-thay các dữ liệu Users và Auth tương ứng trong seed starter.
+Deploy Core sau khi database migration thành công.
 
-Đặt `CORE_DATABASE_URL` trỏ tới DB demo/test và `N1_SEED_PASSWORD` là mật khẩu
-demo riêng. Lệnh PowerShell dưới đây tạo bcrypt hash bằng helper Auth rồi truyền
-hash qua cấu hình phiên PostgreSQL.
+### 18.3. Vercel Frontend — N5
 
-```powershell
-$demoHash = @'
-import { passwordSchema } from "./packages/contracts/schemas/users.js";
-import { hashPassword } from "./services/api/src/modules/auth/password.js";
-const result = passwordSchema.safeParse(process.env.N1_SEED_PASSWORD);
-if (!result.success) throw new Error("Set a valid demo password in N1_SEED_PASSWORD");
-process.stdout.write(await hashPassword(result.data));
-'@ | node --input-type=module
-if ($LASTEXITCODE -ne 0) { throw "Could not generate the demo password hash" }
+Cập nhật environment variable:
 
-$previousPgOptions = $env:PGOPTIONS
-try {
-  $env:PGOPTIONS = "$previousPgOptions -c cinema_seed.user_password_hash=$demoHash".Trim()
-  psql "$env:CORE_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f database/seed-users.sql -f database/seed-auth.sql
-} finally {
-  $env:PGOPTIONS = $previousPgOptions
-}
+```env
+VITE_GOOGLE_CLIENT_ID=
 ```
 
-Seed Auth tạo lịch sử refresh đã thu hồi và email verify/reset đã kết thúc.
-Hai job outbox có cùng UUID với fixture trong
-[`seed-notification.sql`](../../../../../database/seed-notification.sql).
-Chạy lại giữ nguyên dữ liệu đã seed.
+Giá trị phải khớp GOOGLE_CLIENT_ID của Core.
+
+Rebuild và redeploy frontend.
+
+Giữ nguyên same-origin API routing qua `/api/v1`.
+
+### 18.4. Google Cloud
+
+Thêm domain frontend production vào Authorized JavaScript origins.
+
+Không cấu hình origin chứa path hoặc query string.
+
+Kiểm tra Audience và test users theo trạng thái của ứng dụng.
+
+### 18.5. Kiểm tra sau triển khai
+
+- [ ] Database migration thành công.
+- [ ] Core Health Check thành công.
+- [ ] Google Challenge trả HTTP 200.
+- [ ] Google Login trả HTTP 200.
+- [ ] Customer được lưu đúng trong database.
+- [ ] Refresh Token hoạt động.
+- [ ] Logout hoạt động.
+- [ ] Đăng nhập mật khẩu vẫn hoạt động.
+- [ ] Email verification và password reset vẫn hoạt động.
+- [ ] Không có secret trong frontend bundle hoặc log.
+
+---
+
+## 19. Bảo mật
+
+- Xác minh Google ID Token tại Backend.
+- Kiểm tra audience và issuer.
+- Không tin tưởng dữ liệu tài khoản do frontend khai báo.
+- Sử dụng google_sub làm định danh Google ổn định.
+- Không tự động account linking theo email.
+- Sử dụng nonce challenge dùng một lần.
+- Sử dụng transaction để chống replay và race condition.
+- Sử dụng HttpOnly, Secure và SameSite=Strict cookies.
+- Kiểm tra Origin.
+- Áp dụng rate limiting.
+- Hash mật khẩu bằng bcrypt.
+- Hash refresh token bằng SHA-256.
+- Áp dụng refresh token rotation.
+- Thu hồi refresh family khi phát hiện reuse.
+- Kiểm tra auth_version và trạng thái tài khoản.
+- Phân quyền theo role, cinema scope và ownership.
+- Mã hóa email action trong Auth Outbox.
+- Không lưu Access Token vào localStorage.
+- Không lưu Google ID Token trong database.
+- Không ghi credential, token hoặc secret vào log.
+- Không commit file môi trường chứa secret.
+
+---
+
+## 20. Trạng thái triển khai
+
+### Đã triển khai
+
+- [x] Đăng ký Customer.
+- [x] Xác thực email.
+- [x] Đăng nhập bằng mật khẩu.
+- [x] Đăng ký và đăng nhập bằng Google.
+- [x] Google ID Token verification.
+- [x] Google nonce challenge.
+- [x] Chống replay.
+- [x] Database migration Google OAuth.
+- [x] Access Token và Refresh Token.
+- [x] Refresh Token rotation.
+- [x] Logout.
+- [x] Password reset.
+- [x] Profile management.
+- [x] Admin quản lý Staff/Manager.
+- [x] Role và cinema scope.
+- [x] Auth Outbox và Notification integration.
+- [x] Backend unit test.
+- [x] Frontend test.
+- [x] PostgreSQL Auth regression integration.
+- [x] Google Sign-In thực tế trên localhost.
+
+### Tiếp tục xác minh
+
+- [ ] Đồng bộ migration trên production.
+- [ ] Cấu hình Google OAuth trên Render và Vercel.
+- [ ] Kiểm thử Google Sign-In trên production.
+- [ ] Lưu minh chứng nghiệm thu production.
+
+Kết quả unit test, integration test và đăng nhập thành công trên localhost không thay thế kiểm thử nghiệm thu production.
+
+---
+
+## 21. Tài liệu tham chiếu
+
+- `contracts/openapi.core.json`
+- `contracts/openapi.notification.json`
+- `docs/design/api-contract.md`
+- `docs/design/database-contract.md`
+- `docs/runbooks/configuration.md`
+- `docs/runbooks/n5-cloud-readiness.md`
+- `docs/runbooks/deploy-free-and-email.md`
+- `docs/notes/ac-evidence.md`
+- `database/006_google_auth.sql`
+- `database/007_google_login_challenges.sql`
+- `apps/web/README.md`
+
+Google Identity Services:
+
+https://developers.google.com/identity/gsi/web
+
+Google ID Token verification:
+
+https://developers.google.com/identity/gsi/web/guides/verify-google-id-token

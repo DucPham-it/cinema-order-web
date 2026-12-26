@@ -194,11 +194,51 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     const path = "/admin/price-rules/" + rule.id;
     const body = { cinemaId: other.id, format: "2D", seatKind: "standard", active: true, amountVnd: 0 };
     await call("put", path, "admin").send(body).expect(200);
+    const detail = await call("get", path, "admin").expect(200);
+    expect(detail.body.data).toMatchObject({ id: rule.id, amountVnd: 0 });
+    const list = await call("get", "/admin/price-rules", "admin").query({ cinemaId: other.id }).expect(200);
+    expect(list.body.data.items).toMatchObject([{ id: rule.id, cinemaId: other.id, amountVnd: 0 }]);
     for (const change of [{ active: false }, { cinemaId: cinema.id }, { format: "3D" }, { seatKind: "vip" }]) {
       await call("put", path, "admin").send({ ...body, ...change }).expect(409);
     }
     await call("delete", path, "admin").expect(409);
     expect(await table("price_rules").where({ id: rule.id }).first()).toMatchObject({ active: true, amount_vnd: "0" });
+  });
+
+  test("operations showtime list returns room names and preserves role cinema scope", async () => {
+    const list = (actor, query = {}) => call("get", "/operations/showtimes", actor).query(query);
+    const staff = (await list("staff").expect(200)).body.data;
+    expect(staff.items).toHaveLength(1);
+    expect(staff.items[0]).toMatchObject({ cinemaId: cinema.id, auditoriumName: "A" });
+    await list("staff", { cinemaId: other.id }).expect(403);
+
+    const manager = (await list("manager").expect(200)).body.data;
+    expect(manager.items).toHaveLength(1);
+    expect(manager.items[0]).toMatchObject({ cinemaId: cinema.id, auditoriumName: "A" });
+    await list("manager", { cinemaId: other.id }).expect(403);
+
+    const otherStaff = (await list("otherStaff").expect(200)).body.data;
+    expect(otherStaff.items).toHaveLength(1);
+    expect(otherStaff.items[0]).toMatchObject({ cinemaId: other.id, auditoriumName: "B" });
+
+    const admin = (await list("admin").expect(200)).body.data;
+    expect(admin.items.map(({ cinemaId, auditoriumName }) => [cinemaId, auditoriumName])).toEqual(expect.arrayContaining([
+      [cinema.id, "A"], [other.id, "B"],
+    ]));
+    const adminFiltered = (await list("admin", { cinemaId: other.id }).expect(200)).body.data;
+    expect(adminFiltered.items.map(({ cinemaId, auditoriumName }) => [cinemaId, auditoriumName])).toEqual([[other.id, "B"]]);
+  });
+
+  test("price routes reject non-number values that coerce to zero", async () => {
+    const invalidValues = [null, "", false, "0"];
+    const priceRule = {
+      cinemaId: cinema.id, format: "2D", seatKind: "standard", active: true, amountVnd: 0,
+    };
+    const combo = { cinemaId: cinema.id, name: "Type boundary " + suffix, active: true, priceVnd: 0 };
+    for (const value of invalidValues) {
+      await call("post", "/admin/price-rules", "admin").send({ ...priceRule, amountVnd: value }).expect(422);
+      await call("post", "/admin/combos", "admin").send({ ...combo, priceVnd: value }).expect(422);
+    }
   });
 
   test("attendees are masked, paged and cinema-scoped", async () => {
@@ -222,6 +262,10 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     expect(conflict.body.error.code).toBe("RESOURCE_REFERENCED");
     await update(booked.id, { ...body, cinemaId: cinema.id }).expect(200);
     const free = await insert("combos", { cinema_id: cinema.id, name: "Movable", price_vnd: 0 });
+    const detail = await call("get", "/admin/combos/" + free.id, "admin").expect(200);
+    expect(detail.body.data).toMatchObject({ priceVnd: 0 });
+    const list = await call("get", "/admin/combos", "admin").query({ cinemaId: other.id }).expect(200);
+    expect(list.body.data.items).toEqual([]);
     await update(free.id, { ...body, name: free.name }).expect(200);
     expect(await table("combos").where({ id: free.id }).first("cinema_id")).toEqual({ cinema_id: other.id });
   });
@@ -423,6 +467,11 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     const seat = (await call("post", "/admin/seats", "admin").send(seatBody).expect(201)).body.data;
     seeded.push({ name: "seats", where: { id: seat.id } });
     expect(seat.segmentNo).toBe(2);
+    const rooms = await call("get", "/admin/auditoriums", "admin").query({ cinemaId: other.id }).expect(200);
+    expect(rooms.body.data.items.length).toBeGreaterThan(0);
+    expect(rooms.body.data.items.every((room) => room.cinemaId === other.id)).toBe(true);
+    const layout = await call("get", "/admin/seats", "admin").query({ auditoriumId: room.id }).expect(200);
+    expect(layout.body.data.items).toMatchObject([{ id: seat.id, auditoriumId: room.id, segmentNo: 2 }]);
     await insert("price_rules", { cinema_id: cinema.id, format: "3D", seat_kind: "standard", amount_vnd: 0 });
     const path = "/operations/showtimes";
     const input = { movieId: movie.id, auditoriumId: room.id, startsAt: new Date(Date.now() + 7200_000).toISOString(), format: "3D" };
@@ -438,12 +487,73 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     await call("put", `${path}/${draft.id}/status`, "manager").send({ status: "on_sale" }).expect(200);
     seeded.push({ name: "showtime_seats", where: { showtime_id: draft.id, seat_id: seat.id } });
     const { data } = (await call("get", `/showtimes/${draft.id}/seats`).expect(200)).body;
-    expect(data.seats).toMatchObject([{ id: seat.id, priceVnd: 0, status: "available" }]);
+    expect(data.seats).toMatchObject([{
+      id: seat.id, rowLabel: "A", seatNumber: 1, segmentNo: 2, priceVnd: 0, status: "available",
+    }]);
     expect((await table("showtime_seats").where({ showtime_id: draft.id, seat_id: seat.id }).first()).segment_no).toBe(2);
     const edit = await call("put", "/admin/seats/" + seat.id, "admin").send({ ...seatBody, x: 2 }).expect(409);
     expect(edit.body.error.code).toBe("LAYOUT_LOCKED");
     const inactive = await call("put", "/admin/cinemas/" + cinema.id, "admin")
       .send({ name: cinema.name, address: cinema.address, status: "inactive" }).expect(409);
     expect(inactive.body.error.code).toBe("RESOURCE_REFERENCED");
+    const statusPath = `${path}/${draft.id}/status`;
+    await call("put", statusPath, "manager").send({ status: "completed" }).expect(409);
+    await call("put", statusPath, "manager").send({ status: "started" }).expect(409);
+    await table("showtimes").where({ id: draft.id }).update({
+      starts_at: db.raw("clock_timestamp() - interval '1 minute'"),
+      ends_at: db.raw("clock_timestamp() + interval '89 minutes'"),
+    });
+    const started = await call("put", statusPath, "manager").send({ status: "started" }).expect(200);
+    expect(started.body.data).toMatchObject({ id: draft.id, cinemaId: cinema.id, status: "started" });
+    await call("put", statusPath, "manager").send({ status: "completed" }).expect(409);
+    await table("showtimes").where({ id: draft.id }).update({
+      starts_at: db.raw("clock_timestamp() - interval '91 minutes'"),
+      ends_at: db.raw("clock_timestamp() - interval '1 minute'"),
+    });
+    const completed = await call("put", statusPath, "manager").send({ status: "completed" }).expect(200);
+    expect(completed.body.data).toMatchObject({ id: draft.id, cinemaId: cinema.id, status: "completed" });
+    expect(await table("showtime_seats").where({ showtime_id: draft.id })).toHaveLength(1);
+  });
+
+  test("admin setup is bookable through the public Catalog with trailer and zero prices", async () => {
+    async function create(path, name, body) {
+      const response = await call("post", path, "admin").send(body).expect(201);
+      const row = response.body.data;
+      seeded.push({ name, where: { id: row.id } });
+      return row;
+    }
+    const venue = await create("/admin/cinemas", "cinemas", { name: "Catalog " + suffix, address: "Test", status: "active" });
+    const room = await create("/admin/auditoriums", "auditoriums", { cinemaId: venue.id, name: "Catalog", status: "active" });
+    const seat = await create("/admin/seats", "seats", {
+      auditoriumId: room.id, rowLabel: "A", seatNumber: 1, kind: "standard", x: 1, y: 1, isActive: true, segmentNo: 1,
+    });
+    const trailerUrl = "https://www.youtube.com/watch?v=DEMO_VIDEO1";
+    const filmBody = {
+      title: "Catalog", slug: "catalog-" + suffix, synopsis: "", posterUrl: null, durationMinutes: 90,
+      ageRating: "P", releaseDate: "2026-01-01", genreIds: [], status: "now_showing", trailerUrl,
+    };
+    const film = await create("/admin/movies", "movies", filmBody);
+    await create("/admin/price-rules", "price_rules", {
+      cinemaId: venue.id, format: "2D", seatKind: "standard", active: true, amountVnd: 0,
+    });
+    const combo = await create("/admin/combos", "combos", {
+      cinemaId: venue.id, name: "Catalog combo", priceVnd: 0, active: true,
+    });
+    const showtime = await create("/operations/showtimes", "showtimes", {
+      movieId: film.id, auditoriumId: room.id, format: "2D", startsAt: new Date(Date.now() + 2 * 3600_000).toISOString(),
+    });
+    await call("put", `/operations/showtimes/${showtime.id}/status`, "admin").send({ status: "on_sale" }).expect(200);
+    seeded.push({ name: "showtime_seats", where: { showtime_id: showtime.id, seat_id: seat.id } });
+
+    const filmPath = "/movies/" + film.id;
+    expect((await call("get", filmPath).expect(200)).body.data.trailerUrl).toBe(trailerUrl);
+    await call("put", "/admin" + filmPath, "admin").send({ ...filmBody, trailerUrl: null }).expect(200);
+    expect((await call("get", filmPath).expect(200)).body.data.trailerUrl).toBeNull();
+    const shows = await call("get", "/showtimes").query({ movieId: film.id, cinemaId: venue.id }).expect(200);
+    expect(shows.body.data.items).toMatchObject([{ id: showtime.id, auditoriumId: room.id, status: "on_sale" }]);
+    const seats = await call("get", `/showtimes/${showtime.id}/seats`).expect(200);
+    expect(seats.body.data.seats).toMatchObject([{ id: seat.id, priceVnd: 0 }]);
+    const combos = await call("get", `/cinemas/${venue.id}/combos`).expect(200);
+    expect(combos.body.data.items).toMatchObject([{ id: combo.id, priceVnd: 0 }]);
   });
 });

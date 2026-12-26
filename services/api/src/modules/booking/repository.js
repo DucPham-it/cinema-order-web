@@ -92,9 +92,14 @@ function mapAttemptRow(row) {
   };
 }
 
-export function createBookingRepository(db) {
+export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {}) {
   const from = (trxOrDb, table) =>
     trxOrDb.withSchema("cinema_core").from(table);
+
+  const seatChanges = new WeakMap();
+  function recordSeatChange(trx, showtimeId, updated) {
+    if (updated > 0) seatChanges.get(trx)?.add(showtimeId.toLowerCase());
+  }
 
   return {
     db,
@@ -161,7 +166,9 @@ export function createBookingRepository(db) {
     // --- Step 1 Lock: Showtime FOR UPDATE + DB clock_timestamp() ---
 
     async withLockedShowtime(showtimeId, operation) {
-      return db.transaction(async (trx) => {
+      const changed = new Set();
+      const value = await db.transaction(async (trx) => {
+        seatChanges.set(trx, changed);
         const result = await trx.raw(
           `SELECT
              s.id,
@@ -184,6 +191,15 @@ export function createBookingRepository(db) {
         const dbNow = row ? new Date(row.db_now) : new Date();
         return operation({ trx, showtime, dbNow });
       });
+      for (const id of changed) {
+        const logFailure = () => console.warn("Seat update publication failed after commit");
+        try {
+          Promise.resolve(publishSeatUpdate(id)).catch(logFailure);
+        } catch {
+          logFailure();
+        }
+      }
+      return value;
     },
 
     // --- Lazy Expiry Cleanup under Showtime Lock ---
@@ -202,7 +218,7 @@ export function createBookingRepository(db) {
           .whereIn("id", holdIds)
           .update({ status: "expired" });
 
-        await from(trx, "showtime_seats")
+        const updated = await from(trx, "showtime_seats")
           .where({ showtime_id: showtimeId, status: "held" })
           .whereIn("hold_id", holdIds)
           .update({
@@ -211,6 +227,7 @@ export function createBookingRepository(db) {
             hold_expires_at: null,
             booking_id: null,
           });
+        recordSeatChange(trx, showtimeId, updated);
       }
 
       const expiredBookings = await from(trx, "bookings")
@@ -226,7 +243,7 @@ export function createBookingRepository(db) {
           .whereIn("id", bookingIds)
           .update({ status: "expired" });
 
-        await from(trx, "showtime_seats")
+        const updated = await from(trx, "showtime_seats")
           .where({ showtime_id: showtimeId, status: "held" })
           .whereIn("booking_id", bookingIds)
           .update({
@@ -235,6 +252,7 @@ export function createBookingRepository(db) {
             hold_expires_at: null,
             booking_id: null,
           });
+        recordSeatChange(trx, showtimeId, updated);
       }
     },
 
@@ -529,7 +547,7 @@ export function createBookingRepository(db) {
 
     async updateSeatsToHeld(trx, { showtimeId, seatIds, holdId, holdExpiresAt, bookingId = null }) {
       if (!seatIds.length) return;
-      await from(trx, "showtime_seats")
+      const updated = await from(trx, "showtime_seats")
         .where({ showtime_id: showtimeId })
         .whereIn("seat_id", seatIds)
         .update({
@@ -538,6 +556,8 @@ export function createBookingRepository(db) {
           hold_expires_at: holdExpiresAt,
           booking_id: bookingId,
         });
+      // Pending booking creation only links already-held seats with the same expiry.
+      if (bookingId === null) recordSeatChange(trx, showtimeId, updated);
     },
 
     async releaseSeatsForHold(trx, { showtimeId, holdId, seatIds = null }) {
@@ -550,16 +570,17 @@ export function createBookingRepository(db) {
         if (!seatIds.length) return;
         query = query.whereIn("seat_id", seatIds);
       }
-      await query.update({
+      const updated = await query.update({
         status: "available",
         hold_id: null,
         hold_expires_at: null,
         booking_id: null,
       });
+      recordSeatChange(trx, showtimeId, updated);
     },
 
     async releaseSeatsForBooking(trx, { showtimeId, bookingId, fromStatus }) {
-      await from(trx, "showtime_seats")
+      const updated = await from(trx, "showtime_seats")
         .where({
           showtime_id: showtimeId,
           booking_id: bookingId,
@@ -571,10 +592,11 @@ export function createBookingRepository(db) {
           hold_expires_at: null,
           booking_id: null,
         });
+      recordSeatChange(trx, showtimeId, updated);
     },
 
     async markBookingSeatsSold(trx, { showtimeId, bookingId, seatIds }) {
-      await from(trx, "showtime_seats")
+      const updated = await from(trx, "showtime_seats")
         .where({ showtime_id: showtimeId })
         .whereIn("seat_id", seatIds)
         .update({
@@ -583,6 +605,7 @@ export function createBookingRepository(db) {
           hold_expires_at: null,
           booking_id: bookingId,
         });
+      recordSeatChange(trx, showtimeId, updated);
     },
 
     // --- Pricing & Combos ---
