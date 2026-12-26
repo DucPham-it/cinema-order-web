@@ -9,17 +9,74 @@ export const bookingStatus = {
   expired: "Đã hết hạn", cancellation_pending: "Đang xử lý hủy", cancelled: "Đã hủy",
 };
 
-export function BookingSummary({ booking, showStatus = true }) {
-  return <div className="space-y-2">
-    {showStatus && <p>Trạng thái <strong>{bookingStatus[booking.status] ?? "Đang cập nhật"}</strong></p>}
-    {booking.showtime?.startsAt && <p>Suất chiếu {showtime.format(new Date(booking.showtime.startsAt))}</p>}
-    {booking.seats?.length > 0 && <p>Ghế {booking.seats.map(seat => seat.seatLabel).join(", ")}</p>}
-    {booking.combos?.length > 0 && <ul aria-label="Combo">{booking.combos.map(combo =>
-      <li key={combo.comboId}>{combo.name} × {combo.quantity}</li>,
-    )}</ul>}
-    {booking.contact && <p className="break-words">Liên hệ {booking.contact.name} · {booking.contact.email}</p>}
-    {booking.ticketSubtotalVnd !== undefined && <p>Tiền vé {formatVnd(booking.ticketSubtotalVnd)}</p>}
-    {booking.comboSubtotalVnd !== undefined && <p>Tiền combo {formatVnd(booking.comboSubtotalVnd)}</p>}
-    <p>Tổng tiền <strong>{formatVnd(booking.totalVnd)}</strong></p>
+const seatKinds = { standard: "Thường", regular: "Thường", vip: "VIP", couple: "Đôi" };
+export const displayPrice = value => value == null ? "—" : formatVnd(value);
+
+export function BookingPair({ label, children }) {
+  return <div className="booking-pair"><span>{label}</span><strong>{children}</strong></div>;
+}
+
+export function ShowtimeRows({ detail, cinemaName, includeRoom }) {
+  const startsAt = Date.parse(detail?.startsAt);
+  const parts = Number.isFinite(startsAt) ? showtime.formatToParts(startsAt) : [];
+  const part = type => parts.find(entry => entry.type === type)?.value;
+  return <>
+    <BookingPair label="Rạp">{cinemaName ?? "—"}</BookingPair>
+    {includeRoom && <BookingPair label="Phòng chiếu">{detail?.auditoriumName ?? "—"}</BookingPair>}
+    <BookingPair label="Ngày chiếu">{parts.length ? [part("day"), part("month"), part("year")].join("/") : "—"}</BookingPair>
+    <BookingPair label="Giờ chiếu">{parts.length ? [part("hour"), part("minute")].join(":") : "—"}</BookingPair>
+    <BookingPair label="Định dạng">{detail?.format ?? "—"}</BookingPair>
+  </>;
+}
+
+export function SeatPriceLines({ seats }) {
+  return seats.map(({ seatId, seatLabel, seatKind, priceVnd }) => <div className="booking-price-line" key={seatId}>
+    <div><strong>{seatKinds[seatKind] ?? "Ghế"} · {seatLabel}</strong>
+      {priceVnd != null && <small>1 × {displayPrice(priceVnd)}</small>}
+    </div>
+    <strong>{displayPrice(priceVnd)}</strong>
+  </div>);
+}
+
+export function BookingSummary({ booking, showStatus = true, showtimeInfo }) {
+  const { detail = booking.showtime, cinemaName, movieTitle } = showtimeInfo ?? {};
+  const { seats = [], combos = [], contact } = booking;
+  return <div className="booking-review">
+    <div className="booking-review-top">
+      <div>
+        {booking.bookingCode && <div className="booking-reference">
+          <code className="select-all" aria-label="Mã dùng để tra cứu đặt chỗ">{booking.bookingCode}</code>
+        </div>}
+        <h3>{movieTitle ?? "Đơn đặt vé"}</h3>
+      </div>
+      {showStatus && booking.status && <span className={`booking-status booking-status-${booking.status}`}>
+        {bookingStatus[booking.status] ?? "Đang cập nhật"}
+      </span>}
+    </div>
+    <section>
+      <h4>Suất chiếu</h4>
+      <ShowtimeRows detail={detail} cinemaName={cinemaName} includeRoom />
+    </section>
+    <section>
+      <h4>Thông tin liên hệ</h4>
+      <BookingPair label="Họ và tên">{contact?.name || "Chưa nhập"}</BookingPair>
+      <BookingPair label="Email nhận vé">{contact?.email || "Chưa nhập"}</BookingPair>
+      <BookingPair label="Số điện thoại">{contact?.phone || "Chưa nhập"}</BookingPair>
+    </section>
+    <section>
+      <h4>Vé đã chọn · {seats.length} ghế</h4>
+      <BookingPair label="Ghế">{seats.map(seat => seat.seatLabel).join(", ") || "Chưa chọn"}</BookingPair>
+      <SeatPriceLines seats={seats} />
+      <BookingPair label="Tiền vé">{displayPrice(booking.ticketSubtotalVnd)}</BookingPair>
+    </section>
+    <section>
+      <h4>Combo bắp nước</h4>
+      {combos.length ? combos.map(combo => <div className="booking-price-line" key={combo.comboId}>
+        <div><strong>{combo.name}</strong><small>{combo.quantity} × {displayPrice(combo.unitPriceVnd)}</small></div>
+        <strong>{displayPrice(combo.quantity * combo.unitPriceVnd)}</strong>
+      </div>) : <p className="booking-muted">Không chọn combo.</p>}
+      <BookingPair label="Tiền combo">{displayPrice(booking.comboSubtotalVnd)}</BookingPair>
+    </section>
+    <div className="booking-total"><BookingPair label="Tổng tiền">{displayPrice(booking.totalVnd)}</BookingPair></div>
   </div>;
 }

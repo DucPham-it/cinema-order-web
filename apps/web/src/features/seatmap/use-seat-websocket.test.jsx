@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "../../api/client.js";
 import { AppProviders, useBooking } from "../../app/providers.jsx";
@@ -208,7 +208,9 @@ const button = (name) => screen.getByRole("button", { name, exact: true });
 function CheckoutProbe() {
   const { state } = useLocation();
   const { hold } = useBooking(state?.showtimeId);
-  return <output>{JSON.stringify(hold)}</output>;
+  const navigate = useNavigate();
+  return <><output>{JSON.stringify(hold)}</output>
+    <button onClick={() => navigate(-1)}>Quay lại chọn ghế</button></>;
 }
 
 function mountPage() {
@@ -229,7 +231,7 @@ it("keeps REST polling after a connection error and updates the grid from the po
   get.mockResolvedValue(response({ seats: seats("A1") }));
   await advance(3000);
   expect(button("A1")).toBeDisabled();
-  expect(get).toHaveBeenCalledTimes(2);
+  expect(get.mock.calls.filter(([url]) => url.endsWith("/seats"))).toHaveLength(2);
 });
 
 it("preserves the active hold through an event during PATCH and hands the updated hold to Checkout", async () => {
@@ -246,20 +248,19 @@ it("preserves the active hold through an event during PATCH and hands the update
   await waitFor(() => expect(button("A1")).toBeEnabled());
   fireEvent.click(button("A1"));
   get.mockResolvedValue(response({ seats: seats("A1") }));
-  fireEvent.click(button("Giữ ghế"));
-  const link = () => screen.getByRole("link", { name: "Tiếp tục đặt vé" });
-  await waitFor(() => expect(link()).toBeVisible());
+  fireEvent.click(button("Tiếp tục →"));
+  fireEvent.click(await screen.findByRole("button", { name: "Quay lại chọn ghế" }));
+  await waitFor(() => expect(button("A1")).toBeEnabled());
+  const socket = sockets.at(-1);
   fireEvent.click(button("A1"));
   fireEvent.click(button("A2"));
-  fireEvent.click(button("Đổi ghế"));
+  fireEvent.click(button("Tiếp tục →"));
   const requests = get.mock.calls.length;
   get.mockResolvedValue(response({ seats: seats("A2") }));
-  sockets[0].receive(update);
+  socket.receive(update);
   await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(requests));
   expect(button("A2")).toHaveAttribute("aria-pressed", "true");
   await act(async () => patch.resolve(response(updated)));
-  await waitFor(() => expect(link()).toBeVisible());
-  fireEvent.click(link());
-  expect(JSON.parse(screen.getByRole("status").textContent)).toEqual(updated);
-  expect(sockets[0].close).toHaveBeenCalledOnce();
+  expect(JSON.parse((await screen.findByRole("status")).textContent)).toEqual(updated);
+  expect(socket.close).toHaveBeenCalledOnce();
 });

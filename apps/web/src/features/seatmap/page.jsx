@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useBooking, useSession } from "../../app/providers.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { requestMessage } from "../../components/form.jsx";
-import { BookingTimeline } from "../../components/booking-timeline.jsx";
+import { BookingHeading } from "../../components/booking-timeline.jsx";
+import { BookingPair, displayPrice, SeatPriceLines, ShowtimeRows } from "../bookings/booking-summary.jsx";
+import { useBookingShowtime } from "../bookings/booking-showtime.js";
 import { useSeatWebSocket } from "./use-seat-websocket.js";
 
 const connectionLabels = {
@@ -34,6 +36,7 @@ function validHoldResponse(data, showtimeId, requested, hold, user) {
 }
 
 function SeatMap({ showtimeId, checkoutEnabled }) {
+  const navigate = useNavigate();
   const booking = useBooking(showtimeId);
   const session = useSession();
   const { user } = session;
@@ -83,6 +86,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     refetchInterval: 3000,
   });
   const connection = useSeatWebSocket(showtimeId);
+  const { detail, movieTitle, cinemaName } = useBookingShowtime(showtimeId);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -117,6 +121,10 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     if (!session.ready || pending || mutation.current || !selected.length || (!change && !selected.every(validSelection))) return;
     if (hold && Date.parse(hold.expiresAt) <= Date.now()) {
       booking.dispatch({ type: "expired", hold });
+      return;
+    }
+    if (canCheckout) {
+      void navigate("/checkout", { state: { showtimeId } });
       return;
     }
     const version = session.version;
@@ -154,7 +162,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       const requested = updating ? change?.seatIds ?? selected : attempt.current.seatIds;
       if (!validHoldResponse(data, showtimeId, requested, hold, user)) {
         // A malformed success can still mean the server committed the request.
-        if (!updating) setError("Chưa xác nhận được kết quả. Bấm Giữ ghế để thử lại cùng lựa chọn.");
+        if (!updating) setError("Chưa xác nhận được kết quả. Hãy thử lại với cùng lựa chọn.");
         stock.refetch();
         return;
       }
@@ -170,6 +178,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       booking.dispatch({ type: "confirmed", hold: next });
       setSelected(next.seatIds); setNow(Date.now());
       stock.refetch();
+      if (checkoutEnabled) void navigate("/checkout", { state: { showtimeId } });
     } catch (failure) {
       if (!isCurrentRequest()) return;
       const status = failure.response?.status;
@@ -177,7 +186,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
         // The original POST may have succeeded. Preserve its key and seats for manual retry.
         setError(requestMessage(failure));
       } else if (!status || status === 408 || status >= 500) {
-        if (!updating) setError("Chưa xác nhận được kết quả. Bấm Giữ ghế để thử lại cùng lựa chọn.");
+        if (!updating) setError("Chưa xác nhận được kết quả. Hãy thử lại với cùng lựa chọn.");
       } else {
         attempt.current = null;
         const code = failure.response?.data?.error?.code;
@@ -210,57 +219,90 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   }
   if (!seats && !stock.isError) return <p role="status">Đang tải sơ đồ ghế…</p>;
   if (stock.isError) return <p role="alert">{requestMessage(stock.error)} <Button onClick={() => stock.refetch()}>Thử lại</Button></p>;
-  const offsetX = seats.some(seat => seat.x === 0) ? 1 : 0;
+  const offsetX = seats.some(seat => seat.x === 0) ? 2 : 1;
   const offsetY = seats.some(seat => seat.y === 0) ? 1 : 0;
+  const columns = Math.max(1, ...seats.map((seat, index) => (seat.x ?? seat.seatNumber ?? index + 1) + offsetX - 1));
+  const rows = new Map(seats.map(seat => [seat.y, seat.rowLabel]));
+  const selectedSeats = seats.filter(seat => selected.includes(seat.id)).map(seat => ({
+    seatId: seat.id, seatLabel: seat.label ?? `${seat.rowLabel}${seat.seatNumber}`,
+    seatKind: seat.kind, priceVnd: seat.priceVnd,
+  }));
+  const subtotal = selectedSeats.every(seat => seat.priceVnd != null)
+    ? selectedSeats.reduce((total, seat) => total + seat.priceVnd, 0) : undefined;
   const operational = user && user.role !== "customer";
   const canCheckout = checkoutEnabled && session.ready && !operational && !pending && !change &&
     remaining > 0 && hold.id && Number.isInteger(hold.version) && (user || hold.holdToken) &&
     selected.length > 0 && sameSeats(hold.seatIds, selected);
-  return <><BookingTimeline step={1} /><section className="panel"><h1>Chọn ghế</h1>
-    <p className="text-sm" aria-live="polite">{connectionLabels[connection]}</p>
-    <p>Tối đa 8 vị trí ghế mỗi lần giữ.</p>
-    {!seats.length ? <p>Chưa có ghế cho suất này.</p> : <>
-      <div className="screen" aria-hidden="true">MÀN HÌNH</div>
-      <div className="seat-map-scroll"><div className="seat-map" aria-label="Sơ đồ ghế"
-        style={{ gridTemplateColumns: `repeat(${Math.max(...seats.map(seat => (seat.x ?? 1) + offsetX))}, minmax(44px, 1fr))` }}>
-        {seats.map(seat => {
-          const seatKind = seat.seatKind ?? seat.seatType ?? seat.kind;
-          const kindClass = seatKind === "vip" ? " vip" : seatKind === "couple" ? " couple" : "";
-          return <Button key={seat.id} variant="outline" aria-pressed={selected.includes(seat.id)}
-            style={{ gridColumn: seat.x == null ? undefined : seat.x + offsetX, gridRow: seat.y == null ? undefined : seat.y + offsetY }}
-            disabled={!session.ready || pending || !!change || operational || (!selectable(seat) && !selected.includes(seat.id)) || (!selected.includes(seat.id) && selected.length >= 8)}
-            className={selected.includes(seat.id) ? `seat${kindClass} selected` : `seat${kindClass}`} onClick={() => toggle(seat.id)}>
-            {seat.label ?? `${seat.rowLabel}${seat.seatNumber}`}
-          </Button>;
-        })}
-      </div></div>
-      <div className="seat-legend" aria-label="Chú giải ghế" role="group">
-        <span><i className="seat-swatch" aria-hidden="true" />Thường</span>
-        <span><i className="seat-swatch vip" aria-hidden="true" />VIP</span>
-        <span><i className="seat-swatch couple" aria-hidden="true" />Đôi</span>
-        <span><i className="seat-swatch selected" aria-hidden="true" />Đang chọn</span>
-        <span><i className="seat-swatch unavailable" aria-hidden="true" />Đã bán / Giữ</span>
-      </div>
-      <p>Đã chọn {selected.length}/8 vị trí ghế.</p>
-      {hold && <p role="status">{remaining > 0 ? `Còn ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} giữ ghế` : "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại."}</p>}
-      {!change && (!session.ready ? <p role="status">Đang kiểm tra phiên…</p>
-        : operational ? <p>Tài khoản vận hành không thể đặt vé.</p>
-        : <Button disabled={pending || !selected.length} onClick={save}>
-          {pending ? "Đang giữ ghế…" : hold && remaining > 0 ? "Đổi ghế" : "Giữ ghế"}
-        </Button>)}
-      {canCheckout && <p><Link className="underline" to="/checkout" state={{ showtimeId }} onClick={event => {
-        if (Date.parse(hold.expiresAt) <= Date.now()) {
-          event.preventDefault();
-          booking.dispatch({ type: "expired", hold });
-        }
-      }}>Tiếp tục đặt vé</Link></p>}
-    </>}
-    {change && <>
-      {!pending && <p role="alert">{error && `${error} `}Chưa xác nhận được kết quả đổi ghế. Vui lòng thử lại cùng lựa chọn trước khi đặt vé.</p>}
-      <Button disabled={pending || !session.ready || operational} onClick={save}>
-        {pending ? "Đang đổi ghế…" : "Thử lại đổi ghế"}
-      </Button>
-    </>}
-    {!change && error && <p role="alert" className="field-error">{error}</p>}
-  </section></>;
+  return <div className="booking-flow">
+    <BookingHeading step={1} title="Chọn ghế" description="Chọn tối đa 8 ghế. Thời hạn giữ ghế là 5 phút." />
+    <div className="booking-seat-layout">
+      <section className="panel">
+        <div className="seat-panel-heading">
+          <h2>Sơ đồ phòng chiếu</h2>
+          <p>Giữ ghế: <strong className="checkout-countdown">{remaining === null ? "05:00" :
+            `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`}</strong></p>
+        </div>
+        {remaining > 0 && <span role="status" className="sr-only">
+          Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế
+        </span>}
+        {!seats.length ? <p>Chưa có ghế cho suất này.</p> : <>
+          <div className="screen" aria-hidden="true">MÀN HÌNH</div>
+          <div className="seat-map-scroll"><div className="seat-map" aria-label="Sơ đồ ghế"
+              style={{ gridTemplateColumns: `max-content repeat(${columns}, minmax(32px, 33px)) max-content` }}>
+            {[...rows].map(([y, label]) => y != null && <div key={y} className="seat-row-labels" aria-hidden="true">
+              <span style={{ gridColumn: 1, gridRow: y + offsetY }}>{label}</span>
+              <span style={{ gridColumn: columns + 2, gridRow: y + offsetY }}>{label}</span>
+            </div>)}
+            {seats.map((seat, index) => {
+              const seatKind = seat.seatKind ?? seat.seatType ?? seat.kind;
+              const kindClass = seatKind === "vip" ? " vip" : seatKind === "couple" ? " couple" : "";
+              return <Button key={seat.id} variant="outline" aria-pressed={selected.includes(seat.id)}
+                style={{ gridColumn: (seat.x ?? seat.seatNumber ?? index + 1) + offsetX, gridRow: seat.y == null ? 1 : seat.y + offsetY }}
+                disabled={!session.ready || pending || !!change || operational || (!selectable(seat) && !selected.includes(seat.id)) || (!selected.includes(seat.id) && selected.length >= 8)}
+                className={selected.includes(seat.id) ? `seat${kindClass} selected` : `seat${kindClass}`} onClick={() => toggle(seat.id)}>
+                {seat.label ?? `${seat.rowLabel}${seat.seatNumber}`}
+              </Button>;
+            })}
+          </div></div>
+          <div className="seat-legend" aria-label="Chú giải ghế" role="group">
+            <span><i className="seat-swatch" aria-hidden="true" />Thường</span>
+            <span><i className="seat-swatch vip" aria-hidden="true" />VIP</span>
+            <span><i className="seat-swatch couple" aria-hidden="true" />Đôi</span>
+            <span><i className="seat-swatch unavailable" aria-hidden="true" />Đã bán / Giữ</span>
+            <span><i className="seat-swatch selected" aria-hidden="true" />Đang chọn</span>
+          </div>
+        </>}
+        <p className="seat-connection booking-muted" aria-live="polite">{connectionLabels[connection]}</p>
+        <p className="sr-only" aria-live="polite">Đã chọn {selected.length}/8 vị trí ghế.</p>
+      </section>
+      <aside className="panel seat-order">
+        <span className="booking-reference">Đơn đặt vé</span>
+        <h2>{movieTitle ?? "Thông tin suất chiếu"}</h2>
+        <ShowtimeRows detail={detail} cinemaName={cinemaName} />
+        <div className="seat-order-selection">
+          <BookingPair label="Ghế">{selectedSeats.map(seat => seat.seatLabel).join(", ") || "Chưa chọn"}</BookingPair>
+          <SeatPriceLines seats={selectedSeats} />
+          <BookingPair label="Tiền vé">{displayPrice(subtotal)}</BookingPair>
+          <BookingPair label="Combo">{displayPrice(0)}</BookingPair>
+        </div>
+        <div className="booking-total"><BookingPair label="Tổng">{displayPrice(subtotal)}</BookingPair></div>
+        <div className="seat-actions">
+          <Button asChild variant="outline"><Link to={detail?.movieId ? "/book/" + detail.movieId : "/book"}>← Quay lại</Link></Button>
+          {(seats.length > 0 || change) && (!session.ready ? <p role="status">Đang kiểm tra phiên…</p>
+            : operational ? <p>Tài khoản vận hành không thể đặt vé.</p>
+            : <Button disabled={pending || !selected.length} onClick={save}>
+              {checkoutEnabled
+                ? (pending ? "Đang xử lý…" : "Tiếp tục →")
+                : pending ? "Đang giữ ghế…" : change ? "Thử lại đổi ghế" : hold && remaining > 0 ? "Đổi ghế" : "Giữ ghế"}
+            </Button>)}
+        </div>
+        <p className="booking-muted">Thời hạn không đặt lại khi đổi ghế.</p>
+        {hold && !(remaining > 0) && <p role="status">Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại.</p>}
+        {change && !pending && <p role="alert" className="field-error">
+          {error && `${error} `}Chưa xác nhận được kết quả đổi ghế. Vui lòng thử lại cùng lựa chọn trước khi đặt vé.
+        </p>}
+        {!change && error && <p role="alert" className="field-error">{error}</p>}
+      </aside>
+    </div>
+  </div>;
 }

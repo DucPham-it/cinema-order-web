@@ -7,9 +7,8 @@ async function paidGuestOrder(page) {
   expect(Boolean(showtime && seat)).toBe(true);
   await page.goto("/showtimes/" + encodeURIComponent(showtime) + "/seats");
   await page.getByRole("button", { name: seat, exact: true }).click();
-  await page.getByRole("button", { name: "Giữ ghế" }).click();
-  await page.getByRole("link", { name: "Tiếp tục đặt vé" }).click();
-  await page.getByLabel("Họ tên").fill("Guest AC06");
+  await page.getByRole("button", { name: "Tiếp tục →" }).click();
+  await page.getByLabel("Họ và tên").fill("Guest AC06");
   await page.getByLabel("Email").fill("ac06@example.test");
   await page.getByLabel("Số điện thoại").fill("0900000000");
   const created = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/v1/bookings"));

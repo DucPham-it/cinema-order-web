@@ -141,12 +141,12 @@ async function installBookingFixture(page, { signedIn = false, free = false, can
 async function selectSeat(page, target = mockApp + seatMap) {
   await page.goto(target);
   await page.getByRole("button", { name: "A1", exact: true }).click();
-  await page.getByRole("button", { name: "Giữ ghế" }).click();
-  await page.getByRole("link", { name: "Tiếp tục đặt vé" }).click();
+  await page.getByRole("button", { name: "Tiếp tục →" }).click();
+  await expect(page).toHaveURL(/\/checkout$/);
 }
 
 async function fillGuestContact(page) {
-  await page.getByLabel("Họ tên").fill("Nguyễn Linh");
+  await page.getByLabel("Họ và tên").fill("Nguyễn Linh");
   await page.getByLabel("Email").fill("linh@example.test");
   await page.getByLabel("Số điện thoại").fill("0900000000");
 }
@@ -165,17 +165,24 @@ for (const width of [360, 768, 1280]) {
     await installBookingFixture(page);
     await selectSeat(page);
     await fillGuestContact(page);
-    await page.getByRole("spinbutton", { name: /Combo Bắp Nước/ }).fill("1");
+    const quantity = page.getByRole("spinbutton", { name: /Combo Bắp Nước/ });
+    await page.getByRole("button", { name: "Thêm Combo Bắp Nước" }).click();
+    await expect(quantity).toHaveValue("1");
+    await page.getByRole("button", { name: "Giảm Combo Bắp Nước" }).click();
+    await expect(quantity).toHaveValue("0");
+    await quantity.fill("1");
     const submit = page.getByRole("button", { name: "Xác nhận đặt vé" });
     await submit.focus();
     await expect(submit).toBeFocused();
     await checkScreen(page, testInfo, "guest-checkout");
     await submit.press("Enter");
-    await expect(page.getByText(/160[.]000/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Thanh toán", exact: true })).toBeVisible();
+    await expect(page.locator(".booking-total").getByText(/160[.]000/)).toBeVisible();
     await page.getByRole("button", { name: "Tạo giao dịch" }).click();
     await page.getByRole("button", { name: "Mô phỏng thành công" }).click();
     await expect(page.getByText("Đang chờ máy chủ xác nhận kết quả…")).toBeVisible();
     await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Đặt vé thành công" })).toBeVisible();
     await expectTicketQr(page, booking.tickets[0].qrToken);
     await checkScreen(page, testInfo, "payment-confirmed");
 
@@ -217,7 +224,7 @@ for (const width of [360, 768, 1280]) {
     await expect(page.getByLabel("Email")).toHaveValue(customer.email);
     await checkScreen(page, testInfo, "customer-checkout");
     await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
-    await expect(page.getByText("Đã xác nhận")).toBeVisible();
+    await expect(page.getByText("Đã xác nhận", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Tạo giao dịch" })).toHaveCount(0);
     await page.getByRole("link", { name: "Lịch sử" }).click();
     const order = page.getByRole("link", { name: "Đơn " + booking.id });
@@ -314,16 +321,15 @@ test("a late booking response leaves the new Guest hold available at SeatMap", a
   expect((await oldRequest).postDataJSON().holdId).toBe(hold.id);
 
   await page.goBack();
-  const continueBooking = page.getByRole("link", { name: "Tiếp tục đặt vé" });
+  const continueBooking = page.getByRole("button", { name: "Tiếp tục →" });
   await expect(page.getByRole("heading", { name: "Chọn ghế" })).toBeVisible();
   await page.clock.setSystemTime(new Date(start.getTime() + 61_000));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(continueBooking).toHaveCount(0);
+  await expect(continueBooking).toBeDisabled();
   const newSeat = page.getByRole("button", { name: "A2", exact: true });
   await newSeat.click();
-  await page.getByRole("button", { name: "Giữ ghế" }).click();
-  await expect(continueBooking).toBeVisible();
-  await expect(newSeat).toHaveAttribute("aria-pressed", "true");
+  await continueBooking.click();
+  await expect(page).toHaveURL(/\/checkout$/);
 
   const oldResponse = page.waitForResponse(res => new URL(res.url()).pathname === "/api/v1/bookings");
   finishBooking();
@@ -331,8 +337,7 @@ test("a late booking response leaves the new Guest hold available at SeatMap", a
   expect(response.status()).toBe(201);
   await response.finished();
 
-  await expect(continueBooking).toBeVisible();
-  await continueBooking.click();
+  await expect(page).toHaveURL(/\/checkout$/);
   await fillGuestContact(page);
   await page.route("**/api/v1/bookings", route => route.fulfill({ status: 409, json: envelope(409) }));
   const newRequest = page.waitForRequest(req => new URL(req.url()).pathname === "/api/v1/bookings");

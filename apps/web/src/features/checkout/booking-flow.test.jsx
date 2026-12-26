@@ -66,8 +66,8 @@ beforeEach(() => {
 });
 
 function fillCheckout() {
-  fireEvent.change(screen.getByLabelText("Họ tên"), { target: { value: "Nguyễn Linh" } });
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "linh@example.test" } });
+  fireEvent.change(screen.getByLabelText("Họ và tên"), { target: { value: "Nguyễn Linh" } });
+  fireEvent.change(screen.getByLabelText("Email nhận vé"), { target: { value: "linh@example.test" } });
   fireEvent.change(screen.getByLabelText("Số điện thoại"), { target: { value: "0900000000" } });
   fireEvent.click(screen.getByRole("button", { name: "Xác nhận đặt vé" }));
 }
@@ -91,6 +91,7 @@ it("submits a combo from the second page for the showtime's cinema", async () =>
   }));
   api.get.mockImplementation(async (path, { params }) => {
     if (path === "/showtimes/showtime-1") return response({ cinemaId: "cinema-1" });
+    if (path === "/cinemas") return response({ items: [] });
     expect(path).toBe("/cinemas/cinema-1/combos");
     const { page, pageSize } = params;
     return response({ items: combos.slice((page - 1) * pageSize, page * pageSize),
@@ -351,7 +352,7 @@ it("shows a server validation message on the rejected contact field", async () =
   api.post.mockRejectedValue({ response: { status: 422, data: { error: { details: [{ field: "contact.email" }] } } } });
   show(<CheckoutPage />);
   fillCheckout();
-  const input = screen.getByLabelText("Email");
+  const input = screen.getByLabelText("Email nhận vé");
   const fieldError = await screen.findByText("Máy chủ từ chối thông tin này. Vui lòng kiểm tra lại.");
   expect(input).toHaveAttribute("aria-describedby", fieldError.id);
   expect(input).toHaveAttribute("aria-invalid", "true");
@@ -421,11 +422,11 @@ it("keeps the newer Guest result when an older cancellation finishes", async () 
 
   fireEvent.change(input, { target: { value: "C".repeat(43) } });
   fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
-  expect(await screen.findByText("Ghế B2")).toBeVisible();
+  expect(await screen.findByText("B2", { selector: ".booking-pair strong" })).toBeVisible();
   await act(async () => { finishCancellation(response({ id: "booking-1", status: "cancelled" })); });
 
-  expect(screen.getByText("Ghế B2")).toBeVisible();
-  expect(screen.queryByText("Ghế A1")).toBeNull();
+  expect(screen.getByText("B2", { selector: ".booking-pair strong" })).toBeVisible();
+  expect(screen.queryByText("A1", { selector: ".booking-pair strong" })).toBeNull();
   expect(screen.queryByText("Đã hủy")).toBeNull();
 });
 

@@ -3,6 +3,9 @@ import QRCode from "qrcode";
 import { Button } from "../../components/ui/button.jsx";
 
 const canonicalCode = /^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/;
+const showtimeDate = new Intl.DateTimeFormat("vi-VN", {
+  dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
+});
 
 function TicketCode({ code }) {
   const [qr, setQr] = useState("");
@@ -31,14 +34,21 @@ function TicketCode({ code }) {
   </>;
 }
 
-export function TicketList({ booking }) {
+export function TicketList({ booking, movieTitle, cinemaName, auditoriumName, startsAt }) {
   if (booking.status !== "confirmed" || !booking.tickets?.length) return null;
-  return <section className="my-4 space-y-3">
+  const showtime = Date.parse(startsAt);
+  return <section className="booking-tickets my-4 space-y-3">
     <h2>Vé điện tử</h2>
     <ul className="ticket-card-list">
       {booking.tickets.map(ticket => <li key={ticket.id} className="ticket-card">
-        <p className="ticket-card-brand">Starlight Cinema</p>
-        <h3>Ghế {ticket.seatLabel}</h3>
+        <div className="ticket-card-top">
+          <p className="ticket-card-brand">Starlight · Admit one</p>
+          {ticket.status === "valid" && <span className="booking-status booking-status-confirmed">Hợp lệ</span>}
+        </div>
+        {movieTitle && <h3>{movieTitle}</h3>}
+        <p className="ticket-seat">Ghế <strong>{ticket.seatLabel}</strong></p>
+        {(cinemaName || auditoriumName) && <p className="booking-muted">{[cinemaName, auditoriumName].filter(Boolean).join(" · ")}</p>}
+        {Number.isFinite(showtime) && <time dateTime={startsAt}>{showtimeDate.format(showtime)}</time>}
         <div className="ticket-perforation" aria-hidden="true" />
         {ticket.status === "valid" && canonicalCode.test(ticket.qrToken ?? "")
           ? <TicketCode key={ticket.qrToken} code={ticket.qrToken} />

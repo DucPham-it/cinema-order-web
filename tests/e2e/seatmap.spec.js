@@ -10,18 +10,19 @@ test("shared router offers checkout only with the N4 route manifest and a confir
     return body;
   });
   await page.goto("/showtimes/00000000-0000-4000-8000-000000000009/seats");
-  const checkout = page.getByRole("link", { name: "Tiếp tục đặt vé" });
+  const checkout = page.getByRole("button", { name: integrated ? "Tiếp tục →" : "Giữ ghế", exact: true });
+  await expect(checkout).toBeDisabled();
   await page.getByRole("button", { name: "A1", exact: true }).click();
-  await expect(checkout).toHaveCount(0);
-  await page.getByRole("button", { name: "Giữ ghế", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Đổi ghế" })).toBeVisible();
-  await expect(checkout).toHaveCount(integrated ? 1 : 0);
-  if (!integrated) return;
+  await expect(checkout).toBeEnabled();
   await checkout.focus();
   await page.keyboard.press("Enter");
+  if (!integrated) {
+    await expect(page.getByRole("button", { name: "Đổi ghế" })).toBeVisible();
+    return;
+  }
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(page.getByRole("heading", { name: "Thông tin đặt vé" })).toBeVisible();
-  await expect(page.getByLabel("Họ tên")).toBeVisible();
+  await expect(page.getByLabel("Họ và tên")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -30,7 +31,7 @@ test("mock hold conflict and singleton error are visible without inventing a con
   await respond(page, "**/api/v1/showtimes/*/holds", "/showtimes/{showtimeId}/holds", "post", 409);
   await page.goto(`/showtimes/${showtime}/seats`);
   await page.getByRole("button", { name: "A1", exact: true }).click();
-  await page.getByRole("button", { name: "Giữ ghế", exact: true }).click();
+  await page.getByRole("button", { name: "Tiếp tục →", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page.getByText("Đã chọn 0/8 vị trí ghế.")).toBeVisible();
   await page.unroute("**/api/v1/showtimes/*/holds");
@@ -38,7 +39,7 @@ test("mock hold conflict and singleton error are visible without inventing a con
     body.error.code = "ORPHAN_SEAT"; body.message = "Không để ghế lẻ mới giữa đoạn ghế."; return body;
   });
   await page.getByRole("button", { name: "A1", exact: true }).click();
-  await page.getByRole("button", { name: "Giữ ghế", exact: true }).click();
+  await page.getByRole("button", { name: "Tiếp tục →", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("ghế sát mép vẫn có thể chọn");
 });
 
@@ -50,7 +51,7 @@ test("mock Staff session is restored before a direct public SeatMap can create a
   await page.goto("/showtimes/00000000-0000-4000-8000-000000000009/seats");
   await expect(page.getByText("Tài khoản vận hành không thể đặt vé.")).toBeVisible();
   await expect(page.getByRole("button", { name: "A1", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Giữ ghế", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tiếp tục →", exact: true })).toHaveCount(0);
 });
 
 test("mock customer uses JWT without guest credentials on hold and PATCH", async ({ page }) => {
@@ -63,10 +64,14 @@ test("mock customer uses JWT without guest credentials on hold and PATCH", async
   });
   await page.goto("/showtimes/00000000-0000-4000-8000-000000000009/seats");
   await page.getByRole("button", { name: "A1", exact: true }).click();
-  for (const [name, method] of [["Giữ ghế", "POST"], ["Đổi ghế", "PATCH"]]) {
-    if (method === "PATCH") await page.getByRole("button", { name: "A2", exact: true }).click();
+  for (const method of ["POST", "PATCH"]) {
+    if (method === "PATCH") {
+      await expect(page).toHaveURL(/\/checkout$/);
+      await page.goBack();
+      await page.getByRole("button", { name: "A2", exact: true }).click();
+    }
     const sent = page.waitForRequest(r => r.method() === method && r.url().includes("/holds"));
-    await page.getByRole("button", { name, exact: true }).click();
+    await page.getByRole("button", { name: "Tiếp tục →", exact: true }).click();
     const headers = (await sent).headers();
     expect(headers.authorization).toMatch(/^Bearer /);
     expect(headers["x-guest-session"]).toBeUndefined();
@@ -82,7 +87,7 @@ test("zero-based grid and selected seat remain visually distinct", async ({ page
   });
   await page.goto("/showtimes/00000000-0000-4000-8000-000000000009/seats");
   const seat = page.getByRole("button", { name: "A1", exact: true });
-  await expect(seat).toHaveCSS("grid-column-start", "1");
+  await expect(seat).toHaveCSS("grid-column-start", "2");
   await expect(seat).toHaveCSS("grid-row-start", "1");
   const color = await seat.evaluate(el => getComputedStyle(el).backgroundColor);
   await seat.click();

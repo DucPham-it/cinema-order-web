@@ -772,22 +772,18 @@ test(
     );
 
     await page.getByRole("button", {
-      name: "Giữ ghế",
+      name: "Tiếp tục →",
       exact: true,
     }).click();
 
     expect((await pendingHold).status()).toBe(201);
 
-    await page.getByRole("link", {
-      name: "Tiếp tục đặt vé",
-    }).click();
-
     // 8. Checkout must autofill from the profile.
-    await expect(page.getByLabel("Họ tên", {
+    await expect(page.getByLabel("Họ và tên", {
       exact: true,
     })).toHaveValue(fullName);
 
-    await expect(page.getByLabel("Email", {
+    await expect(page.getByLabel("Email nhận vé", {
       exact: true,
     })).toHaveValue(email);
 

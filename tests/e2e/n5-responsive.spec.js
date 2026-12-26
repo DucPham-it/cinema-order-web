@@ -24,8 +24,9 @@ for (const width of [360, 768, 1280]) {
     await checkViewport(page, seat);
     await seat.click();
     await expect(seat).toHaveAttribute("aria-pressed", "true");
-    const hold = page.getByRole("button", { name: "Giữ ghế" });
+    const hold = page.getByRole("button", { name: "Tiếp tục →" });
     await expect(hold).toBeEnabled();
+    await hold.scrollIntoViewIfNeeded();
     await checkViewport(page, hold);
   });
 
