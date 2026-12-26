@@ -9,5 +9,6 @@ COPY services ./services
 COPY database ./database
 COPY scripts ./scripts
 COPY apps/web/src/features/seatmap/seat-websocket-url.js ./apps/web/src/features/seatmap/seat-websocket-url.js
+RUN mkdir -p /sandbox/master /sandbox/db /sandbox/initialize /sandbox/api /sandbox/payment /sandbox/notification && chown -R node:node /sandbox
 USER node
 CMD ["node", "services/api/src/server.js"]

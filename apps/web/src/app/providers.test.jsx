@@ -1,3 +1,5 @@
+import { MemoryRouter } from "react-router";
+import { CheckoutPage } from "../features/checkout/checkout-page.jsx";
 import { StrictMode } from "react";
 import { beforeEach, it, expect, vi } from "vitest";
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
@@ -219,4 +221,47 @@ it("an earlier showtime cannot clear a pending replacement even with the same se
     expect(bookingReducer(editing, action)).toBe(editing);
   }
   expect(bookingReducer(editing, { type: "expired", hold: next })).toEqual({ hold: null });
+});
+
+it("clears pending seat changes and ignores booking completion for a prior version", () => {
+  const original = { id: "h", version: 1, showtimeId: "s", seatIds: ["A1"] };
+  const next = { ...original, version: 2, seatIds: ["B2"] };
+  const initial = bookingReducer({ hold: null }, { type: "confirmed", hold: original });
+  const pending = bookingReducer(initial, { type: "changingSeats", hold: original, seatIds: next.seatIds });
+  expect(pending).toEqual({ hold: null, change: { hold: original, seatIds: ["B2"] } });
+  const updated = bookingReducer(pending, { type: "confirmed", hold: next });
+  expect(updated).toEqual({ hold: next });
+  expect(bookingReducer(updated, { type: "booked", hold: original })).toBe(updated);
+  expect(bookingReducer(updated, { type: "booked", hold: next })).toEqual({ hold: null });
+  expect(bookingReducer(pending, { type: "clear" })).toEqual({ hold: null });
+});
+
+it("resets local combo quantities when Booking supplies a new hold version", async () => {
+  const user = userEvent.setup();
+  const get = vi.spyOn(client.api, "get").mockImplementation(async path => {
+    const data = path === "/showtimes/s" ? { cinemaId: "c" }
+      : { items: [{ id: "combo", name: "Combo A", priceVnd: 20000 }], pagination: { page: 1, pageSize: 100, total: 1 } };
+    return { data: { data } };
+  });
+  const expiresAt = new Date(Date.now() + 120000).toISOString();
+  function TestCheckout() {
+    const { dispatch } = useBooking("s");
+    return <>{[1, 2].map(version => <button key={version} onClick={() =>
+      dispatch({ type: "confirmed", hold: { id: "h", version, showtimeId: "s", expiresAt } })}>
+      Version {version}</button>)}<CheckoutPage /></>;
+  }
+  try {
+    render(<MemoryRouter initialEntries={[{ pathname: "/checkout", state: { showtimeId: "s" } }]}>
+      <AppProviders><TestCheckout /></AppProviders>
+    </MemoryRouter>);
+    await user.click(screen.getByText("Version 1"));
+    const quantity = await screen.findByRole("spinbutton", { name: /Combo A/ });
+    await user.clear(quantity);
+    await user.type(quantity, "2");
+    expect(quantity).toHaveValue(2);
+    await user.click(screen.getByText("Version 2"));
+    expect(await screen.findByRole("spinbutton", { name: /Combo A/ })).toHaveValue(0);
+  } finally {
+    get.mockRestore();
+  }
 });
