@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { buildSpecs, services } from "../registry/build.mjs";
 import { inventory } from "../registry/inventory.mjs";
+import { authModule } from "../schemas/auth.metadata.js";
 import { baselines, modules } from "../registry/modules.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -22,10 +23,45 @@ export function parseOptions(args) {
   return { check: !!values.check, preview: !!values["catalog-preview"], output: values.output };
 }
 
-export function catalogPreview(catalog, registered = modules) {
+function registrySnapshot() {
+  return JSON.parse(readFileSync(resolve(root, "docs/evidence/w2-n5-registry.json"), "utf8"));
+}
+
+function checkAuthOwner(source, registered, key) {
+  const google = ["/auth/google", "/auth/google/challenge"];
+  if (!google.some(path => source.core.paths[path]?.post)) return;
+
+  // Identify the whole Auth handoff, even if login and Google move together.
+  const expected = new Set(authModule.routes.filter(route => !google.includes(route.path)).map(key));
+  for (const path of google) expected.add("core POST " + path);
+  const matches = registered.some(owner => owner.service === "core" &&
+    isDeepStrictEqual(new Set(owner.routes.map(key)), expected));
+  if (!matches) throw new Error("Incomplete Google OAuth registration in Core Auth");
+}
+
+function checkOperationIds(source, specs, operations) {
+  const seen = new Set();
+  for (const { key } of operations) {
+    const [service, verb, path] = key.split(" ");
+    const method = verb.toLowerCase();
+    const id = specs[service].paths[path][method].operationId;
+    if (typeof id !== "string" || !id.trim() || seen.has(service + " " + id))
+      throw new Error("Missing or duplicate operationId: " + key);
+    seen.add(service + " " + id);
+    if (id !== source[service].paths[path][method].operationId)
+      throw new Error("Changed operationId: " + key);
+  }
+}
+
+function parameters(operation) {
+  return (operation.parameters ?? []).map(p =>
+    JSON.stringify([p.in, p.name, p.required ?? false])).sort();
+}
+
+export function catalogPreview(catalog, registered = modules, source = baselines, snapshot = registrySnapshot()) {
   if (catalog?.service !== "core" || !Array.isArray(catalog.routes) || catalog.routes.length !== 49)
     throw new Error("Expected 49 Core routes from Catalog");
-  const key = route => route.method.toLowerCase() + " " + route.path;
+  const key = route => "core " + route.method.toUpperCase() + " " + route.path;
   const keys = new Set(catalog.routes.map(key));
   if (keys.size !== 49) throw new Error("Duplicate Catalog route");
 
@@ -37,13 +73,34 @@ export function catalogPreview(catalog, registered = modules) {
     throw new Error("Partial or conflicting Catalog registration");
 
   const owners = overlap.length ? registered.map(owner => owner === overlap[0] ? catalog : owner) : [...registered, catalog];
-  const specs = buildSpecs(baselines, owners);
-  const report = inventory(baselines, owners, specs);
-  if (report.total !== 85 || report.metadata !== 85 || report.baseline !== 0)
+  // Until registration, the reviewed baseline identifies the exact Catalog handoff.
+  const pending = snapshot.operations.filter(op => op.source === "baseline");
+  if (pending.some(op => !keys.has(op.key)))
+    throw new Error("Catalog does not cover the reviewed baseline");
+
+  checkAuthOwner(source, registered, key);
+  const specs = buildSpecs(source, owners);
+  const report = inventory(source, owners, specs, snapshot.operations);
+  if (report.total === 0 || report.total !== snapshot.total || report.metadata !== report.total || report.baseline !== 0)
     throw new Error("Incomplete Catalog preview");
-  if (overlap.length && !isDeepStrictEqual(specs, buildSpecs(baselines, registered)))
+  // A candidate can also be tested against an equivalent, already registered owner.
+  const reviewed = pending.length ? registered.filter(owner => owner !== overlap[0]) : registered;
+  if (!isDeepStrictEqual(inventory(source, reviewed, source), snapshot))
+    throw new Error("Registry snapshot does not match the reviewed operations");
+  checkOperationIds(source, specs, report.operations);
+  for (const { path, method } of catalog.routes) {
+    const before = source.core.paths[path][method.toLowerCase()];
+    const after = specs.core.paths[path][method.toLowerCase()];
+    if (!isDeepStrictEqual(before["x-permissions"], after["x-permissions"]))
+      throw new Error(`Catalog changed x-permissions: ${method} ${path}`);
+    if (!isDeepStrictEqual(parameters(before), parameters(after)))
+      throw new Error(`Catalog changed parameters: ${method} ${path}`);
+    if (!isDeepStrictEqual(Object.keys(before.responses).sort(), Object.keys(after.responses).sort()))
+      throw new Error(`Catalog changed response statuses: ${method} ${path}`);
+  }
+  if (overlap.length && !isDeepStrictEqual(specs, buildSpecs(source, registered)))
     throw new Error("Registered Catalog differs from candidate");
-  return { specs, owners };
+  return { specs, owners, report };
 }
 
 async function loadCatalog() {
@@ -55,7 +112,7 @@ export async function generate(args, project = root, load = loadCatalog) {
   const { preview, check, output } = parseOptions(args);
   const directory = preview ? resolve(project, previewDirectory)
     : output === undefined ? resolve(project, "contracts") : resolve(output);
-  const { specs, owners } = preview ? catalogPreview(await load())
+  const { specs, owners, report } = preview ? catalogPreview(await load())
     : { specs: buildSpecs(baselines, modules), owners: modules };
   if (!check) mkdirSync(directory, { recursive: true });
   const drift = [];
@@ -68,7 +125,7 @@ export async function generate(args, project = root, load = loadCatalog) {
   }
   if (drift.length) throw new Error(drift.join("\n") + "; run npm run contracts:generate" +
     (preview ? " -- --catalog-preview" : ""));
-  return (preview ? "Catalog preview: 85/85 operations with metadata. " : "") +
+  return (preview ? `Catalog preview: ${report.metadata}/${report.total} operations with metadata. ` : "") +
     `OpenAPI: ${services.length} specs ${check ? "match" : "generated"}; ${owners.length} owner modules registered.`;
 }
 

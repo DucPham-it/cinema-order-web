@@ -143,6 +143,7 @@ async function catalogFixture() {
       const media = "application/json";
       return {
         path, method, retainBaselineErrors: true,
+        operation: { parameters: structuredClone(op.parameters ?? []) },
         ...(op.requestBody && { body: z.unknown(), bodyExample: op.requestBody.content[media].example }),
         responses: { [status]: { description: "Fixture", schema: z.unknown(),
           example: op.responses[status].content[media].example } },
@@ -176,8 +177,97 @@ test("Catalog preview checks every route and rejects stale registered metadata",
     change({ path: "/missing-catalog-route" }), change({ method: "trace" }),
     change({ operation: { ...routes[0].operation, summary: "Changed handoff" } }),
   ]) assert.throws(() => catalogPreview(invalid, owners));
+  for (const [field, value] of [["operationId", "wrongId"], ["x-permissions", ["wrong"]]]) {
+    const changed = change({ operation: { ...routes[0].operation, [field]: value } });
+    assert.throws(() => catalogPreview(changed), new RegExp(field));
+  }
   const partial = { ...catalog, routes: routes.filter(route => route.path === "/movies") };
   assert.throws(() => catalogPreview(catalog, [...modules, partial]), /conflicting/);
+});
+
+test("Catalog preview rejects changed parameter signatures and HTTP statuses", async () => {
+  const catalog = await catalogFixture();
+  const movies = catalog.routes.find(route => route.path === "/movies" && route.method === "get");
+  const check = fields => catalogPreview({
+    ...catalog, routes: catalog.routes.map(route => route === movies ? { ...movies, ...fields } : route),
+  });
+  const params = baselines.core.paths["/movies"].get.parameters;
+  const withParams = parameters => check({ parameters: {}, operation: { ...movies.operation, parameters } });
+  assert.doesNotThrow(() => withParams([...params].reverse()));
+  assert.throws(() => withParams([]), /changed parameters/);
+  for (const change of [{ name: "wrong" }, { in: "header" }, { required: true }]) {
+    assert.throws(() => withParams([{ ...params[0], ...change }, ...params.slice(1)]), /changed parameters/);
+  }
+  assert.throws(() => check({ responses: { ...movies.responses, 202: { description: "Unexpected" } } }),
+    /changed response statuses/);
+  assert.throws(() => check({ retainBaselineErrors: false }), /changed response statuses|Missing example/);
+});
+
+test("Catalog preview rejects inconsistent snapshots even when total stays unchanged", async () => {
+  const catalog = await catalogFixture();
+  const reviewed = inventory(baselines, modules, baselines);
+  for (const corrupt of [
+    s => { s.operations[1] = s.operations[0]; },
+    s => { s.operations[1].module = "wrong"; },
+    s => { s.operations.pop(); },
+    s => { s.totals.core.metadata++; },
+  ]) {
+    const snapshot = structuredClone(reviewed);
+    corrupt(snapshot);
+    assert.throws(() => catalogPreview(catalog, modules, baselines, snapshot), /snapshot/);
+  }
+});
+
+test("Catalog preview covers both registries and requires the complete Google pair in Auth", async () => {
+  const catalog = await catalogFixture();
+  const source = structuredClone(baselines);
+  const google = ["/auth/google", "/auth/google/challenge"];
+  const owners = modules.map(owner => ({
+    ...owner, routes: owner.routes.filter(route => !google.includes(route.path)),
+  }));
+  for (const path of google) delete source.core.paths[path];
+  const auth = owners.find(owner => owner.routes.some(route => route.path === "/auth/login"));
+  const login = auth.routes.find(route => route.path === "/auth/login");
+  const original = inventory(source, owners, source);
+  const run = snapshot => catalogPreview(catalog, owners, source, snapshot).report;
+  assert.equal(run(original).metadata, 85);
+
+  // Reuse login fixtures without importing N1's pending schemas.
+  for (const path of google) {
+    source.core.paths[path] = structuredClone(source.core.paths["/auth/login"]);
+    const operationId = path.endsWith("/challenge") ? "post_auth_google_challenge" : "post_auth_google";
+    source.core.paths[path].post.operationId = operationId;
+    auth.routes.push({ ...login, path, operation: { ...login.operation, operationId } });
+  }
+  const extended = inventory(source, owners, source);
+  assert.equal(run(extended).metadata, 87);
+  assert.throws(() => run(original), /Incomplete Catalog preview/);
+  const challenge = auth.routes.pop();
+  assert.throws(() => run(extended), /Google OAuth/);
+  const users = owners.find(owner => owner.routes.some(route => route.path === "/me"));
+  users.routes.push(challenge);
+  assert.throws(() => run(extended), /Google OAuth/);
+  users.routes.pop();
+  auth.routes.push(challenge);
+  const moved = [login, ...auth.routes.filter(route => google.includes(route.path))];
+  const misplaced = owners.map(owner => {
+    if (owner === auth) return { ...owner, routes: owner.routes.filter(route => !moved.includes(route)) };
+    if (owner === users) return { ...owner, routes: [...owner.routes, ...moved] };
+    return owner;
+  });
+  assert.throws(() => catalogPreview(catalog, misplaced, source, extended), /Google OAuth/);
+  const originalId = challenge.operation.operationId;
+  challenge.operation.operationId = "renamed_challenge";
+  assert.throws(() => run(extended), /Changed operationId/);
+  challenge.operation.operationId = source.core.paths["/auth/login"].post.operationId;
+  // Even matching metadata and baseline cannot reuse another operation's ID.
+  source.core.paths[challenge.path].post.operationId = challenge.operation.operationId;
+  assert.throws(() => run(extended), /duplicate operationId/);
+  source.core.paths[challenge.path].post.operationId = originalId;
+  challenge.operation.operationId = originalId;
+  const lost = users.routes.pop();
+  delete source.core.paths[lost.path][lost.method.toLowerCase()];
+  assert.throws(() => run(extended), /Removed operation/);
 });
 
 test("preview detects drift and missing files for all services without touching published or browser output", async t => {
@@ -189,7 +279,8 @@ test("preview detects drift and missing files for all services without touching 
   const names = services.map(service => "openapi." + service + ".json");
   const published = () => names.map(name => readFileSync(join(project, "contracts", name), "utf8"));
   const original = published();
-  assert.match(await run(), /85\/85 operations/);
+  const { total } = inventory(baselines, modules, baselines);
+  assert.ok((await run()).includes(`Catalog preview: ${total}/${total} operations with metadata`));
   assert.match(await run("--check"), /3 specs match/);
   for (const name of names) {
     const path = join(project, previewDirectory, name);

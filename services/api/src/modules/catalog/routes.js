@@ -1,32 +1,9 @@
 import { Router } from "express";
-import { z } from "zod";
+import {
+  auditoriumBody, auditoriumFilters, cinemaBody, cinemaFilters, comboBody, genreBody,
+  movieBody, movieFilters, page, priceRuleBody, seatBody, showtimeFilters, suggestions, uuid,
+} from "../../../../../packages/contracts/schemas/catalog.js";
 import { AppError, send } from "../../../../../packages/server/http.js";
-
-const uuid = z.guid().toLowerCase();
-const page = z.object({
-  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-});
-const searchTerm = z.string().trim().max(100);
-const movieFilters = page.extend({
-  q: searchTerm.optional(),
-  genreId: uuid.optional(),
-  status: z.enum(["coming_soon", "now_showing"]).optional(),
-});
-const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
-const showtimeFilters = page.extend({
-  movieId: uuid.optional(),
-  cinemaId: uuid.optional(),
-  date: z.iso.date().optional(),
-  format: z.enum(["2D", "3D", "IMAX"]).optional(),
-  fromTime: time.optional(),
-  toTime: time.optional(),
-}).refine(({ date, fromTime, toTime }) => date || (!fromTime && !toTime), { path: ["date"] })
-  .refine(({ fromTime, toTime }) => !fromTime || !toTime || fromTime < toTime, { path: ["toTime"] });
-const suggestions = z.object({
-  q: searchTerm.min(1),
-  pageSize: z.coerce.number().int().min(1).max(20).default(5),
-});
 
 export const catalogPaths = [
   "/movies", "/movies/suggestions", "/movies/{movieId}", "/genres", "/cinemas",
@@ -47,55 +24,6 @@ function requireResource(resource) {
   if (!resource) throw new AppError(404, "NOT_FOUND", "Không tìm thấy tài nguyên");
   return resource;
 }
-
-const cinemaBody = z.object({
-  name: z.string().min(1).max(500),
-  address: z.string().min(1).max(500),
-  status: z.enum(["active", "inactive"]),
-});
-const auditoriumBody = z.object({
-  cinemaId: uuid,
-  name: z.string().min(1).max(500),
-  status: z.enum(["active", "inactive"]),
-});
-const seatBody = z.object({
-  auditoriumId: uuid,
-  rowLabel: z.string().min(1).max(500),
-  seatNumber: z.coerce.number().int().min(1).max(2_147_483_647),
-  kind: z.enum(["standard", "vip", "couple"]),
-  x: z.coerce.number().int().min(0).max(2_147_483_647),
-  y: z.coerce.number().int().min(0).max(2_147_483_647),
-  isActive: z.boolean(),
-  segmentNo: z.coerce.number().int().min(1).max(2_147_483_647),
-});
-const genreBody = z.object({
-  name: z.string().min(1).max(500),
-});
-const movieBody = z.object({
-  title: z.string().min(1).max(500),
-  slug: z.string().min(1).max(500),
-  synopsis: z.string().min(0).max(10_000),
-  posterUrl: z.string().url().nullable(),
-  durationMinutes: z.coerce.number().int().min(1).max(2_147_483_647),
-  ageRating: z.string().min(1).max(500),
-  releaseDate: z.string().date(),
-  genreIds: z.array(uuid),
-  status: z.enum(["coming_soon", "now_showing", "archived"]),
-  trailerUrl: z.string().url().regex(/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/).nullable().optional(),
-});
-const priceRuleBody = z.object({
-  cinemaId: uuid,
-  format: z.enum(["2D", "3D", "IMAX"]),
-  seatKind: z.enum(["standard", "vip", "couple"]),
-  amountVnd: z.coerce.number().int().min(0).max(9_007_199_254_740_991),
-  active: z.boolean(),
-});
-const comboBody = z.object({
-  cinemaId: uuid,
-  name: z.string().min(1).max(500),
-  priceVnd: z.coerce.number().int().min(0).max(9_007_199_254_740_991),
-  active: z.boolean(),
-});
 
 export function createCatalogRouter(catalog) {
   const router = Router();
@@ -150,7 +78,7 @@ export function createCatalogAdminRouter(catalog) {
 
   /* auditoriums */
   router.get("/admin/auditoriums", async (req, res) => send(res, 200,
-    await catalog.listAuditoriumsAdmin(page.parse(req.query))));
+    await catalog.listAuditoriumsAdmin(cinemaFilters.parse(req.query))));
   router.post("/admin/auditoriums", async (req, res) => {
     const data = await catalog.createAuditorium(auditoriumBody.parse(req.body));
     return send(res, 201, data, "OK");
@@ -169,7 +97,7 @@ export function createCatalogAdminRouter(catalog) {
 
   /* seats */
   router.get("/admin/seats", async (req, res) => send(res, 200,
-    await catalog.listSeatsAdmin(page.parse(req.query))));
+    await catalog.listSeatsAdmin(auditoriumFilters.parse(req.query))));
   router.post("/admin/seats", async (req, res) => {
     const data = await catalog.createSeat(seatBody.parse(req.body));
     return send(res, 201, data, "OK");
@@ -226,7 +154,7 @@ export function createCatalogAdminRouter(catalog) {
 
   /* price rules */
   router.get("/admin/price-rules", async (req, res) => send(res, 200,
-    await catalog.listPriceRulesAdmin(page.parse(req.query))));
+    await catalog.listPriceRulesAdmin(cinemaFilters.parse(req.query))));
   router.post("/admin/price-rules", async (req, res) => {
     const data = await catalog.createPriceRule(priceRuleBody.parse(req.body));
     return send(res, 201, data, "OK");
@@ -245,7 +173,7 @@ export function createCatalogAdminRouter(catalog) {
 
   /* combos */
   router.get("/admin/combos", async (req, res) => send(res, 200,
-    await catalog.listCombosAdmin(page.parse(req.query))));
+    await catalog.listCombosAdmin(cinemaFilters.parse(req.query))));
   router.post("/admin/combos", async (req, res) => {
     const data = await catalog.createCombo(comboBody.parse(req.body));
     return send(res, 201, data, "OK");

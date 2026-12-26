@@ -291,6 +291,24 @@ describe("N5 mock forms", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it.each([
+    [409, "TICKET_ALREADY_USED", "Vé đã được soát. Không thể soát lại."],
+    [409, "TICKET_NOT_VALID", "Vé không hợp lệ để soát."],
+    [409, "CHECK_IN_WINDOW_CLOSED", "Ngoài thời gian soát vé."],
+    [409, "UNKNOWN_CONFLICT", messages[409]],
+    [404, "TICKET_ALREADY_USED", messages[404]],
+  ])("check-in scopes HTTP %s / %s to the correct message", async (status, code, message) => {
+    const post = vi.spyOn(api, "post").mockRejectedValue(failure(status, code));
+    mount(<CheckInPage />);
+    const user = userEvent.setup();
+    const input = screen.getByLabelText("Mã vé");
+    await user.type(input, "K7M9-Q3XA{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(input).toHaveValue("K7M9-Q3XA");
+    expect(screen.queryByText(/Soát vé thành công/)).not.toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it.each([404, 409, 422, 429])("check-in renders HTTP %s and allows retry", async status => {
     vi.spyOn(api, "post").mockRejectedValue(failure(status));
     mount(<CheckInPage />);

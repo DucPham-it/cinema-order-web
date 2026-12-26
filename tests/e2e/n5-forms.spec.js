@@ -34,12 +34,15 @@ for (const role of ["staff", "manager"]) test(`mock Admin creates ${role}, logs 
 
 test("mock check-in accepts pasted formatted code and displays conflict", async ({ page }) => {
   await signIn(page, "staff");
-  await respond(page, "**/api/v1/ticket-check-ins", "/ticket-check-ins", "post", 409);
+  await respond(page, "**/api/v1/ticket-check-ins", "/ticket-check-ins", "post", 409, body => {
+    body.error.code = "TICKET_ALREADY_USED";
+    return body;
+  });
   await page.getByLabel("Mã vé", { exact: true }).fill(" k7m9 - q3xa ");
   const request = page.waitForRequest(request => request.url().endsWith("/ticket-check-ins"));
   await page.getByRole("button", { name: "Kiểm tra vé" }).click();
   expect((await request).postDataJSON()).toEqual({ qrToken: " k7m9 - q3xa " });
-  await expect(page.getByRole("alert")).toContainText("thao tác bị trùng");
+  await expect(page.getByRole("alert")).toHaveText("Vé đã được soát. Không thể soát lại.");
 });
 
 for (const role of ["customer", "staff", "manager", "admin"]) test(`mock ${role} self password success clears session and returns to login`, async ({ page }) => {

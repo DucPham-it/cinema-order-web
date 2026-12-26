@@ -17,6 +17,10 @@ export default defineConfig({
   ],
   use: {
     baseURL: "http://127.0.0.1:4173",
+    // Chromium mock and production-preview tests must not wait for external font servers.
+    launchOptions: {
+      args: ["--host-resolver-rules=MAP fonts.googleapis.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND"],
+    },
     // Even a successful retry leaves the first attempt's network and page data in the reports.
     trace: process.env.CI ? "off" : "retain-on-failure",
     screenshot: process.env.CI ? "off" : "only-on-failure",

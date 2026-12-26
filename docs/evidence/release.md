@@ -1,5 +1,45 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-ac-26-12"></a>
+## N5 · Hồi quy sau thay đổi giao diện ngày 26/12/2026
+
+### Kết quả CI trước thay đổi local
+
+| Mốc | Kết quả | Minh chứng |
+|---|---|---|
+| [#74](https://github.com/DucPham-it/cinema-order-web/pull/74) · `0eda48b` | Playwright mock 93 đạt, 11 lỗi. Coverage Core 2.393/2.688 dòng (89,02%). | [Job lỗi](https://github.com/DucPham-it/cinema-order-web/actions/runs/51936658869/job/160586634035) · [coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/51936658869/artifacts/17907359679) |
+| [#75](https://github.com/DucPham-it/cinema-order-web/pull/75) · `50968cf` | 5/5 check đạt, Playwright mock 109/109. Coverage Core 89,02% trên 49 file. Audit frontend còn một cảnh báo moderate với ngưỡng chặn high. | [Build](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/job/160586863388) · [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/job/160586863116) · [audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/job/160586863280) |
+| [Main sau merge](https://github.com/DucPham-it/cinema-order-web/commit/e1af9fdb4bf9de1a90282254d8bd2a95ccedb74e) | [Verify](https://github.com/DucPham-it/cinema-order-web/actions/runs/51940828185) đạt, 108 ca qua lần đầu, ca chặn điều hướng lúc lưu rạp qua lần retry. Coverage 89,02%. | [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/51940828185/artifacts/17909442509) · [coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/51940828185/artifacts/17909870584) |
+
+Artifact của #75 gồm [API coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/artifacts/17908189530), [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/artifacts/17909340261), [foundation](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/artifacts/17909101313) và [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/artifacts/17909430237). N5 cần thu lại trên SHA phát hành và đối chiếu kết quả hiệu năng với chủ sở hữu.
+
+### Kiểm tra local với API mô phỏng trước khi bổ sung ba mã lỗi 409
+
+Dùng [lệnh preview và axe bên dưới](#n5-acceptance) trên bản ghép riêng của `5fe410b`, năm file thay đổi từ `50968cf` và phần acceptance của N5. Production build trên Node 24.21.0, Edge và axe-core 4.14.1 đạt 91/91, không retry hoặc bỏ qua. Trên nhánh đã đồng bộ `e1af9fd` dùng Node 22.24.0, `npm run test:web` đạt 265/265. Chạy thêm cùng lệnh preview với `-g "a slow chart|saving a cinema|admin Reset nhân viên" --repeat-each=3` đạt 15/15. Chưa tái hiện lỗi lưu rạp của CI trong ba lượt này.
+
+- Sáu form tại 360, 768 và 1280 px, kiểm tra Tab, Shift+Tab, Enter, focus, nhãn, mô tả lỗi và axe trước/sau gửi trống. Đã khôi phục gạch chân thường trực cho liên kết chọn nhân viên trên form reset. Kiểm tra poster trang phim có alt rỗng khi tiêu đề liên kết đã cung cấp tên. Phạm vi này chưa đủ để kết luận toàn bộ ứng dụng đạt WCAG AA.
+- Bảng báo cáo từng dịch 38 px khi cuộn trang thay đổi dù khung biểu đồ vẫn cao 275 px. Ca tải chậm chặn riêng stylesheet Google Fonts để cô lập biểu đồ và vẫn kiểm tra focus, viewport và độ dịch dưới 2 px. Kết quả này không đánh giá dịch chuyển khi tải phông từ mạng.
+- Tám ca check-in bao phủ 404/409/422/429. Mỗi lỗi kiểm tra thông báo, giữ nguyên mã và không tự gửi khi sửa. Gửi lại thủ công với mã đã sửa cho 404/409/422, dùng lại mã cho 429. Cần đối chiếu riêng kết quả Core và DB của N2 trên fixture N3.
+
+### Hồi quy sau khi cô lập phông và phân biệt lỗi soát vé
+
+Trên bản local đang ghép `e1af9fd` vào `5a3db47`, lượt kiểm tra lại trước sửa đạt 85/91, gồm bốn timeout chờ tải trang đăng nhập và hai lỗi trong nhóm session. Khi chặn hai miền Google Fonts, cùng bộ kiểm tra đạt 91/91. Kết quả đối chứng chưa xác định riêng nguyên nhân của từng lỗi session.
+
+- [Cấu hình mock](../../playwright.config.js) và [preview](../../playwright.n5-preview.config.js) dùng phông hệ thống trong Chromium. Việc chặn chỉ áp dụng cho hai miền phông chữ trong hai bộ này. Compose và trang triển khai vẫn dùng cấu hình gốc.
+- Sau sửa, chạy lại [lệnh preview với axe](#n5-acceptance) trên Edge, Node 22.24.0. Đạt 96/96, không retry hoặc bỏ qua, gồm ca tải lại trang đăng nhập khi không có phông ngoài. Kiểm tra riêng giao diện với phông thật khi nghiệm thu bản triển khai.
+- [Bộ acceptance](../../tests/e2e/n5-acceptance.spec.js) có 12 ca check-in mô phỏng. Mỗi phản hồi 404, 422, 429 và ba mã 409 có hai ca kiểm tra giữ mã, gửi lại chủ động và sửa mã không tự gửi. Phân biệt `TICKET_ALREADY_USED`, `TICKET_NOT_VALID` và `CHECK_IN_WINDOW_CLOSED`. Ca 422 ép phản hồi HTTP để kiểm tra giao diện, không chứng minh Core từ chối mã sai định dạng.
+- Toàn bộ Playwright mock trên Edge đạt 140/140 với `npm run test:e2e -- --retries=0` và `N5_AXE=0`, không bỏ qua ca nào. Quét `playwright-report` và `test-results` bằng `python scripts/check-artifacts.py playwright-report test-results` đạt trên 40 tệp và mục trong kho nén. Hai bộ Playwright có ca trùng nhau nên không cộng tổng.
+- Vitest frontend đạt 270/270, gồm kiểm tra mã 409 chưa biết và mã lỗi xuất hiện sai HTTP status. Bộ Node N5, contracts và secret hygiene đạt 121/121, scanner Python đạt 12/12. Ba spec khớp khi chạy `npm run contracts:check`. Còn cần CI trên commit mới và minh chứng API thật.
+
+### Bàn giao và review
+
+- [#60](https://github.com/DucPham-it/cinema-order-web/pull/60) đã merge, [#61](https://github.com/DucPham-it/cinema-order-web/pull/61) đóng không merge. [#72](https://github.com/DucPham-it/cinema-order-web/pull/72) bổ sung migration Supabase và rewrite. [Hướng dẫn cloud](../runbooks/n5-cloud-readiness.md) tách cấu hình Google của Core và SPA. Chưa xác minh Supabase, Render, Vercel production, webhook hay email trong lượt này.
+- Các review yêu cầu sửa theo phạm vi N5 gồm [#65 · b821fde](https://github.com/DucPham-it/cinema-order-web/pull/65#pullrequestreview-6505904315) về prototype, [#69 · fe864d9](https://github.com/DucPham-it/cinema-order-web/pull/69#pullrequestreview-6513092070) về SeatMap, [#70 · 8c28b8e](https://github.com/DucPham-it/cinema-order-web/pull/70#pullrequestreview-6513012894) về đặc tả và phạm vi frontend, [#71 · d1a58aa](https://github.com/DucPham-it/cinema-order-web/pull/71#pullrequestreview-6513187871) về giao diện và hồi quy. Xem kết quả #75 ở trên.
+- N2 #60 về tên phòng và DB, từ [yêu cầu sửa d6d9b1d](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6498288577) đến [duyệt f7ec2f2](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6505590278). N5 cũng [duyệt #63 tại c8570db](https://github.com/DucPham-it/cinema-order-web/pull/63#pullrequestreview-6505618649) về dữ liệu phim dự phòng.
+- Sau yêu cầu sửa prototype #65, N5 phản hồi tại [5604891](https://github.com/DucPham-it/cinema-order-web/pull/65#issuecomment-8067812233) và [fd3c16a](https://github.com/DucPham-it/cinema-order-web/pull/65#issuecomment-8087265187). Đây là hai nhận xét bổ sung, chưa phải phê duyệt.
+- N1 #66 về Google OAuth, từ [yêu cầu sửa f2a4ceb](https://github.com/DucPham-it/cinema-order-web/pull/66#pullrequestreview-6508230747) đến [duyệt 00b2968](https://github.com/DucPham-it/cinema-order-web/pull/66#pullrequestreview-6508439708).
+- AC21/22/24 còn cần bằng chứng trên bản phát hành gồm năm luồng API thật từ N1/N2/N4, stack Compose từ clone sạch, DB, bảo mật, hiệu năng API của N2 và web của N1, URL công khai và xác nhận của reviewer. Xem [bảng AC](../notes/ac-evidence.md#w3-n5-evidence).
+
 <a id="n5-acceptance"></a>
 ## N5 · Kiểm tra form và clone sạch ngày 25/12/2026
 
@@ -42,6 +82,44 @@ node scripts/demo-compose.mjs check
 ```
 
 Kết quả local của cấu hình mặc định chỉ có `db` (PostgreSQL 17, healthy), truy vấn trả 26. Không có SPA hoặc ba API để chạy smoke. Đã hạ stack và volume tạm. Kiểm tra demo trả `PASS demo configuration only`. Cặp runner test tuần 3 đã có. Hai runner demo mặc định chỉ có trên [#60 tại d6d9b1d](https://github.com/DucPham-it/cinema-order-web/pull/60). Sau khi nhận runner, vẫn cần xác minh riêng lệnh Compose mặc định có đủ dịch vụ, migration, seed và health trên bản phát hành. Chưa chốt AC22, URL cloud, quyền người chấm hay năm luồng API thật.
+
+## W3-N5 · Kiểm tra lại AC05 và chuẩn bị AC03 ngày 25/12/2026
+
+### AC05 · Catalog trước và sau Google OAuth
+
+Kiểm tra local trên Node 24.21.0 với bản sửa N5 dựa trên [#68 tại 73ae887](https://github.com/DucPham-it/cinema-order-web/pull/68). Hai bản sao độc lập dùng schema, metadata và test Catalog của [#60 tại f7ec2f2](https://github.com/DucPham-it/cinema-order-web/pull/60). Bản thứ hai ghép thêm cây mã nguồn [#66 tại 00b2968](https://github.com/DucPham-it/cinema-order-web/pull/66) vào nền #68 trước khi đưa Catalog vào. Chỉ thử hợp đồng API. Khi ghép nguyên hai nhánh #60 và #66, Git báo xung đột ở `database/migrate-w3.mjs` và `docs/runbooks/n5-cloud-readiness.md`.
+
+| Phép kiểm tra | Chưa có OAuth | Có OAuth |
+|---|---|---|
+| Metadata trước preview | 36/85 | 38/87 |
+| Metadata trong preview | 85/85 | 87/87 |
+| Kiểm tra drift bản công bố và preview | 3/3 mỗi bộ | 3/3 mỗi bộ |
+| Redocly | 0 lỗi, 3 cảnh báo | 0 lỗi, 3 cảnh báo |
+| Node test N5 mở rộng, gồm hợp đồng, mock, kiểm tra triển khai và adapter | 145/145 | 146/146 |
+| HTTP mock trên preview | 703 ví dụ, 743 request | 718 ví dụ, 758 request |
+| Vitest Catalog của N2 | 3/3 | 2/3 |
+
+Chạy từ gốc từng bản sao có lịch sử Git, sau khi cài dependency ở gốc và `apps/web`. Nhánh N5 chưa có metadata Catalog dùng fixture để kiểm tra generator và đạt 145/145. Bản ghép OAuth có thêm một test về biến môi trường Google. Kết quả Node trong bảng không bao gồm Vitest của N2.
+
+~~~sh
+node --test test/contracts.test.js test/n5-*.test.js test/db-handoff.test.js test/secret-hygiene.test.js test/mock-*.test.js test/*adapter.test.js
+~~~
+
+Các ca hồi quy trong [contracts.test.js](../../test/contracts.test.js) xác nhận preview từ chối khi mất tham số GET /movies, đổi tên, vị trí hoặc tính bắt buộc, thêm 202 hay mất mã lỗi. Đổi thứ tự tham số vẫn hợp lệ. Preview cũng từ chối khi chuyển cả login và hai route Google sang Users, đổi operationId, lặp ID trong cùng dịch vụ hoặc làm sai snapshot dù tổng giữ nguyên. Fixture dùng ba ID riêng cho login, Google và challenge. Đã thử lại các trường hợp mất tham số, thêm 202, sai ID, chuyển module và snapshot trùng hoặc sai module trên bản ghép 87 operation.
+
+Dùng [quy trình preview bên dưới](#n5-w3-handoff). Đối chiếu với bản công bố tương ứng, chỉ Core thay đổi ở 49 nhóm responses, 35 nhóm parameters và 17 requestBody. Không đổi tập method/path, operationId, security, x-permissions, tên/vị trí/tính bắt buộc của tham số hoặc mã trạng thái. Hai operation Google giữ nguyên. Kiểm tra độc lập bằng safeParse đạt 17/17 body và 49/49 response mẫu trên mỗi bản. Cảnh báo Redocly đều là `no-server-example.com`. Để chạy HTTP mock, dùng bản sao riêng chứa các script mock và đặt ba spec preview vào `contracts/` của bản sao đó, sau đó chạy `npm run test:mock` với package.json tương ứng.
+
+Trước bản sửa, generator từ chối 87 operation. Bản sửa dùng inventory đã duyệt, kiểm tra đủ 49 route Catalog và yêu cầu cả hai POST Google cùng module Auth khi có OAuth. [Test của N2 dòng 17](https://github.com/DucPham-it/cinema-order-web/blob/f7ec2f221b771939488b53a234589043752afe53/packages/contracts/test/catalog-metadata.test.js#L17) vẫn cố định 85. Cần N2 đối chiếu tổng theo inventory tương ứng và giữ điều kiện baseline bằng 0. Chưa đăng ký Catalog chính thức hoặc xác nhận AC05 trên main.
+
+### AC03 · Chuẩn bị xác minh cloud
+
+1. Theo [phản hồi N4](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6499227576), Supabase đã áp dụng 001–005. Xác nhận đúng project và lịch sử `supabase_migrations.schema_migrations` cùng N2/N4 trước khi kiểm tra. Không suy ra thiếu migration từ ledger local hoặc chạy lại DDL. Nếu phát hành #66, đối chiếu thêm 006 và 007 với N1/N2.
+2. Dùng [runbook N5](../runbooks/n5-cloud-readiness.md) kiểm tra riêng từng profile bằng `node scripts/check-cloud.mjs <profile>`. Đối chiếu các khóa Core, outbox và ticket với cấu hình seed đã bàn giao trong môi trường riêng. Không đưa secret backend vào Web. Khi bật Google, chạy thêm `node scripts/check-cloud.mjs google` trong môi trường chỉ cấp hai ID công khai `GOOGLE_CLIENT_ID` và `VITE_GOOGLE_CLIENT_ID`. Lệnh so khớp ID, không xác minh quyền Google hay thay thế kiểm tra Web. Web cần bản hỗ trợ OAuth từ #66.
+3. Sau khi được cấp quyền, chạy `scripts/cloud-smoke.mjs` lần lượt với core, payment, notification và http theo runbook. Kiểm tra TLS, login thực tế, chín cặp role/schema bằng SQL chỉ đọc của N2 và rollback. Xác nhận riêng quyền ledger với N2. Ghi SHA, thời điểm và kết quả đã ẩn dữ liệu.
+
+[Kiểm thử cấu hình](../../test/n5-readiness.test.js) kiểm tra cặp ID khớp, thiếu, khác nhau, placeholder, định dạng sai và biến VITE chứa secret. Khi chạy riêng CLI với bốn cặp ID giả lập, một cặp hợp lệ qua và ba cặp sai bị từ chối. Không có ID nào xuất hiện trên stdout hoặc stderr.
+
+Blueprint và fixture offline đã qua. Chưa xác minh trực tiếp Supabase, cấu hình triển khai, đăng nhập OAuth hoặc HTTP cloud.
 
 <a id="n5-w3-handoff"></a>
 ## W3-N5 · Thử bàn giao ngày 25/12/2026
