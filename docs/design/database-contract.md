@@ -138,4 +138,29 @@ Dùng `processed_payment_events` làm projection, không thêm ledger. Ngày chi
 
 Seed test: 2 rạp, Admin/Customer/Staff/Manager mỗi scope, phim 3 format, 3 kind ghế và nhiều segment, suất liền nhau đúng 15 phút và fixture overlap; booking paid/free/pending/failed/expired/cancelled/cancellation_pending, refund late/success/fail, QR used/unused, event duplicate. Test DB độc lập cloud. Migration mỗi service có baseline verify/mark cho DB đã init, chạy lại no-op, rollback migration mới trên test DB, seed idempotent; test role không đọc/ghi schema khác. Chỉ sửa SQL thực tế trong task implementation, không thực thi migration từ tài liệu này. N1 viết seed Auth/Users (Admin/Customer/Staff/Manager, email token/session nếu cần) và Notification jobs; N2 viết seed Catalog/Showtimes/Pricing (rạp/phòng/ghế/thể loại/phim/suất/giá/combo) và fixture benchmark; N3 viết seed Hold/Booking/Tickets, kho ghế, check-in state và Booking/Ticket outbox; N4 viết seed Payment/Refund/webhook events/delivery. N2 quản lý entrypoint seed chung, thứ tự phụ thuộc, ID/FK, tính nhất quán và idempotency; không viết thay seed nghiệp vụ. N5 chạy seed trên local/CI/demo Supabase. Seed module bàn giao qua file/đoạn script riêng; N2 duy nhất sửa entrypoint. Credential fixture dùng helper N1 và khóa test/demo từ env, không hardcode secret. Không nạp seed starter trước khi schema đạt contract.
 
+---
+
+## Phụ lục A — CSDL Cộng đồng (Mở rộng, chờ duyệt)
+
+> Xem tổng quan và danh sách điểm cần duyệt tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md). Phần này **chỉ bổ sung bảng mới** trong schema `cinema_core` qua migration độc lập (dự kiến `database/006_community_posts.sql`), **không sửa đổi 26 bảng và các migration `001`–`005` gốc**.
+
+### A.1. Bảng mới trong schema `cinema_core`
+
+| Bảng | Cột và kiểu dữ liệu | Ràng buộc / Index |
+|---|---|---|
+| `posts` | `id uuid! DEFAULT gen_random_uuid()`; `author_id uuid!`; `movie_id uuid?`; `content text!`; `image_url text?`; `created_at timestamptz! DEFAULT now()`; `updated_at timestamptz?`; `deleted_at timestamptz?` | FK `author_id` → `cinema_core.users(id)`; FK `movie_id` → `cinema_core.movies(id)`; CHECK `char_length(btrim(content)) BETWEEN 1 AND 5000`; CHECK `image_url IS NULL OR image_url ~ '^https?://'`; partial index `(created_at DESC, id DESC) WHERE deleted_at IS NULL`; partial index `(movie_id, created_at DESC) WHERE deleted_at IS NULL AND movie_id IS NOT NULL`; partial index `(author_id, created_at DESC) WHERE deleted_at IS NULL`. |
+| `post_reactions` | `post_id uuid!`; `user_id uuid!`; `type text!`; `created_at timestamptz! DEFAULT now()`; `updated_at timestamptz!` | `PK (post_id, user_id)`; FK `post_id` → `cinema_core.posts(id)`; FK `user_id` → `cinema_core.users(id)`; CHECK `type IN ('like','love','haha','wow','sad','angry')`; index `(post_id, type)`. Mỗi người dùng chỉ giữ tối đa 1 cảm xúc trên mỗi bài viết (upsert khi đổi loại cảm xúc). |
+| `post_comments` | `id uuid! DEFAULT gen_random_uuid()`; `post_id uuid!`; `author_id uuid!`; `parent_comment_id uuid?`; `content text!`; `created_at timestamptz! DEFAULT now()`; `updated_at timestamptz?`; `deleted_at timestamptz?` | FK `post_id` → `cinema_core.posts(id)`; FK `author_id` → `cinema_core.users(id)`; FK `parent_comment_id` → `cinema_core.post_comments(id)`; CHECK `parent_comment_id IS NULL OR parent_comment_id <> id`; CHECK `char_length(btrim(content)) BETWEEN 1 AND 2000`; partial index `(post_id, created_at ASC, id ASC) WHERE deleted_at IS NULL`; partial index `(parent_comment_id, created_at ASC) WHERE deleted_at IS NULL AND parent_comment_id IS NOT NULL`. |
+
+### A.2. Quy tắc toàn vẹn, Transaction & Quyền DB
+
+- **Không join xuyên schema:** Mọi bảng cộng đồng nằm hoàn toàn trong `cinema_core`, sử dụng role runtime `cinema_core_app` (`SELECT, INSERT, UPDATE, DELETE` theo `ALTER DEFAULT PRIVILEGES` của `003_supabase_roles.sql`).
+- **Tài khoản bị khóa / chưa xác thực:** Tầng ứng dụng chỉ cho user đang hoạt động (`disabled_at IS NULL`, Customer đã `email_verified_at IS NOT NULL`) tạo/sửa/xóa bài, thả cảm xúc và bình luận; khi user bị vô hiệu hóa về sau, các bài viết/bình luận cũ vẫn giữ nguyên toàn vẹn tham chiếu FK.
+- **Trả lời bình luận tối đa 1 cấp:** Khi tạo comment có `parent_comment_id`, transaction kiểm tra comment cha tồn tại, `deleted_at IS NULL`, có cùng `post_id`, và `parent_comment_id IS NULL` (không cho trả lời lồng cấp 2; nếu vi phạm trả `409` hoặc `422` theo API Contract).
+- **Xóa mềm (Soft Delete):**
+  - Xóa bài viết gán `deleted_at = now()`; mọi API đọc feed/chi tiết/thả cảm xúc/bình luận đối với bài đã xóa phải trả `404 NOT_FOUND`.
+  - Xóa bình luận gốc (`parent_comment_id IS NULL`) có thể gán `deleted_at = now()` cho bình luận đó và đồng thời ẩn/đánh dấu `deleted_at` các bình luận con trực tiếp thuộc nhánh đó trong cùng transaction (hoặc hiển thị placeholder — nhóm chốt tại Review Gate R3).
+- **Thống kê cảm xúc & bình luận:** Dùng truy vấn tổng hợp (aggregate `GROUP BY` theo danh sách `post_id` của trang hiện tại, tránh N+1 query); không lưu cột đếm dư thừa nếu chưa cần thiết để tránh lệch bộ đếm khi concurrent reaction/delete.
+
+
 

@@ -163,3 +163,22 @@ flowchart TD
 ```
 
 Khi đổi ghế chưa có phản hồi, Checkout không nhận phiên bản hold chưa xác minh. Reducer đối chiếu đối tượng hold trước khi áp dụng sự kiện hết hạn hoặc đặt vé. Logout xóa dữ liệu truy vấn riêng tư và trạng thái giữ ghế ngay khi người dùng yêu cầu. Core quyết định phạm vi rạp. Giao diện Manager không gửi bộ lọc rạp và không hiện thao tác hủy của Admin.
+
+---
+
+## Phụ lục A — Front-end cho tính năng Cộng đồng (Chờ duyệt)
+
+> Xem tổng quan và danh sách điểm cần duyệt tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md). Phần này mô tả tích hợp vào SPA hiện tại mà **không làm xáo trộn luồng đặt vé và E2E cũ**.
+
+- **Route mới (Lazy Loading):**
+  - `/community`: Bảng tin bài viết, bộ lọc theo phim (`?movieId=...`), form đăng bài (hiện khi đã đăng nhập), thẻ bài viết với 6 cảm xúc (`like`, `love`, `haha`, `wow`, `sad`, `angry`) và khung bình luận.
+  - `/community/:postId` (tùy chọn): Xem chi tiết một bài viết và toàn bộ bình luận khi chia sẻ trực tiếp URL.
+  - Trên trang `/movies/:movieId`: Có thể gắn thêm liên kết hoặc khu vực "Thảo luận về phim này" trỏ tới `/community?movieId=...`.
+- **Quản lý State (tuân thủ Flux & TanStack Query của Mục 2.2):**
+  - **Server state (TanStack Query 5):** `["community", "posts", { page, movieId, authorId }]`, `["community", "post", postId]`, `["community", "comments", postId, { page }]`. Khi tạo/sửa/xóa bài, thả cảm xúc hoặc bình luận thành công thì invalidate query tương ứng (có thể cập nhật lạc quan UI cho nút cảm xúc rồi đồng bộ lại từ response server).
+  - **Session state:** Tái sử dụng `useSession()` từ `SessionContext` để kiểm tra `user` hiện tại (`user.id`, `user.role`) nhằm hiển thị/ẩn nút Đăng bài, Sửa, Xóa (chính chủ hoặc `admin`).
+  - **Form & Validation:** Dùng `react-hook-form` + `@hookform/resolvers` + Zod 4 cho form đăng/sửa bài và form bình luận.
+- **Ràng buộc tương thích UI/E2E hiện tại:**
+  - Giữ nguyên cấu trúc và nhãn của các liên kết cũ trong thanh `Điều hướng chính` (`Hồ sơ`, `Đăng nhập`,...) để không ảnh hưởng selector của Playwright (`tests/e2e/n5-session.spec.js`, `n5-responsive.spec.js`).
+  - Đảm bảo giao diện cộng đồng hỗ trợ responsive `360px / 768px / 1280px`, tương phản WCAG AA, và hiển thị `createdAt` theo `Asia/Ho_Chi_Minh`.
+
