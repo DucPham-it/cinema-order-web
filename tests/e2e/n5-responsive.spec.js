@@ -73,11 +73,12 @@ test("compact header keeps the brand and Menu on one row with fallback fonts", a
 
 test("compact header fits wide fallback fonts without condensed system fonts", async ({ page }) => {
   await page.goto("/login");
-  await page.addStyleTag({ content: ".cinema-bar .cinema-brand { font-family: Arial, sans-serif; }" });
+  await page.addStyleTag({ content: ".cinema-brand :is(.logo-wordmark, .logo-sub) { font-family: Arial, sans-serif; }" });
   await checkCompactHeader(page);
 });
 
 async function checkCompactHeader(page) {
+  await expect(page.getByRole("button", { name: "Đăng nhập", exact: true })).toBeEnabled();
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   const language = page.getByRole("combobox", { name: "Ngôn ngữ" });
   const theme = page.getByRole("button", { name: "Giao diện tối" });
@@ -114,16 +115,22 @@ test("dark login keeps input borders and validation readable after reload", asyn
 });
 
 async function checkLoginContrast(page) {
-  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  const submit = page.getByRole("button", { name: "Đăng nhập", exact: true });
+  const password = page.getByLabel("Mật khẩu", { exact: true });
+  const passwordToggle = page.getByRole("button", { name: "Hiện mật khẩu", exact: true });
+  await submit.click();
   await expect(page.locator(".field-error").first()).toBeVisible();
   const ratios = {
     label: await contrast(page.locator("label").first(), page.locator(".panel").first()),
     error: await contrast(page.locator(".field-error").first(), page.locator(".panel").first()),
-    button: await contrast(page.locator("main button").first()),
+    button: await contrast(submit),
+    passwordToggle: await contrast(passwordToggle, password),
     link: await contrast(page.locator("header a").first(), page.locator("header")),
     border: await contrast(page.locator("input").first(), page.locator(".panel").first(), "borderTopColor"),
   };
-  for (const [part, ratio] of Object.entries(ratios)) expect(ratio, part).toBeGreaterThanOrEqual(part === "border" ? 3 : 4.5);
+  for (const [part, ratio] of Object.entries(ratios)) {
+    expect(ratio, part).toBeGreaterThanOrEqual(part === "border" || part === "passwordToggle" ? 3 : 4.5);
+  }
 }
 
 function luminance(color) {
@@ -192,14 +199,13 @@ for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
     if (role === "guest") {
       await expect(nav.getByRole("link")).toHaveText(["Trang chủ", "Lịch chiếu", "Rạp chiếu", "Đặt vé", "Tra cứu vé"]);
       await expect(auth.getByRole("link")).toHaveText(["Đăng nhập", "Đăng ký"]);
-      const [home, schedule, book, lookup, login, register] = await Promise.all(
-        [...await nav.getByRole("link").all(), ...await auth.getByRole("link").all()].map(link => link.boundingBox()),
-      );
-      expect([home.x, schedule.x, book.x, lookup.x]).toEqual(Array(4).fill(home.x));
-      expect(home.y).toBeLessThan(schedule.y);
-      expect(schedule.y).toBeLessThan(book.y);
-      expect(book.y).toBeLessThan(lookup.y);
-      expect(lookup.y + lookup.height).toBeLessThan(login.y);
+      const navBoxes = await Promise.all((await nav.getByRole("link").all()).map(link => link.boundingBox()));
+      const [login, register] = await Promise.all((await auth.getByRole("link").all()).map(link => link.boundingBox()));
+      for (const [index, current] of navBoxes.slice(1).entries()) {
+        expect(current.x).toBe(navBoxes[0].x);
+        expect(navBoxes[index].y + navBoxes[index].height).toBeLessThanOrEqual(current.y);
+      }
+      expect(navBoxes.at(-1).y + navBoxes.at(-1).height).toBeLessThan(login.y);
       expect(login.y).toBe(register.y);
       expect(login.x + login.width).toBeLessThan(register.x);
     }

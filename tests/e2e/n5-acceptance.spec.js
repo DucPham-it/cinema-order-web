@@ -66,17 +66,21 @@ for (const width of [360, 768, 1280]) {
         await page.keyboard.press("Tab");
         if (await page.locator("form :focus").count()) break;
       }
-      for (const control of controls) {
+      const tabOrder = role ? controls : [...controls, page.getByRole("button", { name: "Hiện mật khẩu", exact: true })];
+      for (const control of tabOrder) {
         await expect(control).toBeFocused();
         await expect(control).toBeInViewport();
         await page.keyboard.press("Tab");
       }
       await expect(page.getByRole("button", { name: submit, exact: true })).toBeFocused();
-      for (const control of [...controls].reverse()) {
+      for (const control of [...tabOrder].reverse()) {
         await page.keyboard.press("Shift+Tab");
         await expect(control).toBeFocused();
       }
-      for (let i = 0; i < controls.length; i++) await page.keyboard.press("Tab");
+      for (const control of tabOrder) {
+        await expect(control).toBeFocused();
+        await page.keyboard.press("Tab");
+      }
       await expect(page.getByRole("button", { name: submit, exact: true })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(first).toBeFocused();

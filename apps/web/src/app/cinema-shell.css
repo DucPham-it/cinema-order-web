@@ -304,6 +304,7 @@
     justify-content: center;
   }
   #cinema-links:has(.operations-entry) { justify-content: flex-end; }
+  .cinema-bar:has(.nav-auth-links) #cinema-links { flex-wrap: nowrap; }
   #cinema-links > a { font-size: clamp(0.9rem, 1.25vw, 1.06rem); white-space: nowrap; }
   #cinema-links .home-link[aria-current]:not(:hover) {
     background: transparent;
@@ -479,6 +480,15 @@
 @media (max-width: 78rem) {
   .cinema-bar a { padding-inline: 0.45rem; font-size: 0.84rem; }
 }
+@media (64rem <= width <= 78rem) {
+  .cinema-bar:has(.nav-auth-links) { padding-inline: 1rem; }
+  .cinema-bar:has(.nav-auth-links) #cinema-links > a { font-size: 0.9rem; }
+  .cinema-bar a:is(.nav-auth-ghost, .nav-auth-gold) {
+    margin-inline-start: 0;
+    padding-inline: 0.65rem;
+    white-space: nowrap;
+  }
+}
 @media (width < 64rem) {
   .cinema-bar {
     display: grid;
@@ -562,8 +572,12 @@
 }
 
 @media (width < 24rem) {
-  .cinema-bar:has(.cinema-account) { column-gap: 0.35rem; }
-  .cinema-bar:has(.cinema-account) .language-select { min-width: 43px; }
+  .cinema-bar:has(.cinema-account) {
+    width: calc(100% - 1rem);
+    column-gap: 0.35rem;
+  }
+  .cinema-bar:has(.cinema-account) .logo-wordmark { font-size: 0.9rem; }
+  .cinema-bar:has(.cinema-account) .language-select { width: 46px; min-width: 0; }
   .cinema-bar:has(.cinema-account) .theme-toggle-btn { min-width: 36px; }
   .cinema-avatar { width: 32px; height: 32px; }
 }
