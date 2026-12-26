@@ -243,6 +243,26 @@ export const translations = {
   "Báo cáo": "Reports",
   "Đặt mật khẩu theo ID": "Reset password by ID",
   "Danh mục": "Catalog",
+  "Quản trị dữ liệu nền của toàn bộ hệ thống.": "Manage the system catalog.",
+  "Nhóm danh mục": "Catalog categories",
+  "Danh sách ghế": "Seat list",
+  "Phòng chưa có ghế.": "This auditorium has no seats.",
+  "Quản lý quyền, phạm vi rạp và trạng thái tài khoản.": "Manage access, cinema assignments, and account status.",
+  "Bộ lọc người dùng": "User filters",
+  "Báo cáo doanh thu": "Revenue report",
+  "Toàn hệ thống": "All cinemas",
+  "Vé còn hiệu lực": "Active tickets",
+  "Lịch vận hành": "Operations schedule",
+  "Suất hôm nay": "Today's showtimes",
+  "Thống kê suất chiếu hôm nay": "Today's showtime metrics",
+  "Theo dõi đơn, tình trạng thanh toán và hoàn tiền.": "Track bookings, payments, and refunds.",
+  "Nhập hoặc dán mã QR 8 ký tự. Không cần camera.": "Enter or paste the eight-character ticket code. No camera needed.",
+  "Kiểm tra vé điện tử": "Check an e-ticket",
+  "Quy trình soát vé": "Ticket check-in steps",
+  "Nhập mã và kiểm tra quyền tại rạp.": "Enter the code and verify cinema access.",
+  "Kiểm tra thời gian, trạng thái suất chiếu và vé.": "Check the time, showtime status, and ticket status.",
+  "Xác nhận kết quả trên màn hình trước khi cho khách vào rạp.": "Confirm the result on screen before admitting the guest.",
+  "Tài khoản Staff/Manager hoạt động ngay sau khi tạo.": "Staff and Manager accounts are active immediately after creation.",
   "Người dùng": "Users",
   "Tạo nhân viên": "Create staff",
   "Reset nhân viên": "Reset staff",
@@ -298,6 +318,9 @@ export const translations = {
   "Thử tải lại trang sau ít phút.": "Please try reloading in a moment.",
   "Bạn không có quyền truy cập màn hình này.": "You do not have permission to access this screen.",
   "Thử lại": "Retry",
+  "Không tải được dữ liệu đặt vé.": "Could not load booking data.",
+  "Hiện mật khẩu": "Show password",
+  "Ẩn mật khẩu": "Hide password",
   "Họ tên": "Full name",
   "Email": "Email",
   "Phim": "Movies",
@@ -344,6 +367,7 @@ const phrasePattern = new RegExp(
 const translationNodes = new WeakMap();
 const translationAttrs = new WeakMap();
 const ATTRS = ["aria-label", "placeholder", "title", "alt"];
+const ATTR_SELECTOR = ATTRS.map(name => `[${name}]`).join(",");
 const SKIP_SELECTOR = "script,style,textarea,svg,code,[data-no-translate]";
 
 function readStoredLanguage() {
@@ -362,7 +386,7 @@ function writeStoredLanguage(value) {
 
 let currentLanguage = readStoredLanguage();
 let observer = null;
-let translating = false;
+let observedBody = null;
 const listeners = new Set();
 
 export function getLanguage() {
@@ -378,55 +402,85 @@ export function translateText(text, lang = currentLanguage) {
   return text.replace(phrasePattern, match => translations[match]);
 }
 
-export function translateUI(lang = currentLanguage) {
-  if (typeof document === "undefined" || !document.body || translating) return;
-  translating = true;
-  try {
-    const root = document.body;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-      const parent = node.parentElement;
-      if (!parent || parent.closest(SKIP_SELECTOR)) continue;
-      const previous = translationNodes.get(node);
-      const raw = previous && node.nodeValue === previous.last ? previous.original : node.nodeValue;
-      if (!raw || !raw.trim()) continue;
-      const next = lang === "en" ? translateText(raw, "en") : raw;
-      if (lang === "en") {
-        translationNodes.set(node, { original: raw, last: next });
-      } else if (previous) {
-        translationNodes.delete(node);
-      }
-      if (node.nodeValue !== next) node.nodeValue = next;
-    }
+function translateNode(node, lang) {
+  if (!node.parentElement || node.parentElement.closest(SKIP_SELECTOR)) return;
+  const previous = translationNodes.get(node);
+  const raw = previous && node.nodeValue === previous.last ? previous.original : node.nodeValue;
+  const next = translateText(raw, lang);
+  if (next !== raw) translationNodes.set(node, { original: raw, last: next });
+  else translationNodes.delete(node);
+  if (node.nodeValue !== next) node.nodeValue = next;
+}
 
-    for (const el of root.querySelectorAll("[aria-label],[placeholder],[title],[alt]")) {
-      if (el.closest(SKIP_SELECTOR)) continue;
-      const attrs = translationAttrs.get(el) || {};
-      let touched = false;
-      for (const name of ATTRS) {
-        if (!el.hasAttribute(name)) continue;
-        const val = el.getAttribute(name);
-        const entry = attrs[name];
-        const raw = entry && val === entry.last ? entry.original : val;
-        const next = lang === "en" ? translateText(raw, "en") : raw;
-        if (lang === "en") {
-          attrs[name] = { original: raw, last: next };
-          touched = true;
-        } else if (entry) {
-          delete attrs[name];
-        }
-        if (val !== next) el.setAttribute(name, next);
-      }
-      if (touched || Object.keys(attrs).length) {
-        translationAttrs.set(el, attrs);
-      } else {
-        translationAttrs.delete(el);
-      }
-    }
-  } finally {
-    translating = false;
+function translateAttributes(element, lang, names = ATTRS) {
+  if (element.closest(SKIP_SELECTOR)) return;
+  const attrs = translationAttrs.get(element) ?? {};
+  for (const name of names) {
+    const value = element.getAttribute(name);
+    const previous = attrs[name];
+    const raw = previous && value === previous.last ? previous.original : value;
+    const next = translateText(raw, lang);
+    if (next !== raw) attrs[name] = { original: raw, last: next };
+    else delete attrs[name];
+    if (value !== next) element.setAttribute(name, next);
   }
+  if (Object.keys(attrs).length) translationAttrs.set(element, attrs);
+  else translationAttrs.delete(element);
+}
+
+function translateSubtree(root, lang) {
+  if (root.nodeType === Node.TEXT_NODE) {
+    translateNode(root, lang);
+    return;
+  }
+  if (root.nodeType !== Node.ELEMENT_NODE || root.closest(SKIP_SELECTOR)) return;
+  translateAttributes(root, lang);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) translateNode(node, lang);
+  for (const element of root.querySelectorAll(ATTR_SELECTOR)) translateAttributes(element, lang);
+}
+
+export function translateUI(lang = currentLanguage) {
+  if (typeof document === "undefined" || !document.body) return;
+  translateSubtree(document.body, lang);
+  observer?.takeRecords();
+}
+
+function translateMutations(records) {
+  if (currentLanguage !== "en") return;
+  const added = new Set();
+  const text = new Set();
+  const attributes = new Map();
+  for (const record of records) {
+    if (record.type === "childList") {
+      for (const node of record.addedNodes) added.add(node);
+    } else if (record.type === "characterData") {
+      text.add(record.target);
+    } else {
+      if (!attributes.has(record.target)) attributes.set(record.target, new Set());
+      attributes.get(record.target).add(record.attributeName);
+    }
+  }
+  function isInsideAddedSubtree(node) {
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      if (added.has(parent)) return true;
+    }
+    return false;
+  }
+  for (const node of added) {
+    if (observedBody.contains(node) && !isInsideAddedSubtree(node)) translateSubtree(node, "en");
+  }
+  for (const node of text) {
+    if (observedBody.contains(node) && !added.has(node) && !isInsideAddedSubtree(node)) translateNode(node, "en");
+  }
+  for (const [element, names] of attributes) {
+    if (observedBody.contains(element) && !added.has(element) && !isInsideAddedSubtree(element)) {
+      translateAttributes(element, "en", names);
+    }
+  }
+  // Ignore mutation records created by these synchronous translation writes.
+  observer.takeRecords();
 }
 
 export function setLanguage(next) {
@@ -441,20 +495,18 @@ export function setLanguage(next) {
 }
 
 export function initI18n() {
-  if (typeof document === "undefined" || !document.body) return;
+  if (typeof document === "undefined" || !document.body || observedBody === document.body) return;
   currentLanguage = readStoredLanguage();
   document.documentElement.lang = currentLanguage;
-  if (!observer && typeof MutationObserver !== "undefined") {
-    observer = new MutationObserver(records => {
-      if (translating || currentLanguage !== "en") return;
-      if (records.some(r => r.type === "childList" || r.type === "characterData")) {
-        translateUI("en");
-      }
-    });
-    observer.observe(document.body, {
+  observedBody = document.body;
+  if (typeof MutationObserver !== "undefined") {
+    observer?.disconnect();
+    observer = new MutationObserver(translateMutations);
+    observer.observe(observedBody, {
       subtree: true,
       childList: true,
       characterData: true,
+      attributeFilter: ATTRS,
     });
   }
   if (currentLanguage === "en") translateUI("en");

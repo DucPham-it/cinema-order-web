@@ -109,4 +109,34 @@ describe("i18n language switcher", () => {
     expect(within(viNav).getByRole("link", { name: "Đặt vé" })).toBeVisible();
     expect(within(screen.getByRole("banner")).getByRole("link", { name: "Đăng nhập" })).toBeVisible();
   });
+
+  it("translates added and changed UI without rescanning the body or editing business data", async () => {
+    const { container } = render(<div><p>Lịch chiếu</p><button title="Phim trước">Đặt vé ngay</button></div>);
+    initI18n();
+    setLanguage("en");
+    const walk = vi.spyOn(document, "createTreeWalker");
+    const button = container.querySelector("button");
+    const option = document.createElement("option");
+    option.dataset.noTranslate = "";
+    option.textContent = "Đặt vé ngay";
+    option.title = "Phim trước";
+    const select = document.createElement("select");
+    select.appendChild(option);
+    container.appendChild(select);
+    button.firstChild.nodeValue = "Lịch chiếu";
+    button.title = "Phim tiếp theo";
+
+    await waitFor(() => {
+      expect(button).toHaveTextContent("Showtimes");
+      expect(button).toHaveAttribute("title", "Next movie");
+    });
+    expect(option).toHaveTextContent("Đặt vé ngay");
+    expect(option).toHaveAttribute("title", "Phim trước");
+    expect(walk).toHaveBeenCalledWith(select, NodeFilter.SHOW_TEXT);
+    expect(walk).not.toHaveBeenCalledWith(document.body, NodeFilter.SHOW_TEXT);
+
+    setLanguage("vi");
+    expect(button).toHaveTextContent("Lịch chiếu");
+    expect(button).toHaveAttribute("title", "Phim tiếp theo");
+  });
 });

@@ -278,7 +278,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       </section>
       <aside className="panel seat-order">
         <span className="booking-reference">Đơn đặt vé</span>
-        <h2>{movieTitle ?? "Thông tin suất chiếu"}</h2>
+        <h2>{movieTitle ? <span data-no-translate="">{movieTitle}</span> : "Thông tin suất chiếu"}</h2>
         <ShowtimeRows detail={detail} cinemaName={cinemaName} />
         <div className="seat-order-selection">
           <BookingPair label="Ghế">{selectedSeats.map(seat => seat.seatLabel).join(", ") || "Chưa chọn"}</BookingPair>

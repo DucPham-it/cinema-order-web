@@ -158,13 +158,25 @@ for (const width of [360, 768, 1280]) {
         await expect(field).toHaveAccessibleName(/.+/);
     }
     await page.goto("/admin/catalog");
+    await expect(page.getByRole("heading", { name: "Danh mục", exact: true })).toBeVisible();
     const add = page.getByRole("button", { name: "Thêm mới", exact: true });
     await expect(add).toBeEnabled();
+    await page.getByRole("button", { name: "Phim", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Phim", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("columnheader", { name: "Phân loại tuổi" })).toBeVisible();
+    await checkLayout();
+    await page.goto("/admin/users");
+    await expect(page.getByRole("heading", { name: "Người dùng", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Người dùng", exact: true })).toHaveCSS("font-family", /Starlight Admin Display/);
+    await expect(page.getByRole("link", { name: "Tạo nhân viên" })).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(page.getByRole("columnheader", { name: "Email", exact: true })).toBeVisible();
     await checkLayout();
     await page.goto("/operations/showtimes");
     await expect(page.getByLabel("Ngày chiếu", { exact: true })).toBeVisible();
     await checkLayout();
     await page.goto("/operations/reports");
+    await expect(page.getByRole("heading", { name: "Báo cáo doanh thu" })).toBeVisible();
+    await expect(page.locator(".report-metrics .metric")).toHaveCount(4);
     const table = page.getByRole("region", { name: "Bảng kết quả" });
     await page.getByRole("link", { name: "Xem số liệu trong bảng" }).press("Enter");
     await expect(table).toBeFocused();
@@ -486,7 +498,7 @@ for (const width of [360, 768, 1280, 640]) {
     await noPageOverflow(page);
     const add = buttonNamed(page, "Thêm mới");
     await add.press("Enter");
-    await expect(page.locator(".panel")).toBeFocused();
+    await expect(page.getByRole("region", { name: "Thêm mới · Rạp" })).toBeFocused();
     await page.keyboard.press("Tab");
     const first = page.locator('.panel [name="name"]');
     await expect(first).toBeFocused();

@@ -15,6 +15,16 @@ export function Workspace() {
   </section>;
 }
 
+export function WorkspaceHeading({ title, description, action, headingProps }) {
+  return <div className="ops-heading">
+    <div>
+      <h1 {...headingProps}>{title}</h1>
+      <p>{description}</p>
+    </div>
+    {action}
+  </div>;
+}
+
 export const money = n => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(n);
 export const localTime = iso => new Date(iso).toLocaleString("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",

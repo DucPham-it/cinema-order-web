@@ -5,6 +5,7 @@ import { z } from "zod";
 import { api } from "../../api/client.js";
 import { Field, requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
+import { WorkspaceHeading } from "./shared.jsx";
 
 export function normalizeQrToken(raw) { return raw.toUpperCase().replace(/[-\s]/g, ""); }
 const schema = z.object({ qrToken: z.string().min(8, "Mã cần ít nhất 8 ký tự.").max(64, "Mã tối đa 64 ký tự.")
@@ -47,7 +48,11 @@ export function CheckInPage() {
     try { const { data } = await api.post("/ticket-check-ins", { qrToken: values.qrToken }); setTicket(data.data); }
     catch (error) { form.setError("root", { message: checkInMessage(error) }); }
   }
-  return <section className="panel form-panel"><h1>Soát vé</h1><p>Nhập hoặc dán mã trên vé điện tử.</p>
+  return <section className="ops">
+    <WorkspaceHeading title="Soát vé" description="Nhập hoặc dán mã QR 8 ký tự. Không cần camera." />
+    <div className="checkin-layout">
+    <section className="panel form-panel">
+      <h2>Kiểm tra vé điện tử</h2>
     <form onChange={clearResult} onSubmit={form.handleSubmit(submit, clearResult)} noValidate>
       <fieldset disabled={form.formState.isSubmitting}>
         <Field name="qrToken" label="Mã vé" register={form.register} errors={form.formState.errors} autoComplete="off" spellCheck={false} maxLength={64} />
@@ -59,5 +64,15 @@ export function CheckInPage() {
       {ticket && <p role="status">Soát vé thành công · Ghế {ticket.seatLabel}</p>}
       {copyMessage && <p role="status">{copyMessage}</p>}
     </form>
+    </section>
+    <section className="panel">
+      <h2>Quy trình soát vé</h2>
+      <ol className="checkin-steps">
+        <li>Nhập mã và kiểm tra quyền tại rạp.</li>
+        <li>Kiểm tra thời gian, trạng thái suất chiếu và vé.</li>
+        <li>Xác nhận kết quả trên màn hình trước khi cho khách vào rạp.</li>
+      </ol>
+    </section>
+    </div>
   </section>;
 }

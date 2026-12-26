@@ -45,9 +45,9 @@ export function TicketList({ booking, movieTitle, cinemaName, auditoriumName, st
           <p className="ticket-card-brand">Starlight · Admit one</p>
           {ticket.status === "valid" && <span className="booking-status booking-status-confirmed">Hợp lệ</span>}
         </div>
-        {movieTitle && <h3>{movieTitle}</h3>}
-        <p className="ticket-seat">Ghế <strong>{ticket.seatLabel}</strong></p>
-        {(cinemaName || auditoriumName) && <p className="booking-muted">{[cinemaName, auditoriumName].filter(Boolean).join(" · ")}</p>}
+        {movieTitle && <h3 data-no-translate="">{movieTitle}</h3>}
+        <p className="ticket-seat">Ghế <strong data-no-translate="">{ticket.seatLabel}</strong></p>
+        {(cinemaName || auditoriumName) && <p className="booking-muted" data-no-translate="">{[cinemaName, auditoriumName].filter(Boolean).join(" · ")}</p>}
         {Number.isFinite(showtime) && <time dateTime={startsAt}>{showtimeDate.format(showtime)}</time>}
         <div className="ticket-perforation" aria-hidden="true" />
         {ticket.status === "valid" && canonicalCode.test(ticket.qrToken ?? "")

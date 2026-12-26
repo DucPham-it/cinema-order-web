@@ -13,7 +13,7 @@ for (const role of ["staff", "manager"]) test(`mock Admin creates ${role}, logs 
   });
   await signIn(page, "admin");
   await openStaffCreation(page);
-  await expect(page.getByRole("heading", { name: "Tạo Staff / Manager" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tạo nhân viên", exact: true })).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill("new-staff@example.test");
   await page.getByLabel("Họ tên", { exact: true }).fill("Nhân viên mới");
   await page.getByLabel("Vai trò", { exact: true }).selectOption(role);
@@ -29,7 +29,7 @@ for (const role of ["staff", "manager"]) test(`mock Admin creates ${role}, logs 
   await page.getByLabel("Email", { exact: true }).fill(created.email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("demo-staff-pass-123");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Soát vé" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Soát vé", exact: true })).toBeVisible();
   expect(created.role).toBe(role);
 });
 

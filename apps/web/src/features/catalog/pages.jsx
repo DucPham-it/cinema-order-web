@@ -40,15 +40,6 @@ export async function loadMovies({ request }) {
 
 const filterNames = ["cinemaId", "date", "format", "fromTime", "toTime"];
 
-async function loadCinemas(signal) {
-  const items = [];
-  for (let page = 1; ; page++) {
-    const batch = await read("/cinemas", { signal, params: { page, pageSize: 100 } });
-    items.push(...batch.items);
-    if (!batch.items.length || page * batch.pagination.pageSize >= batch.pagination.total) return items;
-  }
-}
-
 export async function loadMovie({ request, params: { movieId } }) {
   const { searchParams } = new URL(request.url);
   const filters = Object.fromEntries(filterNames.filter(key => searchParams.get(key)).map(key => [key, searchParams.get(key)]));
@@ -57,7 +48,7 @@ export async function loadMovie({ request, params: { movieId } }) {
   const [movie, showtimes, cinemas] = await Promise.all([
     read("/movies/" + encodeURIComponent(movieId), { signal }),
     read("/showtimes", { signal, params: { movieId, ...filters, page } }),
-    loadCinemas(signal),
+    fetchAllItems("/cinemas", { signal, skipAuth: true, timeout: 20_000 }),
   ]);
   return { movie, showtimes, cinemas, filters };
 }
@@ -104,7 +95,7 @@ function HeroCarousel({ movies }) {
                   <div className="banner-shade" />
                   <div className="banner-content">
                     <div className="film-meta">
-                      {movie.ageRating && <span className="chip">{movie.ageRating}</span>}
+                      {movie.ageRating && <span className="chip" data-no-translate="">{movie.ageRating}</span>}
                       {movie.durationMinutes && <span>{movie.durationMinutes} phút</span>}
                     </div>
                     <h3 data-no-translate="">{movie.title}</h3>
@@ -138,7 +129,8 @@ function HeroCarousel({ movies }) {
                   key={movie.id}
                   type="button"
                   className={idx === safeIndex ? "active" : undefined}
-                  aria-label={`Xem phim ${movie.title}`}
+                  aria-label={movie.title}
+                  data-no-translate=""
                   aria-pressed={idx === safeIndex}
                   onClick={() => setIndex(idx)}
                 />
@@ -194,7 +186,7 @@ function MovieSearch({ initial, status, genreId }) {
       {enabled && <div className="suggestions">
         <p role="status">{suggestions.isPending ? "Đang tìm gợi ý…" : suggestions.isError
           ? "Chưa tải được gợi ý. Bạn vẫn có thể tìm phim." : suggestions.data.items.length ? "Gợi ý phim" : "Không có gợi ý."}</p>
-        <ul>{suggestions.data?.items.map(item => <li key={item.id}><Link to={"/movies/" + item.id}>{item.title}</Link></li>)}</ul>
+        <ul>{suggestions.data?.items.map(item => <li key={item.id}><Link to={"/movies/" + item.id} data-no-translate="">{item.title}</Link></li>)}</ul>
       </div>}
     </div>
     <select name="genreId" aria-label="Thể loại phim" value={genreId} disabled={genres.isPending || genres.isError}
@@ -226,7 +218,7 @@ export function MoviesPage() {
       {featured.length > 0 && <HeroCarousel movies={featured} />}
       {featured.length > 0 && (
         <div className="quickbook-wrap">
-          <QuickBookForm movies={featured} />
+          <QuickBookForm />
         </div>
       )}
 
@@ -253,16 +245,18 @@ export function MoviesPage() {
                       <img src={movie.posterUrl} alt="" loading="lazy" width="160" height="230" />
                     ) : (
                       <div className="movie-poster-fallback" aria-hidden="true">
-                        <span>{movie.title}</span>
+                        <span data-no-translate="">{movie.title}</span>
                       </div>
                     )}
-                    {movie.ageRating && <span className="movie-badge">{movie.ageRating}</span>}
+                    {movie.ageRating && <span className="movie-badge" data-no-translate="">{movie.ageRating}</span>}
                   </div>
                   <div className="movie-card-body">
                     <h2><Link data-no-translate="" to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
                     {(movie.durationMinutes || movie.ageRating) && (
                       <p className="movie-card-meta">
-                        {[movie.durationMinutes ? `${movie.durationMinutes} phút` : null, movie.ageRating].filter(Boolean).join(" · ")}
+                        {movie.durationMinutes ? `${movie.durationMinutes} phút` : null}
+                        {movie.durationMinutes && movie.ageRating ? " · " : null}
+                        {movie.ageRating && <span data-no-translate="">{movie.ageRating}</span>}
                       </p>
                     )}
                     <Link className={status === "coming_soon" ? "btn-secondary-starlight movie-card-cta" : "btn-primary movie-card-cta"}
@@ -315,7 +309,7 @@ function Trailer({ title, url }) {
       </button>
       {open && (
         <>
-          <iframe className="trailer" title={`Trailer ${title}`} allowFullScreen
+          <iframe className="trailer" title={`Trailer ${title}`} data-no-translate="" allowFullScreen
             src={`https://www.youtube-nocookie.com/embed/${id}`} />
           <p><a href={url} target="_blank" rel="noreferrer">Mở trên YouTube</a></p>
         </>
@@ -340,7 +334,7 @@ function ShowtimeFilters({ cinemas, filters }) {
   return <form className="show-filters" aria-label="Lọc suất chiếu" onSubmit={submit} noValidate>
     <label>Rạp<select name="cinemaId" defaultValue={filters.cinemaId}>
       <option value="">Tất cả rạp</option>
-      {cinemas.map(cinema => <option key={cinema.id} value={cinema.id}>{cinema.name}</option>)}
+      {cinemas.map(cinema => <option key={cinema.id} value={cinema.id} data-no-translate="">{cinema.name}</option>)}
     </select></label>
     <label>Ngày chiếu<input name="date" type="date" defaultValue={filters.date} /></label>
     <label>Định dạng<select name="format" defaultValue={filters.format}>
@@ -372,17 +366,17 @@ export function MoviePage() {
             <img src={movie.posterUrl} alt="" width="208" height="300" />
           ) : (
             <div className="movie-poster-fallback" aria-hidden="true">
-              <span>{movie.title}</span>
+              <span data-no-translate="">{movie.title}</span>
             </div>
           )}
-          {movie.ageRating && <span className="movie-badge">{movie.ageRating}</span>}
+          {movie.ageRating && <span className="movie-badge" data-no-translate="">{movie.ageRating}</span>}
         </div>
         <div>
-          <h1>{movie.title}</h1>
+          <h1 data-no-translate="">{movie.title}</h1>
           <p className="muted" style={{ fontWeight: 700 }}>
-            {movie.durationMinutes} phút {movie.ageRating && `· ${movie.ageRating}`}
+            {movie.durationMinutes} phút {movie.ageRating && <>· <span data-no-translate="">{movie.ageRating}</span></>}
           </p>
-          {movie.synopsis && <p>{movie.synopsis}</p>}
+          {movie.synopsis && <p data-no-translate="">{movie.synopsis}</p>}
           <Trailer key={movie.id} title={movie.title} url={movie.trailerUrl} />
         </div>
       </div>
@@ -395,7 +389,7 @@ export function MoviePage() {
           {showtimes.items.map(({ id, startsAt, format, cinemaId }) => (
             <li key={id}>
               <Link to={`/showtimes/${id}/seats`}>
-                <span>{names.get(cinemaId) ?? "Rạp chưa xác định"} · <time dateTime={startsAt}>{showtimeFormat.format(new Date(startsAt))}</time> · {format}</span>
+                <span>{names.has(cinemaId) ? <span data-no-translate="">{names.get(cinemaId)}</span> : "Rạp chưa xác định"} · <time dateTime={startsAt} data-no-translate="">{showtimeFormat.format(new Date(startsAt))}</time> · <span data-no-translate="">{format}</span></span>
                 <span>Chọn ghế →</span>
               </Link>
             </li>

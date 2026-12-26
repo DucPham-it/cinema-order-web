@@ -1,91 +1,78 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../../api/client.js";
+import { fetchAllItems } from "../../api/list-items.js";
+import { showtimeDateKey, showtimeDateOptions, showtimeTimeLabel } from "./showtime-date.js";
 
-async function fetchPublic(path, { signal, params } = {}) {
-  const { data } = await api.get(path, { signal, params, skipAuth: true, timeout: 20_000 });
-  return data.data;
+const emptyItems = [];
+function fetchPublicItems(path, signal, params) {
+  return fetchAllItems(path, { signal, params, skipAuth: true, timeout: 20_000 });
 }
 
-const dateKeyFormat = new Intl.DateTimeFormat("en-CA", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
-
-const displayDateFormat = new Intl.DateTimeFormat("vi-VN", {
-  weekday: "short",
-  day: "2-digit",
-  month: "2-digit",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
-
-const timeFormat = new Intl.DateTimeFormat("vi-VN", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-  timeZone: "Asia/Ho_Chi_Minh",
-});
-
-export function QuickBookForm({ movies = [], initialMovieId = "", centered = false }) {
+export function QuickBookForm({ movies, initialMovieId = "", centered = false }) {
   const navigate = useNavigate();
-  const [movieId, setMovieId] = useState(initialMovieId || (centered && movies[0]?.id ? movies[0].id : ""));
+  const [selectedMovieId, setMovieId] = useState(() => initialMovieId || (centered ? movies?.[0]?.id ?? "" : ""));
   const [cinemaId, setCinemaId] = useState("");
   const [date, setDate] = useState("");
   const [showtimeId, setShowtimeId] = useState("");
 
+  const moviesQuery = useQuery({
+    queryKey: ["quickbook-movies", "now_showing"],
+    enabled: movies === undefined,
+    queryFn: ({ signal }) => fetchPublicItems("/movies", signal, { status: "now_showing" }),
+  });
+  const movieOptions = movies ?? moviesQuery.data ?? emptyItems;
+  const movieId = movieOptions.some(movie => movie.id === selectedMovieId) ? selectedMovieId : "";
+
   const cinemasQuery = useQuery({
     queryKey: ["quickbook-cinemas"],
-    enabled: centered || Boolean(movieId),
-    queryFn: ({ signal }) => fetchPublic("/cinemas", { signal, params: { page: 1, pageSize: 100 } }),
+    enabled: Boolean(movieId),
+    queryFn: ({ signal }) => fetchPublicItems("/cinemas", signal),
   });
 
   const showtimesQuery = useQuery({
     queryKey: ["quickbook-showtimes", movieId],
     enabled: Boolean(movieId),
-    queryFn: ({ signal }) => fetchPublic("/showtimes", { signal, params: { movieId, page: 1, pageSize: 100 } }),
+    queryFn: ({ signal }) => fetchPublicItems("/showtimes", signal, { movieId }),
   });
 
-  const cinemas = cinemasQuery.data?.items ?? [];
-  const allShowtimes = showtimesQuery.data?.items ?? [];
+  const cinemas = cinemasQuery.data ?? emptyItems;
+  const allShowtimes = showtimesQuery.data ?? emptyItems;
+  const failedQueries = [
+    ...(movies === undefined ? [moviesQuery] : []),
+    ...(movieId ? [cinemasQuery, showtimesQuery] : []),
+  ].filter(query => query.isError);
+  const hasError = failedQueries.length > 0;
+  const loadingMovies = movies === undefined && moviesQuery.isPending;
+  const loadingAvailability = Boolean(movieId) && (cinemasQuery.isPending || showtimesQuery.isPending);
 
   const availableCinemas = useMemo(() => {
-    if (!movieId) return cinemas;
     const ids = new Set(allShowtimes.map(item => item.cinemaId));
-    const filtered = cinemas.filter(c => ids.has(c.id));
-    return filtered.length ? filtered : cinemas;
-  }, [cinemas, allShowtimes, movieId]);
+    return cinemas.filter(c => ids.has(c.id));
+  }, [cinemas, allShowtimes]);
 
   const effectiveCinemaId = cinemaId && availableCinemas.some(c => c.id === cinemaId) ? cinemaId : "";
 
-  const availableDates = useMemo(() => {
-    if (!movieId || !effectiveCinemaId) return [];
-    const seen = new Map();
-    for (const item of allShowtimes) {
-      if (item.cinemaId !== effectiveCinemaId) continue;
-      const d = new Date(item.startsAt);
-      const key = dateKeyFormat.format(d);
-      if (!seen.has(key)) seen.set(key, displayDateFormat.format(d));
-    }
-    return Array.from(seen.entries()).sort(([a], [b]) => a.localeCompare(b));
-  }, [allShowtimes, movieId, effectiveCinemaId]);
+  const cinemaShowtimes = useMemo(
+    () => allShowtimes.filter(item => item.cinemaId === effectiveCinemaId),
+    [allShowtimes, effectiveCinemaId],
+  );
+  const availableDates = useMemo(() => showtimeDateOptions(cinemaShowtimes), [cinemaShowtimes]);
 
   const effectiveDate = date && availableDates.some(([key]) => key === date) ? date : "";
 
   const availableTimes = useMemo(() => {
-    if (!movieId || !effectiveCinemaId || !effectiveDate) return [];
-    return allShowtimes
-      .filter(item => item.cinemaId === effectiveCinemaId && dateKeyFormat.format(new Date(item.startsAt)) === effectiveDate)
+    if (!effectiveDate) return emptyItems;
+    return cinemaShowtimes
+      .filter(item => showtimeDateKey(item.startsAt) === effectiveDate)
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-  }, [allShowtimes, movieId, effectiveCinemaId, effectiveDate]);
+  }, [cinemaShowtimes, effectiveDate]);
 
   const effectiveShowtimeId = showtimeId && availableTimes.some(s => s.id === showtimeId) ? showtimeId : "";
 
   function handleSubmit(event) {
     event.preventDefault();
-    if (!effectiveShowtimeId) return;
+    if (!effectiveShowtimeId || hasError) return;
     navigate(`/showtimes/${effectiveShowtimeId}/seats`);
   }
 
@@ -104,6 +91,7 @@ export function QuickBookForm({ movies = [], initialMovieId = "", centered = fal
         Phim
         <select
           value={movieId}
+          disabled={loadingMovies || (movies === undefined && moviesQuery.isError)}
           onChange={event => {
             setMovieId(event.target.value);
             setCinemaId("");
@@ -111,9 +99,9 @@ export function QuickBookForm({ movies = [], initialMovieId = "", centered = fal
             setShowtimeId("");
           }}
         >
-          <option value="">Chọn phim</option>
-          {movies.map(movie => (
-            <option key={movie.id} value={movie.id}>{movie.title}</option>
+          <option value="">{loadingMovies ? "Đang tải phim…" : "Chọn phim"}</option>
+          {movieOptions.map(movie => (
+            <option key={movie.id} value={movie.id} data-no-translate="">{movie.title}</option>
           ))}
         </select>
       </label>
@@ -122,16 +110,16 @@ export function QuickBookForm({ movies = [], initialMovieId = "", centered = fal
         Rạp
         <select
           value={effectiveCinemaId}
-          disabled={!movieId || cinemasQuery.isPending}
+          disabled={hasError || loadingAvailability || !availableCinemas.length}
           onChange={event => {
             setCinemaId(event.target.value);
             setDate("");
             setShowtimeId("");
           }}
         >
-          <option value="">{cinemasQuery.isPending && movieId ? "Đang tải rạp…" : "Chọn rạp"}</option>
+          <option value="">{loadingAvailability && !hasError ? "Đang tải suất chiếu…" : "Chọn rạp"}</option>
           {availableCinemas.map(cinema => (
-            <option key={cinema.id} value={cinema.id}>{cinema.name}</option>
+            <option key={cinema.id} value={cinema.id} data-no-translate="">{cinema.name}</option>
           ))}
         </select>
       </label>
@@ -140,15 +128,15 @@ export function QuickBookForm({ movies = [], initialMovieId = "", centered = fal
         Ngày chiếu
         <select
           value={effectiveDate}
-          disabled={!movieId || !effectiveCinemaId || showtimesQuery.isPending}
+          disabled={hasError || !effectiveCinemaId || !availableDates.length}
           onChange={event => {
             setDate(event.target.value);
             setShowtimeId("");
           }}
         >
-          <option value="">{showtimesQuery.isPending && effectiveCinemaId ? "Đang tải ngày…" : "Chọn ngày"}</option>
+          <option value="">Chọn ngày</option>
           {availableDates.map(([key, label]) => (
-            <option key={key} value={key}>{label}</option>
+            <option key={key} value={key} data-no-translate="">{label}</option>
           ))}
         </select>
       </label>
@@ -157,27 +145,32 @@ export function QuickBookForm({ movies = [], initialMovieId = "", centered = fal
         Giờ chiếu
         <select
           value={effectiveShowtimeId}
-          disabled={!effectiveDate || !availableTimes.length}
+          disabled={hasError || !availableTimes.length}
           onChange={event => setShowtimeId(event.target.value)}
         >
           <option value="">Chọn giờ</option>
           {availableTimes.map(st => (
-            <option key={st.id} value={st.id}>
-              {timeFormat.format(new Date(st.startsAt))} · {st.format}
+            <option key={st.id} value={st.id} data-no-translate="">
+              {showtimeTimeLabel(st.startsAt)} · {st.format}
             </option>
           ))}
         </select>
       </label>
 
-      {centered && movieId && effectiveCinemaId && !showtimesQuery.isPending && !availableDates.length && (
-        <p className="field-error quick-availability" role="status">
-          Chưa có suất chiếu mở bán cho lựa chọn này.
-        </p>
-      )}
-
-      <button type="submit" className="quick-submit" disabled={!effectiveShowtimeId}>
+      <button type="submit" className="quick-submit" disabled={hasError || !effectiveShowtimeId}>
         Chọn ghế →
       </button>
+      {hasError ? (
+        <div className="quick-availability">
+          <p className="field-error" role="alert">Không tải được dữ liệu đặt vé.</p>
+          <button type="button" disabled={failedQueries.some(query => query.isFetching)}
+            onClick={() => { for (const query of failedQueries) void query.refetch(); }}>
+            Thử lại
+          </button>
+        </div>
+      ) : movieId && cinemasQuery.isSuccess && showtimesQuery.isSuccess && !availableCinemas.length && (
+        <p className="muted quick-availability" role="status">Chưa có suất chiếu mở bán cho lựa chọn này.</p>
+      )}
     </form>
   );
 }

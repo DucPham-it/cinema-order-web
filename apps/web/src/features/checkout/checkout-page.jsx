@@ -230,7 +230,7 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
               const icon = /nước suối|water/i.test(combo.name) ? "💧" : /combo|drink|nước/i.test(combo.name) ? "🥤" : "🍿";
               return <div key={combo.id} className="checkout-combo">
                 <span aria-hidden="true" className="checkout-combo-icon">{icon}</span>
-                <div><strong>{combo.name}</strong><p className="booking-muted">{formatVnd(combo.priceVnd)}</p></div>
+                <div><strong data-no-translate="">{combo.name}</strong><p className="booking-muted">{formatVnd(combo.priceVnd)}</p></div>
                 <div className="checkout-quantity">
                   <button type="button" aria-label={`Giảm ${combo.name}`} disabled={!quantity}
                     onClick={() => setQuantity(combo.id, quantity - 1)}>−</button>

@@ -7,7 +7,7 @@ import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { LoadState, Results, localTime, money, useChoices, useFilteredList, useList, usePanel } from "./shared.jsx";
+import { LoadState, Results, localTime, money, useChoices, useFilteredList, useList, usePanel, WorkspaceHeading } from "./shared.jsx";
 
 const path = "/operations/bookings";
 const states = {
@@ -156,7 +156,7 @@ function Details({ id, admin, panel, busy, setBusy, list }) {
         <p>Suất chiếu {order.showtime.format} · {order.showtimeId}</p>
         <p>Ghế {order.seats.map(s => s.seatLabel).join(", ")} · {money(order.ticketSubtotalVnd)}</p>
         <p>Combo · {money(order.comboSubtotalVnd)}</p>
-        <ul>{order.combos.map(c => <li key={c.comboId}>{c.name} × {c.quantity}</li>)}</ul>
+        <ul>{order.combos.map(c => <li key={c.comboId} data-no-translate="">{c.name} × {c.quantity}</li>)}</ul>
         <ul>{order.tickets.map(t => <li key={t.id}>Vé {t.seatLabel} · {ticketStates[t.status]}</li>)}</ul>
         {order.cancelledAt && <p>Hủy lúc {localTime(order.cancelledAt)}</p>}
         {canCancel && <form noValidate onSubmit={handleSubmit(cancel)} onChange={panel.markDirty}>
@@ -200,32 +200,35 @@ function BookingList({ admin }) {
     list.apply(Object.fromEntries(Object.entries(values).filter(([, value]) => value)));
   }
   return <>
-    <h1 {...panel.headingProps}>Đơn đặt vé</h1>
-    {choices.failed && <LoadState query={choices.failed} />}
-    <form aria-label="Bộ lọc đơn đặt vé" className="ops-grid" onSubmit={handleSubmit(apply)} noValidate>
-      {admin && <label>Rạp<select {...register("cinemaId")} disabled={busy || choices.pending}>
-        <option value="">Tất cả rạp</option>
-        {choices.lists.cinemas.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select></label>}
-      <label>Trạng thái đơn<select {...register("status")} disabled={busy}>
-        <option value="">Tất cả trạng thái</option>
-        {Object.entries(states).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></label>
-      <label>Mã suất chiếu<input placeholder="UUID" disabled={busy} aria-invalid={!!errors.showtimeId}
-        aria-describedby={errors.showtimeId ? "show-error" : undefined}
-        {...register("showtimeId", { setValueAs: v => v.trim(), validate: v => !v || z.guid().safeParse(v).success })} /></label>
-      <Button type="submit" disabled={busy || list.query.isFetching}>Lọc đơn</Button>
-      {errors.showtimeId && <p role="alert" id="show-error">Mã suất chiếu phải là UUID.</p>}
-    </form>
-    {panel.action && <Details key={panel.action} id={panel.action} admin={admin} panel={panel}
-      busy={busy} setBusy={setBusy} list={list.query} />}
-    {list.query.isFetching && !list.query.isPending && <p role="status">Đang cập nhật danh sách…</p>}
-    <Results query={list.query} headings={["ID đơn", "Ngày tạo", "Trạng thái", "Tổng tiền", "Thao tác"]}
-      disabled={busy || list.query.isFetching} onPage={page => { if (panel.change(null)) list.setPage(page); }}
-      renderRow={item => <tr key={item.id}>
-        <td>{item.id}</td><td>{localTime(item.createdAt)}</td><td><span className="state-chip" data-state={item.status}>{states[item.status] ?? "Chưa rõ"}</span></td><td>{money(item.totalVnd)}</td>
-        <td><Button disabled={busy || list.query.isFetching || item.id === panel.action} aria-label={"Xem đơn " + item.id}
-          onClick={e => panel.change(item.id, e.currentTarget)}>Xem</Button></td>
-      </tr>} />
+    <WorkspaceHeading headingProps={panel.headingProps} title="Đơn đặt vé"
+      description="Theo dõi đơn, tình trạng thanh toán và hoàn tiền." />
+    <section className="panel ops-list-panel">
+      {choices.failed && <LoadState query={choices.failed} />}
+      <form aria-label="Bộ lọc đơn đặt vé" className="ops-grid ops-inline-filters" onSubmit={handleSubmit(apply)} noValidate>
+        {admin && <label>Rạp<select {...register("cinemaId")} disabled={busy || choices.pending}>
+          <option value="">Tất cả rạp</option>
+          {choices.lists.cinemas.map(c => <option key={c.id} value={c.id} data-no-translate="">{c.name}</option>)}
+        </select></label>}
+        <label>Trạng thái đơn<select {...register("status")} disabled={busy}>
+          <option value="">Tất cả trạng thái</option>
+          {Object.entries(states).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <label>Mã suất chiếu<input placeholder="UUID" disabled={busy} aria-invalid={!!errors.showtimeId}
+          aria-describedby={errors.showtimeId ? "show-error" : undefined}
+          {...register("showtimeId", { setValueAs: v => v.trim(), validate: v => !v || z.guid().safeParse(v).success })} /></label>
+        <Button type="submit" disabled={busy || list.query.isFetching}>Lọc đơn</Button>
+        {errors.showtimeId && <p role="alert" id="show-error">Mã suất chiếu phải là UUID.</p>}
+      </form>
+      {panel.action && <Details key={panel.action} id={panel.action} admin={admin} panel={panel}
+        busy={busy} setBusy={setBusy} list={list.query} />}
+      {list.query.isFetching && !list.query.isPending && <p role="status">Đang cập nhật danh sách…</p>}
+      <Results query={list.query} headings={["ID đơn", "Ngày tạo", "Trạng thái", "Tổng tiền", "Thao tác"]}
+        disabled={busy || list.query.isFetching} onPage={page => { if (panel.change(null)) list.setPage(page); }}
+        renderRow={item => <tr key={item.id}>
+          <td>{item.id}</td><td>{localTime(item.createdAt)}</td><td><span className="state-chip" data-state={item.status}>{states[item.status] ?? "Chưa rõ"}</span></td><td>{money(item.totalVnd)}</td>
+          <td><Button variant="outline" disabled={busy || list.query.isFetching || item.id === panel.action} aria-label={"Xem đơn " + item.id}
+            onClick={e => panel.change(item.id, e.currentTarget)}>Xem</Button></td>
+        </tr>} />
+    </section>
   </>;
 }

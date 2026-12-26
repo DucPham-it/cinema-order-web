@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Component, lazy, Suspense } from "react";
 import { Button } from "../../components/ui/button.jsx";
 import { useSession } from "../../app/providers.jsx";
-import { LoadState, localDate, money, Results, useChoices, useFilteredList } from "./shared.jsx";
+import { LoadState, localDate, money, Results, useChoices, useFilteredList, WorkspaceHeading } from "./shared.jsx";
 
 const groups = { day: "Ngày", cinema: "Rạp", movie: "Phim" };
 const percent = n => n.toLocaleString("vi-VN", { style: "percent", maximumFractionDigits: 1 });
@@ -34,14 +34,15 @@ class ChartBoundary extends Component {
 }
 
 function Metrics({ totals }) {
-  const values = [
-    ["Doanh thu ròng", money(totals.netRevenueVnd)], ["Tiền vé", money(totals.ticketRevenueVnd)],
-    ["Combo", money(totals.comboRevenueVnd)], ["Tỷ lệ lấp đầy", percent(totals.occupancyRate)],
-    ["Vé phát hành", totals.issuedTicketCount], ["Vé đã hủy", totals.cancelledTicketCount],
-    ["Ghế đã bán / sức chứa", totals.soldSeatCount + " / " + totals.capacity],
-  ];
-  return <div className="ops-grid report-metrics">{values.map(([label, value]) =>
-    <div className="metric" key={label}>{label}<strong>{value}</strong></div>)}</div>;
+  return <div className="ops-grid report-metrics">
+    <div className="metric">Doanh thu ròng<strong>{money(totals.netRevenueVnd)}</strong>
+      <dl className="report-breakdown"><dt>Vé</dt><dd>{money(totals.ticketRevenueVnd)}</dd>
+        <dt>Combo</dt><dd>{money(totals.comboRevenueVnd)}</dd></dl>
+    </div>
+    <div className="metric">Vé phát hành<strong>{totals.issuedTicketCount}</strong></div>
+    <div className="metric">Vé còn hiệu lực<strong>{totals.activeTicketCount ?? totals.issuedTicketCount - totals.cancelledTicketCount}</strong></div>
+    <div className="metric">Tỷ lệ lấp đầy<strong>{percent(totals.occupancyRate)}</strong></div>
+  </div>;
 }
 
 const date = z.iso.date("Chọn ngày hợp lệ.").refine(value => !value.startsWith("0000"), "Chọn năm hợp lệ.");
@@ -106,17 +107,18 @@ export function SalesReport() {
     : choices.lists.cinemas.find(c => c.id === filters.cinemaId)?.name ?? filters.cinemaId;
   const movie = !filters.movieId ? "Tất cả phim"
     : movies.find(m => m.id === filters.movieId)?.title ?? filters.movieId;
+  const scope = admin && !filters.cinemaId ? "Toàn hệ thống" : cinema;
   return <>
-    <h1>Doanh thu {admin ? "hệ thống" : "rạp được phân công"}</h1>
-    <form noValidate onSubmit={handleSubmit(values => apply(params(values)))} className="ops-grid report-filters" aria-label="Bộ lọc doanh thu">
+    <WorkspaceHeading title="Báo cáo doanh thu" description={`Doanh thu ròng · ${scope}`} />
+    <form noValidate onSubmit={handleSubmit(values => apply(params(values)))} className={`ops-grid report-filters${admin ? " report-filters-admin" : ""}`} aria-label="Bộ lọc doanh thu">
       <label>Từ ngày<input type="date" {...field("fromDate", dateOptions)} required /></label>
       <label>Đến ngày<input type="date" {...field("toDate", dateOptions)} required /></label>
-      {admin && <label>Rạp<select {...field("cinemaId")}><option value="">Tất cả rạp</option>
-        {choices.lists.cinemas.map(c => <option value={c.id} key={c.id}>{c.name}</option>)}</select></label>}
       <label>Phim<select {...field("movieId")} disabled={!admin && history.isPending}><option value="">Tất cả phim</option>
-        {movies.map(m => <option value={m.id} key={m.id}>{m.title}</option>)}</select></label>
+        {movies.map(m => <option value={m.id} key={m.id} data-no-translate="">{m.title}</option>)}</select></label>
       <label>Nhóm theo<select {...field("groupBy")}>{Object.entries(groups).map(([key, label]) =>
         <option key={key} value={key}>{label}</option>)}</select></label>
+      {admin && <label>Rạp<select {...field("cinemaId")}><option value="">Tất cả rạp</option>
+        {choices.lists.cinemas.map(c => <option value={c.id} key={c.id} data-no-translate="">{c.name}</option>)}</select></label>}
       <Button disabled={query.isFetching}>Xem báo cáo</Button>
     </form>
     {Object.entries(errors).map(([key, error]) => <p key={key} id={"report-error-" + key} role="alert" className="field-error">{error.message}</p>)}
@@ -126,16 +128,19 @@ export function SalesReport() {
     {!admin && history.isError && <LoadState query={history} />}
     {choices.failed && <LoadState query={choices.failed} />}
     {report && <>
-      <h2 className="report-period">Tổng kỳ {filters.fromDate} – {filters.toDate} · theo {groups[filters.groupBy].toLowerCase()} · {cinema} · {movie}</h2>
       <Metrics totals={report.totals} />
       {report.items.length > 0 && <figure className="panel report-chart" aria-labelledby="report-caption">
-        <figcaption id="report-caption">Doanh thu ròng (₫) theo {groups[filters.groupBy].toLowerCase()} · trang {page}</figcaption>
-        <a className="report-table-link" href="#report-table">Xem số liệu trong bảng</a>
+        <figcaption id="report-caption">Doanh thu theo {groups[filters.groupBy].toLowerCase()} · {scope}</figcaption>
         <ChartBoundary items={report.items} />
+        <a className="report-table-link" href="#report-table">Xem số liệu trong bảng</a>
       </figure>}
     </>}
-    {visible && <Results tableId="report-table" query={query} onPage={setPage} headings={[groups[filters.groupBy], "Doanh thu ròng", "Vé hiệu lực", "Lấp đầy"]}
-      renderRow={r => <tr key={r.groupKey}><td>{r.label}</td><td>{money(r.netRevenueVnd)}</td>
-        <td>{r.activeTicketCount}</td><td>{percent(r.occupancyRate)}</td></tr>} />}
+    {visible && <div className="panel ops-list-panel">
+      {report && <p className="report-period">Tổng kỳ {filters.fromDate} – {filters.toDate} · theo {groups[filters.groupBy].toLowerCase()} · {cinema} · {movie}</p>}
+      <Results tableId="report-table" query={query} onPage={setPage} headings={[groups[filters.groupBy], "Doanh thu ròng", "Vé hiệu lực", "Lấp đầy"]}
+      renderRow={r => <tr key={r.groupKey}><td data-no-translate="">{r.label}</td><td>{money(r.netRevenueVnd)}</td>
+        <td>{r.activeTicketCount}</td><td>{percent(r.occupancyRate)}</td></tr>} />
+      {report && <p className="report-period">Vé đã hủy {report.totals.cancelledTicketCount} · Ghế đã bán / sức chứa {report.totals.soldSeatCount} / {report.totals.capacity}</p>}
+    </div>}
   </>;
 }

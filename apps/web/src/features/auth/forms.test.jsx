@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { AppProviders, useSession } from "../../app/providers.jsx";
 import { StaffCreatePage, StaffPasswordPage } from "../admin/pages.jsx";
-import { PasswordPage, ProfilePage, ResetPasswordPage } from "./pages.jsx";
+import { LoginPage, PasswordPage, ProfilePage, ResetPasswordPage } from "./pages.jsx";
 import { CheckInPage } from "../operations/check-in.jsx";
 import { api, restoreSession } from "../../api/client.js";
 import { password } from "./validation.js";
@@ -25,6 +25,24 @@ const messages = {
 };
 
 describe("N5 mock forms", () => {
+  it("reveals and hides the login password without submitting or clearing it", async () => {
+    const post = vi.spyOn(api, "post");
+    const user = userEvent.setup();
+    mount(<LoginPage />);
+    const input = screen.getByLabelText(/^Mật khẩu$/);
+    const show = screen.getByRole("button", { name: "Hiện mật khẩu" });
+    await waitFor(() => expect(show).toBeEnabled());
+    expect(input).toHaveAttribute("type", "password");
+    await user.type(input, "example-password");
+    await user.click(show);
+    expect(input).toHaveAttribute("type", "text");
+    expect(input).toHaveValue("example-password");
+    await user.click(screen.getByRole("button", { name: "Ẩn mật khẩu" }));
+    expect(input).toHaveAttribute("type", "password");
+    expect(input).toHaveValue("example-password");
+    expect(post.mock.calls.some(([path]) => path === "/auth/login")).toBe(false);
+  });
+
   it("validates password in UTF-8 bytes", () => {
     expect(password.safeParse("é".repeat(36)).success).toBe(true);
     expect(password.safeParse("é".repeat(37)).success).toBe(false);

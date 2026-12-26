@@ -1,12 +1,32 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Input } from "./ui/input.jsx";
 
-export function Field({ name, label, register, errors, type = "text", options, ...props }) {
+export function Field({ name, label, register, errors, type = "text", options, showPasswordToggle = false, ...props }) {
   const id = useId();
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const error = errors[name];
   const inputProps = { id, "aria-invalid": !!error, "aria-describedby": error ? `${id}-error` : undefined, ...register(name), ...props };
   return <div className="field"><label htmlFor={id}>{label}</label>
-    {options ? <select {...inputProps}>{options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select> : <Input type={type} {...inputProps} />}
+    {options ? <select {...inputProps}>{options.map(({ value, label, noTranslate }) =>
+      <option key={value} value={value} data-no-translate={noTranslate ? "" : undefined}>{label}</option>
+    )}</select> : type === "password" && showPasswordToggle ? (
+      <div className="password-field">
+        <Input type={passwordVisible ? "text" : "password"} {...inputProps} />
+        <button className="password-toggle" type="button" aria-controls={id}
+          aria-label={passwordVisible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+          onClick={() => setPasswordVisible(visible => !visible)}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {passwordVisible ? (
+              <path d="M2 2l20 20M10.6 5.1c.5-.1.9-.1 1.4-.1 6.4 0 10 7 10 7a16.9 16.9 0 0 1-2.3 3.2M6.2 6.2A18.6 18.6 0 0 0 2 12s3.6 7 10 7c1.6 0 3-.4 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+            ) : <>
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+              <circle cx="12" cy="12" r="3" />
+            </>}
+          </svg>
+        </button>
+      </div>
+    ) : <Input type={type} {...inputProps} />}
     {error && <p id={`${id}-error`} className="field-error">{error.message}</p>}
   </div>;
 }

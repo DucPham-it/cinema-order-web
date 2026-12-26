@@ -33,7 +33,7 @@ for (const width of [360, 768, 1280]) {
   test("N5 mock account and operations navigation at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await signIn(page, "admin");
-    await checkViewport(page, page.getByLabel("Vai trò", { exact: true }));
+    await checkViewport(page, page.getByLabel("Ngày chiếu", { exact: true }));
     for (const [link, label] of [
       ["Hồ sơ", "Họ và tên"],
       ["Đổi mật khẩu", "Mật khẩu hiện tại"],
@@ -401,6 +401,12 @@ for (const role of ["staff", "manager", "admin", "customer"]) {
       await expect(operations).toHaveCount(0);
       return;
     }
+    if (role === "admin") {
+      await expect(page).toHaveURL(/\/operations\/showtimes$/);
+      await expect(operations).toBeHidden();
+      await expect(page.locator('.work-rail [aria-current="page"]')).toHaveText("Suất chiếu");
+      return;
+    }
     await checkViewport(page, operations);
     await expect(operations).toHaveCSS("border-top-width", "0px");
     const controls = [
@@ -452,7 +458,7 @@ async function openStaff(page, url = "/operations/check-in", width = 360) {
     return body;
   });
   await page.goto(url);
-  await expect(page.getByRole("heading", { name: "Soát vé" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Soát vé", exact: true })).toBeVisible();
 }
 
 for (const width of [360, 768]) {

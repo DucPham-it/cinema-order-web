@@ -78,7 +78,7 @@ function AccountLinks({ signOut, tickets = false }) {
   </>;
 }
 
-function Navigation({ session, hasRoute, links, operator, workspace }) {
+function Navigation({ session, hasRoute, links, operator, workspace, adminWorkspace }) {
   const { key } = useLocation();
   const [disclosure, setDisclosure] = useState(null);
   const open = disclosure?.panel === "navigation";
@@ -126,7 +126,7 @@ function Navigation({ session, hasRoute, links, operator, workspace }) {
   function togglePanel(panel) {
     setDisclosure(current => current?.panel === panel ? null : { key, panel });
   }
-  return <header ref={header} className="cinema-header" onKeyDown={handleKey}>
+  return <header ref={header} className={adminWorkspace ? "cinema-header admin-workspace-header" : "cinema-header"} onKeyDown={handleKey}>
     <div className="cinema-bar">
       <Link className="cinema-brand" to={operator ? "/operations/showtimes" : "/"} aria-label="Starlight Cinema">
         <span className="logo-wordmark">
@@ -218,27 +218,28 @@ export function CinemaShell({ hasRoute, children }) {
   const operator = ["admin", "manager", "staff"].includes(user?.role);
   const links = operator ? screens.filter(([, , , allowed]) => !allowed || allowed.includes(user.role)) : [];
   const workspace = operator && ["admin", "operations"].some(prefix => matchPath(prefix + "/*", pathname));
+  const adminWorkspace = workspace && user.role === "admin";
   const title = links.find(([path]) => matchPath({ path, end: path !== "/admin/users" }, pathname))?.[1];
   const isHome = pathname === "/";
   return <>
     <a className="skip-link" href="#main-content">Đến nội dung chính</a>
     <Navigation key={[user?.id, user?.role, version].join(":")} session={session} hasRoute={hasRoute}
-      links={links} operator={operator} workspace={workspace} />
+      links={links} operator={operator} workspace={workspace} adminWorkspace={adminWorkspace} />
     {session.logoutStatus === "pending" && <p className="container" role="status">Đang đăng xuất…</p>}
     {session.ready && session.logoutStatus === "failed" && <div className="container">
       <p role="alert">Đã xóa phiên trên thiết bị, nhưng chưa xác nhận đăng xuất với máy chủ.</p>
       <Button variant="outline" onClick={session.signOut}>Thử lại đăng xuất</Button>
     </div>}
-    <div className={workspace ? "work-layout" : undefined}>
+    <div className={workspace ? `work-layout${adminWorkspace ? " admin-workspace" : ""}` : undefined}>
       {workspace && <nav className="work-rail" aria-label="Nghiệp vụ rạp">
-        <span>{roles[user.role]} / Vận hành</span><WorkLinks links={links} />
+        <span>{adminWorkspace ? "Admin" : roles[user.role]} / Vận hành</span><WorkLinks links={links} />
       </nav>}
       <main id="main-content" tabIndex={-1} className={workspace ? "work-main" : isHome ? "home-main" : "container"}>
         {title && <div className="work-path"><Link to="/">Trang chủ</Link> / {roles[user.role]} / <span>{title}</span></div>}
         {children}
       </main>
     </div>
-    <footer className={`cinema-footer${workspace ? " operations-footer" : ""}`}>
+    <footer className={`cinema-footer${workspace ? " operations-footer" : ""}${adminWorkspace ? " admin-workspace-footer" : ""}`}>
       <div className="cinema-footer-inner">
         <div className="cinema-footer-logo">
           <span className="logo-wordmark">
@@ -249,7 +250,7 @@ export function CinemaShell({ hasRoute, children }) {
         </div>
         <div>
           <strong>Starlight Cinema</strong>
-          <p>{workspace ? "Hệ thống vận hành rạp chiếu phim" : "Trải nghiệm điện ảnh, theo cách của bạn."}</p>
+          <p>{adminWorkspace ? "Vận hành" : workspace ? "Hệ thống vận hành rạp chiếu phim" : "Trải nghiệm điện ảnh, theo cách của bạn."}</p>
         </div>
         <div className="cinema-footer-links">
           {!workspace && <>

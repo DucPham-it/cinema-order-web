@@ -1,16 +1,15 @@
 import { useLoaderData, useParams } from "react-router";
-import { api } from "../../api/client.js";
+import { fetchAllItems } from "../../api/list-items.js";
 import { BookingHeading } from "../../components/booking-timeline.jsx";
 import { QuickBookForm } from "./quick-book.jsx";
 
 export async function loadBookPage({ request }) {
-  const { data } = await api.get("/movies", {
+  const movies = await fetchAllItems("/movies", {
     signal: request.signal,
-    params: { page: 1, pageSize: 100 },
     skipAuth: true,
     timeout: 20_000,
   });
-  return { movies: data.data?.items ?? [] };
+  return { movies };
 }
 
 export function BookPage() {

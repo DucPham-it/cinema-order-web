@@ -493,7 +493,7 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
   margin-bottom: 0.25rem;
 }
 .centered-quickbook .quick-heading h2 { color: var(--navy); font-size: 1.85rem; }
-.centered-quickbook .quick-availability { grid-column: 1 / -1; text-align: center; margin: 0; }
+.quickbook .quick-availability { grid-column: 1 / -1; text-align: center; margin: 0; }
 .centered-quickbook .quick-submit {
   grid-column: 1 / -1;
   justify-self: center;
@@ -733,11 +733,13 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
   padding: 0.55rem 0;
 }
 .schedule-theater {
-  min-width: 10.5rem;
+  margin: 0;
   font-size: 0.88rem;
   font-weight: 800;
   color: var(--navy);
 }
+.schedule-cinema { margin-top: 0.75rem; }
+.schedule-date { min-width: 9rem; font-size: 0.88rem; }
 .schedule-times {
   display: flex;
   flex-wrap: wrap;
@@ -1003,6 +1005,26 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 }
 .auth-subtitle { margin: 0 0 1.25rem; font-size: 0.94rem; }
 .auth-submit-btn { width: 100%; min-height: 46px; margin-top: 0.25rem; }
+.password-field { position: relative; }
+.password-field input { padding-inline-end: 3.25rem; }
+.password-field input::-ms-reveal { display: none; }
+.password-field .password-toggle {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.35rem;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0.35rem;
+}
+.password-field .password-toggle:hover:not(:disabled) { color: var(--red); }
+.password-field .password-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: -3px; }
 .auth-rule { height: 1px; background: var(--line); margin: 1.25rem 0 0.9rem; }
 .auth-footer { text-align: center; font-size: 0.88rem; color: var(--muted-ink); }
 .auth-footer a { font-weight: 700; color: var(--red); text-decoration: underline; text-underline-offset: 0.2em; }

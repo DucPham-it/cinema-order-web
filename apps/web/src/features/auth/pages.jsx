@@ -40,7 +40,7 @@ export function AccountForm({
     } catch (error) { form.setError("root", { message: requestMessage(error) }); }
   }
   return <section className="panel form-panel auth-panel">
-    <h1>{title}</h1>
+    {title && <h1>{title}</h1>}
     {subtitle && <p className="auth-subtitle muted">{subtitle}</p>}
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <fieldset disabled={disabled || form.formState.isSubmitting}>
@@ -460,7 +460,7 @@ export function LoginPage() {
         email,
         password: z.string().min(1, "Nhập mật khẩu."),
       })}
-      fields={[emailField, passwordField]}
+      fields={[emailField, { ...passwordField, showPasswordToggle: true }]}
       defaults={{ email: "", password: "" }}
       submitLabel="Đăng nhập"
       disabled={google.googleBusy || passwordBusy || !session.ready}
