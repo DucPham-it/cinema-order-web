@@ -270,7 +270,9 @@ test("mock shared cookie from tab B cannot replay tab A's password change", asyn
     return route.fulfill({ json: body });
   });
   await page.getByLabel("Mật khẩu hiện tại").fill("demo-pass-123");
-  await page.getByLabel("Mật khẩu mới").fill("demo-next-456");
+  await page.getByLabel("Mật khẩu mới", { exact: true }).fill("demo-next-456");
+  const confirm = page.getByLabel("Xác nhận mật khẩu mới", { exact: true });
+  if (await confirm.count()) await confirm.fill("demo-next-456");
   await page.getByRole("button", { name: "Xác nhận" }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect(checks).toEqual(["Bearer token-B"]);

@@ -116,6 +116,29 @@ Nếu thiếu SHA, checkout có thay đổi hoặc nhóm test không khớp, l�
 
 `docker compose up` hiện chỉ khởi động DB phát triển, có thể bật thêm Mailpit. Cấu hình này vẫn dùng SQL cũ. Không dùng làm minh chứng full stack. Chạy `node scripts/demo-compose.mjs check` sau `npm ci` để kiểm tra cấu hình demo riêng, không tạo container. [Điều kiện khởi chạy demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) còn phụ thuộc runner N2. Để chạy ngay với API thật trên DB test tạm, dùng [bốn nhóm Compose](tests/e2e/README.md#running-all-compose-suites).
 
+<a id="n5-demo-handoff"></a>
+### Chạy thử demo khi đã có runner của N2
+
+Chỉ dùng phần này trên checkout có đủ `database/migrate-demo.mjs` và `database/seed-demo.mjs` của [#60](https://github.com/DucPham-it/cinema-order-web/pull/60). Trên nhánh thiếu runner, lệnh check chỉ kiểm tra cấu hình. Xem [kết quả thử ghép và lệnh kiểm tra 49 operation](docs/evidence/release.md#n5-w3-handoff).
+
+Sau khi clone và cài dependency theo hướng dẫn trên, dùng Docker cục bộ, để trống cổng 4181 và 8027. Trong shell riêng, đặt `DEMO_SEED_PASSWORD` bằng mật khẩu tạm từ 8 ký tự đến 72 byte. Không dùng mật khẩu thật, không lưu vào repo hoặc log.
+
+~~~sh
+node scripts/demo-compose.mjs check
+node scripts/demo-compose.mjs up
+~~~
+
+Sau khi up thành công, mở [SPA cục bộ](http://localhost:4181) và [Mailpit](http://localhost:8027). Đăng nhập bằng mật khẩu vừa đặt với một trong các tài khoản sau.
+
+| Vai trò | Email demo |
+|---|---|
+| Admin | admin@cinema.example |
+| Staff | staff@cinema.example |
+| Manager | manager@cinema.example |
+| Customer | user@cinema.example |
+
+Kết thúc phiên demo của mình bằng `node scripts/demo-compose.mjs down`. DB demo dùng bộ nhớ tạm, dữ liệu mất khi hạ stack. Nếu project cinema-demo đã tồn tại trước khi chạy, kiểm tra người sử dụng theo [runbook](docs/runbooks/n5-cloud-readiness.md#demo-compose) trước khi thao tác. Cần nghiệm thu riêng lệnh `docker compose up` trên bản phát hành.
+
 ## Chạy local
 
 Cần Node.js 22.22+ trong dòng 22 (theo yêu cầu React Router 8 trong lockfile) và Docker Compose. Chạy từ thư mục gốc:

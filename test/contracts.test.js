@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { z } from "zod";
-import { buildSpecs } from "../packages/contracts/registry/build.mjs";
+import { catalogPreview, generate, parseOptions, previewDirectory } from "../packages/contracts/scripts/generate-openapi.mjs";
+import { inventory } from "../packages/contracts/registry/inventory.mjs";
+import { buildSpecs, services } from "../packages/contracts/registry/build.mjs";
 import { baselines, modules } from "../packages/contracts/registry/modules.mjs";
 
 test("Auth, Users and Notification metadata are live, including the service issuer", () => {
@@ -107,6 +109,102 @@ test("shared defaults survive indirect references and registered security requir
   }, responses: { 204: { description: "Empty" } } };
   const result = buildSpecs({ payment }, [{ service: "payment", routes: [route] }]);
   assert.deepEqual(result.payment.components, payment.components);
+});
+
+test("Showtime is removed only after the last live reference disappears", () => {
+  const core = structuredClone(baselines.core);
+  const ref = "#/components/schemas/Showtime";
+  assert.ok(core.components.schemas.Showtime);
+  const owners = [{ service: "core", routes: [] }];
+  assert.ok(buildSpecs({ core }, owners).core.components.schemas.Showtime);
+  core.paths = {};
+  assert.equal(buildSpecs({ core }, owners).core.components.schemas.Showtime, undefined);
+  core.components.schemas.Schedule = { type: "array", items: { $ref: ref } };
+  assert.deepEqual(buildSpecs({ core }, owners).core.components.schemas.Showtime, core.components.schemas.Showtime);
+});
+
+const previewArgs = ["--catalog-preview"];
+const catalogPath = "packages/contracts/schemas/catalog.metadata.js";
+
+// Before N2 lands, exercise the generator with the unregistered operations
+// and their existing examples. The fixture does not validate business schemas.
+async function catalogFixture() {
+  if (existsSync(catalogPath)) {
+    const { catalogModule } = await import("../packages/contracts/schemas/catalog.metadata.js");
+    return catalogModule(baselines.core);
+  }
+  const routes = inventory(baselines, modules, baselines).operations
+    .filter(op => op.source === "baseline")
+    .map(({ key }) => {
+      const [, verb, path] = key.split(" ");
+      const method = verb.toLowerCase();
+      const op = baselines.core.paths[path][method];
+      const status = method === "post" ? 201 : 200;
+      const media = "application/json";
+      return {
+        path, method, retainBaselineErrors: true,
+        ...(op.requestBody && { body: z.unknown(), bodyExample: op.requestBody.content[media].example }),
+        responses: { [status]: { description: "Fixture", schema: z.unknown(),
+          example: op.responses[status].content[media].example } },
+      };
+    });
+  return { service: "core", routes };
+}
+
+test("OpenAPI CLI rejects typos, ambiguous flags and unsafe preview overrides", async () => {
+  for (const args of [
+    ["--catalog-prevew", "--check"], ["--catalog-preview=true"], ["--check=false"],
+    ["--check", "--check"], [...previewArgs, ...previewArgs],
+    ["--output"], ["--output", " "], ["--output", "--check"],
+    ["--output", "a", "--output=b"], ["--output", "contracts", ...previewArgs],
+    [...previewArgs, "--output=contracts"], ["extra"], ["--"],
+  ]) assert.throws(() => parseOptions(args), undefined, args.join(" "));
+  if (!existsSync(catalogPath))
+    await assert.rejects(generate([...previewArgs, "--check"]), /catalog\.metadata\.js/);
+});
+
+test("Catalog preview checks every route and rejects stale registered metadata", async () => {
+  const catalog = await catalogFixture();
+  const { routes } = catalog;
+  const { owners } = catalogPreview(catalog);
+  const candidate = { ...catalog, routes: [...routes].reverse() };
+  assert.ok(catalogPreview(candidate, owners).owners.includes(candidate));
+  const change = fields => ({ ...catalog, routes: [{ ...routes[0], ...fields }, ...routes.slice(1)] });
+  for (const invalid of [
+    { ...catalog, service: "payment" }, { ...catalog, routes: routes.slice(1) },
+    { ...catalog, routes: [...routes.slice(1), routes[1]] },
+    change({ path: "/missing-catalog-route" }), change({ method: "trace" }),
+    change({ operation: { ...routes[0].operation, summary: "Changed handoff" } }),
+  ]) assert.throws(() => catalogPreview(invalid, owners));
+  const partial = { ...catalog, routes: routes.filter(route => route.path === "/movies") };
+  assert.throws(() => catalogPreview(catalog, [...modules, partial]), /conflicting/);
+});
+
+test("preview detects drift and missing files for all services without touching published or browser output", async t => {
+  const project = mkdtempSync(join(tmpdir(), "n5-catalog-"));
+  t.after(() => rmSync(project, { recursive: true, force: true }));
+  const catalog = await catalogFixture();
+  const run = (...args) => generate([...previewArgs, ...args], project, () => catalog);
+  await generate([], project);
+  const names = services.map(service => "openapi." + service + ".json");
+  const published = () => names.map(name => readFileSync(join(project, "contracts", name), "utf8"));
+  const original = published();
+  const { total } = inventory(baselines, modules, baselines);
+  assert.ok((await run()).includes(`${total}/${total} operations with metadata`));
+  assert.match(await run("--check"), /3 specs match/);
+  for (const name of names) {
+    const path = join(project, previewDirectory, name);
+    const content = readFileSync(path, "utf8");
+    writeFileSync(path, content + " ");
+    await assert.rejects(run("--check"), /SPEC DRIFT: .*--catalog-preview/);
+    rmSync(path);
+    await assert.rejects(run("--check"), /ENOENT/);
+    writeFileSync(path, content);
+  }
+  await run("--check");
+  assert.deepEqual(published(), original);
+  for (const folder of ["test-results", "playwright-report"])
+    assert.equal(existsSync(join(project, folder)), false);
 });
 
 test("generator is deterministic and drift check fails on an edited spec", () => {
