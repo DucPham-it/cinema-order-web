@@ -9,6 +9,8 @@ Hệ thống Cinema Ticket Booking gồm **1 Front-end SPA (React)** và **3 D�
 - **Payment Service (`services/payment`)**: Dịch vụ mô phỏng giao dịch thanh toán và hoàn tiền, phát webhook HMAC sang Core API. Base URL: `/api/v1` (Local: `http://localhost:3001/api/v1`).
 - **Notification Service (`services/notification`)**: Dịch vụ nhận job gửi email xác thực Customer, reset mật khẩu và phát hành vé điện tử có mã QR qua SMTP/Resend. Base URL: `/api/v1` (Local: `http://localhost:3002/api/v1`).
 
+Core cung cấp WebSocket công khai để thông báo thay đổi trạng thái ghế. Xem [đường dẫn, schema sự kiện và quy tắc kết nối](../runbooks/seat-websocket.md#giao-thuc).
+
 ### 1.1. Cấu trúc Response Envelope chuẩn
 
 Cả ba dịch vụ dùng chung cấu trúc phản hồi JSON trong `packages/server/http.js`. [Bộ đặc tả OpenAPI 3.1.0](../../contracts/) phiên bản 0.2.0 mô tả hợp đồng dự kiến. Trạng thái triển khai được kiểm tra riêng cho từng endpoint.
@@ -7599,3 +7601,88 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 
 
 ---
+
+## Phụ lục A — API Cộng đồng (Mở rộng, chờ duyệt)
+
+> Xem tổng quan và danh sách điểm cần duyệt tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md). Các endpoint dưới đây dự kiến mount trên **Core API** (`/api/v1`) và tuân thủ nguyên vẹn Response Envelope, Pagination, ErrorResponse, `X-Request-Id`, UUID/ISO UTC và chuẩn bảo mật trong Mục 1.
+
+### A.1. Shared Schemas bổ sung
+
+**`CommunityAuthor`**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
+|---|---|---|---|
+| `id` | `string` | Có | UUID |
+| `fullName` | `string` | Có | 1–100 ký tự |
+| `role` | `string` | Có | Enum: `customer`, `staff`, `manager`, `admin` (không trả `email`, `phone`) |
+
+**`ReactionType` (Enum):** `"like" | "love" | "haha" | "wow" | "sad" | "angry"`
+
+**`ReactionCounts`**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
+|---|---|---|---|
+| `like` | `integer` | Có | `>= 0` |
+| `love` | `integer` | Có | `>= 0` |
+| `haha` | `integer` | Có | `>= 0` |
+| `wow` | `integer` | Có | `>= 0` |
+| `sad` | `integer` | Có | `>= 0` |
+| `angry` | `integer` | Có | `>= 0` |
+| `total` | `integer` | Có | Tổng 6 loại cảm xúc |
+
+**`CommunityPost`**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
+|---|---|---|---|
+| `id` | `string` | Có | UUID |
+| `author` | `CommunityAuthor` | Có | Không nhận trường ngoài schema |
+| `movie` | `object hoặc null` | Có | `{ id, title, slug, posterUrl }` nếu bài viết có gắn thẻ phim |
+| `content` | `string` | Có | 1–5000 ký tự |
+| `imageUrl` | `string hoặc null` | Có | URL hợp lệ (`https://` hoặc `http://` ở môi trường local) hoặc `null` |
+| `reactionCounts` | `ReactionCounts` | Có | Tổng hợp theo bài viết |
+| `viewerReaction` | `ReactionType hoặc null` | Có | Cảm xúc của user đang đăng nhập; `null` nếu chưa thả hoặc là Guest |
+| `commentCount` | `integer` | Có | Số bình luận chưa bị xóa (`>= 0`) |
+| `createdAt` | `string` | Có | ISO 8601 UTC |
+| `updatedAt` | `string hoặc null` | Có | ISO 8601 UTC; `null` nếu chưa từng chỉnh sửa |
+
+**`CommunityComment`**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
+|---|---|---|---|
+| `id` | `string` | Có | UUID |
+| `postId` | `string` | Có | UUID |
+| `parentCommentId` | `string hoặc null` | Có | UUID bình luận cha (tối đa 1 cấp) hoặc `null` |
+| `author` | `CommunityAuthor` | Có | — |
+| `content` | `string` | Có | 1–2000 ký tự |
+| `createdAt` | `string` | Có | ISO 8601 UTC |
+| `updatedAt` | `string hoặc null` | Có | ISO 8601 UTC; `null` nếu chưa từng chỉnh sửa |
+
+### A.2. Danh sách Endpoints (Core API `/api/v1`)
+
+| Method | Endpoint | Chức năng | Input chính (Params / Query / Body) | Output thành công | Quyền |
+|---|---|---|---|---|---|
+| GET | `/api/v1/posts` | Danh sách bài viết (bảng tin) | Query: `page` (1), `pageSize` (20, max 100), `movieId?` (UUID), `authorId?` (UUID) | `200` `{ items: CommunityPost[], pagination: Pagination }` | Public (optional Bearer JWT để điền `viewerReaction`) |
+| GET | `/api/v1/posts/{postId}` | Chi tiết một bài viết | Path: `postId` (UUID) | `200` `CommunityPost` | Public (optional Bearer JWT) |
+| POST | `/api/v1/posts` | Đăng bài viết mới | Body: `{ content* (1..5000), movieId? (UUID \| null), imageUrl? (URL \| null) }` | `201` `CommunityPost` | Authenticated (`customer`, `staff`, `manager`, `admin`) |
+| PATCH | `/api/v1/posts/{postId}` | Chỉnh sửa bài viết | Path: `postId`; Body: `{ content?, movieId?, imageUrl? }` (ít nhất 1 trường) | `200` `CommunityPost` | Chính chủ (`author_id === user.id`) |
+| DELETE | `/api/v1/posts/{postId}` | Xóa bài viết (soft delete) | Path: `postId` | `200` `{ deleted: true }` | Chính chủ hoặc `admin` |
+| PUT | `/api/v1/posts/{postId}/reaction` | Thả hoặc đổi cảm xúc | Path: `postId`; Body: `{ type* (ReactionType) }` | `200` `{ postId, viewerReaction, reactionCounts }` | Authenticated |
+| DELETE | `/api/v1/posts/{postId}/reaction` | Gỡ cảm xúc của bản thân | Path: `postId` | `200` `{ postId, viewerReaction: null, reactionCounts }` | Authenticated |
+| GET | `/api/v1/posts/{postId}/comments` | Danh sách bình luận của bài viết | Path: `postId`; Query: `page` (1), `pageSize` (20, max 100) | `200` `{ items: CommunityComment[], pagination: Pagination }` | Public |
+| POST | `/api/v1/posts/{postId}/comments` | Tạo bình luận (hoặc trả lời 1 cấp) | Path: `postId`; Body: `{ content* (1..2000), parentCommentId? (UUID \| null) }` | `201` `CommunityComment` | Authenticated |
+| PATCH | `/api/v1/comments/{commentId}` | Chỉnh sửa bình luận | Path: `commentId`; Body: `{ content* (1..2000) }` | `200` `CommunityComment` | Chính chủ (`author_id === user.id`) |
+| DELETE | `/api/v1/comments/{commentId}` | Xóa bình luận (soft delete) | Path: `commentId` | `200` `{ deleted: true }` | Chính chủ hoặc `admin` |
+
+### A.3. Quy tắc lỗi nghiệp vụ & Rate Limit
+
+* **HTTP Status & Mã lỗi:**
+  * `401 UNAUTHORIZED`: Chưa đăng nhập hoặc access token không hợp lệ khi gọi các API ghi.
+  * `403 FORBIDDEN`: Sửa bài/bình luận của người khác, hoặc xóa bài/bình luận của người khác khi không phải `admin`.
+  * `404 NOT_FOUND`: `postId`, `commentId`, `movieId` hoặc `parentCommentId` không tồn tại (hoặc bài viết/bình luận đã bị xóa).
+  * `409 INVALID_COMMENT_PARENT`: `parentCommentId` không thuộc cùng `postId` hoặc bình luận cha đã là một bình luận trả lời (cấm lồng quá 1 cấp).
+  * `422 VALIDATION_ERROR`: Nội dung rỗng/chỉ chứa khoảng trắng, vượt độ dài, `type` cảm xúc sai enum, `imageUrl` sai định dạng hoặc dùng scheme nguy hiểm (`javascript:`, `data:`).
+  * `429 RATE_LIMITED`: Vượt giới hạn tần suất tạo bài/cảm xúc/bình luận.
+* **OpenAPI Integration (chờ nhóm chốt R5):**
+  * Nếu giữ nguyên spec gốc (Phương án A): không sửa `contracts/openapi.core.json`.
+  * Nếu đưa vào Swagger `/docs/` (Phương án B): đăng ký Zod schemas và route metadata trong `packages/contracts/`, chạy `npm run contracts:generate` và cập nhật `inventory.mjs --write`.
+

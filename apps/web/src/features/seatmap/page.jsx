@@ -6,6 +6,13 @@ import { useBooking, useSession } from "../../app/providers.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { BookingTimeline } from "../../components/booking-timeline.jsx";
+import { useSeatWebSocket } from "./use-seat-websocket.js";
+
+const connectionLabels = {
+  live: "Cập nhật trực tiếp",
+  reconnecting: "Đang kết nối lại",
+  polling: "Cập nhật định kỳ",
+};
 
 export function SeatMapPage({ checkoutEnabled = false }) {
   const { showtimeId } = useParams();
@@ -75,6 +82,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     refetchOnMount: "always",
     refetchInterval: 3000,
   });
+  const connection = useSeatWebSocket(showtimeId);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -209,6 +217,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     remaining > 0 && hold.id && Number.isInteger(hold.version) && (user || hold.holdToken) &&
     selected.length > 0 && sameSeats(hold.seatIds, selected);
   return <><BookingTimeline step={1} /><section className="panel"><h1>Chọn ghế</h1>
+    <p className="text-sm" aria-live="polite">{connectionLabels[connection]}</p>
     <p>Tối đa 8 vị trí ghế mỗi lần giữ.</p>
     {!seats.length ? <p>Chưa có ghế cho suất này.</p> : <>
       <div className="screen" aria-hidden="true">MÀN HÌNH</div>
