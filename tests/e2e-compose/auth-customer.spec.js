@@ -782,6 +782,7 @@ test(
       name: "Tiếp tục đặt vé",
     }).click();
 
+    await page.getByRole("button", { name: "Bỏ qua bắp nước" }).click();
     // 8. Checkout must autofill from the profile.
     await expect(page.getByLabel("Họ tên", {
       exact: true,

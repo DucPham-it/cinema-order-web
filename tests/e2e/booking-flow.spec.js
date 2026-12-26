@@ -138,11 +138,12 @@ async function installBookingFixture(page, { signedIn = false, free = false, can
   return { seatWasReleased: () => seatWasReleased };
 }
 
-async function selectSeat(page, target = mockApp + seatMap) {
+async function selectSeat(page, target = mockApp + seatMap, withCombo = false) {
   await page.goto(target);
   await page.getByRole("button", { name: "A1", exact: true }).click();
   await page.getByRole("button", { name: "Giữ ghế" }).click();
   await page.getByRole("link", { name: "Tiếp tục đặt vé" }).click();
+  if (!withCombo) await page.getByRole("button", { name: "Bỏ qua bắp nước" }).click();
 }
 
 async function fillGuestContact(page) {
@@ -163,9 +164,10 @@ for (const width of [360, 768, 1280]) {
       value: { writeText: value => { window.copiedTicket = value; return Promise.resolve(); } },
     }));
     await installBookingFixture(page);
-    await selectSeat(page);
-    await fillGuestContact(page);
+    await selectSeat(page, undefined, true);
     await page.getByRole("spinbutton", { name: /Combo Bắp Nước/ }).fill("1");
+    await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
+    await fillGuestContact(page);
     const submit = page.getByRole("button", { name: "Xác nhận đặt vé" });
     await submit.focus();
     await expect(submit).toBeFocused();
@@ -333,6 +335,7 @@ test("a late booking response leaves the new Guest hold available at SeatMap", a
 
   await expect(continueBooking).toBeVisible();
   await continueBooking.click();
+  await page.getByRole("button", { name: "Bỏ qua bắp nước" }).click();
   await fillGuestContact(page);
   await page.route("**/api/v1/bookings", route => route.fulfill({ status: 409, json: envelope(409) }));
   const newRequest = page.waitForRequest(req => new URL(req.url()).pathname === "/api/v1/bookings");
