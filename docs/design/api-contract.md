@@ -9,6 +9,8 @@ Hệ thống Cinema Ticket Booking gồm **1 Front-end SPA (React)** và **3 D�
 - **Payment Service (`services/payment`)**: Dịch vụ mô phỏng giao dịch thanh toán và hoàn tiền, phát webhook HMAC sang Core API. Base URL: `/api/v1` (Local: `http://localhost:3001/api/v1`).
 - **Notification Service (`services/notification`)**: Dịch vụ nhận job gửi email xác thực Customer, reset mật khẩu và phát hành vé điện tử có mã QR qua SMTP/Resend. Base URL: `/api/v1` (Local: `http://localhost:3002/api/v1`).
 
+Core cung cấp WebSocket công khai để thông báo thay đổi trạng thái ghế. Xem [đường dẫn, schema sự kiện và quy tắc kết nối](../runbooks/seat-websocket.md#giao-thuc).
+
 ### 1.1. Cấu trúc Response Envelope chuẩn
 
 Cả ba dịch vụ dùng chung cấu trúc phản hồi JSON trong `packages/server/http.js`. [Bộ đặc tả OpenAPI 3.1.0](../../contracts/) phiên bản 0.2.0 mô tả hợp đồng dự kiến. Trạng thái triển khai được kiểm tra riêng cho từng endpoint.

@@ -132,6 +132,7 @@ export function createCoreRoutes({
   paymentClient = null,
   notificationClient = null,
   handlePaymentEvent,
+  publishSeatUpdate,
   env = process.env,
 }) {
   // Kiểm tra cấu hình bảo mật
@@ -249,6 +250,7 @@ export function createCoreRoutes({
     env,
     paymentClient,
     notificationClient,
+    publishSeatUpdate,
   });
 
   // Attendees and ticket check-in

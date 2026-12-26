@@ -63,6 +63,12 @@ Routes N5: `/login`, `/register`, `/verify-email`, `/resend-verification`, `/for
 
 OpenAPI generator/registry và interface bàn giao: [packages/contracts](packages/contracts/README.md). Hiện các operation chưa được owner chuyển sang Zod vẫn lấy từ baseline W1, nên AC05 chưa hoàn tất. Playwright shared helpers/runner: [tests/e2e](tests/e2e/README.md).
 
+### Cập nhật ghế theo thời gian thực
+
+SeatMap dùng WebSocket của trình duyệt và thư viện `ws` trên Core API. Sau khi giao dịch PostgreSQL thay đổi ghế được commit, các trình duyệt đang xem cùng suất chiếu nhận `seats.updated` và đọc lại SeatMap qua REST. SeatMap vẫn đọc định kỳ mỗi 3 giây để phục hồi khi mất kết nối và phát hiện hold quá hạn theo thời gian.
+
+Core mặc định tắt tính năng. Đặt `SEAT_WS_ENABLED=true` và `WEB_ORIGIN=http://localhost:5173` cho Core. `SEAT_WS_MAX_CONNECTIONS` mặc định là `500`. Đặt `VITE_SEAT_WS_URL=ws://localhost:3000/ws/seats` cho web ở chế độ `api`. Dùng `wss://` khi triển khai. Xem [giao thức và kiểm thử hai trình duyệt bằng PowerShell](docs/runbooks/seat-websocket.md).
+
 ### Compose test riêng của N5
 
 Dùng Node 22 và Docker Compose. Kiểm tra checkout có đủ hai runner của N2 từ PR #29. Chạy từ thư mục gốc bằng PowerShell.
