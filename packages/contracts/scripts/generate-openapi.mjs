@@ -39,11 +39,11 @@ export function catalogPreview(catalog, registered = modules) {
   const owners = overlap.length ? registered.map(owner => owner === overlap[0] ? catalog : owner) : [...registered, catalog];
   const specs = buildSpecs(baselines, owners);
   const report = inventory(baselines, owners, specs);
-  if (report.total !== 85 || report.metadata !== 85 || report.baseline !== 0)
+  if (report.total === 0 || report.metadata !== report.total || report.baseline !== 0)
     throw new Error("Incomplete Catalog preview");
   if (overlap.length && !isDeepStrictEqual(specs, buildSpecs(baselines, registered)))
     throw new Error("Registered Catalog differs from candidate");
-  return { specs, owners };
+  return { specs, owners, report };
 }
 
 async function loadCatalog() {
@@ -55,7 +55,7 @@ export async function generate(args, project = root, load = loadCatalog) {
   const { preview, check, output } = parseOptions(args);
   const directory = preview ? resolve(project, previewDirectory)
     : output === undefined ? resolve(project, "contracts") : resolve(output);
-  const { specs, owners } = preview ? catalogPreview(await load())
+  const { specs, owners, report } = preview ? catalogPreview(await load())
     : { specs: buildSpecs(baselines, modules), owners: modules };
   if (!check) mkdirSync(directory, { recursive: true });
   const drift = [];
@@ -68,7 +68,7 @@ export async function generate(args, project = root, load = loadCatalog) {
   }
   if (drift.length) throw new Error(drift.join("\n") + "; run npm run contracts:generate" +
     (preview ? " -- --catalog-preview" : ""));
-  return (preview ? "Catalog preview: 85/85 operations with metadata. " : "") +
+  return (preview ? `Catalog preview: ${report.metadata}/${report.total} operations with metadata. ` : "") +
     `OpenAPI: ${services.length} specs ${check ? "match" : "generated"}; ${owners.length} owner modules registered.`;
 }
 
