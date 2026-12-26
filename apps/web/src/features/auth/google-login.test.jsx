@@ -34,7 +34,7 @@ import {
 
 import * as client from "../../api/client.js";
 
-import { LoginPage } from "./pages.jsx";
+import { LoginPage, RegisterPage } from "./pages.jsx";
 
 // ======================================================
 // 1. Mock Google SDK
@@ -236,8 +236,10 @@ async function captureGoogleCallback() {
     name: "Mock Google Login",
   });
 
-  expect(googleSdk.onSuccess)
-    .toEqual(expect.any(Function));
+  await waitFor(() => {
+    expect(googleSdk.onSuccess)
+      .toEqual(expect.any(Function));
+  });
 
   // Lưu callback tại thời điểm hiện tại.
   // Không đọc lại callback mới khi thực hiện test.
@@ -1019,5 +1021,181 @@ describe("Google SDK script loading failures", () => {
     ).toHaveTextContent(
       PASSWORD_CUSTOMER.email,
     );
+  });
+});
+
+// ======================================================
+// 6. Google Sign-Up on RegisterPage
+// ======================================================
+
+function mountRegister() {
+  return render(
+    <MemoryRouter initialEntries={["/register"]}>
+      <AppProviders>
+        <SessionProbe />
+        <Routes>
+          <Route path="/" element={<div>Home</div>} />
+          <Route path="/login" element={<div>Login</div>} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Routes>
+      </AppProviders>
+    </MemoryRouter>,
+  );
+}
+
+describe("Google Sign-Up on RegisterPage", () => {
+  it("registers/signs in with Google and navigates home", async () => {
+    const post = vi.spyOn(client.api, "post")
+      .mockResolvedValue(challengeResponse());
+
+    const login = vi.spyOn(client, "login")
+      .mockResolvedValue(CUSTOMER);
+
+    mountRegister();
+
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Mock Google Login",
+      }),
+    );
+
+    expect(post).toHaveBeenCalledWith(
+      "/auth/google/challenge",
+      {},
+      expect.objectContaining({
+        skipAuth: true,
+        withCredentials: true,
+      }),
+    );
+
+    expect(login).toHaveBeenCalledExactlyOnceWith(
+      GOOGLE_CREDENTIAL,
+      "google",
+    );
+
+    expect(
+      await screen.findByText("customer at /"),
+    ).toBeVisible();
+  });
+
+  it("links back to password login on EMAIL_ALREADY_EXISTS", async () => {
+    vi.spyOn(client.api, "post")
+      .mockResolvedValue(challengeResponse());
+
+    vi.spyOn(client, "login")
+      .mockRejectedValue({
+        response: {
+          status: 409,
+          data: {
+            error: {
+              code: "EMAIL_ALREADY_EXISTS",
+            },
+          },
+        },
+      });
+
+    mountRegister();
+
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Mock Google Login",
+      }),
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Email đã có tài khoản. Vui lòng đăng nhập bằng mật khẩu.",
+    );
+
+    const link = screen.getByRole("link", {
+      name: "Đăng nhập bằng mật khẩu",
+    });
+    expect(link).toHaveAttribute("href", "/login");
+  });
+
+  it("shows forbidden message for unsupported Google account", async () => {
+    vi.spyOn(client.api, "post")
+      .mockResolvedValue(challengeResponse());
+
+    vi.spyOn(client, "login")
+      .mockRejectedValue({
+        response: {
+          status: 403,
+          data: {
+            error: {
+              code: "FORBIDDEN",
+            },
+          },
+        },
+      });
+
+    mountRegister();
+
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Mock Google Login",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Tài khoản này không hỗ trợ đăng nhập bằng Google.",
+    );
+  });
+
+  it("hides Google Sign-Up when Client ID is not configured", async () => {
+    vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "");
+    const post = vi.spyOn(client.api, "post");
+
+    mountRegister();
+
+    await screen.findByRole("button", { name: "Xác nhận" });
+
+    expect(
+      screen.queryByRole("button", { name: "Mock Google Login" }),
+    ).not.toBeInTheDocument();
+
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("ignores a stale Google callback while email registration is pending", async () => {
+    let finishRegister;
+    const pendingRegister = new Promise(resolve => {
+      finishRegister = resolve;
+    });
+
+    const post = vi.spyOn(client.api, "post")
+      .mockResolvedValueOnce(challengeResponse())
+      .mockReturnValueOnce(pendingRegister);
+
+    const login = vi.spyOn(client, "login");
+
+    mountRegister();
+
+    const staleCallback = await captureGoogleCallback();
+
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Họ tên"), "Nguyễn Văn A");
+    await user.type(screen.getByLabelText("Email"), "customer@example.test");
+    await user.type(screen.getByLabelText("Mật khẩu"), "demo-pass-123");
+    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith(
+        "/auth/register",
+        {
+          fullName: "Nguyễn Văn A",
+          email: "customer@example.test",
+          password: "demo-pass-123",
+        },
+        { skipAuth: true },
+      );
+    });
+
+    await deliverGoogleCallback(staleCallback);
+
+    finishRegister({ data: { data: { registered: true } } });
+
+    expect(await screen.findByText(/Kiểm tra email/)).toBeVisible();
+    expect(login).not.toHaveBeenCalled();
   });
 });
