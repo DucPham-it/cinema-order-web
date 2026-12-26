@@ -54,3 +54,6 @@ header :focus-visible { outline-color: #ffce73; }
 .show-filters input, .show-filters select { display: block; min-width: 0; width: 100%; min-height: 44px; background: white; border: 1px solid var(--border); border-radius: .35rem; padding: .5rem; font-weight: 400; }
 .show-filters .reset-filters { background: white; color: var(--primary); }
 .showtimes, .suggestions, main h1 { overflow-wrap: anywhere; }
+.google-sign-in { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 20px;}
+.login-divider {display: flex; align-items: center; gap: 12px; width: 100%; font-size: 14px; opacity: 0.7;}
+.login-divider::before, .login-divider::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.3; }
