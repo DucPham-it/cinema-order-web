@@ -51,6 +51,13 @@ for (const width of [360, 768, 1280]) {
       const controls = fields.map(name => page.getByLabel(name, { exact: true }));
       const first = controls[0];
       await expect(first).toBeVisible();
+      if (link === "Reset nhân viên") {
+        const directory = page.getByRole("link", { name: "Chọn nhân viên từ danh sách" });
+        // Check the resting state, without relying on hover or the optional axe scan.
+        await page.mouse.move(0, 0);
+        await expect(directory).toHaveCSS("text-decoration-line", "underline");
+        await expect(directory).toHaveAttribute("href", "/admin/users");
+      }
       await checkLayout(page);
       // Enter the form through the real tab order, including any navigation before it.
       const stops = await page.locator("a[href], button, input, select, textarea, [tabindex]").count();
@@ -82,20 +89,50 @@ for (const width of [360, 768, 1280]) {
   }
 }
 
+test("login remains usable without external Google Fonts", async ({ page }, testInfo) => {
+  // No route interception here: verify the shared launch policy, including on reload.
+  const rules = testInfo.project.use.launchOptions?.args?.find(arg => arg.startsWith("--host-resolver-rules="));
+  for (const host of ["fonts.googleapis.com", "fonts.gstatic.com"]) {
+    expect(rules).toContain("MAP " + host + " ~NOTFOUND");
+  }
+  const loaded = [];
+  page.on("response", response => {
+    if (["fonts.googleapis.com", "fonts.gstatic.com"].includes(new URL(response.url()).hostname)) {
+      loaded.push(response.status());
+    }
+  });
+  await page.goto("/login");
+  await page.reload();
+  await expect(page.getByLabel("Email", { exact: true })).toBeEditable();
+  await expect(page.getByRole("button", { name: "Đăng nhập", exact: true })).toBeEnabled();
+  expect(loaded).toEqual([]);
+});
+
 const errorCases = [
+  { status: 404, message: "Không tìm thấy dữ liệu hoặc vé không hợp lệ." },
+  { status: 409, code: "TICKET_ALREADY_USED", message: "Vé đã được soát. Không thể soát lại." },
+  { status: 409, code: "TICKET_NOT_VALID", message: "Vé không hợp lệ để soát." },
+  { status: 409, code: "CHECK_IN_WINDOW_CLOSED", message: "Ngoài thời gian soát vé." },
   { status: 422, message: "Dữ liệu không hợp lệ. Vui lòng kiểm tra các trường." },
   { status: 429, message: "Bạn thao tác quá nhiều. Vui lòng thử lại sau." },
 ];
 
-for (const { status, message } of errorCases) {
-  test(`mock check-in ${status} preserves input until explicit resubmission`, async ({ page }) => {
+for (const { status, code, message } of errorCases) {
+  const label = code ? status + " " + code : status;
+  function rejection() {
+    const body = example("/ticket-check-ins", "post", status);
+    if (code) body.error.code = code;
+    return { status, json: body };
+  }
+  test(`mock check-in ${label} preserves input until explicit resubmission`, async ({ page }) => {
     await page.clock.install();
     const requests = [];
     await page.route("**/api/v1/ticket-check-ins", async route => {
       const request = route.request();
       requests.push({ method: request.method(), body: request.postDataJSON() });
-      const code = requests.length === 1 ? status : 201;
-      await route.fulfill({ status: code, json: example("/ticket-check-ins", "post", code) });
+      await route.fulfill(requests.length === 1
+        ? rejection()
+        : { status: 201, json: example("/ticket-check-ins", "post", 201) });
     });
     await signIn(page, "staff");
     const input = page.getByLabel("Mã vé", { exact: true });
@@ -111,8 +148,8 @@ for (const { status, message } of errorCases) {
     await expect(input).toHaveValue(raw);
     await expect(submit).toBeEnabled();
     await expect(page.getByText(/Soát vé thành công/)).toHaveCount(0);
-    const retry = status === 422 ? "K7M9-Q3XB" : raw;
-    if (status === 422) {
+    const retry = status === 429 ? raw : "K7M9-Q3XB";
+    if (retry !== raw) {
       await input.fill(retry);
       await expect(alert).toHaveCount(0);
     }
@@ -129,12 +166,12 @@ for (const { status, message } of errorCases) {
     ]);
   });
 
-  test(`mock check-in ${status} editing the code alone never resubmits`, async ({ page }) => {
+  test(`mock check-in ${label} editing the code alone never resubmits`, async ({ page }) => {
     await page.clock.install();
     let attempts = 0;
     await page.route("**/api/v1/ticket-check-ins", async route => {
       attempts++;
-      await route.fulfill({ status, json: example("/ticket-check-ins", "post", status) });
+      await route.fulfill(rejection());
     });
     await signIn(page, "staff");
     const input = page.getByLabel("Mã vé", { exact: true });

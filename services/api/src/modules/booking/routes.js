@@ -279,10 +279,11 @@ export function createBookingModule({
   env = process.env,
   paymentClient = null,
   notificationClient = null,
+  publishSeatUpdate,
   simulationEnabled = env.PAYMENT_SIMULATION_ENABLED === "true",
 }) {
   const credentials = createCredentialCrypto(env);
-  const bookingRepository = createBookingRepository(db);
+  const bookingRepository = createBookingRepository(db, { publishSeatUpdate });
   const ticketsRepository = createTicketsRepository(db);
   const ticketsService = createTicketsService({
     repository: ticketsRepository,

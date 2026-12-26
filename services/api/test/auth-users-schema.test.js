@@ -823,10 +823,19 @@ describe("OpenAPI metadata coverage", () => {
     expect(usersModule.service).toBe("core");
   });
 
-  it("contains exactly eight Auth routes", () => {
-    expect(authModule.routes).toHaveLength(8);
+  it("contains exactly ten Auth routes", () => {
+    expect(authModule.routes).toHaveLength(10);
   });
 
+  it.each([
+    "/auth/google/challenge",
+    "/auth/google",
+  ])("registers Google OAuth route %s", (path) => {
+    const route = findRoute("post", path);
+
+    expect(route).toBeDefined();
+    expect(route.responses).toHaveProperty("200");
+  });
   it("contains exactly seven Users routes", () => {
     expect(usersModule.routes).toHaveLength(7);
   });

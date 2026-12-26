@@ -14,6 +14,8 @@ import { createAuthOutboxRepository } from "./modules/auth/outbox-repository.js"
 import { createAuthOutboxWorker } from "./modules/auth/outbox-worker.js";
 import { createBookingOutboxRunner } from "./modules/booking/outbox-runner.js";
 import { createPaymentClient } from "./modules/booking/payment-client.js";
+import { createCatalogRepository } from "./modules/catalog/repository.js";
+import { createSeatWebSocket, readSeatWebSocketConfig } from "./modules/realtime/seat-websocket.js";
 
 const settings = {
   name: "core",
@@ -26,9 +28,11 @@ const settings = {
 };
 
 let db;
+let seatWebSocket;
 
 try {
   const config = readConfig(settings);
+  const seatWebSocketConfig = readSeatWebSocketConfig(process.env, config.webOrigin);
   const sendNotification = createNotificationClient();
   const paymentClient = createPaymentClient({
     env: process.env,
@@ -36,6 +40,14 @@ try {
   });
 
   db = openDatabase(config.database);
+  if (seatWebSocketConfig.enabled) {
+    const catalog = createCatalogRepository(db);
+    seatWebSocket = createSeatWebSocket({
+      ...seatWebSocketConfig,
+      webOrigin: config.webOrigin,
+      isPublicShowtime: catalog.showtimeById,
+    });
+  }
 
   const {
     bookingModule,
@@ -45,6 +57,7 @@ try {
     config,
     paymentClient,
     notificationClient: sendNotification,
+    publishSeatUpdate: seatWebSocket?.publishSeatUpdate,
   });
 
   const app = createApp({
@@ -78,16 +91,19 @@ try {
   await bookingModule.outboxWorker.recoverOnStartup();
 
   const server = listen(app, db, config.port, {
+    beforeClose: seatWebSocket?.close,
     beforeDestroy: async () => {
       await Promise.all([authWorker.stop(), bookingRunner.stop()]);
     },
   });
+  seatWebSocket?.attach(server);
 
   server.once("listening", () => {
     authWorker.start();
     bookingRunner.start();
   });
 } catch {
+  seatWebSocket?.close();
   await db?.destroy().catch(() => {});
 
   console.error(

@@ -84,7 +84,7 @@ Khóa ngoại chỉ dùng trong từng schema dịch vụ. Các dịch vụ dùn
 - Báo cáo theo ngày chiếu VN; doanh thu ròng tổng và tách vé/combo; số vé từng phát hành, void/hủy, còn hiệu lực valid + checked_in; occupancy = vị trí có vé hiệu lực / kho snapshot, ghế đôi tính một vị trí cả tử/mẫu. Chuẩn hóa `processed_payment_events` để đối soát, không tạo ledger riêng.
 - Chống trùng theo ID nghiệp vụ: chỉ Hold giữ create_key/hash ban đầu, booking UNIQUE hold_id, payment UNIQUE booking_id/attemptRef/bookingRef, refund UNIQUE paymentId/refundRef, cancel theo trạng thái. Không snapshot response/retention 7 ngày. Hold/Booking HMAC purpose/UUID, token 43 ký tự SHA-256 hash như cũ. **QR Ticket** canonical 8 ký tự = 5 public code ngẫu nhiên bằng `crypto.randomInt(27)` + 3 HMAC-SHA256(TICKET_SECRET, publicCode) modulo 27³/base27 trên alphabet `ABCDEFGHJKMNPQRTUVWXY346789`; DB chỉ `ticket_public_code` NOT NULL UNIQUE, không hash/nonce/version/full token. Collision tối đa 10 thử tổng (1+9), chỉ retry conflict public-code và rollback toàn transaction nếu hết. Ticket restart/email replay tái tạo mã từ public code/secret cố định; khác secret làm vé cũ vô hiệu, không auto rotate.
 
-Xem [API Contract](api-contract.md) để tra cứu chi tiết 85 endpoint, [Database Contract](database-contract.md) và [tiêu chí nghiệm thu](yeu-cau-bat-buoc-va-nghiem-thu.md). Ba OpenAPI JSON là nguồn chuẩn về DTO/path/status; SQL starter chưa migrate. Cơ chế credential HMAC và bảo vệ email action bằng AES-256-GCM dùng khóa cố định độc lập, không keyring/version, được quy định tại Database Contract mục 3.2. Các quyết định nghiệp vụ trong phạm vi cơ bản đã chốt.
+Xem [API Contract](api-contract.md) để tra cứu chi tiết 87 endpoint, [Database Contract](database-contract.md) và [tiêu chí nghiệm thu](yeu-cau-bat-buoc-va-nghiem-thu.md). Ba OpenAPI JSON là nguồn chuẩn về DTO/path/status; SQL starter chưa migrate. Cơ chế credential HMAC và bảo vệ email action bằng AES-256-GCM dùng khóa cố định độc lập, không keyring/version, được quy định tại Database Contract mục 3.2. Các quyết định nghiệp vụ trong phạm vi cơ bản đã chốt.
 
 ### Quy ước hợp đồng API
 
@@ -368,3 +368,22 @@ git add services/api contracts
 git commit -m "feat(booking): reserve seats atomically"
 git push -u origin feat/booking-seat-hold
 ```
+
+---
+
+## Phụ lục A — Phạm vi mở rộng Cộng đồng (Bài viết, Cảm xúc & Bình luận)
+
+> **Trạng thái:** Chờ các thành viên duyệt trước khi triển khai code. Chi tiết đầy đủ và danh sách hạng mục cần chốt (`R1`–`R6`) xem tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md).
+
+### A.1. Tóm tắt tích hợp vào hệ thống
+
+- **CSDL (`cinema_core`):** Bổ sung 3 bảng `posts`, `post_reactions`, `post_comments` qua migration mới `database/006_community_posts.sql` (chi tiết ở [Database Contract — Phụ lục A](database-contract.md#phụ-lục-a--csdl-cộng-đồng-mở-rộng)). Không thay đổi 26 bảng cũ.
+- **Core API (`/api/v1`):** Bổ sung 11 endpoint cho bài viết, cảm xúc (6 loại), bình luận và trả lời 1 cấp (chi tiết ở [API Contract — Phụ lục A](api-contract.md#phụ-lục-a--api-cộng-đồng-mở-rộng)). Không ảnh hưởng Payment và Notification service.
+- **Front-end SPA:** Bổ sung route `/community` (và tùy chọn `/community/:postId`) theo mô hình TanStack Query + `SessionContext` hiện có (chi tiết ở [Kiến trúc N5 — Phụ lục A](kien-truc-nen-tang-n5.md#phụ-lục-a--front-end-cho-tính-năng-cộng-đồng)).
+- **Tiêu chí nghiệm thu & CI:** Quy định tại [Yêu cầu & Nghiệm thu — Phụ lục A](yeu-cau-bat-buoc-va-nghiem-thu.md#phụ-lục-a--tiêu-chí-nghiệm-thu-tính-năng-cộng-đồng).
+
+### A.2. Quy trình phối hợp trước khi code
+
+1. Nhóm rà soát và xác nhận 6 quyết định (`R1`–`R6`) trong [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md#2-các-điểm-cần-thành-viên-duyệt-trước-khi-code-review-checklist) — đặc biệt là **R4** (URL ảnh vs upload) và **R5** (Phương án OpenAPI/CI).
+2. Sau khi chốt, mới tiến hành viết migration `006_community_posts.sql`, module backend `services/api/src/modules/community/`, UI `apps/web/src/features/community/` và test kèm theo.
+

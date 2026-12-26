@@ -7,8 +7,10 @@ import {
 } from "./logout-intent.js";
 export function createApiClient({ adapter } = {}) {
   const baseURL = import.meta.env.VITE_API_BASE_URL || "/api/v1";
-  const api = axios.create({ baseURL, timeout: 8000, ...(adapter ? { adapter } : {}) });
-  const sessionApi = axios.create({ baseURL, withCredentials: true, timeout: 8000, ...(adapter ? { adapter } : {}) });
+  // Both clients use Core endpoints relative to the configured API base.
+  const options = { baseURL, allowAbsoluteUrls: false, timeout: 8000, ...(adapter ? { adapter } : {}) };
+  const api = axios.create(options);
+  const sessionApi = axios.create({ ...options, withCredentials: true });
   let accessToken = null;
   let userId = null;
   let refreshInFlight = null;
@@ -46,7 +48,7 @@ export function createApiClient({ adapter } = {}) {
     for (const notify of expiryListeners) notify();
   }
 
-  async function login(credentials) {
+  async function login(credentials, method="password") {
     clearSession();
     const started = revision;
     const pendingLogout = readLogoutIntent();
@@ -56,7 +58,15 @@ export function createApiClient({ adapter } = {}) {
     }
     const { accessToken: token, user } = await writeSession(async () => {
       if (!loginIsCurrent()) throw new axios.CanceledError("Login cancelled before dispatch");
-      const { data } = await sessionApi.post("/auth/login", credentials);
+      const endpoint =
+        method === "google"
+          ? "/auth/google"
+          : "/auth/login";
+
+      const { data } = await sessionApi.post(
+        endpoint,
+        credentials,
+      );
       if (!loginIsCurrent()) throw new axios.CanceledError("Session changed during login");
       const session = data?.data;
       if (typeof session?.accessToken !== "string" || !session.accessToken || !session.user?.id) {

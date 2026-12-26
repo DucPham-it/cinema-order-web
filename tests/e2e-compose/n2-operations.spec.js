@@ -17,8 +17,15 @@ test("N2 staff can paste a ticket and the real API enforces scope and one-time u
       await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
       await page.waitForURL((url) => url.pathname !== "/login");
+      if (email === "staff@cinema.example") {
+        await page.goto("/operations/showtimes");
+        const row = page.getByRole("row").filter({ hasText: "Đang chiếu" });
+        await row.getByRole("button", { name: "Khán giả" }).click();
+        const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: /Danh sách khán giả/ }) }).last();
+        await expect(panel.getByRole("cell", { name: /\*+/ }).first()).toBeVisible();
+      }
       if (!page.url().endsWith("/operations/check-in")) {
-        await page.getByRole("link", { name: "Soát vé" }).click();
+        await page.getByRole("link", { name: "Soát vé", exact: true }).click();
       }
       for (const status of statuses) {
         await page.getByLabel("Mã vé", { exact: true }).fill(raw);
