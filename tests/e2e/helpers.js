@@ -24,6 +24,7 @@ export async function signIn(page, role) {
   await page.getByLabel("Email", { exact: true }).fill(`${role}@example.test`);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("demo-pass-123");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await page.waitForURL(url => url.pathname !== "/login");
 }
 
 export async function openAccountMenu(page) {

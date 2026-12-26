@@ -70,8 +70,18 @@ export function validateDemo(model) {
   if (!owner || s.initialize?.environment?.DATABASE_URL !== "postgresql://demo_owner:" + owner + "@db:5432/cinema_demo" ||
       s.db.environment.POSTGRES_DB !== "cinema_demo" || s.db.environment.POSTGRES_USER !== "demo_owner" ||
       !s.db.healthcheck?.test || s.initialize?.depends_on?.db?.condition !== "service_healthy") throw new Error("Invalid demo isolation");
+  const credentials = [owner, ...Object.values(roles).map(role =>
+    s.initialize.environment[role.toUpperCase() + "_DB_PASSWORD"])];
+  if (new Set(credentials).size !== credentials.length ||
+      credentials.some(value => typeof value !== "string" || !/^[0-9a-f]{48}$/.test(value))) {
+    throw new Error("Invalid demo role credentials");
+  }
   for (const [service, role] of Object.entries(roles)) {
     const app = s[service];
+    // readConfig prioritizes a service-specific URL over DATABASE_URL.
+    if (Object.keys(app.environment ?? {}).some(key => key.endsWith("_DATABASE_URL"))) {
+      throw new Error("Invalid demo database override: " + service);
+    }
     if (!app?.healthcheck?.test || s.web.depends_on?.[service]?.condition !== "service_healthy" ||
         (service !== "notification" && app.depends_on?.initialize?.condition !== "service_completed_successfully") ||
         app.environment.DATABASE_URL !== "postgresql://cinema_" + role + "_app:" +

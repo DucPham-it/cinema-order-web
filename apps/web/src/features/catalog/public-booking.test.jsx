@@ -4,9 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client.js";
-import { BookPage, loadBookPage } from "./book-page.jsx";
 import { QuickBookForm } from "./quick-book.jsx";
-import { SchedulePage, loadSchedule } from "./schedule-page.jsx";
+import { Schedule } from "./schedule.jsx";
 
 const movies = Array.from({ length: 101 }, (_, index) => ({ id: `m${index + 1}`, title: `Phim ${index + 1}` }));
 const cinemas = Array.from({ length: 101 }, (_, index) => ({ id: `c${index + 1}`, name: `Rạp ${index + 1}` }));
@@ -27,10 +26,13 @@ function pageResponse(items, { page, pageSize }) {
   } } };
 }
 
-function mockCatalog() {
+function mockCatalog(inventory = showtimes) {
   return vi.spyOn(api, "get").mockImplementation(async (path, { params }) => {
-    const items = datasets[path];
-    return pageResponse(params.movieId ? items.filter(item => item.movieId === params.movieId) : items, params);
+    const items = path === "/showtimes" ? inventory.filter(item =>
+      (!params.movieId || item.movieId === params.movieId) &&
+      (!params.cinemaId || item.cinemaId === params.cinemaId)
+    ) : datasets[path];
+    return pageResponse(items, params);
   });
 }
 
@@ -43,43 +45,39 @@ function SeatRoute() {
   return <h1>{useLocation().pathname}</h1>;
 }
 
-function renderRoute(path, loader, Component) {
+function renderRoute(path, Component) {
   const router = createMemoryRouter([
-    { path, loader, Component, HydrateFallback: () => null },
+    { path, Component },
     { path: "/showtimes/:id/seats", Component: SeatRoute },
-  ], { initialEntries: [path.replace(":movieId", movie.id)] });
+  ], { initialEntries: [path] });
   return render(withQueries(<RouterProvider router={router} />));
 }
 
 describe("public booking catalog", () => {
   it("keeps identical showtime hours on separate local dates and filters results from later pages", async () => {
-    const get = mockCatalog();
+    const get = mockCatalog(showtimes.map(item => ({ ...item, cinemaId: "c101" })));
     const user = userEvent.setup();
-    renderRoute("/schedule", loadSchedule, SchedulePage);
+    renderRoute("/cinemas", () => <Schedule cinemaId="c101" />);
 
-    expect(await screen.findByRole("link", { name: /05\/08\/2030 · 00:30 · 2D/ }))
+    await user.click(await screen.findByRole("button", { name: /05\/08/ }));
+    expect(await screen.findByRole("link", { name: /00:30 · 2D · Chọn ghế/ }))
       .toHaveAttribute("href", "/showtimes/first-night/seats");
-    expect(screen.getByRole("link", { name: /06\/08\/2030 · 00:30 · 2D/ }))
+    await user.click(screen.getByRole("button", { name: /06\/08/ }));
+    expect(screen.getByRole("link", { name: /00:30 · 2D · Chọn ghế/ }))
       .toHaveAttribute("href", "/showtimes/second-night/seats");
-    expect(screen.getByRole("heading", { name: movie.title })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Rạp 101" })).toBeVisible();
-
-    await user.selectOptions(screen.getByLabelText("Rạp chiếu"), "c101");
-    await user.selectOptions(screen.getByLabelText("Phim"), movie.id);
-    await user.selectOptions(screen.getByLabelText("Ngày chiếu"), "2030-08-06");
-    expect(screen.queryByRole("link", { name: /05\/08\/2030 · 00:30 · 2D/ })).toBeNull();
-    expect(screen.getByRole("link", { name: /06\/08\/2030 · 00:30 · 2D/ })).toBeVisible();
-    for (const path of Object.keys(datasets)) {
-      expect(get).toHaveBeenCalledWith(path, expect.objectContaining({ params: { page: 2, pageSize: 100 } }));
-    }
+    expect(get).toHaveBeenCalledWith("/movies", expect.objectContaining({ params: { page: 2, pageSize: 100 } }));
+    expect(get).toHaveBeenCalledWith("/showtimes", expect.objectContaining({
+      params: { cinemaId: "c101", page: 2, pageSize: 100 },
+    }));
   });
 
   it("books a movie, cinema and date from later pages and retains the movie filter on every showtime request", async () => {
     const get = mockCatalog();
     const user = userEvent.setup();
-    renderRoute("/book/:movieId", loadBookPage, BookPage);
+    renderRoute("/", QuickBookForm);
 
-    expect(await screen.findByLabelText("Phim")).toHaveValue(movie.id);
+    await screen.findByRole("option", { name: movie.title });
+    await user.selectOptions(screen.getByLabelText("Phim"), movie.id);
     await screen.findByRole("option", { name: "Rạp 101" });
     await user.selectOptions(screen.getByLabelText("Rạp"), "c101");
     await user.selectOptions(screen.getByLabelText("Ngày chiếu"), "2030-08-06");
@@ -105,10 +103,12 @@ describe("public booking catalog", () => {
     let failed = true;
     const get = vi.spyOn(api, "get").mockImplementation(async (path, { params }) => {
       if (path === failedPath && failed) throw { response: { status: 503 } };
-      return pageResponse(path === "/showtimes" ? [] : [cinemas[0]], params);
+      return pageResponse(path === "/showtimes" ? [] : path === "/movies" ? [movie] : [cinemas[0]], params);
     });
     const user = userEvent.setup();
-    render(withQueries(<MemoryRouter><QuickBookForm movies={[movie]} initialMovieId={movie.id} /></MemoryRouter>));
+    render(withQueries(<MemoryRouter><QuickBookForm /></MemoryRouter>));
+    await screen.findByRole("option", { name: movie.title });
+    await user.selectOptions(screen.getByLabelText("Phim"), movie.id);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được dữ liệu đặt vé.");
     expect(screen.queryByText("Chưa có suất chiếu mở bán cho lựa chọn này.")).toBeNull();
@@ -116,9 +116,9 @@ describe("public booking catalog", () => {
 
     failed = false;
     await user.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Chưa có suất chiếu mở bán cho lựa chọn này.");
+    expect(await screen.findByText("Chưa có suất chiếu mở bán cho lựa chọn này.")).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(get.mock.calls.map(([path]) => path).filter(path => path === failedPath)).toHaveLength(2);
-    expect(get.mock.calls.map(([path]) => path).filter(path => path !== failedPath)).toHaveLength(1);
+    expect(get.mock.calls.map(([path]) => path).filter(path => path !== failedPath)).toHaveLength(2);
   });
 });

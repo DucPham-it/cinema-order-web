@@ -67,7 +67,7 @@ test("mock Admin reset keeps the Admin session and current page", async ({ page 
   await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Phiên Admin được giữ nguyên");
   await expect(page).toHaveURL(/\/admin\/users\/password$/);
-  await expect(page.getByRole("button", { name: "Menu tài khoản" })).toBeVisible();
+  await expect((await openAccountMenu(page)).getByRole("button", { name: "Đăng xuất", exact: true })).toBeVisible();
 });
 
 test("expired Admin refresh clears protected navigation and returns to login", async ({ page }) => {

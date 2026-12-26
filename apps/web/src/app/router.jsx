@@ -1,5 +1,5 @@
 import { CinemaShell } from "./cinema-shell.jsx";
-import { createBrowserRouter, isRouteErrorResponse, Link, Navigate, Outlet, useRouteError } from "react-router";
+import { createBrowserRouter, isRouteErrorResponse, Link, Navigate, Outlet, redirect, useRouteError } from "react-router";
 import { useSession } from "./providers.jsx";
 
 // N4 ships the route manifest separately. Keep its pages lazy and omit links
@@ -45,7 +45,11 @@ export const router = createBrowserRouter([{
     { path: "schedule", lazy: async () => { const module = await import("../features/catalog/schedule-page.jsx"); return { loader: module.loadSchedule, Component: module.SchedulePage }; } },
     { path: "book", lazy: async () => { const module = await import("../features/catalog/book-page.jsx"); return { loader: module.loadBookPage, Component: module.BookPage }; } },
     { path: "book/:movieId", lazy: async () => { const module = await import("../features/catalog/book-page.jsx"); return { loader: module.loadBookPage, Component: module.BookPage }; } },
-    { path: "movies/:movieId", lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },
+    { path: "cinema", lazy: async () => ({ Component: (await import("../features/catalog/schedule.jsx")).CinemasPage }) },
+    { path: "cinemas", loader: ({ request }) => redirect("/cinema" + new URL(request.url).search) },
+    { path: "movies/:movieId",
+      shouldRevalidate: ({ currentParams, nextParams }) => currentParams.movieId !== nextParams.movieId,
+      lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },
     { path: "login", lazy: auth("LoginPage") },
     { path: "register", lazy: auth("RegisterPage") },
     { path: "verify-email", lazy: auth("VerifyPage") },

@@ -96,8 +96,8 @@ describe("i18n language switcher", () => {
 
     expect(document.documentElement.lang).toBe("en");
     const enNav = screen.getByRole("navigation", { name: "Main navigation" });
+    expect(within(enNav).getByRole("link", { name: "Cinemas" })).toBeVisible();
     expect(within(enNav).getByRole("link", { name: "Showtimes" })).toBeVisible();
-    expect(within(enNav).getByRole("link", { name: "Book tickets" })).toBeVisible();
     expect(within(screen.getByRole("banner")).getByRole("link", { name: "Sign in" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Movies" })).toBeVisible();
 
@@ -105,8 +105,8 @@ describe("i18n language switcher", () => {
 
     expect(document.documentElement.lang).toBe("vi");
     const viNav = screen.getByRole("navigation", { name: "Điều hướng chính" });
+    expect(within(viNav).getByRole("link", { name: "Rạp chiếu" })).toHaveAttribute("href", "/cinema");
     expect(within(viNav).getByRole("link", { name: "Lịch chiếu" })).toBeVisible();
-    expect(within(viNav).getByRole("link", { name: "Đặt vé" })).toBeVisible();
     expect(within(screen.getByRole("banner")).getByRole("link", { name: "Đăng nhập" })).toBeVisible();
   });
 

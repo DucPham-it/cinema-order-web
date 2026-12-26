@@ -526,7 +526,7 @@ export function RegisterPage() {
   return (
     <AccountForm
       title="Đăng ký"
-      subtitle="Tạo tài khoản để quản lý vé của bạn."
+      subtitle="Tạo tài khoản mới"
       schema={z.object({ fullName, email, password })}
       fields={[
         { name: "fullName", label: "Họ tên", autoComplete: "name" },

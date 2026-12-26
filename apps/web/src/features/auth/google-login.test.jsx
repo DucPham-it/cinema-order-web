@@ -237,8 +237,8 @@ async function captureGoogleCallback() {
   });
 
   await waitFor(() => {
-    expect(googleSdk.onSuccess)
-      .toEqual(expect.any(Function));
+    expect(googleSdk.onSuccess).toEqual(expect.any(Function));
+    expect(googleSdk.onError).toEqual(expect.any(Function));
   });
 
   // Lưu callback tại thời điểm hiện tại.

@@ -4,6 +4,11 @@ Dự án dùng Supabase PostgreSQL cho ba dịch vụ Node.js. Frontend gọi Co
 Giữ ba schema riêng tư, không thêm vào danh sách schema của Data API.
 Đăng nhập Google do Core xử lý. Migration chỉ tạo cấu trúc lưu dữ liệu.
 
+Trong Dashboard → Table Editor, chọn `cinema_core` để xem phim, suất chiếu
+và đặt vé. Chọn `cinema_payment` hoặc `cinema_notification` để xem bảng của
+từng dịch vụ. Schema `public` có thể trống vì ứng dụng lưu bảng trong ba
+schema riêng.
+
 ## Cập nhật database đã liên kết
 
 Chạy từ thư mục gốc với Supabase CLI 3.8.0. Trên máy mới, đăng nhập

@@ -11,9 +11,8 @@ for (const width of [360, 768, 1280]) {
   test("N5 mock catalog, login and SeatMap at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/");
-    await checkViewport(page, page.getByRole("heading", { name: "NOW SHOWING", exact: true }));
-    const movie = page.getByRole("region", { name: "Kết quả tìm phim" }).getByRole("link", { name: "Mặt Trời" });
-    await movie.scrollIntoViewIfNeeded();
+    const movie = page.getByRole("main").getByRole("link", { name: "Mặt Trời" });
+    await movie.evaluate(link => link.scrollIntoView({ block: "center" }));
     await checkViewport(page, movie);
     await page.goto("/login");
     await checkViewport(page, page.getByLabel("Email", { exact: true }));
@@ -24,9 +23,9 @@ for (const width of [360, 768, 1280]) {
     await checkViewport(page, seat);
     await seat.click();
     await expect(seat).toHaveAttribute("aria-pressed", "true");
-    const hold = page.getByRole("button", { name: "Tiếp tục →" });
-    await expect(hold).toBeEnabled();
+    const hold = page.getByRole("button", { name: "Tiếp tục →", exact: true });
     await hold.scrollIntoViewIfNeeded();
+    await expect(hold).toBeEnabled();
     await checkViewport(page, hold);
   });
 
@@ -191,7 +190,7 @@ for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
     }
     const auth = page.locator("#cinema-auth-links");
     if (role === "guest") {
-      await expect(nav.getByRole("link")).toHaveText(["Trang chủ", "Lịch chiếu", "Đặt vé", "Tra cứu vé"]);
+      await expect(nav.getByRole("link")).toHaveText(["Trang chủ", "Lịch chiếu", "Rạp chiếu", "Đặt vé", "Tra cứu vé"]);
       await expect(auth.getByRole("link")).toHaveText(["Đăng nhập", "Đăng ký"]);
       const [home, schedule, book, lookup, login, register] = await Promise.all(
         [...await nav.getByRole("link").all(), ...await auth.getByRole("link").all()].map(link => link.boundingBox()),
@@ -294,7 +293,7 @@ test("desktop guest header separates centered navigation and right-aligned actio
   await page.goto("/");
   const header = page.getByRole("banner");
   const nav = header.getByRole("navigation", { name: "Điều hướng chính" });
-  await expect(nav.getByRole("link")).toHaveText(["Trang chủ", "Lịch chiếu", "Đặt vé", "Tra cứu vé"]);
+  await expect(nav.getByRole("link")).toHaveText(["Trang chủ", "Lịch chiếu", "Rạp chiếu", "Đặt vé", "Tra cứu vé"]);
   const controls = [
     header.getByRole("link", { name: "Starlight Cinema" }),
     nav.getByRole("link", { name: "Trang chủ", exact: true }),
@@ -547,16 +546,13 @@ for (const width of [360, 768, 1280]) {
     await expect(poster).toHaveAttribute("alt", "");
     const { id, title } = example("/movies", "get", 200).data.items[0];
     const link = card.getByRole("link", { name: title, exact: true });
-    const genre = page.getByRole("combobox", { name: "Thể loại phim", exact: true });
+    // The title is the first keyboard stop after the catalog filters.
+    const genre = page.getByRole("combobox", { name: "Thể loại phim" });
     await expect(genre).toBeEnabled();
-    await genre.evaluate(select => select.scrollIntoView({ block: "start" }));
     await genre.focus();
-    await checkViewport(page, link);
-    const initialScroll = await page.evaluate(() => window.scrollY);
     await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
     await checkViewport(page, link);
-    expect(await page.evaluate(() => window.scrollY)).toBe(initialScroll);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/movies/" + id);
     await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();

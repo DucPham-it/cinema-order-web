@@ -6,12 +6,12 @@ test("shared router offers checkout only with the N4 route manifest and a confir
   const integrated = existsSync(new URL("../../apps/web/src/features/checkout/booking-routes.js", import.meta.url));
   await page.setViewportSize({ width: 360, height: 800 });
   const showtime = example("/showtimes", "get", 200).data.items[0];
-  await page.goto("/book");
+  await page.goto("/");
   await page.getByRole("combobox", { name: "Phim", exact: true }).selectOption(showtime.movieId);
   await page.getByRole("combobox", { name: "Rạp", exact: true }).selectOption(showtime.cinemaId);
   await page.getByRole("combobox", { name: "Ngày chiếu", exact: true }).selectOption({ index: 1 });
   await page.getByRole("combobox", { name: "Giờ chiếu", exact: true }).selectOption(showtime.id);
-  await page.getByRole("button", { name: "Chọn ghế →" }).click();
+  await page.getByRole("form", { name: "Đặt vé nhanh" }).getByRole("button", { name: /Chọn ghế/ }).click();
   await expect(page).toHaveURL(new RegExp("/showtimes/" + showtime.id + "/seats$"));
   const checkout = page.getByRole("button", { name: integrated ? "Tiếp tục →" : "Giữ ghế", exact: true });
   await expect(checkout).toBeDisabled();
