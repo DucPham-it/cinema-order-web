@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
-test("N2 Admin provisions catalog and schedules a draft against the real API", async ({ request }) => {
+test("N2 Admin provisions catalog and schedules a draft against the real API", async ({ request, page }) => {
   test.skip(process.env.W3_N2_E2E !== "1", "Enable after the N2 modules and test seed are wired into Compose");
   const password = process.env.W3_SEED_PASSWORD;
   expect(password?.length).toBeGreaterThanOrEqual(8);
@@ -12,14 +12,38 @@ test("N2 Admin provisions catalog and schedules a draft against the real API", a
     return { headers: { Authorization: "Bearer " + accessToken }, cinemaId: user.cinemaId };
   }
 
-  const { headers } = await loginAs("admin@cinema.example");
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill("admin@cinema.example");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  const loggedIn = page.waitForResponse(r => r.url().endsWith("/auth/login"));
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  const headers = { Authorization: "Bearer " + (await (await loggedIn).json()).data.accessToken };
+  await page.waitForURL(url => url.pathname !== "/login");
+  await page.goto("/admin/catalog");
   const manager = await loginAs("manager@cinema.example");
   const otherManager = await loginAs("manager02@cinema.example");
   const suffix = randomUUID();
   const resources = [];
 
   async function write(path, data) {
-    const response = await request.post("/api/v1" + path, { data, headers });
+    const tabs = { cinemas: "Rạp", auditoriums: "Phòng", seats: "Ghế", movies: "Phim",
+      "price-rules": "Giá vé", combos: "Combo" };
+    const schedule = path === "/operations/showtimes";
+    if (schedule) await page.goto(path);
+    else await page.getByRole("button", { name: tabs[path.split("/").pop()], exact: true }).click();
+    await page.getByRole("button", { name: schedule ? "Tạo suất" : "Thêm mới", exact: true }).click();
+    for (const [key, value] of Object.entries(data)) {
+      if (value === null) continue;
+      const field = page.locator(`form [name="${key}"]`).last();
+      if (await field.evaluate(el => el.tagName === "SELECT")) {
+        await field.selectOption(Array.isArray(value) ? value : String(value));
+      } else if (key === "startsAt") {
+        await field.fill(new Date(Date.parse(value) + 7 * 3600000).toISOString().slice(0, 19));
+      } else await field.fill(String(value));
+    }
+    const created = page.waitForResponse(r => r.url().endsWith("/api/v1" + path) && r.request().method() === "POST");
+    await page.getByRole("button", { name: schedule ? "Lưu suất" : "Lưu", exact: true }).click();
+    const response = await created;
     expect(response.status()).toBe(201);
     const result = (await response.json()).data;
     resources.push(`${path}/${result.id}`);
@@ -42,10 +66,16 @@ test("N2 Admin provisions catalog and schedules a draft against the real API", a
     const startsAt = new Date(Date.now() + 86_400_000).toISOString();
     const showtime = await write("/operations/showtimes", { movieId: movie.id, auditoriumId: room.id, startsAt, format: "2D" });
     expect(showtime).toMatchObject({ cinemaId: cinema.id, status: "draft" });
-    const updated = await request.put(`/api/v1/admin/movies/${movie.id}`, {
-      headers, data: { ...movie, title: "E2E movie updated" },
-    });
-    expect(updated.status()).toBe(200);
+    await page.goto("/admin/catalog");
+    await page.getByRole("button", { name: "Phim", exact: true }).click();
+    await page.getByRole("row").filter({ hasText: movie.title }).getByRole("button", { name: "Sửa" }).click();
+    await page.getByLabel("Tên phim").fill("E2E movie updated");
+    await page.getByRole("button", { name: "Lưu", exact: true }).click();
+    await expect(page.getByRole("cell", { name: "E2E movie updated", exact: true })).toBeVisible();
+    await page.goto("/operations/reports");
+    await page.getByLabel("Nhóm theo").selectOption("cinema");
+    await page.getByRole("button", { name: "Xem báo cáo" }).click();
+    await expect(page.getByRole("heading", { name: /Tổng kỳ.*theo rạp/ })).toBeVisible();
     const detail = await request.get(`/api/v1/admin/movies/${movie.id}`, { headers });
     expect((await detail.json()).data.title).toBe("E2E movie updated");
     const localDay = (date) => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -74,6 +104,17 @@ test("N2 Admin provisions catalog and schedules a draft against the real API", a
     expect((await emptyScope.json()).data).toMatchObject({
       items: [], pagination: { total: 0 }, totals: { capacity: 0, netRevenueVnd: 0, issuedTicketCount: 0 },
     });
+
+    await page.goto("/operations/showtimes");
+    const draft = page.getByRole("row").filter({ hasText: "E2E movie updated" });
+    await draft.getByRole("button", { name: "Sửa" }).click();
+    await page.getByLabel("Định dạng").selectOption("3D");
+    await page.getByRole("button", { name: "Lưu suất" }).click();
+    await expect(draft).toContainText("3D");
+    await draft.getByRole("button", { name: "Xóa" }).click();
+    await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+    await expect(draft).toHaveCount(0);
+    resources.pop(); // The UI deleted the last resource (the draft).
   } finally {
     for (const resource of resources.reverse()) {
       const deleted = await request.delete("/api/v1" + resource, { headers });
