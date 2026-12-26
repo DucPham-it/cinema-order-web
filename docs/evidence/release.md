@@ -1,5 +1,37 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-stack-77"></a>
+## N5 · Docker Compose sau khi tích hợp #77 ngày 26/12/2026
+
+### CI của nhánh nguồn
+
+[PR #77](https://github.com/DucPham-it/cinema-order-web/pull/77) tại [9989727](https://github.com/DucPham-it/cinema-order-web/commit/99897279250b9980119dff9c72056db33a4029b2) đạt 5/5 check. [Playwright mock](https://github.com/DucPham-it/cinema-order-web/actions/runs/51947057571/job/160610278342) đạt 143/143 ngay lần đầu, gồm bốn ca chặn điều hướng khi lưu rạp. Không còn retry trong lượt này. [Audit frontend](https://github.com/DucPham-it/cinema-order-web/actions/runs/51947057571/job/160610278016) ghi nhận 0 lỗ hổng với Axios 1.23.0. [Contracts và build](https://github.com/DucPham-it/cinema-order-web/actions/runs/51947057571/job/160610278389) ghi nhận 855 test backend đạt, coverage Core 2.393/2.688 dòng (89,02%).
+
+Artifact của [lượt CI này](https://github.com/DucPham-it/cinema-order-web/actions/runs/51947057571) gồm [coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/51947057571/artifacts/17912110916), [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/51947057571/artifacts/17910918873), [foundation](https://github.com/DucPham-it/cinema-order-web/actions/runs/51947057571/artifacts/17911487898) và [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/51947057571/artifacts/17912105930). Cần lấy lại minh chứng trên SHA phát hành.
+
+### Kiểm tra N5 tại local
+
+Ghép `9989727` vào `dfc4961`. Dùng bản xuất từ Git index sau giải quyết conflict, trước khi bổ sung tài liệu và test sandbox. Không sao chép .env, node_modules hay dữ liệu DB cũ. Đây là kiểm tra local trong lúc merge. AC22 vẫn cần clone sạch từ commit phát hành.
+
+1. Từ thư mục gốc của bản xuất, kiểm tra hai cổng 4182, 8028 còn trống và dùng tên project mới. Chạy `docker compose -p n5ac9989727 up -d --build --wait --wait-timeout 140`. Compose chọn compose.yaml. Dùng `-f compose.yaml` để tránh cảnh báo nhiều file.
+2. Kiểm tra `docker compose -p n5ac9989727 -f compose.yaml ps -a`. Guard, keys và initialize thoát với mã 0. PostgreSQL, Core, Payment, Notification, Mailpit và web đều healthy. Core chạy với UID 1000 và nạp được bộ phân tích URL SeatMap trong image.
+3. Chạy lại `docker compose -p n5ac9989727 up -d --wait --wait-timeout 120` trên cùng volume. Cả hai lần đều có 7 migration (001–007), 7 tài khoản và 5 phim. Có cột google_sub và bảng google_login_challenges. Không bật Google Sign-In hoặc kết nối WebSocket thật trong sandbox.
+4. Theo [hướng dẫn chạy local](../../README.md#chạy-toàn-bộ-ứng-dụng-trên-máy-cá-nhân), bật `N5_SANDBOX_LIVE=1` cho [test sandbox](../../test/n5-sandbox.test.js). Đã xác minh proxy trả đúng JSON từ Core, trang Swagger và tài nguyên JS, SPA trên /login và URL chi tiết phim, HTML có og:title trên trang chia sẻ.
+5. Node 22 với `node --test test/n5-*.test.js test/contracts.test.js test/secret-hygiene.test.js` đạt 133/133 khi bật kiểm tra trực tiếp. Test scanner Python đạt 12/12. Vitest web đạt 278/278, gồm kiểm tra Axios khi refresh, phiên người dùng và thay đổi phiên bản hold trong Booking Context. Build Vite đạt, audit frontend local 0 lỗ hổng. Production preview trên Chromium với axe và API mô phỏng đạt 99/99 không retry. Kiểm tra offline Render Blueprint, profile web và cấu hình demo đạt.
+6. Playwright mock trên Chromium đạt 143/143. Sau khi chạy, scanner kiểm tra 101 tệp và mục trong archive của playwright-report, test-results, apps/web/dist và apps/web/test-results, không phát hiện mẫu credential.
+
+### Kiểm tra bổ sung sau rà soát sandbox ngày 26/12/2026
+
+- Cả hai file Compose qua `config --quiet`. [Test sandbox](../../test/n5-sandbox.test.js) offline đạt 13/13, gồm đối chiếu tên project, tài khoản, volume và cổng DB phát triển với sandbox, cùng trường hợp Swagger đổi phương thức nhưng giữ nguyên tổng số operation.
+- Chạy `docker compose down` giữ volume rồi `docker compose up -d --wait` trên project thử riêng. Sáu dịch vụ healthy. Dùng Node 22 với lệnh ở bước 5, bật `N5_SANDBOX_LIVE=1`, `N5_SANDBOX_BROWSER=1` và `PLAYWRIGHT_CHANNEL=msedge`, đạt 139/139. Ba phiên Edge tách biệt của Admin, Manager và Staff nhận đúng tài khoản, cookie Secure và HttpOnly, refresh xoay cookie, logout xóa cookie và refresh tiếp theo trả 401. Đây là kiểm tra API qua trình duyệt, chưa nghiệm thu thao tác UI.
+- **Swagger chưa đạt.** Chạy riêng [kiểm tra hợp đồng](../../README.md#chạy-toàn-bộ-ứng-dụng-trên-máy-cá-nhân) với `N5_SANDBOX_CONTRACT=1`. Kết quả 13 đạt, 1 lỗi, exit code 1. Thiếu đúng `POST /auth/google`, không có operation dư. Không loại trừ đường dẫn này khỏi phép so sánh. Kết quả 139/139 ở trên không bao gồm bước này.
+- **Chưa xác minh DB role isolation.** Truy vấn `SELECT current_user, rolsuper FROM pg_roles WHERE rolname = current_user` trên PostgreSQL local trả về `cinema_test` với `rolsuper = true`. [Cấu hình sandbox](../../scripts/n5-sandbox.mjs) cấp cùng tài khoản DB cho Core, Payment và Notification. Volume khóa riêng theo dịch vụ không chứng minh quyền SQL được tách biệt. Cần đối chiếu kiểm thử role của N2 và xác minh lại trên Supabase trước khi chốt.
+
+### Phụ thuộc còn mở
+
+- **N1 · Auth và Swagger.** `npm run contracts:check` khớp ba spec. So sánh các cặp phương thức và đường dẫn trong contracts/openapi.core.json với GET /openapi.json qua cổng 4182 cho thấy Core trả 82/83 operation. Thiếu POST /auth/google dù [router](https://github.com/DucPham-it/cinema-order-web/blob/9989727/services/api/src/modules/auth/routes.js#L30) có khai báo. [authPaths](https://github.com/DucPham-it/cinema-order-web/blob/9989727/services/api/src/app.js#L101-L105) liệt kê /auth/logout hai lần. Cần N1 đối chiếu và bổ sung đường dẫn, sau đó N5 kiểm tra lại qua proxy.
+- Chưa xác nhận đăng nhập Google trên origin thật, quyền DB Supabase, WebSocket qua WSS, webhook, email và URL production. Các ca mock và smoke không thay thế báo cáo E2E API thật của N1, N2 và N4.
+
 <a id="n5-ac-26-12"></a>
 ## N5 · Hồi quy sau thay đổi giao diện ngày 26/12/2026
 
@@ -39,6 +71,43 @@ Trên bản local đang ghép `e1af9fd` vào `5a3db47`, lượt kiểm tra lại
 - Sau yêu cầu sửa prototype #65, N5 phản hồi tại [5604891](https://github.com/DucPham-it/cinema-order-web/pull/65#issuecomment-8067812233) và [fd3c16a](https://github.com/DucPham-it/cinema-order-web/pull/65#issuecomment-8087265187). Đây là hai nhận xét bổ sung, chưa phải phê duyệt.
 - N1 #66 về Google OAuth, từ [yêu cầu sửa f2a4ceb](https://github.com/DucPham-it/cinema-order-web/pull/66#pullrequestreview-6508230747) đến [duyệt 00b2968](https://github.com/DucPham-it/cinema-order-web/pull/66#pullrequestreview-6508439708).
 - AC21/22/24 còn cần bằng chứng trên bản phát hành gồm năm luồng API thật từ N1/N2/N4, stack Compose từ clone sạch, DB, bảo mật, hiệu năng API của N2 và web của N1, URL công khai và xác nhận của reviewer. Xem [bảng AC](../notes/ac-evidence.md#w3-n5-evidence).
+
+<a id="n5-deployment-readiness"></a>
+## N5 · Kiểm tra triển khai local ngày 25/12/2026
+
+Nền [5a3db47](https://github.com/DucPham-it/cinema-order-web/commit/5a3db470826b5d84805a5f5b15a2c90adaa2ac7c) cộng thay đổi local. Chưa có SHA phát hành hay CI cho phần mới.
+
+### AC18 và AC22 · Hồi quy cấu hình sandbox
+
+- Thử riêng với Docker Compose trên thay đổi local. Ba job guard, keys và initialize hoàn tất. Sáu dịch vụ healthy khi chạy mới, chạy lại và tạo lại container sau `down` giữ volume. Staff đăng nhập, refresh và logout qua Edge sau khi tạo lại. Gắn dữ liệu PostgreSQL chỉ đọc cho guard mà không gắn khóa gốc khiến guard dừng với mã 1, đúng dự kiến.
+- Qua localhost cổng 4182, /docs chuyển đến /docs/ và Edge hiển thị 81 khối thao tác Swagger. /openapi.json trả đặc tả chứa GET /movies, /health trả JSON của Core với database ready. /login vẫn trả SPA. Đây là kiểm tra đường dẫn, chưa chốt độ phủ hợp đồng OpenAPI.
+- [Regression test](../../test/n5-sandbox.test.js) bao gồm mất master, cấu hình không đồng bộ, khóa không hợp lệ, biến thừa hoặc thiếu và định tuyến Nginx. [Workflow](../../.github/workflows/verify.yml) chạy nhóm offline. Dùng [hướng dẫn local](../../README.md) với N5_SANDBOX_LIVE=1 cho kiểm tra HTTP thật.
+
+### AC10, AC12 và AC18
+
+- `npm --prefix apps/web audit` ghi nhận một moderate trên Axios 1.21.1 ([GHSA-26pv-57r2-4g6r](https://github.com/advisories/GHSA-26pv-57r2-4g6r)). Sau khi cập nhật dependency trực tiếp và cài lại từ lockfile với Axios 1.23.0, audit trả 0. Không thay ngưỡng CI.
+- Node 22 và Edge. Vitest frontend 243/243, trong đó [API client](../../apps/web/src/api/client.test.js) 30/30. Kiểm tra giữ body, header và thay access token khi retry cùng tài khoản, không refresh hoặc replay sau 422/429. Playwright mock 126/126 và preview 82/82 với axe bật, không retry. Scanner kiểm tra 40 tệp và mục trong archive báo cáo trình duyệt.
+- Với Core thật qua SPA local, Staff đăng nhập 200, tải lại trang khôi phục phiên 200, logout 200. Không còn cookie refresh. Mở lại đường dẫn soát vé sau logout trả về login, refresh 401. Không lưu nội dung request, cookie hoặc ảnh đăng nhập.
+
+### AC14 và AC04
+
+- [Booking Context](../../apps/web/src/app/providers.jsx) lưu hold theo suất và trạng thái đổi ghế. [Checkout](../../apps/web/src/features/checkout/checkout-page.jsx) giữ số lượng combo theo khóa gồm ID và phiên bản hold. [Test tích hợp của N5](../../apps/web/src/app/providers.test.jsx) dùng Checkout thật với HTTP giả lập. Cùng ID, đổi version từ 1 sang 2 làm số lượng về 0 sau khi chọn 2. Reducer bỏ qua kết quả đặt vé cũ và xóa trạng thái PATCH khi reset. Không thêm nguồn lưu combo thứ hai.
+- [N3 AC11](w3-n3-local.md) ghi nhận mã vé của Guest và Customer khi đơn confirmed, vé valid và không trả mã sau soát. [Test hiển thị của N4](../../apps/web/src/features/tickets/ticket-list.test.jsx) kiểm QR, sao chép và ẩn mã khi checked_in hoặc void. [Kịch bản Compose](../../tests/e2e-compose/booking-flow.spec.js) có kiểm tra QR, văn bản, clipboard và khác chủ. [Template email N1](../../services/notification/src/modules/jobs/templates.js) dùng cùng qrToken cho ảnh và mã chữ chia nhóm bốn ký tự. Đây là đối chiếu source và minh chứng hiện có. Chưa xác nhận thư đến thật hoặc chạy đủ năm luồng trên SHA cuối.
+
+### AC17, AC22, AC23 và AC24
+
+Theo [hướng dẫn chạy local](../../README.md), chạy hai lượt trên cùng project, sau đó lặp lại trên clone riêng của nền trên có chép các thay đổi ứng dụng và cấu hình chưa commit, không chép node_modules hay .env. Docker Compose v5.5.1 chọn compose.yaml, có cảnh báo vì giữ file docker-compose.yml cho DB phát triển cũ.
+
+| Kiểm tra | Kết quả local |
+|---|---|
+| `docker compose up -d --build --wait` | keys và initialize hoàn tất. PostgreSQL, Core, Payment, Notification, Mailpit và SPA healthy |
+| Chạy lại `docker compose up -d --wait` | 5 migration, 7 tài khoản, 5 phim ở cả hai lần. Đăng nhập Admin, Manager, Staff qua proxy trả 200 đúng vai trò |
+| Clone riêng | Cùng số liệu DB và đăng nhập. Web trả 200 cho /, /login và /api/v1/movies. Trong container Core, /health, /docs/ và /openapi.json trả 200 |
+| `node scripts/cloud-smoke.mjs blueprint` | Đạt kiểm tra cấu trúc ngoại tuyến |
+| `node scripts/check-cloud.mjs web` | Hai rewrite API và share trong apps/web/vercel.json còn dùng URL mẫu |
+| Kiểm tra profile core, payment, notification | Shell local chưa có đủ cấu hình production, gồm kết nối DB/TLS, origin, khóa dịch vụ và email. Không suy ra trạng thái biến môi trường trên Render |
+
+Đã hạ các project thử và volume do lượt này tạo. Cấu hình mặc định dùng runner test tuần 3, PostgreSQL cô lập và cùng tài khoản DB thử cho ba dịch vụ. Không dùng để chứng minh phân quyền DB production hoặc thay thế demo của #60. Cần kiểm tra lại clone sạch trên SHA phát hành, URL HTTPS thật, webhook, email, quyền truy cập và kết quả CI trước khi chốt.
 
 <a id="n5-acceptance"></a>
 ## N5 · Kiểm tra form và clone sạch ngày 25/12/2026

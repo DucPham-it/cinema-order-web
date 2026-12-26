@@ -1,0 +1,159 @@
+# N5 isolated local stack. Legacy developer DB: docker compose -f docker-compose.yml up
+name: cinema-sandbox
+x-node: &node
+  build: .
+  networks: [private]
+x-service: &service
+  <<: *node
+  depends_on:
+    initialize:
+      condition: service_completed_successfully
+  healthcheck: &health
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+    interval: 4s
+    timeout: 3s
+    retries: 25
+x-env: &env
+  NODE_ENV: test
+  SERVICE_TOKEN_ISSUER: cinema-services
+
+services:
+  # Check the data volume even when every derived credential volume was lost.
+  guard:
+    build: .
+    user: "0:0"
+    network_mode: none
+    read_only: true
+    volumes:
+      - sandbox_data:/pgdata:ro
+      - master:/sandbox/master:ro
+    command:
+      - node
+      - -e
+      - |
+        const fs = require('node:fs');
+        if (fs.readdirSync('/pgdata').length && !fs.existsSync('/sandbox/master/keys.json')) {
+          throw new Error('Existing sandbox database without master. Restore matching volumes.');
+        }
+
+  keys:
+    depends_on:
+      guard:
+        condition: service_completed_successfully
+    build: .
+    network_mode: none
+    command: [node, scripts/n5-sandbox.mjs]
+    volumes:
+      - master:/sandbox/master
+      - db_keys:/sandbox/db
+      - seed_keys:/sandbox/initialize
+      - api_keys:/sandbox/api
+      - payment_keys:/sandbox/payment
+      - notification_keys:/sandbox/notification
+
+  db:
+    image: postgres:17
+    networks: [private]
+    depends_on:
+      keys:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: cinema_w2_test
+      POSTGRES_USER: cinema_test
+      POSTGRES_PASSWORD_FILE: /keys/password
+    volumes:
+      - db_keys:/keys:ro
+      - sandbox_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U cinema_test -d cinema_w2_test']
+      interval: 3s
+      timeout: 3s
+      retries: 25
+
+  initialize:
+    <<: *node
+    command: [node, --import, ./scripts/n5-sandbox-env.mjs, scripts/w2-db-handoff.mjs]
+    volumes: [seed_keys:/sandbox/initialize:ro]
+    environment:
+      NODE_ENV: test
+      SANDBOX_SERVICE: initialize
+      W2_MIGRATE_SCRIPT: database/migrate-w3.mjs
+      W2_SEED_SCRIPT: database/seed-w3.mjs
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *service
+    command: [node, --import, ./scripts/n5-sandbox-env.mjs, services/api/src/server.js]
+    volumes: [api_keys:/sandbox/api:ro]
+    environment:
+      <<: *env
+      SANDBOX_SERVICE: api
+      PORT: 3000
+      WEB_ORIGIN: http://localhost:4182
+      NOTIFICATION_BASE_URL: http://127.0.0.1:3002/api/v1
+      PAYMENT_BASE_URL: http://payment:3001/api/v1
+      PAYMENT_SIMULATION_ENABLED: "true"
+
+  payment:
+    <<: *service
+    command: [node, --import, ./scripts/n5-sandbox-env.mjs, services/payment/src/server.js]
+    volumes: [payment_keys:/sandbox/payment:ro]
+    environment:
+      <<: *env
+      SANDBOX_SERVICE: payment
+      PORT: 3001
+      CORE_BASE_URL: http://api:3000/api/v1
+      PAYMENT_SIMULATION_ENABLED: "true"
+
+  notification:
+    build: .
+    network_mode: service:api
+    healthcheck: *health
+    command: [node, --import, ./scripts/n5-sandbox-env.mjs, services/notification/src/server.js]
+    volumes: [notification_keys:/sandbox/notification:ro]
+    environment:
+      <<: *env
+      SANDBOX_SERVICE: notification
+      PORT: 3002
+      MAIL_TRANSPORT: smtp
+      MAIL_ACTION_ORIGIN: http://localhost:4182
+      MAIL_FROM: cinema@example.test
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+
+  mailpit:
+    image: axllent/mailpit:v1
+    networks: [private, local]
+    ports: ['127.0.0.1:8028:8025']
+
+  web:
+    build: ./apps/web
+    networks: [private, local]
+    ports: ['127.0.0.1:4182:80']
+    depends_on:
+      api:
+        condition: service_healthy
+      payment:
+        condition: service_healthy
+      notification:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1/']
+      interval: 4s
+      timeout: 3s
+      retries: 15
+
+networks:
+  private:
+    internal: true
+  local: {}
+volumes:
+  master: {}
+  db_keys: {}
+  seed_keys: {}
+  api_keys: {}
+  payment_keys: {}
+  notification_keys: {}
+  sandbox_data: {}
