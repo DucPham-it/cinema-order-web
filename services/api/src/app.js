@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Router } from "express";
 import swaggerUi from "swagger-ui-express";
 import cookieParser from "cookie-parser";
+import { createGoogleVerifier } from "./modules/auth/google.js";
 
 import { createCatalogRepository } from "./modules/catalog/repository.js";
 import {
@@ -99,6 +100,8 @@ const authPaths = [
   "/auth/login",
   "/auth/refresh",
   "/auth/logout",
+  "/auth/logout",
+  "/auth/google/challenge",
 ];
 
 const liveSpec = {
@@ -129,6 +132,7 @@ export function createCoreRoutes({
   paymentClient = null,
   notificationClient = null,
   handlePaymentEvent,
+  publishSeatUpdate,
   env = process.env,
 }) {
   // Kiểm tra cấu hình bảo mật
@@ -140,7 +144,15 @@ export function createCoreRoutes({
   const auth = createAuthMiddleware({ db, access, env });
 
   // Rate limiting
-  apiRouter.post("/auth/login", security.loginLimiter);
+  apiRouter.post(
+    ["/auth/login", "/auth/google"],
+    security.loginLimiter,
+  );
+
+  apiRouter.post(
+    "/auth/google/challenge",
+    security.googleChallengeLimiter,
+  );
 
   apiRouter.post(
     ["/auth/password-reset-requests", "/auth/password-resets"],
@@ -163,9 +175,9 @@ export function createCoreRoutes({
 
   // N1: Origin validation
   apiRouter.post(
-    ["/auth/refresh", "/auth/logout"],
+    ["/auth/refresh", "/auth/logout", "/auth/google", "/auth/google/challenge"],
     requireOrigin(config.webOrigin),
-  );
+);
 
   apiRouter.post("/bookings/lookup", security.lookupLimiter);
   apiRouter.post("/showtimes/:showtimeId/holds", security.holdLimiter);
@@ -174,10 +186,22 @@ export function createCoreRoutes({
 
 
   const authRepository = createAuthRepository(db);
+
+  const googleClientId = env.GOOGLE_CLIENT_ID?.trim();
+
   const authService = createAuthService({
     repository: authRepository,
+
     issueAccessToken: auth.issueAccessToken,
-    emailActions: createEmailActions({ webOrigin: config.webOrigin, env }),
+
+    emailActions: createEmailActions({
+      webOrigin: config.webOrigin,
+      env,
+    }),
+
+    verifyGoogleToken: googleClientId
+      ? createGoogleVerifier(googleClientId)
+      : null,
   });
 
   const usersService = createUsersService({
@@ -226,6 +250,7 @@ export function createCoreRoutes({
     env,
     paymentClient,
     notificationClient,
+    publishSeatUpdate,
   });
 
   // Attendees and ticket check-in

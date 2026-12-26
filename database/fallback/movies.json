@@ -1,0 +1,625 @@
+{
+  "source": "TMDB API v3",
+  "fetchedAt": "2026-12-25T07:12:46.067Z",
+  "region": "VN",
+  "language": "vi-VN",
+  "attribution": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  "idNamespace": "cinema-fallback:movie:<tmdbId>",
+  "count": 20,
+  "movies": [
+    {
+      "tmdbId": 1003596,
+      "title": "Avengers: Ngày Tận Thế",
+      "originalTitle": "Avengers: Doomsday",
+      "slug": "avengers-doomsday-1003596",
+      "synopsis": "Avengers: Doomsday theo chân những người hùng được yêu mến đến từ ba vũ trụ khác nhau, khi họ bị cuốn vào một hành trình va chạm sinh tử và phải đối mặt với một mối đe dọa mang tính sống còn chưa từng có trong lịch sử.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/inryWtGNy6AYmZgV8qhMF1F9YUY.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=msxsRECi7F8",
+      "trailerYoutubeKey": "msxsRECi7F8",
+      "trailerName": "Avengers: Doomsday từ Marvel Studios | Special Look | Dự Kiến Khởi Chiếu 18.12.2026",
+      "trailerLanguage": "vi",
+      "durationMinutes": 165,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2026-12-16",
+      "status": "now_showing",
+      "genres": [
+        "Khoa học viễn tưởng",
+        "Hành động",
+        "Phiêu lưu"
+      ],
+      "tmdbVoteAverage": 6.606,
+      "tmdbVoteCount": 1308,
+      "tmdbPopularity": 1204.1995,
+      "sourceList": "now_playing",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 1170608,
+      "title": "Dune: Hành Tinh Cát - Phần Ba",
+      "originalTitle": "Dune: Part Three",
+      "slug": "dune-part-three-1170608",
+      "synopsis": "Lấy bối cảnh gần hai thập kỷ sau khi Paul Atreides nắm quyền kiểm soát Đế chế, giờ đây, khi đã trở thành một Hoàng đế tàn nhẫn, Paul phải đối mặt với những hậu quả từ chính sự cai trị của mình. Những đồng minh cũ trở lại, những mối đe dọa mới trỗi dậy, và cả sự phản bội luôn lẩn khuất trong bóng tối. Bị ám ảnh bởi viễn cảnh Đế chế sụp đổ cùng sự trở lại của một người anh từng yêu thương, Paul bị cuốn vào một âm mưu hủy diệt - mà trung tâm của bí mật ấy lại chính là Chani. Cuộc nổi dậy dần nhen nhóm, những kẻ thù ngày một áp sát. Chính lúc này đây, Paul sẽ phải đối diện với cái giá thực sự của quyền lực, đánh đổi bằng định mệnh của những người quan trọng nhất cuộc đời anh.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/dsxmCGa2gxxtHO20G3T6W5OgcXE.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=mWjLTxrXsxk",
+      "trailerYoutubeKey": "mWjLTxrXsxk",
+      "trailerName": "Dune: Hành Tinh Cát - Phần Ba | Trailer Chính Thức",
+      "trailerLanguage": "vi",
+      "durationMinutes": 150,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2026-12-15",
+      "status": "now_showing",
+      "genres": [
+        "Khoa học viễn tưởng",
+        "Chính kịch",
+        "Hành động"
+      ],
+      "tmdbVoteAverage": 7.4,
+      "tmdbVoteCount": 735,
+      "tmdbPopularity": 344.6319,
+      "sourceList": "now_playing",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 969681,
+      "title": "Người Nhện: Khởi Đầu Mới",
+      "originalTitle": "Spider-Man: Brand New Day",
+      "slug": "spider-man-brand-new-day-969681",
+      "synopsis": "Không còn Tony Stark, MJ hay Ned kề cận, Peter buộc phải đơn thân độc mã đối diện với phe đối đầu bí ẩn. Tuy nhiên, khi áp lực ngày càng gia tăng, nó kích hoạt một sự biến đổi thể chất bất ngờ, đe dọa chính sự tồn tại của anh. Đồng thời, một chuỗi tội phạm bí ẩn mới xuất hiện, kéo theo một trong những mối đe dọa mạnh mẽ nhất mà Spider-Man từng đối mặt.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/wqGZVSCUSXE92WH2zyol2REaqT4.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=RKev8MVJViU",
+      "trailerYoutubeKey": "RKev8MVJViU",
+      "trailerName": "NGƯỜI NHỆN: KHỞI ĐẦU MỚI | Official Trailer | Dự kiến khởi chiếu: 31.07.2026",
+      "trailerLanguage": "vi",
+      "durationMinutes": 150,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2026-07-29",
+      "status": "now_showing",
+      "genres": [
+        "Khoa học viễn tưởng",
+        "Hành động",
+        "Phiêu lưu"
+      ],
+      "tmdbVoteAverage": 8.402,
+      "tmdbVoteCount": 7869,
+      "tmdbPopularity": 245.5129,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 1368337,
+      "title": "The Odyssey",
+      "originalTitle": "The Odyssey",
+      "slug": "the-odyssey-1368337",
+      "synopsis": "Câu chuyện theo chân Odysseus trong hành trình kéo dài 10 năm trở về nhà sau cuộc chiến thành Troy, nơi ông phải đối mặt với các vị thần, quái vật và vô vàn thử thách, đồng thời nỗ lực đoàn tụ với vợ và giành lại vương quốc của mình.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/7876PK6gosE13Uq1B6nRxf7AJLT.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=o4s236zGkMM",
+      "trailerYoutubeKey": "o4s236zGkMM",
+      "trailerName": "THE ODYSSEY | Trailer Ci | Khởi chiếu từ 17.07.2026",
+      "trailerLanguage": "vi",
+      "durationMinutes": 173,
+      "ageRating": "T16",
+      "ageRatingSource": "US:R",
+      "releaseDate": "2026-07-15",
+      "status": "now_showing",
+      "genres": [
+        "Phiêu lưu",
+        "Hành động",
+        "Giả tưởng"
+      ],
+      "tmdbVoteAverage": 8.045,
+      "tmdbVoteCount": 6302,
+      "tmdbPopularity": 144.2533,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 693134,
+      "title": "Hành Tinh Cát: Phần Hai",
+      "originalTitle": "Dune: Part Two",
+      "slug": "dune-part-two-693134",
+      "synopsis": "Hãy theo chân hành trình của Paul Atreides khi anh ấy cùng với Chani và những người Fremen trên con đường trả thù những kẻ đã âm mưu phá hủy gia đình của anh. Đối diện với sự lựa chọn giữa tình yêu của đời mình và số phận của vũ trụ rộng lớn, Paul phải cố ngăn chặn một tương lai kinh khủng chỉ có anh mới nhìn thấy được.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/8QdnKQyZDlN6rBSrfU1V5PctfUu.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=_DS9QpvtAjE",
+      "trailerYoutubeKey": "_DS9QpvtAjE",
+      "trailerName": "DUNE: HÀNH TINH CÁT - PHẦN HAI - OFFCIAL TRAILER | KC: 11.2023",
+      "trailerLanguage": "vi",
+      "durationMinutes": 167,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2024-02-27",
+      "status": "now_showing",
+      "genres": [
+        "Khoa học viễn tưởng",
+        "Phiêu lưu"
+      ],
+      "tmdbVoteAverage": 8.1,
+      "tmdbVoteCount": 9441,
+      "tmdbPopularity": 128.6961,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 438631,
+      "title": "Hành Tinh Cát",
+      "originalTitle": "Dune",
+      "slug": "dune-438631",
+      "synopsis": "Là chuyến hành trình sử thi đầy cảm xúc của Paul Atreides – một chàng thanh niên trẻ tài ba xuất chúng được sinh ra với một sứ mệnh vĩ đại vượt ngoài tầm hiểu biết của chính bản thân anh. Paul đã phải du hành tới hành tinh nguy hiểm nhất trong Vũ trụ để đảm bảo được tương lai cho gia đình cũng như những người dân của anh ấy. Khi các thế lực tàn độc bắt đầu lao vào cuộc xung đột nhằm tranh giành độc quyền nguồn tài nguyên có giá trị nhất hành tinh – thứ nhiên liệu quý giá có khả năng kích hoạt những tiềm năng lớn nhất của nhân loại – chỉ những người chiến thắng được nỗi sợ hãi của mình mới có thể sống sót.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/kZpP3t5wxOlHscZiDP3LuhuvkiI.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=M5m4bARNPOw",
+      "trailerYoutubeKey": "M5m4bARNPOw",
+      "trailerName": "Dune: Hành Tinh Cát - TRailer",
+      "trailerLanguage": "vi",
+      "durationMinutes": 155,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2021-09-15",
+      "status": "now_showing",
+      "genres": [
+        "Khoa học viễn tưởng",
+        "Phiêu lưu"
+      ],
+      "tmdbVoteAverage": 7.788,
+      "tmdbVoteCount": 16445,
+      "tmdbPopularity": 123.6497,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 299536,
+      "title": "Avengers: Cuộc Chiến Vô Cực",
+      "originalTitle": "Avengers: Infinity War",
+      "slug": "avengers-infinity-war-299536",
+      "synopsis": "Sau chuyến hành trình độc nhất vô nhị không ngừng mở rộng và phát triển vụ trũ điện ảnh Marvel, bộ phim Avengers: Cuộc Chiến Vô Cực sẽ mang đến màn ảnh trận chiến cuối cùng khốc liệt nhất mọi thời đại. Biệt đội Avengers và các đồng minh siêu anh hùng của họ phải chấp nhận hy sinh tất cả để có thể chống lại kẻ thù hùng mạnh Thanos trước tham vọng hủy diệt toàn bộ vũ trụ của hắn.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/8gHc1cthgTOkmMiOREodCVZgJ7P.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=DKqu9qc-5f4",
+      "trailerYoutubeKey": "DKqu9qc-5f4",
+      "trailerName": "Avengers: Cuộc Chiến Vô Cực | Trailer Chính Thức",
+      "trailerLanguage": "vi",
+      "durationMinutes": 149,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2018-04-25",
+      "status": "now_showing",
+      "genres": [
+        "Phiêu lưu",
+        "Hành động",
+        "Khoa học viễn tưởng"
+      ],
+      "tmdbVoteAverage": 8.2,
+      "tmdbVoteCount": 33770,
+      "tmdbPopularity": 92.5847,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 157336,
+      "title": "Hố Đen Tử Thần",
+      "originalTitle": "Interstellar",
+      "slug": "interstellar-157336",
+      "synopsis": "Interstellar nói về chuyến hành trình đi tìm một hành tinh mới cho loài người trú ngụ khi mà Trái Đất dần dần không còn là nơi an toàn và sự sống thì đang chết dần với những dịch bệnh trên các loại cây lương thực, đe dọa đến sự tồn tại của loài người một cách mạnh mẽ. Chúng ta sẽ đi theo hành trình của phi hành đoàn gồm Copper, Amelia cùng các thành viên khác trong việc giải cứu các phi hành gia khác đã lên đường khám phá các hành tinh mới để tìm ra hành tinh mới cho loài người trú ngụ",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/if4TI9LbqNIrzkoOgWjX5PZYDYe.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=QqSp_dwslro",
+      "trailerYoutubeKey": "QqSp_dwslro",
+      "trailerName": "Interstellar - Hố Tử Thần - CGV Cinemas Vietnam - Trailer",
+      "trailerLanguage": "vi",
+      "durationMinutes": 169,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2014-11-04",
+      "status": "now_showing",
+      "genres": [
+        "Phiêu lưu",
+        "Chính kịch",
+        "Khoa học viễn tưởng"
+      ],
+      "tmdbVoteAverage": 8.495,
+      "tmdbVoteCount": 42402,
+      "tmdbPopularity": 81.4127,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 687163,
+      "title": "Thoát Khỏi Tận Thế",
+      "originalTitle": "Project Hail Mary",
+      "slug": "project-hail-mary-687163",
+      "synopsis": "Mất trí nhớ và lạc lõng trên một con tàu vũ trụ, một phi hành gia khám phá ra rằng anh là hy vọng duy nhất của nhân loại trước bờ vực tuyệt chủng. Một liên minh bất ngờ được hình thành, nắm giữ vận mệnh của tất cả.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/7NzV9SN5ocWzMrdQw9fFDgLYVJC.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=RMnv3zqNWTQ",
+      "trailerYoutubeKey": "RMnv3zqNWTQ",
+      "trailerName": "THOÁT KHỎI TẬN THẾ | OFFICIAL TRAILER | DKKC: 20.03.2026 #ProjectHailMary",
+      "trailerLanguage": "vi",
+      "durationMinutes": 157,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2026-03-15",
+      "status": "now_showing",
+      "genres": [
+        "Khoa học viễn tưởng",
+        "Phiêu lưu",
+        "Hài"
+      ],
+      "tmdbVoteAverage": 8.597,
+      "tmdbVoteCount": 9433,
+      "tmdbPopularity": 81.9256,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 1423191,
+      "title": "Vùng Đất Quỷ Dữ",
+      "originalTitle": "Resident Evil",
+      "slug": "resident-evil-1423191",
+      "synopsis": "Người chuyển phát nhanh y tế Bryan vô tình thấy mình đang chiến đấu để sinh tồn khi một đêm kinh hoàng định mệnh ập xuống xung quanh anh trong hỗn loạn.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/jlFMvLuzjwt7aI1QVtiNVnFHNBe.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=2flaT7JNc-U",
+      "trailerYoutubeKey": "2flaT7JNc-U",
+      "trailerName": "VÙNG ĐẤT QUỶ DỮ (Resident Evil) | OFFICIAL TRAILER | DKKC: 18.9.206",
+      "trailerLanguage": "vi",
+      "durationMinutes": 94,
+      "ageRating": "T16",
+      "ageRatingSource": "US:R",
+      "releaseDate": "2026-09-16",
+      "status": "now_showing",
+      "genres": [
+        "Kinh dị",
+        "Khoa học viễn tưởng",
+        "Phiêu lưu"
+      ],
+      "tmdbVoteAverage": 7.5,
+      "tmdbVoteCount": 3108,
+      "tmdbPopularity": 73.2377,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 299534,
+      "title": "Avengers: Hồi Kết",
+      "originalTitle": "Avengers: Endgame",
+      "slug": "avengers-endgame-299534",
+      "synopsis": "Sau sự kiện hủy diệt tàn khốc, vũ trụ chìm trong cảnh hoang tàn. Với sự trợ giúp của những đồng minh còn sống sót, biệt đội siêu anh hùng Avengers tập hợp một lần nữa để đảo ngược hành động của Thanos và khôi phục lại trật tự của vũ trụ.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/8go3YE9sBMQaCXEx23j6BAfeuxd.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=4sZj4aeYUCA",
+      "trailerYoutubeKey": "4sZj4aeYUCA",
+      "trailerName": "Avengers: Hồi Kết | Trailer Chính Thức",
+      "trailerLanguage": "vi",
+      "durationMinutes": 180,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2019-04-24",
+      "status": "now_showing",
+      "genres": [
+        "Phiêu lưu",
+        "Khoa học viễn tưởng",
+        "Hành động"
+      ],
+      "tmdbVoteAverage": 8.245,
+      "tmdbVoteCount": 29843,
+      "tmdbPopularity": 63.4255,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 1339713,
+      "title": "Ám Ảnh",
+      "originalTitle": "Obsession",
+      "slug": "obsession-1339713",
+      "synopsis": "Sau khi bẻ gãy \"Liễu Ước Nguyện\" thần bí để có được người mình thầm yêu, gã si tình rốt cuộc cũng cầu được ước thấy, để rồi kinh hãi nhận ra cái giá tăm tối phía sau lời ước đó.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/15qLAM3QM8DoPL9Fps4JOTdqWqt.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=rZF4vNv36Dw",
+      "trailerYoutubeKey": "rZF4vNv36Dw",
+      "trailerName": "Phim \"Ám Ảnh\" Trailer | Khởi Chiếu 19.06.2026",
+      "trailerLanguage": "vi",
+      "durationMinutes": 109,
+      "ageRating": "T16",
+      "ageRatingSource": "US:R",
+      "releaseDate": "2026-05-13",
+      "status": "now_showing",
+      "genres": [
+        "Kinh dị",
+        "Giật gân"
+      ],
+      "tmdbVoteAverage": 8.134,
+      "tmdbVoteCount": 7119,
+      "tmdbPopularity": 63.4759,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 155,
+      "title": "Kỵ Sĩ Bóng Đêm",
+      "originalTitle": "The Dark Knight",
+      "slug": "the-dark-knight-155",
+      "synopsis": "Người Dơi bước vào giai đoạn cam go nhất trong cuộc chiến chống lại cái ác khi tên tội phạm bậc thầy The Joker xuất hiện. Các tay trùm thuê The Joker giết Người Dơi để trả thù cho chỗ tài sản phi pháp bị anh lật tẩy. Tiếp tay cho The Joker là toàn bộ tội phạm ở thành phố Gotham, những kẻ đang bị bộ ba Người Dơi - Trung úy Gordon - Luật sư Harvey Dent thu hẹp đất sống. Hàng loạt vụ tấn công xảy ra khiến Người Dơi lúng túng. Các quan chức bị sát hại, người dân không dám ra đường buổi tối vì sợ bị giết, mọi lối ra vào thành phố Gotham bị phong tỏa. Tất cả đều do một tay The Joker sắp đặt.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/7EfSqviKvXwbiGhUjHyUBGVdoiW.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=zHEQs2KB25s",
+      "trailerYoutubeKey": "zHEQs2KB25s",
+      "trailerName": "THE DARK KNIGHT (tựa Việt: Kị Sĩ Bóng Đêm) - Trailer chính thức | KC: 18.10.2023",
+      "trailerLanguage": "vi",
+      "durationMinutes": 152,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2008-07-16",
+      "status": "now_showing",
+      "genres": [
+        "Hành động",
+        "Giật gân",
+        "Hình sự"
+      ],
+      "tmdbVoteAverage": 8.542,
+      "tmdbVoteCount": 37781,
+      "tmdbPopularity": 55.7779,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 671,
+      "title": "Harry Potter và Hòn Đá Phù Thủy",
+      "originalTitle": "Harry Potter and the Philosopher's Stone",
+      "slug": "harry-potter-and-the-philosopher-s-stone-671",
+      "synopsis": "Harry Potter và Hòn Đá Phù Thủy là bộ phim đầu tiên trong series phim “Harry Potter” được xây dựng dựa trên tiểu thuyết của nhà văn J.K.Rowling. Nhân vật chính của phim, Harry Potter - một cậu bé 11 tuổi sau khi mồ côi cha mẹ đã bị gửi đến nhà dì dượng của mình, gia đình Dursley. Tuy nhiên, cậu bé bị ngược đãi và không hề biết về thân phận thực sự của mình. Vào sinh nhật thứ 11 của Harry, một người lai khổng lồ là Rubeus Hagrid đã đến tìm cậu bé để đưa cậu về trường Pháp Thuật Hogwarts. Lúc này, Harry mới biết được mình là phù thủy và một phần câu chuyện về cha mẹ mình, những người đã bị Voldemort giết hại. Cùng với trí thông minh và lòng dũng cảm, cậu bé đã cùng những người bạn của mình khám phá những điều bí mật nguy hiểm về thế giới của phép thuật...",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/9Mi8yPrkA0EefbVyE0CHs8tajsg.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=Ow0pZlPoe6M",
+      "trailerYoutubeKey": "Ow0pZlPoe6M",
+      "trailerName": "HARRY POTTER VÀ HÒN ĐÁ PHÙ THỦY: PHIÊN BẢN KỶ NIỆM 25 NĂM - TRAILER",
+      "trailerLanguage": "vi",
+      "durationMinutes": 152,
+      "ageRating": "P",
+      "ageRatingSource": "US:PG",
+      "releaseDate": "2001-11-16",
+      "status": "now_showing",
+      "genres": [
+        "Phiêu lưu",
+        "Giả tưởng"
+      ],
+      "tmdbVoteAverage": 7.902,
+      "tmdbVoteCount": 30907,
+      "tmdbPopularity": 59.6626,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 634649,
+      "title": "Người Nhện: Không Còn Nhà",
+      "originalTitle": "Spider-Man: No Way Home",
+      "slug": "spider-man-no-way-home-634649",
+      "synopsis": "Peter Parker đã bị lộ mặt và không còn có thể tách biệt cuộc sống bình thường của mình với những yêu cầu cao của việc trở thành một Siêu anh hùng. Khi anh ta yêu cầu sự giúp đỡ từ Doctor Strange, mọi thứ càng trở nên nguy hiểm hơn, buộc anh ta phải khám phá ra ý nghĩa thực sự của việc trở thành Người Nhện.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/y4SQ2dJ1y2LBUnxTH7hCe8sr29c.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=o4NzWTNqSto",
+      "trailerYoutubeKey": "o4NzWTNqSto",
+      "trailerName": "Người Nhện: Không Còn Nhà | Official Teaser Trailer",
+      "trailerLanguage": "vi",
+      "durationMinutes": 148,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2021-12-15",
+      "status": "now_showing",
+      "genres": [
+        "Hành động",
+        "Phiêu lưu",
+        "Khoa học viễn tưởng"
+      ],
+      "tmdbVoteAverage": 7.942,
+      "tmdbVoteCount": 23858,
+      "tmdbPopularity": 50.5467,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 1263337,
+      "title": "Trái Tim Quái Thú",
+      "originalTitle": "Heart of the Beast",
+      "slug": "heart-of-the-beast-1263337",
+      "synopsis": "Sau một vụ tai nạn máy bay kinh hoàng, sĩ quan Lực lượng Đặc nhiệm James Belmont (Brad Pitt) và chú chó chiến đấu Odin bị mắc kẹt giữa vùng hoang dã sâu thẳm của Alaska. Từ đó, họ buộc phải cùng nhau bước vào cuộc chiến sinh tồn khốc liệt trước thiên nhiên khắc nghiệt. Từ đạo diễn danh tiếng David Ayer, Trái Tim Quái Thú là một bộ phim phiêu lưu đầy căng thẳng, khai thác mối gắn kết không thể tách rời giữa một người đàn ông và người bạn thân thiết nhất của mình, khi cả hai phải đối mặt với trận chiến lớn nhất cuộc đời.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/2nVdUaSsD4cV2GwwZpuXbiHIXM.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=_1F2MrfQLjo",
+      "trailerYoutubeKey": "_1F2MrfQLjo",
+      "trailerName": "TRÁI TIM QUÁI THÚ | Trailer B | Dự kiến khởi chiếu: 25.09.2026",
+      "trailerLanguage": "vi",
+      "durationMinutes": 101,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2026-09-23",
+      "status": "now_showing",
+      "genres": [
+        "Phiêu lưu",
+        "Giật gân"
+      ],
+      "tmdbVoteAverage": 7.901,
+      "tmdbVoteCount": 1610,
+      "tmdbPopularity": 50.8642,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 99861,
+      "title": "Avengers: Đế Chế Ultron",
+      "originalTitle": "Avengers: Age of Ultron",
+      "slug": "avengers-age-of-ultron-99861",
+      "synopsis": "Avengers: Age of Ultron tiếp nối các sự kiện xảy ra trong Captain America: The Winter Soldier ra mắt hè 2014. Kẻ thù của Biệt đội siêu anh hùng lần này là Ultron – một robot với trí tuệ nhân tạo, những năng lực siêu nhiên mạnh hơn bất kỳ ai trong The Avenger và có dã tâm chia rẽ nội bộ biệt đội nhằm thôn tính Trái Đất. Hắn được tạo ra từ phòng thí nghiệm của Tony Stark với mụ đích ban đầu là một hệ thống đặc biệt với mục đích gìn giữ hòa bình thế giới nhưng do Người Sắt sơ suất đã để mọi thứ vượt ra khỏi tầm kiểm soát, đẩy số phận của loài người lâm vào tình cảnh ngàn cân treo sợi tóc. Một lần nữa, những siêu anh hùng quả cảm - Iron Man, Captain America, Thor, The Incredible Hulk, Black Widow và Hawkeye - tiếp tục hợp tác để ngăn chặn kẻ thù. Trong hành trình bảo vệ hòa bình, nhóm kết nạp thêm hai thành viên: Wanda Maxioff và Pietro Maxioff – cặp song sinh bí hiểm và sở hữu một nguồn sức mạnh lớn lao, cũng như gặp lại một người bạn cũ trong hình dạng hoàn toàn mới có tên The Vision.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/8j5ARDxYgeyuPjkwQIkcmMU8x7I.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=zDfYcNMpYjA",
+      "trailerYoutubeKey": "zDfYcNMpYjA",
+      "trailerName": "Biệt Đội Siêu Anh Hùng: Đế Chế Ultron (Avengers: Age of Ultron) - Trailer - meFILM",
+      "trailerLanguage": "vi",
+      "durationMinutes": 141,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "2015-04-22",
+      "status": "now_showing",
+      "genres": [
+        "Hành động",
+        "Phiêu lưu",
+        "Khoa học viễn tưởng"
+      ],
+      "tmdbVoteAverage": 7.276,
+      "tmdbVoteCount": 25623,
+      "tmdbPopularity": 42.6421,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 533535,
+      "title": "Deadpool và Wolverine",
+      "originalTitle": "Deadpool & Wolverine",
+      "slug": "deadpool-wolverine-533535",
+      "synopsis": "Wade Wilson, chán nản, đang cố gắng sống cuộc đời bình thường sau những ngày làm lính đánh thuê không mấy lương thiện, Deadpool. Nhưng khi quê hương của anh đứng trước nguy cơ diệt vong, Wade buộc phải khoác lại bộ đồ một lần nữa, cùng với một Wolverine còn miễn cưỡng hơn.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/lfY2CfmxyN9OvxmFuap6aejViJn.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=WXLunaC5nWk",
+      "trailerYoutubeKey": "WXLunaC5nWk",
+      "trailerName": "Deadpool & Wolverine | Official Teaser | Khởi chiếu từ 26.07.2024",
+      "trailerLanguage": "vi",
+      "durationMinutes": 128,
+      "ageRating": "T16",
+      "ageRatingSource": "US:R",
+      "releaseDate": "2024-07-24",
+      "status": "now_showing",
+      "genres": [
+        "Hành động",
+        "Hài",
+        "Khoa học viễn tưởng"
+      ],
+      "tmdbVoteAverage": 7.577,
+      "tmdbVoteCount": 10103,
+      "tmdbPopularity": 43.1534,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 496243,
+      "title": "Ký Sinh Trùng",
+      "originalTitle": "기생충",
+      "slug": "movie-496243",
+      "synopsis": "Bộ phim xoay quanh hai gia đình hoàn toàn trái ngược: một bên vô cùng giàu có, còn một bên luôn sống trong cảnh nghèo túng. Họ tình cờ gặp gỡ và quen biết nhau sau một biến cố không ngờ.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/zZydO1LhMhqDAMM86JUi241wT7X.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=o3ESQWArU2w",
+      "trailerYoutubeKey": "o3ESQWArU2w",
+      "trailerName": "KÝ SINH TRÙNG - OFFICIAL MAIN TRAILER | Khởi chiếu: 21.06.2019",
+      "trailerLanguage": "vi",
+      "durationMinutes": 132,
+      "ageRating": "T16",
+      "ageRatingSource": "US:R",
+      "releaseDate": "2019-05-30",
+      "status": "now_showing",
+      "genres": [
+        "Hài",
+        "Giật gân",
+        "Chính kịch"
+      ],
+      "tmdbVoteAverage": 8.489,
+      "tmdbVoteCount": 22029,
+      "tmdbPopularity": 44.9195,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    },
+    {
+      "tmdbId": 597,
+      "title": "Titanic",
+      "originalTitle": "Titanic",
+      "slug": "titanic-597",
+      "synopsis": "Rose DeWitt Bukater, 101 tuổi, hồi nhớ về khoảng thời gian của bà trên tàu Titanic vào 84 năm trước . Khi bà còn là một cô gái trẻ lên tàu Titanic cùng mẹ và chồng sắp cưới. Định mệnh cho cô gặp Jack Dawson, một chàng họa sĩ trẻ tài năng. Rose kể toàn bộ câu chuyện của họ trên chuyến hành trình định mệnh đầu tiên và cuối cùng của Titanic vào ngày 15 tháng 4 năm 1912.",
+      "synopsisLanguage": "vi-VN",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/yC2waNaokYeCRHSsYMB8DJK7rGS.jpg",
+      "trailerUrl": "https://www.youtube.com/watch?v=gs5GwXOgumc",
+      "trailerYoutubeKey": "gs5GwXOgumc",
+      "trailerName": "Titanic: Kỷ niệm 25 năm | Trailer Chính Thức",
+      "trailerLanguage": "vi",
+      "durationMinutes": 194,
+      "ageRating": "T13",
+      "ageRatingSource": "US:PG-13",
+      "releaseDate": "1997-12-18",
+      "status": "now_showing",
+      "genres": [
+        "Chính kịch",
+        "Lãng mạn"
+      ],
+      "tmdbVoteAverage": 7.9,
+      "tmdbVoteCount": 28325,
+      "tmdbPopularity": 40.8361,
+      "sourceList": "popular",
+      "verified": {
+        "poster": true,
+        "trailerOEmbed": true
+      }
+    }
+  ]
+}

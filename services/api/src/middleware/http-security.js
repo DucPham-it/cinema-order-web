@@ -106,5 +106,9 @@ export function createHttpSecurity() {
         return compression.filter(req, res);
       },
     }),
+    googleChallengeLimiter: createIpLimiter(
+      15 * 60 * 1000,
+      20,
+    ),
   };
 }

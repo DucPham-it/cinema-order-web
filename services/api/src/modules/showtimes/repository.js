@@ -53,7 +53,7 @@ export function createShowtimesRepository(db) {
         query.whereILike("m.title", `%${pattern}%`);
       }
       return paginate(query, {
-        id: "s.id", movieId: "s.movie_id", cinemaId: "c.id", auditoriumId: "a.id",
+        id: "s.id", movieId: "s.movie_id", cinemaId: "c.id", auditoriumId: "a.id", auditoriumName: "a.name",
         startsAt: "s.starts_at", endsAt: "s.ends_at", format: "s.format", status: "s.status",
       }, ["s.starts_at", "s.id"], page, pageSize);
     },
