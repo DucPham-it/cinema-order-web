@@ -366,66 +366,92 @@ test("release: mobile menu respects a dirty showtime across resize, dismissal an
 
 for (const phase of ["POST", "refetch"]) {
   test("release: saving a cinema blocks menu navigation during " + phase, async ({ page }) => {
-    await page.setViewportSize({ width: 768, height: 850 });
-    await restore(page, "admin");
-    const gate = Promise.withResolvers();
-    const writes = [];
-    let refreshing = false;
-    await page.route("**/api/v1/admin/cinemas*", async route => {
-      const request = route.request();
-      if (request.method() === "GET") {
-        if (writes.length) {
-          refreshing = true;
-          if (phase === "refetch") await gate.promise;
-        }
-        return route.fulfill({ json: catalogRows() });
-      }
-      writes.push(request.method());
-      if (phase === "POST") await gate.promise;
-      await route.fulfill({ status: 201, json: { data: {} } });
-    });
+    await saveWithBlockedNavigation(page, phase, false);
+  });
 
-    const add = buttonNamed(page, "Thêm mới");
-    const menu = buttonNamed(page, "Menu");
-    const checkIn = page.getByRole("navigation", { name: "Điều hướng chính" })
-      .getByRole("link", { name: "Soát vé", exact: true });
-    const name = page.locator('.panel [name="name"]');
-    const save = buttonNamed(page, "Lưu");
-    await page.goto("/admin/catalog");
-    await add.click();
-    await name.fill("Rạp thử");
-    await page.locator('.panel [name="address"]').fill("Địa chỉ thử");
-    await page.locator('.panel [name="status"]').selectOption("active");
-    try {
-      await save.click();
-      await expect.poll(() => writes).toEqual(["POST"]);
-      if (phase === "refetch") {
-        await expect.poll(() => refreshing).toBe(true);
-        await expect(name).toHaveCount(0);
-      } else {
-        await expect(name).toBeDisabled();
-        await expect(save).toBeDisabled();
+  test("release: saving a cinema never replays a click as " + phase + " settles", async ({ page }) => {
+    await saveWithBlockedNavigation(page, phase, true);
+  });
+}
+
+async function saveWithBlockedNavigation(page, phase, releaseOnClick) {
+  await page.setViewportSize({ width: 768, height: 850 });
+  await restore(page, "admin");
+  const gate = Promise.withResolvers();
+  const writes = [];
+  let refreshing = false;
+  await page.route("**/api/v1/admin/cinemas*", async route => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      if (writes.length) {
+        refreshing = true;
+        if (phase === "refetch") await gate.promise;
       }
-      await menu.click();
+      return route.fulfill({ json: catalogRows() });
+    }
+    writes.push(request.method());
+    if (phase === "POST") await gate.promise;
+    await route.fulfill({ status: 201, json: { data: {} } });
+  });
+
+  const add = buttonNamed(page, "Thêm mới");
+  const menu = buttonNamed(page, "Menu");
+  const checkIn = page.getByRole("navigation", { name: "Điều hướng chính" })
+    .getByRole("link", { name: "Soát vé", exact: true });
+  const name = page.locator('.panel [name="name"]');
+  const save = buttonNamed(page, "Lưu");
+  await page.goto("/admin/catalog");
+  await add.click();
+  await name.fill("Rạp thử");
+  await page.locator('.panel [name="address"]').fill("Địa chỉ thử");
+  await page.locator('.panel [name="status"]').selectOption("active");
+  try {
+    await save.click();
+    await expect.poll(() => writes).toEqual(["POST"]);
+    if (phase === "refetch") {
+      await expect.poll(() => refreshing).toBe(true);
+      await expect(name).toHaveCount(0);
+    } else {
+      await expect(name).toBeDisabled();
+      await expect(save).toBeDisabled();
+    }
+    await menu.click();
+    await expect(add).toBeDisabled();
+    if (releaseOnClick) {
+      // Let the request finish as soon as React has handled the link, before
+      // Playwright can issue any further commands or wait for a render.
+      let clicked = false;
+      await page.exposeFunction("finishCinemaRequest", () => {
+        clicked = true;
+        gate.resolve();
+      });
+      await checkIn.evaluate(link => {
+        document.addEventListener("click", event => {
+          if (link.contains(event.target)) window.finishCinemaRequest();
+        }, { once: true });
+      });
+      await checkIn.click();
+      await expect.poll(() => clicked).toBe(true);
+    } else {
       await checkIn.click();
       await expect(menu).toHaveAttribute("aria-expanded", "true");
       await expect(add).toBeDisabled();
       await expect(page).toHaveURL(/admin\/catalog$/);
-    } finally { gate.resolve(); }
+    }
+  } finally { gate.resolve(); }
 
-    // The panel restores focus after queries settle. The success message alone
-    // can render before that effect and before the menu stops moving.
-    await expect(page.getByText("Đã cập nhật danh mục.")).toBeVisible();
-    await expect(add).toBeEnabled();
-    await expect(add).toBeFocused();
-    await expect(page).toHaveURL(/admin\/catalog$/);
-    await expect(checkIn).toBeVisible();
-    await checkIn.click();
-    await expect(page).toHaveURL(/operations\/check-in$/);
-    await expect(page.getByLabel("Mã vé", { exact: true })).toBeVisible();
-    await expect(menu).toHaveAttribute("aria-expanded", "false");
-    expect(writes).toEqual(["POST"]);
-  });
+  // The panel restores focus after queries settle. The success message alone
+  // can render before that effect and before the menu stops moving.
+  await expect(page.getByText("Đã cập nhật danh mục.")).toBeVisible();
+  await expect(add).toBeEnabled();
+  await expect(add).toBeFocused();
+  await expect(page).toHaveURL(/admin\/catalog$/);
+  await expect(checkIn).toBeVisible();
+  await checkIn.click();
+  await expect(page).toHaveURL(/operations\/check-in$/);
+  await expect(page.getByLabel("Mã vé", { exact: true })).toBeVisible();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  expect(writes).toEqual(["POST"]);
 }
 
 for (const width of [360, 768, 1280, 640]) {

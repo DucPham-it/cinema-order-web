@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider, Link } from "react-router";
+import { useState } from "react";
+import { usePanel } from "./shared.jsx";
+import { createMemoryRouter, RouterProvider, Link, useNavigate } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
@@ -106,6 +108,33 @@ const change = (key, value) => fireEvent.change(document.querySelector('[name="'
 const requests = suffix => api.get.mock.calls.filter(([path]) => path.endsWith(suffix));
 const conflict = code => ({ response: { status: 409, data: { error: { code, message: "private" } } } });
 
+// Finish the write in the same React batch as the blocked navigation, before
+// the router effect runs. POST still has edits, refetch has cleared the form.
+it.each(["POST", "refetch"])("never replays a blocked link when %s finishes in the same batch", phase => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  function SavingPanel() {
+    const [busy, setBusy] = useState(true);
+    const panel = usePanel(busy);
+    const navigate = useNavigate();
+    return <>
+      <button onClick={panel.markDirty}>Edit</button>
+      <button onClick={() => {
+        navigate("/away");
+        panel.markClean();
+        setBusy(false);
+      }}>Finish</button>
+      <span>{busy ? "Saving" : "Saved"}</span>
+    </>;
+  }
+  mount(<SavingPanel />, "admin");
+  if (phase === "POST") fireEvent.click(screen.getByText("Edit"));
+  fireEvent.click(screen.getByText("Finish"));
+  expect(screen.getByText("Saved")).toBeVisible();
+  expect(confirm).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Rời trang"));
+  expect(screen.getByText("Đã rời trang")).toBeVisible();
+});
+
 it("keeps catalog edits on cancelled close, resource switch and route navigation", async () => {
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   mount(<CatalogAdmin />, "admin");
@@ -125,6 +154,7 @@ it("keeps catalog edits on cancelled close, resource switch and route navigation
 });
 
 it("blocks switching resources during a save, keeps failed data and explains a locked layout", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   let reject;
   const write = vi.spyOn(api, "request").mockImplementation(() => new Promise((_, fail) => { reject = fail; }));
   mount(<CatalogAdmin />, "admin");
@@ -133,8 +163,13 @@ it("blocks switching resources during a save, keeps failed data and explains a l
   await click("Lưu");
   await waitFor(() => expect(write).toHaveBeenCalledOnce());
   expect(screen.getByRole("button", { name: "Phòng" })).toBeDisabled();
+  fireEvent.click(screen.getByText("Rời trang"));
+  expect(confirm).not.toHaveBeenCalled();
   reject(conflict("LAYOUT_LOCKED"));
   expect(await screen.findByRole("alert")).toHaveTextContent("Sơ đồ ghế đã khóa");
+  expect(confirm).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Rời trang"));
+  expect(confirm).toHaveBeenCalledOnce();
   expect(screen.getByDisplayValue("Cập nhật")).toBeVisible();
 });
 
