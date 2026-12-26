@@ -42,6 +42,9 @@ export const router = createBrowserRouter([{
   HydrateFallback: () => <main className="container" aria-busy="true">Đang tải phim…</main>,
   children: [
     { index: true, lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovies, Component: module.MoviesPage }; } },
+    { path: "schedule", lazy: async () => { const module = await import("../features/catalog/schedule-page.jsx"); return { loader: module.loadSchedule, Component: module.SchedulePage }; } },
+    { path: "book", lazy: async () => { const module = await import("../features/catalog/book-page.jsx"); return { loader: module.loadBookPage, Component: module.BookPage }; } },
+    { path: "book/:movieId", lazy: async () => { const module = await import("../features/catalog/book-page.jsx"); return { loader: module.loadBookPage, Component: module.BookPage }; } },
     { path: "movies/:movieId", lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },
     { path: "login", lazy: auth("LoginPage") },
     { path: "register", lazy: auth("RegisterPage") },

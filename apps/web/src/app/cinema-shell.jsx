@@ -21,6 +21,25 @@ function Icon({ path }) {
     strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8"><path d={path} /></svg>;
 }
 
+function useTheme() {
+  const [dark, setDark] = useState(() =>
+    typeof document !== "undefined" && document.documentElement.dataset.theme === "dark"
+  );
+  function toggleTheme() {
+    setDark(prev => {
+      const next = !prev;
+      if (typeof document !== "undefined") {
+        document.documentElement.dataset.theme = next ? "dark" : "light";
+      }
+      try {
+        localStorage.setItem("starlight-theme", next ? "dark" : "light");
+      } catch {}
+      return next;
+    });
+  }
+  return { dark, toggleTheme };
+}
+
 function useNavigationFocus(toggle, header, close) {
   useEffect(() => {
     const wide = window.matchMedia("(min-width: 64rem)");
@@ -52,7 +71,7 @@ function useNavigationFocus(toggle, header, close) {
   }, [toggle, header, close]);
 }
 
-function Navigation({ session, hasRoute, workspace, links }) {
+function Navigation({ session, hasRoute, workspace, links, operator }) {
   const { key } = useLocation();
   const [openedAt, setOpenedAt] = useState(null);
   const open = openedAt !== null;
@@ -60,6 +79,7 @@ function Navigation({ session, hasRoute, workspace, links }) {
   const header = useRef(null);
   const { user, ready } = session;
   const role = user?.role;
+  const { dark, toggleTheme } = useTheme();
   useNavigationFocus(toggle, header, setOpenedAt);
 
   useLayoutEffect(() => {
@@ -94,14 +114,22 @@ function Navigation({ session, hasRoute, workspace, links }) {
   }
   return <header ref={header} className="cinema-header" onKeyDown={handleKey}>
     <div className="cinema-bar">
-      <Link className="cinema-brand" to="/">
-        <Icon path="M2 4h20v16H2z M6 4v16 M18 4v16 M2 9h4 M2 15h4 M18 9h4 M18 15h4 M10 9l4 3-4 3z" />Cinema
+      <Link className="cinema-brand" to={operator ? "/operations/showtimes" : "/"}>
+        <span className="logo-wordmark">
+          <span className="logo-reel" aria-hidden="true" />
+          STARLIGHT
+        </span>
+        <small className="logo-sub">MOVIES UNDER THE STARS</small>
       </Link>
       {role && <span className="role-label">{roles[role]}</span>}
       <button className="cinema-toggle" type="button" ref={toggle} aria-expanded={open} aria-controls="cinema-links"
         onClick={() => setOpenedAt(open ? null : key)}><Icon path={open ? "M5 5l14 14 M19 5L5 19" : "M3 6h18 M3 12h18 M3 18h18"} />Menu</button>
       <nav id="cinema-links" aria-label="Điều hướng chính" className={open ? "is-open" : ""}>
         {links.length > 0 && <div className="mobile-work"><WorkLinks links={links} /></div>}
+        {!operator && <>
+          <NavLink to="/schedule">Lịch chiếu</NavLink>
+          <NavLink to="/book">Đặt vé</NavLink>
+        </>}
         {hasRoute("lookup") && <NavLink to="/lookup">Tra cứu đặt chỗ</NavLink>}
         {ready && role === "customer" && hasRoute("me/bookings") && <NavLink to="/me/bookings">Vé của tôi</NavLink>}
         {!ready ? <span role="status">Đang kiểm tra phiên…</span> : user ? <>
@@ -114,7 +142,20 @@ function Navigation({ session, hasRoute, workspace, links }) {
           </div>
           <NavLink to="/profile">Hồ sơ</NavLink><NavLink to="/account/password">Đổi mật khẩu</NavLink>
           <Button variant="outline" onClick={session.signOut}>Đăng xuất</Button>
-        </> : <><NavLink to="/login">Đăng nhập</NavLink><NavLink to="/register">Đăng ký</NavLink></>}
+        </> : <>
+          <NavLink className="nav-auth-ghost" to="/login">Đăng nhập</NavLink>
+          <NavLink className="nav-auth-gold" to="/register">Đăng ký</NavLink>
+        </>}
+        <button
+          type="button"
+          className="theme-toggle-btn"
+          aria-label={dark ? "Giao diện sáng" : "Giao diện tối"}
+          title={dark ? "Giao diện sáng" : "Giao diện tối"}
+          aria-pressed={dark}
+          onClick={toggleTheme}
+        >
+          {dark ? "☀" : "☾"}
+        </button>
       </nav>
     </div>
   </header>;
@@ -133,9 +174,10 @@ export function CinemaShell({ hasRoute, children }) {
   const links = operator ? screens.filter(([, , , allowed]) => !allowed || allowed.includes(user.role)) : [];
   const workspace = operator && ["admin", "operations"].some(prefix => matchPath(prefix + "/*", pathname));
   const title = links.find(([path]) => matchPath(path, pathname))?.[1];
+  const isHome = pathname === "/";
   return <>
     <a className="skip-link" href="#main-content">Đến nội dung chính</a>
-    <Navigation key={[user?.id, user?.role, version].join(":")} session={session} hasRoute={hasRoute} workspace={workspace} links={links} />
+    <Navigation key={[user?.id, user?.role, version].join(":")} session={session} hasRoute={hasRoute} workspace={workspace} links={links} operator={operator} />
     {import.meta.env.VITE_DATA_SOURCE === "mock" && <div className="mock-banner" role="note">Dữ liệu mô phỏng · Không dùng vé hoặc tài khoản thật</div>}
     {session.logoutStatus === "pending" && <p className="container" role="status">Đang đăng xuất…</p>}
     {session.ready && session.logoutStatus === "failed" && <div className="container">
@@ -144,12 +186,34 @@ export function CinemaShell({ hasRoute, children }) {
     </div>}
     <div className={workspace ? "work-layout" : undefined}>
       {workspace && <nav className="work-rail" aria-label="Nghiệp vụ rạp">
-        <span>{roles[user.role]}</span><WorkLinks links={links} />
+        <span>{roles[user.role]} / Vận hành</span><WorkLinks links={links} />
       </nav>}
-      <main id="main-content" tabIndex={-1} className={workspace ? "work-main" : "container"}>
+      <main id="main-content" tabIndex={-1} className={workspace ? "work-main" : isHome ? "home-main" : "container"}>
         {title && <div className="work-path"><Link to="/">Trang chủ</Link> / {roles[user.role]} / <span>{title}</span></div>}
         {children}
       </main>
     </div>
+    <footer className={`cinema-footer${workspace ? " operations-footer" : ""}`}>
+      <div className="cinema-footer-inner">
+        <div className="cinema-footer-logo">
+          <span className="logo-wordmark">
+            <span className="logo-reel" aria-hidden="true" />
+            STARLIGHT
+          </span>
+          <small className="logo-sub">MOVIES UNDER THE STARS</small>
+        </div>
+        <div>
+          <strong>Starlight Cinema</strong>
+          <p>{workspace ? "Hệ thống vận hành rạp chiếu phim" : "Trải nghiệm điện ảnh, theo cách của bạn."}</p>
+        </div>
+        <div className="cinema-footer-links">
+          {!workspace && <>
+            {hasRoute("lookup") && <Link to="/lookup">Tra cứu vé</Link>}
+            <Link to="/schedule">Lịch chiếu</Link>
+          </>}
+          <span>© 2026 Starlight Cinema</span>
+        </div>
+      </div>
+    </footer>
   </>;
 }

@@ -5,6 +5,7 @@ import { api } from "../../api/client.js";
 import { useBooking, useSession } from "../../app/providers.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { requestMessage } from "../../components/form.jsx";
+import { BookingTimeline } from "../../components/booking-timeline.jsx";
 import { useSeatWebSocket } from "./use-seat-websocket.js";
 
 const connectionLabels = {
@@ -215,20 +216,31 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   const canCheckout = checkoutEnabled && session.ready && !operational && !pending && !change &&
     remaining > 0 && hold.id && Number.isInteger(hold.version) && (user || hold.holdToken) &&
     selected.length > 0 && sameSeats(hold.seatIds, selected);
-  return <section className="panel"><h1>Chọn ghế</h1>
+  return <><BookingTimeline step={1} /><section className="panel"><h1>Chọn ghế</h1>
     <p className="text-sm" aria-live="polite">{connectionLabels[connection]}</p>
     <p>Tối đa 8 vị trí ghế mỗi lần giữ.</p>
     {!seats.length ? <p>Chưa có ghế cho suất này.</p> : <>
       <div className="screen" aria-hidden="true">MÀN HÌNH</div>
       <div className="seat-map-scroll"><div className="seat-map" aria-label="Sơ đồ ghế"
         style={{ gridTemplateColumns: `repeat(${Math.max(...seats.map(seat => (seat.x ?? 1) + offsetX))}, minmax(44px, 1fr))` }}>
-        {seats.map(seat => <Button key={seat.id} variant="outline" aria-pressed={selected.includes(seat.id)}
-          style={{ gridColumn: seat.x == null ? undefined : seat.x + offsetX, gridRow: seat.y == null ? undefined : seat.y + offsetY }}
-          disabled={!session.ready || pending || !!change || operational || (!selectable(seat) && !selected.includes(seat.id)) || (!selected.includes(seat.id) && selected.length >= 8)}
-          className={selected.includes(seat.id) ? "seat selected" : "seat"} onClick={() => toggle(seat.id)}>
-          {seat.label ?? `${seat.rowLabel}${seat.seatNumber}`}
-        </Button>)}
+        {seats.map(seat => {
+          const seatKind = (seat.seatType ?? seat.kind ?? "").toLowerCase();
+          const kindClass = seatKind === "vip" ? " vip" : seatKind === "couple" ? " couple" : "";
+          return <Button key={seat.id} variant="outline" aria-pressed={selected.includes(seat.id)}
+            style={{ gridColumn: seat.x == null ? undefined : seat.x + offsetX, gridRow: seat.y == null ? undefined : seat.y + offsetY }}
+            disabled={!session.ready || pending || !!change || operational || (!selectable(seat) && !selected.includes(seat.id)) || (!selected.includes(seat.id) && selected.length >= 8)}
+            className={selected.includes(seat.id) ? `seat${kindClass} selected` : `seat${kindClass}`} onClick={() => toggle(seat.id)}>
+            {seat.label ?? `${seat.rowLabel}${seat.seatNumber}`}
+          </Button>;
+        })}
       </div></div>
+      <div className="seat-legend" aria-hidden="true">
+        <span><i style={{ background: "#fffaf5" }} />Thường</span>
+        <span><i style={{ background: "#f7e0aa", borderColor: "#af7c30" }} />VIP</span>
+        <span><i style={{ background: "#e9d7f2", borderColor: "#8f6ea3" }} />Đôi</span>
+        <span><i style={{ background: "#a52c20", borderColor: "#7c1f16" }} />Đang chọn</span>
+        <span><i style={{ background: "#c8c3c7", borderColor: "#9b959c" }} />Đã bán / Giữ</span>
+      </div>
       <p>Đã chọn {selected.length}/8 vị trí ghế.</p>
       {hold && <p role="status">{remaining > 0 ? `Còn ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} giữ ghế` : "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại."}</p>}
       {!change && (!session.ready ? <p role="status">Đang kiểm tra phiên…</p>
@@ -250,5 +262,5 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       </Button>
     </>}
     {!change && error && <p role="alert" className="field-error">{error}</p>}
-  </section>;
+  </section></>;
 }

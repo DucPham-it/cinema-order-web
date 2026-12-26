@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Form, Link, useLoaderData, useNavigation, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
+import { QuickBookForm } from "./quick-book.jsx";
 
 async function read(path, { signal, params } = {}) {
   try {
@@ -45,6 +46,103 @@ export async function loadMovie({ request, params: { movieId } }) {
   return { movie, showtimes, cinemas, filters };
 }
 
+function HeroCarousel({ movies }) {
+  const slides = movies.slice(0, 4);
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    if (slides.length <= 1) return;
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => {
+      setIndex(prev => (prev + 1) % slides.length);
+    }, 5500);
+    return () => clearInterval(id);
+  }, [slides.length]);
+
+  if (!slides.length) return null;
+  const safeIndex = index % slides.length;
+
+  return (
+    <>
+      <div className="now-showing-title">
+        <h2>NOW SHOWING</h2>
+      </div>
+      <section className="hero-carousel" aria-roledescription="carousel" aria-label="Phim nổi bật đang chiếu">
+        <div className="hero-slide-viewport">
+          <div className="film-track" style={{ "--position": safeIndex }}>
+            {slides.map((movie, idx) => {
+              const active = idx === safeIndex;
+              return (
+                <article
+                  key={movie.id}
+                  className={`film-frame${active ? " active" : ""}`}
+                  aria-hidden={!active}
+                >
+                  <div className="banner-art">
+                    {movie.posterUrl ? (
+                      <img className="banner-art-img" src={movie.posterUrl} alt="" />
+                    ) : (
+                      <div className="banner-art-fallback" />
+                    )}
+                  </div>
+                  <div className="banner-shade" />
+                  <div className="banner-content">
+                    <div className="film-meta">
+                      {movie.ageRating && <span className="chip">{movie.ageRating}</span>}
+                      {movie.durationMinutes && <span>{movie.durationMinutes} phút</span>}
+                    </div>
+                    <h3>{movie.title}</h3>
+                    <div className="banner-actions">
+                      <Link className="btn-primary" to={`/book/${movie.id}`} tabIndex={active ? 0 : -1}>
+                        Đặt vé ngay →
+                      </Link>
+                      <Link className="btn-secondary-hero" to={`/movies/${movie.id}`} tabIndex={active ? 0 : -1}>
+                        Chi tiết phim
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+        {slides.length > 1 && (
+          <div className="hero-navigation">
+            <button
+              type="button"
+              className="hero-control"
+              aria-label="Phim trước"
+              onClick={() => setIndex((safeIndex - 1 + slides.length) % slides.length)}
+            >
+              ‹
+            </button>
+            <div className="hero-dots">
+              {slides.map((movie, idx) => (
+                <button
+                  key={movie.id}
+                  type="button"
+                  className={idx === safeIndex ? "active" : undefined}
+                  aria-label={`Xem phim ${movie.title}`}
+                  aria-pressed={idx === safeIndex}
+                  onClick={() => setIndex(idx)}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              className="hero-control"
+              aria-label="Phim tiếp theo"
+              onClick={() => setIndex((safeIndex + 1) % slides.length)}
+            >
+              ›
+            </button>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
 function MovieSearch({ initial }) {
   const [text, setText] = useState(initial);
   const [term, setTerm] = useState("");
@@ -69,6 +167,7 @@ function MovieSearch({ initial }) {
     }}>
     <label htmlFor="movie-search">Tên phim</label>
     <input id="movie-search" name="q" type="search" autoComplete="off" value={text} maxLength={100}
+      placeholder="Tìm tên phim đang chiếu..."
       onChange={event => { setText(event.target.value); setOpen(true); }} />
     <button type="submit">Tìm phim</button>
     {enabled && <div className="suggestions">
@@ -92,27 +191,72 @@ export function MoviesPage() {
 
   return (
     <>
-      <h1>Phim</h1>
-      <MovieSearch key={q} initial={q} />
-      <section aria-label="Kết quả tìm phim" aria-busy={navigation.state !== "idle"}>
-        {items.length ? (
-          <ul className="movie-grid">
-            {items.map((movie) => (
-              <li key={movie.id}>
-                {movie.posterUrl && <img src={movie.posterUrl} alt="" loading="lazy" width="160" height="230" />}
-                <h2><Link to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
-              </li>
-            ))}
-          </ul>
-        ) : <p>Không có phim phù hợp.</p>}
-      </section>
-      {pages > 1 && (
-        <nav className="pager" aria-label="Phân trang">
-          {pagination.page > 1 && <Link to={resultsHref(q, pagination.page - 1)}>Trang trước</Link>}
-          <span>Trang {pagination.page}/{pages}</span>
-          {pagination.page < pages && <Link to={resultsHref(q, pagination.page + 1)}>Trang sau</Link>}
-        </nav>
+      {!q && items.length > 0 && <HeroCarousel movies={items} />}
+      {!q && items.length > 0 && (
+        <div className="quickbook-wrap">
+          <QuickBookForm movies={items} />
+        </div>
       )}
+
+      <div className="container movies-section" id="movies">
+        <div className="movies-section-head">
+          <span className="eyebrow">Starlight Cinema</span>
+          <h1>Phim</h1>
+          <p>Khám phá các bộ phim tại rạp, xem lịch chiếu và đặt ghế trực tuyến.</p>
+        </div>
+
+        <MovieSearch key={q} initial={q} />
+
+        <section aria-label="Kết quả tìm phim" aria-busy={navigation.state !== "idle"}>
+          {items.length ? (
+            <ul className="movie-grid">
+              {items.map(movie => (
+                <li key={movie.id}>
+                  <div className="movie-poster-wrap">
+                    {movie.posterUrl ? (
+                      <img src={movie.posterUrl} alt="" loading="lazy" width="160" height="230" />
+                    ) : (
+                      <div className="movie-poster-fallback" aria-hidden="true">
+                        <span>{movie.title}</span>
+                      </div>
+                    )}
+                    {movie.ageRating && <span className="movie-badge">{movie.ageRating}</span>}
+                  </div>
+                  <div className="movie-card-body">
+                    <h2><Link to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
+                    {(movie.durationMinutes || movie.ageRating) && (
+                      <p className="movie-card-meta">
+                        {[movie.durationMinutes ? `${movie.durationMinutes} phút` : null, movie.ageRating].filter(Boolean).join(" · ")}
+                      </p>
+                    )}
+                    <Link className="btn-primary movie-card-cta" to={`/book/${movie.id}`}>
+                      Đặt vé ngay
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted" style={{ textAlign: "center", paddingBlock: "2rem" }}>Không có phim phù hợp.</p>}
+        </section>
+
+        {pages > 1 && (
+          <nav className="pager" aria-label="Phân trang">
+            {pagination.page > 1 && <Link to={resultsHref(q, pagination.page - 1)}>Trang trước</Link>}
+            <span>Trang {pagination.page}/{pages}</span>
+            {pagination.page < pages && <Link to={resultsHref(q, pagination.page + 1)}>Trang sau</Link>}
+          </nav>
+        )}
+      </div>
+
+      <section className="ticket-band">
+        <div className="ticket-band-inner">
+          <div>
+            <h2>Tra cứu vé đã đặt</h2>
+            <p>Kiểm tra thông tin đơn và vé điện tử bằng mã đặt chỗ.</p>
+          </div>
+          <Link className="btn-gold" to="/lookup">Tra cứu vé →</Link>
+        </div>
+      </section>
     </>
   );
 }
@@ -127,7 +271,7 @@ function Trailer({ title, url }) {
   if (!id) return null;
 
   return (
-    <section aria-label="Trailer">
+    <section aria-label="Trailer" style={{ marginTop: "1rem" }}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Đóng trailer" : "Xem trailer"}
       </button>
@@ -184,26 +328,50 @@ export function MoviePage() {
   return (
     <>
       <Link to="/">← Danh sách phim</Link>
-      <h1>{movie.title}</h1>
-      <p>{movie.durationMinutes} phút {movie.ageRating && `· ${movie.ageRating}`}</p>
-      {movie.synopsis && <p>{movie.synopsis}</p>}
-      <Trailer key={movie.id} title={movie.title} url={movie.trailerUrl} />
+      <div className="panel movie-detail-header">
+        <div className="movie-poster-wrap" style={{ borderRadius: "0.5rem" }}>
+          {movie.posterUrl ? (
+            <img src={movie.posterUrl} alt="" width="208" height="300" />
+          ) : (
+            <div className="movie-poster-fallback" aria-hidden="true">
+              <span>{movie.title}</span>
+            </div>
+          )}
+          {movie.ageRating && <span className="movie-badge">{movie.ageRating}</span>}
+        </div>
+        <div>
+          <h1>{movie.title}</h1>
+          <p className="muted" style={{ fontWeight: 700 }}>
+            {movie.durationMinutes} phút {movie.ageRating && `· ${movie.ageRating}`}
+          </p>
+          {movie.synopsis && <p>{movie.synopsis}</p>}
+          <Trailer key={movie.id} title={movie.title} url={movie.trailerUrl} />
+        </div>
+      </div>
+
       <h2>Suất chiếu mở bán</h2>
       <ShowtimeFilters key={JSON.stringify(filters)} cinemas={cinemas} filters={filters} />
       {navigation.state !== "idle" && <p role="status">Đang tải suất chiếu…</p>}
       {showtimes.items.length ? (
         <ul className="showtimes">
           {showtimes.items.map(({ id, startsAt, format, cinemaId }) => (
-            <li key={id}><Link to={`/showtimes/${id}/seats`}>{names.get(cinemaId) ?? "Rạp chưa xác định"} · <time dateTime={startsAt}>{showtimeFormat.format(new Date(startsAt))}</time> · {format} · Chọn ghế</Link></li>
+            <li key={id}>
+              <Link to={`/showtimes/${id}/seats`}>
+                <span>{names.get(cinemaId) ?? "Rạp chưa xác định"} · <time dateTime={startsAt}>{showtimeFormat.format(new Date(startsAt))}</time> · {format}</span>
+                <span>Chọn ghế →</span>
+              </Link>
+            </li>
           ))}
         </ul>
-      ) : <p>Chưa có suất chiếu mở bán.</p>}
+      ) : <p className="muted">Chưa có suất chiếu mở bán.</p>}
       {pages > 1 && <nav className="pager" aria-label="Phân trang suất chiếu">
         {page > 1 && <Link to={href(page - 1)}>Trang trước</Link>}
         <span>Trang {page}/{pages}</span>
         {page < pages && <Link to={href(page + 1)}>Trang sau</Link>}
       </nav>}
-      <a href={`/share/movies/${movie.id}`}>Trang chia sẻ phim</a>
+      <p style={{ marginTop: "1.25rem" }}>
+        <a href={`/share/movies/${movie.id}`}>Trang chia sẻ phim</a>
+      </p>
     </>
   );
 }
