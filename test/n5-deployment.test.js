@@ -1,8 +1,16 @@
 import test from "node:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { checkProfiles, inspect as inspectDb } from "../scripts/n5-db-preflight.mjs";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
@@ -589,4 +597,92 @@ test("N5 clean DB Compose evidence covers all four groups", () => {
     assert.equal(groups[name].runId, groups.booking.runId);
     assert.equal(groups[name].baseSha, groups.booking.baseSha);
   }
+});
+test("deployment scripts can load within the Docker image file layout", t => {
+  const root = resolve(".");
+  const target = mkdtempSync(
+    join(tmpdir(), "cinema-docker-layout-")
+  );
+
+  t.after(() => rmSync(target, {
+    recursive: true,
+    force: true,
+  }));
+
+  const dockerfile = readFileSync(
+    join(root, "Dockerfile"),
+    "utf8"
+  );
+
+  const copyCommands = dockerfile
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line.startsWith("COPY "));
+
+  assert.ok(copyCommands.length > 0);
+
+  // Reproduce the filesystem layout declared by Dockerfile.
+  for (const command of copyCommands) {
+    const parts = command.split(/\s+/).slice(1);
+    const destination = parts.pop();
+
+    assert.ok(
+      !parts.some(part => part.startsWith("--")),
+      "Unsupported Docker COPY format"
+    );
+
+    for (const source of parts) {
+      const output = destination.endsWith("/") || parts.length > 1
+        ? join(target, destination, basename(source))
+        : join(target, destination);
+
+      mkdirSync(dirname(output), { recursive: true });
+
+      cpSync(join(root, source), output, {
+        recursive: true,
+      });
+    }
+  }
+
+  // Reuse installed dependencies without copying node_modules.
+  symlinkSync(
+    join(root, "node_modules"),
+    join(target, "node_modules"),
+    "junction"
+  );
+
+  const result = spawnSync(process.execPath, [
+    "--input-type=module",
+    "-e",
+    `
+      import { checkCloud } from "./scripts/check-cloud.mjs";
+      import {
+        hasPrivateFrontendVariable
+      } from "./scripts/lib/secret-hygiene.mjs";
+      import assert from "node:assert/strict";
+
+      assert.equal(typeof checkCloud, "function");
+
+      assert.equal(
+        hasPrivateFrontendVariable({
+          VITE_SEAT_WS_URL:
+            "wss://cinema.onrender.com/ws/seats"
+        }),
+        false
+      );
+
+      assert.equal(
+        hasPrivateFrontendVariable({
+          VITE_SEAT_WS_URL:
+            "wss://cinema.onrender.com/ws/seats?token=fixture"
+        }),
+        true
+      );
+    `,
+  ], {
+    cwd: target,
+    encoding: "utf8",
+  });
+
+  assert.equal(result.status, 0, result.stderr);
 });
