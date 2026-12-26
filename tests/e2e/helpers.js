@@ -25,3 +25,15 @@ export async function signIn(page, role) {
   await page.getByLabel("Mật khẩu", { exact: true }).fill("demo-pass-123");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
 }
+
+export async function openAccountMenu(page) {
+  await page.getByRole("button", { name: "Menu tài khoản", exact: true }).click();
+  return page.locator("#cinema-account-links");
+}
+
+export async function openAdminPasswordReset(page) {
+  const mobileMenu = page.getByRole("button", { name: "Menu", exact: true });
+  if (await mobileMenu.isVisible()) await mobileMenu.press("Enter");
+  await page.getByRole("link", { name: "Người dùng", exact: true }).press("Enter");
+  await page.getByRole("link", { name: "Đặt mật khẩu theo ID", exact: true }).press("Enter");
+}

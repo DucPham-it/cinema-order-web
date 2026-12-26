@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
@@ -131,7 +132,13 @@ export function AdminUsers() {
     }
   }
   return <>
-    <h1 {...panel.headingProps}>Quản lý người dùng</h1>
+    <div className="ops-actions justify-between">
+      <h1 {...panel.headingProps}>Quản lý người dùng</h1>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline"><Link to="/admin/users/password">Đặt mật khẩu theo ID</Link></Button>
+        <Button asChild><Link to="/admin/users/new">Tạo nhân viên</Link></Button>
+      </div>
+    </div>
     <form className="ops-grid" onSubmit={filter}>
       <label>Vai trò<select name="role" disabled={busy}>
         <option value="">Tất cả vai trò</option>

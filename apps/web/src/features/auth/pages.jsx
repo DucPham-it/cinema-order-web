@@ -7,7 +7,9 @@ import { z } from "zod";
 import { api } from "../../api/client.js";
 import { useSession, roleHome } from "../../app/providers.jsx";
 import { Field, requestMessage } from "../../components/form.jsx";
+import { AccountAvatar } from "../../components/account-avatar.jsx";
 import { Button } from "../../components/ui/button.jsx";
+import { Input } from "../../components/ui/input.jsx";
 import { email, password, fullName, token } from "./validation.js";
 import {
   GoogleLogin,
@@ -609,12 +611,113 @@ export function PasswordPage() {
 
 export function ProfilePage() {
   const session = useSession();
-  const queryClient = useQueryClient();
   const profile = useQuery({ queryKey: ["me"], queryFn: async ({ signal }) => (await api.get("/me", { signal })).data.data });
   if (profile.isPending) return <p role="status">Đang tải hồ sơ…</p>;
   if (profile.isError) return <p role="alert">{requestMessage(profile.error)} <Button onClick={() => profile.refetch()}>Thử lại</Button></p>;
-  return <AccountForm title="Hồ sơ" schema={z.object({ fullName, phone: z.union([z.literal(""), z.string().regex(/^\+?[0-9]{8,15}$/, "Số điện thoại không hợp lệ.")]) })}
-    fields={[{ name: "fullName", label: "Họ tên", autoComplete: "name" }, { name: "phone", label: "Điện thoại", type: "tel", autoComplete: "tel" }]}
-    defaults={{ fullName: profile.data.fullName, phone: profile.data.phone ?? "" }}
-    submit={async values => { const { data } = await api.put("/me", { ...values, phone: values.phone || null }); queryClient.setQueryData(["me"], data.data); session.updateUser(data.data); }} />;
+  return <ProfileForm key={`${session.version}:${profile.data.id}`} profile={profile.data} session={session} />;
+}
+
+const profileSchema = z.object({
+  fullName,
+  phone: z.union([z.literal(""), z.string().regex(/^\+?[0-9]{8,15}$/, "Số điện thoại không hợp lệ.")]),
+});
+const avatarTypes = ["image/jpeg", "image/png", "image/webp"];
+const maxAvatarBytes = 2 * 1024 * 1024;
+
+function ProfileForm({ profile, session }) {
+  const queryClient = useQueryClient();
+  const [avatar, setAvatar] = useState(session.profileAvatar);
+  const [reading, setReading] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const picker = useRef(null);
+  const reader = useRef(null);
+  const form = useForm({
+    resolver: zodResolver(profileSchema),
+    defaultValues: { fullName: profile.fullName, phone: profile.phone ?? "" },
+  });
+  const { errors, isSubmitting } = form.formState;
+
+  useEffect(() => () => reader.current?.abort(), []);
+
+  function chooseAvatar(event) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    reader.current?.abort();
+    setReading(false);
+    setSaved(false);
+    setAvatarError("");
+    if (!avatarTypes.includes(file.type) || file.size > maxAvatarBytes) {
+      setAvatarError("Vui lòng chọn ảnh JPG, PNG hoặc WebP không quá 2 MB.");
+      return;
+    }
+    const next = new FileReader();
+    reader.current = next;
+    setReading(true);
+    next.onload = () => { setAvatar(String(next.result)); setReading(false); };
+    next.onerror = () => {
+      setAvatarError("Không thể đọc ảnh. Vui lòng thử lại.");
+      setReading(false);
+    };
+    next.readAsDataURL(file);
+  }
+
+  function removeAvatar() {
+    reader.current?.abort();
+    setReading(false);
+    setAvatar("");
+    setAvatarError("");
+    setSaved(false);
+  }
+
+  async function save(values) {
+    setSaved(false);
+    try {
+      const { data } = await api.put("/me", { ...values, phone: values.phone || null });
+      if (!session.isCurrent(session.version)) return;
+      queryClient.setQueryData(["me"], data.data);
+      session.updateUser(data.data);
+      if (avatar !== session.profileAvatar) session.updateProfileAvatar(avatar);
+      form.reset({ fullName: data.data.fullName, phone: data.data.phone ?? "" });
+      setSaved(true);
+    } catch (error) {
+      if (session.isCurrent(session.version)) form.setError("root", { message: requestMessage(error) });
+    }
+  }
+
+  return <div className="profile-page">
+    <h1>Tài khoản</h1>
+    <p className="muted">Quản lý hồ sơ và bảo mật.</p>
+    <section className="panel">
+      <h2>Hồ sơ cá nhân</h2>
+      <form className="profile-form" noValidate onSubmit={form.handleSubmit(save)}>
+        <fieldset className="profile-avatar-pane" disabled={isSubmitting}>
+          <legend>Ảnh đại diện</legend>
+          <AccountAvatar src={avatar} />
+          <div className="profile-actions">
+            <Button type="button" variant="outline" onClick={() => picker.current.click()}>Chọn ảnh</Button>
+            <Button type="button" variant="outline" onClick={removeAvatar} disabled={!avatar && !reading}>Xóa ảnh</Button>
+          </div>
+          <input ref={picker} type="file" accept={avatarTypes.join(",")} onChange={chooseAvatar} hidden />
+          <p className="muted">JPG, PNG hoặc WebP · tối đa 2 MB.</p>
+          <p className="muted">Ảnh hiển thị trong phiên trình duyệt này.</p>
+          {avatarError && <p role="alert" className="field-error">{avatarError}</p>}
+        </fieldset>
+        <fieldset className="profile-details-pane" disabled={isSubmitting}>
+          <legend>Thông tin cá nhân</legend>
+          <Field name="fullName" label="Họ và tên" register={form.register} errors={errors} autoComplete="name" />
+          <label className="profile-email">Email<Input type="email" value={profile.email ?? ""} readOnly /></label>
+          <Field name="phone" label="Số điện thoại" type="tel" register={form.register} errors={errors} autoComplete="tel" />
+          <div className="profile-actions">
+            <Button type="submit" disabled={reading}>{isSubmitting ? "Đang xử lý…" : "Lưu thay đổi"}</Button>
+            <Button asChild variant="outline"><Link to="/account/password">Đổi mật khẩu</Link></Button>
+          </div>
+          {errors.root && <p role="alert" className="field-error">{errors.root.message}</p>}
+          {saved && <p role="status">Đã lưu hồ sơ.</p>}
+        </fieldset>
+      </form>
+    </section>
+  </div>;
 }

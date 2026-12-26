@@ -45,7 +45,7 @@ test("AC06 Admin rechecks a paid cancellation after HTTP 202 without resubmittin
   await page.getByLabel("Email", { exact: true }).fill("admin@cinema.example");
   await page.getByLabel("Mật khẩu", { exact: true }).fill(process.env.W3_SEED_PASSWORD);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Menu tài khoản" })).toBeVisible();
   await page.goto("/operations/bookings");
   const row = page.getByRole("row").filter({ hasText: id });
   await row.getByRole("button", { name: "Xem đơn " + id }).click();

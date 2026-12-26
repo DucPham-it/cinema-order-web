@@ -15,7 +15,7 @@ function LocationProbe() {
 function ProtectedRoute({ children }) {
   const session = useSession();
   if (!session.ready) return null;
-  if (!session.user) return <Navigate to={session.logoutRedirect ?? "/login"} replace />;
+  if (!session.user) return session.logoutRedirect ? null : <Navigate to="/login" replace />;
   return children;
 }
 
@@ -98,6 +98,7 @@ describe("CinemaShell logout redirect", () => {
 
     expect(await screen.findByText("Nội dung danh mục")).toBeVisible();
 
+    await userEvent.click(screen.getByRole("button", { name: "Menu tài khoản" }));
     await userEvent.click(screen.getByRole("button", { name: "Đăng xuất" }));
 
     await waitFor(() => {

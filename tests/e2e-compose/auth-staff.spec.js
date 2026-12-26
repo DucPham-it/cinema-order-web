@@ -36,7 +36,7 @@ async function login(page, email, password) {
   expect(response.status()).toBe(200);
 
   await expect(page.getByRole("button", {
-    name: "Đăng xuất",
+    name: "Menu tài khoản",
     exact: true,
   })).toBeVisible();
 
@@ -44,6 +44,7 @@ async function login(page, email, password) {
 }
 
 async function logout(page) {
+  await page.getByRole("button", { name: "Menu tài khoản", exact: true }).click();
   const pending = waitForResponse(
     page,
     "POST",
