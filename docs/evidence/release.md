@@ -1,5 +1,88 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-ac-26-12"></a>
+## N5 · Hồi quy sau thay đổi giao diện ngày 26/12/2026
+
+### Kết quả CI trước thay đổi local
+
+| Mốc | Kết quả | Minh chứng |
+|---|---|---|
+| [#74](https://github.com/DucPham-it/cinema-order-web/pull/74) · `0eda48b` | Playwright mock 93 đạt, 11 lỗi. Coverage Core 2.393/2.688 dòng (89,02%). | [Job lỗi](https://github.com/DucPham-it/cinema-order-web/actions/runs/51936658869/job/160586634035) · [coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/51936658869/artifacts/17907359679) |
+| [#75](https://github.com/DucPham-it/cinema-order-web/pull/75) · `50968cf` | 5/5 check đạt, Playwright mock 109/109. Coverage Core 89,02% trên 49 file. Audit frontend còn một cảnh báo moderate với ngưỡng chặn high. | [Build](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/job/160586863388) · [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/job/160586863116) · [audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/job/160586863280) |
+| [Main sau merge](https://github.com/DucPham-it/cinema-order-web/commit/e1af9fdb4bf9de1a90282254d8bd2a95ccedb74e) | [Verify](https://github.com/DucPham-it/cinema-order-web/actions/runs/51940828185) đạt, 108 ca qua lần đầu, ca chặn điều hướng lúc lưu rạp qua lần retry. Coverage 89,02%. | [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/51940828185/artifacts/17909442509) · [coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/51940828185/artifacts/17909870584) |
+
+Artifact của #75 gồm [API coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/artifacts/17908189530), [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/artifacts/17909340261), [foundation](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/artifacts/17909101313) và [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/51939593058/artifacts/17909430237). N5 cần thu lại trên SHA phát hành và đối chiếu kết quả hiệu năng với chủ sở hữu.
+
+### Kiểm tra local với API mô phỏng trước khi bổ sung ba mã lỗi 409
+
+Dùng [lệnh preview và axe bên dưới](#n5-acceptance) trên bản ghép riêng của `5fe410b`, năm file thay đổi từ `50968cf` và phần acceptance của N5. Production build trên Node 24.21.0, Edge và axe-core 4.14.1 đạt 91/91, không retry hoặc bỏ qua. Trên nhánh đã đồng bộ `e1af9fd` dùng Node 22.24.0, `npm run test:web` đạt 265/265. Chạy thêm cùng lệnh preview với `-g "a slow chart|saving a cinema|admin Reset nhân viên" --repeat-each=3` đạt 15/15. Chưa tái hiện lỗi lưu rạp của CI trong ba lượt này.
+
+- Sáu form tại 360, 768 và 1280 px, kiểm tra Tab, Shift+Tab, Enter, focus, nhãn, mô tả lỗi và axe trước/sau gửi trống. Đã khôi phục gạch chân thường trực cho liên kết chọn nhân viên trên form reset. Kiểm tra poster trang phim có alt rỗng khi tiêu đề liên kết đã cung cấp tên. Phạm vi này chưa đủ để kết luận toàn bộ ứng dụng đạt WCAG AA.
+- Bảng báo cáo từng dịch 38 px khi cuộn trang thay đổi dù khung biểu đồ vẫn cao 275 px. Ca tải chậm chặn riêng stylesheet Google Fonts để cô lập biểu đồ và vẫn kiểm tra focus, viewport và độ dịch dưới 2 px. Kết quả này không đánh giá dịch chuyển khi tải phông từ mạng.
+- Tám ca check-in bao phủ 404/409/422/429. Mỗi lỗi kiểm tra thông báo, giữ nguyên mã và không tự gửi khi sửa. Gửi lại thủ công với mã đã sửa cho 404/409/422, dùng lại mã cho 429. Cần đối chiếu riêng kết quả Core và DB của N2 trên fixture N3.
+
+### Hồi quy sau khi cô lập phông và phân biệt lỗi soát vé
+
+Trên bản local đang ghép `e1af9fd` vào `5a3db47`, lượt kiểm tra lại trước sửa đạt 85/91, gồm bốn timeout chờ tải trang đăng nhập và hai lỗi trong nhóm session. Khi chặn hai miền Google Fonts, cùng bộ kiểm tra đạt 91/91. Kết quả đối chứng chưa xác định riêng nguyên nhân của từng lỗi session.
+
+- [Cấu hình mock](../../playwright.config.js) và [preview](../../playwright.n5-preview.config.js) dùng phông hệ thống trong Chromium. Việc chặn chỉ áp dụng cho hai miền phông chữ trong hai bộ này. Compose và trang triển khai vẫn dùng cấu hình gốc.
+- Sau sửa, chạy lại [lệnh preview với axe](#n5-acceptance) trên Edge, Node 22.24.0. Đạt 96/96, không retry hoặc bỏ qua, gồm ca tải lại trang đăng nhập khi không có phông ngoài. Kiểm tra riêng giao diện với phông thật khi nghiệm thu bản triển khai.
+- [Bộ acceptance](../../tests/e2e/n5-acceptance.spec.js) có 12 ca check-in mô phỏng. Mỗi phản hồi 404, 422, 429 và ba mã 409 có hai ca kiểm tra giữ mã, gửi lại chủ động và sửa mã không tự gửi. Phân biệt `TICKET_ALREADY_USED`, `TICKET_NOT_VALID` và `CHECK_IN_WINDOW_CLOSED`. Ca 422 ép phản hồi HTTP để kiểm tra giao diện, không chứng minh Core từ chối mã sai định dạng.
+- Toàn bộ Playwright mock trên Edge đạt 140/140 với `npm run test:e2e -- --retries=0` và `N5_AXE=0`, không bỏ qua ca nào. Quét `playwright-report` và `test-results` bằng `python scripts/check-artifacts.py playwright-report test-results` đạt trên 40 tệp và mục trong kho nén. Hai bộ Playwright có ca trùng nhau nên không cộng tổng.
+- Vitest frontend đạt 270/270, gồm kiểm tra mã 409 chưa biết và mã lỗi xuất hiện sai HTTP status. Bộ Node N5, contracts và secret hygiene đạt 121/121, scanner Python đạt 12/12. Ba spec khớp khi chạy `npm run contracts:check`. Còn cần CI trên commit mới và minh chứng API thật.
+
+### Bàn giao và review
+
+- [#60](https://github.com/DucPham-it/cinema-order-web/pull/60) đã merge, [#61](https://github.com/DucPham-it/cinema-order-web/pull/61) đóng không merge. [#72](https://github.com/DucPham-it/cinema-order-web/pull/72) bổ sung migration Supabase và rewrite. [Hướng dẫn cloud](../runbooks/n5-cloud-readiness.md) tách cấu hình Google của Core và SPA. Chưa xác minh Supabase, Render, Vercel production, webhook hay email trong lượt này.
+- Các review yêu cầu sửa theo phạm vi N5 gồm [#65 · b821fde](https://github.com/DucPham-it/cinema-order-web/pull/65#pullrequestreview-6505904315) về prototype, [#69 · fe864d9](https://github.com/DucPham-it/cinema-order-web/pull/69#pullrequestreview-6513092070) về SeatMap, [#70 · 8c28b8e](https://github.com/DucPham-it/cinema-order-web/pull/70#pullrequestreview-6513012894) về đặc tả và phạm vi frontend, [#71 · d1a58aa](https://github.com/DucPham-it/cinema-order-web/pull/71#pullrequestreview-6513187871) về giao diện và hồi quy. Xem kết quả #75 ở trên.
+- N2 #60 về tên phòng và DB, từ [yêu cầu sửa d6d9b1d](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6498288577) đến [duyệt f7ec2f2](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6505590278). N5 cũng [duyệt #63 tại c8570db](https://github.com/DucPham-it/cinema-order-web/pull/63#pullrequestreview-6505618649) về dữ liệu phim dự phòng.
+- Sau yêu cầu sửa prototype #65, N5 phản hồi tại [5604891](https://github.com/DucPham-it/cinema-order-web/pull/65#issuecomment-8067812233) và [fd3c16a](https://github.com/DucPham-it/cinema-order-web/pull/65#issuecomment-8087265187). Đây là hai nhận xét bổ sung, chưa phải phê duyệt.
+- N1 #66 về Google OAuth, từ [yêu cầu sửa f2a4ceb](https://github.com/DucPham-it/cinema-order-web/pull/66#pullrequestreview-6508230747) đến [duyệt 00b2968](https://github.com/DucPham-it/cinema-order-web/pull/66#pullrequestreview-6508439708).
+- AC21/22/24 còn cần bằng chứng trên bản phát hành gồm năm luồng API thật từ N1/N2/N4, stack Compose từ clone sạch, DB, bảo mật, hiệu năng API của N2 và web của N1, URL công khai và xác nhận của reviewer. Xem [bảng AC](../notes/ac-evidence.md#w3-n5-evidence).
+
+<a id="n5-acceptance"></a>
+## N5 · Kiểm tra form và clone sạch ngày 25/12/2026
+
+Nền [d786e5a](https://github.com/DucPham-it/cinema-order-web/commit/d786e5a2df9767055ccfb3a65afbf14eac02f4ba). Phần UI dùng thay đổi local trên nền này. Phần Compose dùng clone sạch đúng SHA trên. Xem [bảng AC](../notes/ac-evidence.md#w3-n5-evidence) để đối chiếu trạng thái.
+
+### AC03, AC11, AC15 và AC20
+
+[Playwright](../../tests/e2e/n5-acceptance.spec.js) trên bản build SPA với HTTP mô phỏng, Node 22 và Edge. Chạy sau khi cài dependency theo [README](../../README.md). Trong phiên PowerShell riêng, dùng thư mục tạm cho axe-core để giữ nguyên lockfile của dự án.
+
+```powershell
+$tools = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+npm install --prefix $tools --ignore-scripts axe-core@4.14.1
+$env:NODE_PATH = Join-Path $tools "node_modules"
+$env:N5_AXE = "1"
+$env:PLAYWRIGHT_CHANNEL = "msedge"
+$env:CI = "true"
+node node_modules/@playwright/test/cli.js test --config playwright.n5-preview.config.js
+```
+
+- Preview đạt 82/82, không retry. Trong đó có 18 ca bàn phím và 4 ca kiểm tra phản hồi check-in. Mặc định không có `N5_AXE=1` thì chỉ chạy các assertion Playwright.
+- Guest đăng nhập, Staff soát vé, Customer và Manager đổi mật khẩu, Admin tạo và reset nhân viên. Tại 360, 768 và 1280 px, kiểm tra nhãn, dùng Tab để vào form và đi đến nút gửi, Shift+Tab trở về ô đầu, Enter khi form trống, focus trở lại ô lỗi đầu tiên, mô tả lỗi và tràn ngang. Quét trước và sau khi gửi, tổng cộng 36 mẫu. Axe-core không báo vi phạm tự động theo các nhóm WCAG 2.0/2.1 A và AA, gồm kiểm tra tương phản. Vẫn cần kiểm tra thủ công và chạy lại trên bản cuối.
+- Khi HTTP 422 hoặc 429, kiểm tra toàn bộ thông báo đúng với từng lỗi, giữ nguyên chữ thường, dấu gạch và khoảng trắng, không báo thành công. Với 422, sửa mã rồi gửi. Với 429, người dùng chủ động thử lại cùng mã. Dùng Playwright Clock cho thời gian trình duyệt tiến thêm 3 giây sau lỗi và 3 giây sau khi nhận 201. Hai lần bấm tạo đúng hai POST và cảnh báo biến mất. Hai ca khác gửi bằng Enter rồi chỉ sửa mã. Sau 3 giây mô phỏng vẫn chỉ có một POST trong mỗi ca. Cần N2 đối chiếu hai lỗi với Core thật và trạng thái DB trước khi chốt AC11.
+
+Kiểm tra đối chứng trong bản sao tạm trên preview, tách khỏi bộ test chính. Cả 9 ca đều phát hiện lỗi được đưa vào có chủ đích. Ba ca đặt `tabIndex=-1` trên ô Email của trang đăng nhập ở ba kích thước. Bốn ca thêm POST sau 1.200 ms kể từ lần gửi đầu tiên ở hai kịch bản 422 và 429. Một ca thêm POST sau lần gửi thứ hai ở kịch bản 429. Ca cuối thay thông báo 429 bằng lỗi sai mật khẩu có cùng cụm “thử lại sau”.
+
+Bộ mock riêng trên dev server đạt 126/126 với `--retries=0`. Cả hai lượt Playwright không có ca flaky hoặc bỏ qua. Lệnh `python scripts/check-artifacts.py playwright-report test-results` quét 40 tệp và mục trong archive, không phát hiện mẫu bị chặn. Bộ Node N5, contracts và secret hygiene đạt 113/113. Bộ Python kiểm tra scanner đạt 12/12. Đây là kết quả local, chưa có CI cho thay đổi này.
+
+### AC17, AC22 và AC24
+
+Từ clone sạch, dùng tên project Compose riêng chưa tồn tại và cổng 15432 trống. Chỉ hạ project tạm được tạo cho lần kiểm tra này.
+
+```sh
+docker compose -p n5ac22d786 config --services
+docker compose -p n5ac22d786 up -d --wait --wait-timeout 80
+docker compose -p n5ac22d786 ps
+docker compose -p n5ac22d786 exec -T db psql -U cinema_local -d cinema_local -c "select count(*) from information_schema.tables where table_schema not in ('pg_catalog','information_schema');"
+docker compose -p n5ac22d786 down -v
+npm ci
+node scripts/demo-compose.mjs check
+```
+
+Kết quả local của cấu hình mặc định chỉ có `db` (PostgreSQL 17, healthy), truy vấn trả 26. Không có SPA hoặc ba API để chạy smoke. Đã hạ stack và volume tạm. Kiểm tra demo trả `PASS demo configuration only`. Cặp runner test tuần 3 đã có. Hai runner demo mặc định chỉ có trên [#60 tại d6d9b1d](https://github.com/DucPham-it/cinema-order-web/pull/60). Sau khi nhận runner, vẫn cần xác minh riêng lệnh Compose mặc định có đủ dịch vụ, migration, seed và health trên bản phát hành. Chưa chốt AC22, URL cloud, quyền người chấm hay năm luồng API thật.
+
 ## W3-N5 · Kiểm tra lại AC05 và chuẩn bị AC03 ngày 25/12/2026
 
 ### AC05 · Catalog trước và sau Google OAuth

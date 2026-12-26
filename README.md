@@ -4,27 +4,34 @@ React/Vite trên Vercel, ba dịch vụ Express trên Render và PostgreSQL Supa
 
 ## Kiểm tra tích hợp và bàn giao tuần 3
 
+Chọn môi trường trước khi chạy. Các lệnh dưới đây có phạm vi khác nhau.
+
+- `docker compose up -d --wait` dùng cấu hình phát triển. Chạy `docker compose config --services` để xem các dịch vụ mặc định. Chỉ có DB thì chưa thể kiểm tra SPA và ba API.
+- Compose test dùng `database/migrate-w3.mjs` và `database/seed-w3.mjs`. Mỗi lượt chạy một nhóm trên DB test tạm. Các nhóm dùng chung giữa nhiều module chỉ cần chạy một lần trên cùng bản kiểm tra.
+- [Compose demo](#n5-demo-handoff) cần `database/migrate-demo.mjs` và `database/seed-demo.mjs` theo cấu hình mặc định. Không thay bằng runner test. Hai runner đã vào main qua #60. Lệnh check chỉ xác nhận cấu hình.
+- [Kiểm tra bàn phím và lỗi form](docs/evidence/release.md#n5-acceptance) chạy với HTTP mô phỏng, không cần DB.
+
 Dùng Node 22 và Docker Compose. Sau khi clone, chạy `npm ci`, `npm --prefix apps/web ci`, rồi `npx playwright install chromium`. Kiểm tra cấu hình và quy trình [bàn giao bản phát hành](docs/evidence/release.md). Chạy [bốn nhóm Compose tách biệt](tests/e2e/README.md#running-all-compose-suites) để kiểm tra SPA với Core, Payment, Notification và PostgreSQL tạm. Không dùng DB cloud cho các lệnh này.
 
 | Phạm vi | Tài liệu | Kiểm tra trên stack test mới |
 |---|---|---|
-| N1 | [Auth](services/api/src/modules/auth/README.md) · [Notification](services/notification/README.md) | `node scripts/w2-compose-check.mjs auth-staff` và `auth-customer` ở hai lượt riêng |
-| N2 | [Catalog](services/api/src/modules/catalog/README.md) · [Report](services/api/src/modules/reporting/README.md) | `node scripts/w2-compose-check.mjs operations` |
-| N3 | [Booking](services/api/src/modules/booking/README.md) · [Tickets](services/api/src/modules/tickets/README.md) | Fixture vé dùng cho `operations`, luồng đặt chỗ dùng `booking` |
+| N1 | [Auth](services/api/src/modules/auth/README.md) · [Users](services/api/src/modules/users/README.md) · [Notification](services/notification/README.md) | `node scripts/w2-compose-check.mjs auth-staff` và `auth-customer` ở hai lượt riêng |
+| N2 | [Catalog](services/api/src/modules/catalog/README.md) · [Showtimes](services/api/src/modules/showtimes/README.md) · [Report](services/api/src/modules/reporting/README.md) | `node scripts/w2-compose-check.mjs operations` |
+| N3 | [Booking](services/api/src/modules/booking/README.md) · [Tickets](services/api/src/modules/tickets/README.md) | Trên hai stack riêng, chạy `node scripts/w2-compose-check.mjs operations` với fixture vé và `node scripts/w2-compose-check.mjs booking` cho đặt chỗ |
 | N4 | [Thanh toán](services/payment/README.md) · [Checkout](apps/web/src/features/checkout/README.md) | `node scripts/w2-compose-check.mjs booking` |
-| N5 | [Core](services/api/README.md) · [OpenAPI](packages/contracts/README.md) · [Vận hành](apps/web/src/features/operations/README.md) | `npm run test:web`, `npm run test:e2e` chạy riêng với dữ liệu mô phỏng |
+| N5 | [Core](services/api/README.md) · [OpenAPI](packages/contracts/README.md) · [Admin](apps/web/src/features/admin/README.md) · [Vận hành](apps/web/src/features/operations/README.md) | `npm run test:web`, `npm run test:e2e` chạy riêng với dữ liệu mô phỏng |
 
-## Thành phần đã triển khai
+## Phạm vi tích hợp tuần 3
 
-| Thành phần | Điểm vào và phạm vi |
+| Thành phần | Chức năng có trong mã nguồn |
 |---|---|
-| Core | `services/api/src/server.js`, 9 API đọc phim, thể loại, rạp, combo, suất chiếu và ghế. `/docs/` (Swagger UI), `/openapi.json`, `/share/movies/:movieId` (HTML phía server). |
-| Payment và Notification | Hai entry point Express và probe riêng. Notification có endpoint nội bộ gửi email demo và tạo tệp QR. Payment còn ở mức health/readiness. |
-| Web | `apps/web/src/main.jsx`, Router, danh sách/tìm phim, trang chi tiết và lịch chiếu, trailer, liên kết chia sẻ. Axios xác lập sẵn nơi tích hợp session. |
-| Cấu hình dùng chung | `packages/server/config.js`, `db.js`, `http.js`, `bootstrap.js`. Kiểm tra biến môi trường, Knex pool/TLS, lỗi thống nhất, request ID và graceful shutdown. |
-| Hạ tầng | `render.yaml`, `apps/web/vercel.json`, `docker-compose.yml` cho PostgreSQL local, hai SQL ở `database/` và CI kiểm tra build. |
+| [Core](services/api/README.md) | Auth, quản lý tài khoản, danh mục và suất chiếu, giữ ghế, đặt đơn, vé, soát vé và báo cáo. Swagger UI tại `/docs/`, OpenAPI tại `/openapi.json`, trang chia sẻ tại `/share/movies/:movieId`. |
+| [Payment](services/payment/README.md) | [Thanh toán và mô phỏng](services/payment/src/modules/payments/README.md), [hoàn tiền](services/payment/src/modules/refunds/README.md) và [webhook](services/payment/src/modules/webhooks/README.md). |
+| [Notification](services/notification/README.md) | [Xử lý hàng đợi](services/notification/src/modules/jobs/README.md), email và QR. |
+| [Web](apps/web/README.md) | Điều hướng theo vai trò, đăng nhập, tra cứu phim, SeatMap, checkout, tra cứu vé, Admin và Operations. |
+| Hạ tầng | [Compose phát triển](docker-compose.yml), [Compose test](docker-compose.w2-test.yml), [Supabase](supabase/README.md), [Render](render.yaml), [Vercel](apps/web/vercel.json) và [CI](.github/workflows/verify.yml). |
 
-Bản này đủ để deploy hạ tầng và chạy luồng duyệt phim. Các module đăng nhập, quản trị, giữ ghế, thanh toán và soát vé vẫn cần phát triển. Core còn cần nối email vào các luồng nghiệp vụ. Swagger public chỉ liệt kê các endpoint đã có code. Contract đầy đủ và mock giữ ở `contracts/` và `scripts/mock.mjs`.
+Đối chiếu [bảng nghiệm thu N5](docs/notes/ac-evidence.md#w3-n5-evidence) với [kết quả kiểm thử](docs/evidence/release.md#n5-ac-26-12) trước khi bàn giao. Playwright mock và preview dùng API mô phỏng cùng phông hệ thống. Kiểm tra riêng các luồng Compose với API thật, phông web trên bản triển khai, URL công khai và quyền truy cập của người chấm.
 
 ## N5 Tuần 2: tooling và UI mock
 
@@ -61,7 +68,7 @@ Tài khoản fixture: `admin@example.test`, `staff@example.test`, `manager@examp
 
 Routes N5: `/login`, `/register`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password`, `/profile`, `/account/password`, `/admin/users/new`, `/admin/users/password`, `/operations/check-in`, `/showtimes/:showtimeId/seats`. Checkout/Payment/Bookings/Tickets chờ exports N4. Booking Context lưu hold đã được response xác nhận trong RAM (`id`, `showtimeId`, `seatIds`, `version`, `expiresAt`, `holdToken` nếu có); PATCH giữ token cũ khi response không cấp lại. Không lưu access/hold token trong localStorage.
 
-OpenAPI generator/registry và interface bàn giao: [packages/contracts](packages/contracts/README.md). Hiện các operation chưa được owner chuyển sang Zod vẫn lấy từ baseline W1, nên AC05 chưa hoàn tất. Playwright shared helpers/runner: [tests/e2e](tests/e2e/README.md).
+OpenAPI generator/registry và interface bàn giao: [packages/contracts](packages/contracts/README.md). Chạy `npm run contracts:check` để đối chiếu ba spec. Xem [kết quả bàn giao](docs/notes/ac-evidence.md) để phân biệt registry chính và bản thử ghép Catalog. Playwright shared helpers/runner: [tests/e2e](tests/e2e/README.md).
 
 ### Cập nhật ghế theo thời gian thực
 
@@ -168,7 +175,7 @@ Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã
 
 ### 1. Supabase
 
-- N5 tạo project Supabase; N2 viết baseline DDL hoàn chỉnh cả ba schema theo Database Contract, không dùng SQL starter làm đích. N5 thực thi runner/baseline N2 bàn giao, N2 xác minh schema/role. Bật LOGIN với mật khẩu riêng cho ba role theo runbook. Seed N1/N3/N4 và N2 được N2 tích hợp, chạy sau migration, chỉ dùng demo/local/test. Xem runbook cloud; file SQL hiện tại chưa đạt schema đích.
+- Với project đã liên kết, làm theo [quy trình Supabase](supabase/README.md) và [bàn giao DB](docs/runbooks/n5-cloud-readiness.md). N5 đối chiếu đúng project, kiểm tra migration chờ bằng dry-run và phối hợp N2 xác nhận schema, role và quyền sau migration. Không reset DB cloud, chạy lại baseline hay dùng runner test/demo local trên Supabase.
 - Trong Supabase **Connect**, sao chép hostname **Session pooler (5432)** của project và tạo URI theo role của từng dịch vụ. Nếu dùng role giới hạn quyền, cấp `USAGE` trên schema và quyền cần thiết trên bảng. Dùng URI đã được URL-encode đúng mật khẩu.
 - `5432` phù hợp mặc định cho Node/Knex chạy thường trực. Với shared transaction pooler `6543`, tránh query pg có `name` và phụ thuộc vào cấu hình phiên. Code dùng tên schema trực tiếp và bỏ session timeout ở mode này. Nếu cần timeout cho `6543`, dùng mặc định cấp role hoặc timeout cục bộ của transaction.
 
@@ -182,7 +189,8 @@ Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã
 
 ### 3. Vercel
 
-- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Trong `apps/web/vercel.json`, đổi cả hai hostname `replace-with-core.onrender.com` thành hostname Core thật. Commit thay đổi để Vercel build.
+- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Hai rewrite trong [vercel.json](apps/web/vercel.json) hiện trỏ đến `cinema-core.onrender.com`. Đối chiếu cả API và share với origin Render Core được cấp trước khi deploy. Giữ fallback SPA ở cuối.
+- Khi bật Google Sign-In, cấu hình cùng Web Client ID cho `GOOGLE_CLIENT_ID` trên Core và `VITE_GOOGLE_CLIENT_ID` trên Vercel. Kiểm tra bằng profile `google` trong [runbook N5](docs/runbooks/n5-cloud-readiness.md), sau đó kiểm tra đăng nhập trên origin HTTPS đã đăng ký. Không đưa client secret vào SPA.
 - Frontend mặc định gọi `/api/v1` cùng origin. Giữ rewrite cho `/api/v1` và `/share` trước fallback `/index.html`. Khi Vercel cấp URL production khác URL dự kiến, cập nhật `WEB_ORIGIN` trên Render rồi deploy lại Core.
 - Thử URL frontend `/api/v1/movies`, điều hướng vào phim rồi reload URL chi tiết, mở trang chia sẻ và kiểm tra dữ liệu. Biến DB, JWT và khóa liên dịch vụ chỉ đặt ở backend. Với bản demo Vercel, để trống `VITE_API_BASE_URL` hoặc dùng `/api/v1`. Đặt hai rewrite API và share trỏ cùng Core trước quy tắc trả về SPA. Xem [kiểm tra trước triển khai](docs/runbooks/n5-cloud-readiness.md).
 

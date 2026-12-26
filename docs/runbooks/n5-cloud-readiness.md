@@ -63,6 +63,8 @@ node --env-file=/private/notification.env scripts/check-cloud.mjs notification
 node --env-file=/private/web.env scripts/check-cloud.mjs web
 ```
 
+Khi bật Google Sign-In, chạy thêm `node --env-file=/private/google.env scripts/check-cloud.mjs google` trong môi trường tách biệt. File ngoài repo chỉ chứa hai ID công khai `GOOGLE_CLIENT_ID` và `VITE_GOOGLE_CLIENT_ID`. Không ghép file secret của Core vào môi trường build web. Profile này chỉ đối chiếu định dạng và sự trùng khớp của ID. Kiểm tra riêng origin Google đã đăng ký, đăng nhập trên SPA và phiên do Core cấp.
+
 Mã thoát 1 báo cấu hình chưa đạt. Lệnh chỉ in tên trường hoặc nhóm lỗi. Với web, lệnh cũng kiểm tra hai rewrite đã hết placeholder. CI dùng fixture cho cả bốn profile, không cần secret cloud. PASS chỉ xác nhận cấu hình ngoại tuyến. Sau khi có quyền truy cập, N5 cần kiểm tra TLS, đăng nhập từng role, quyền chéo schema, ba `/health`, proxy SPA, liên kết chia sẻ và email demo. Chỉ ghi SHA, thời điểm, HTTP status và kết luận đã ẩn dữ liệu nhạy cảm.
 
 <a id="demo-compose"></a>
