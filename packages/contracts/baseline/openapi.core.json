@@ -5166,7 +5166,7 @@
                       "maxLength": 500
                     },
                     "data": {
-                      "$ref": "#/components/schemas/Showtime"
+                      "$ref": "#/components/schemas/ShowtimeDetail"
                     }
                   },
                   "required": [
@@ -5188,7 +5188,8 @@
                     "startsAt": "2026-12-20T12:30:00Z",
                     "endsAt": "2026-12-20T14:10:00Z",
                     "format": "2D",
-                    "status": "on_sale"
+                    "status": "on_sale",
+                    "auditoriumName": "Phòng 01"
                   }
                 }
               }
@@ -25109,6 +25110,69 @@
           "soldSeatCount",
           "capacity",
           "occupancyRate"
+        ]
+      },
+      "ShowtimeDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "movieId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cinemaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "auditoriumId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "2D",
+              "3D",
+              "IMAX"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "on_sale",
+              "started",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "auditoriumName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "id",
+          "movieId",
+          "cinemaId",
+          "auditoriumId",
+          "startsAt",
+          "endsAt",
+          "format",
+          "status"
         ]
       }
     }
