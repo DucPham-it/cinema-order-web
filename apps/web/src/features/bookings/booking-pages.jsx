@@ -36,19 +36,16 @@ function BookingHistoryContent() {
     refetchOnWindowFocus: "always",
   });
 
-  return <section className="panel space-y-4">
-    <div className="flex items-center gap-3">
-      <span className="section-accent-bar" aria-hidden="true" />
-      <h1 className="m-0">Lịch sử đặt vé</h1>
-    </div>
-    {list.isPending ? <p role="status" className="text-[#645E69]">Đang tải lịch sử…</p>
-      : list.isError ? <p role="alert" className="field-error">{requestMessage(list.error)}</p>
-      : list.data.items.length ? <ul className="grid list-none gap-3 p-0 md:grid-cols-2">
-        {list.data.items.map(item => <li key={item.id} className="rounded-lg border border-[#DED1C5] border-l-4 border-l-[#A52C20] bg-[#F9EFE5] p-4 space-y-1.5 transition-colors hover:border-[#A52C20]">
-          <Link className="break-all font-bold text-[#212156] underline hover:text-[#A52C20]" to={"/me/bookings/" + item.id}>Đơn {item.id}</Link>
-          <p className="m-0 text-sm text-[#645E69]">{bookingStatus[item.status]} · <strong className="text-[#A52C20]">{formatVnd(item.totalVnd)}</strong></p>
+  return <section className="panel space-y-3">
+    <h1>Lịch sử đặt vé</h1>
+    {list.isPending ? <p role="status">Đang tải lịch sử…</p>
+      : list.isError ? <p role="alert">{requestMessage(list.error)}</p>
+      : list.data.items.length ? <ul className="grid list-none gap-3 md:grid-cols-2">
+        {list.data.items.map(item => <li key={item.id} className="panel space-y-1">
+          <Link className="break-all underline" to={"/me/bookings/" + item.id}>Đơn {item.id}</Link>
+          <p>{bookingStatus[item.status]} · {formatVnd(item.totalVnd)}</p>
         </li>)}
-      </ul> : <p className="text-[#645E69]">Chưa có đơn đặt vé.</p>}
+      </ul> : <p>Chưa có đơn đặt vé.</p>}
     <div className="pager">
       {page > 1 && <button type="button" onClick={() => setParams({ page: page - 1 })}>Trang trước</button>}
       {list.data && page * list.data.pagination.pageSize < list.data.pagination.total &&

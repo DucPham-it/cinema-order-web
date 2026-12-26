@@ -44,12 +44,6 @@ export function AppProviders({ children }) {
   const [ready, setReady] = useState(false);
   const [logoutStatus, setLogoutStatus] = useState(() => readLogoutIntent() ? "failed" : "idle");
   const loginLogoutIntent = useRef(null);
-
-  useEffect(() => {
-    if (logoutStatus !== "succeeded") return undefined;
-    const timer = window.setTimeout(() => setLogoutStatus("idle"), 3000);
-    return () => window.clearTimeout(timer);
-  }, [logoutStatus]);
   const sessionEpoch = useRef(0);
   const [sessionVersion, setSessionVersion] = useState(0);
   const restoreFlight = useRef(null);
@@ -156,13 +150,15 @@ export function AppProviders({ children }) {
   const session = useMemo(() => ({
     user, ready, logoutStatus, guestSession, version: sessionVersion,
     isCurrent: version => version === sessionEpoch.current,
-    async signIn(values) {
+    async signIn(values, method="password") {
       loginLogoutIntent.current = readLogoutIntent();
       advanceSession();
       const epoch = sessionEpoch.current;
       queryClient.clear(); dispatch({ type: "clear" }); setUser(null); setReady(false);
       try {
-        const next = await login(values);
+        const next = method === "google"
+          ? await login(values, "google")
+          : await login(values);
         if (epoch !== sessionEpoch.current) throw new Error("Session changed");
         setLogoutStatus("idle");
         setUser(next); return next;
@@ -178,7 +174,7 @@ export function AppProviders({ children }) {
       } catch {
         // An unconfirmed request leaves the intent available to retry.
       }
-      if (epoch === sessionEpoch.current) setLogoutStatus(readLogoutIntent() ? "failed" : "succeeded");
+      if (epoch === sessionEpoch.current) setLogoutStatus(readLogoutIntent() ? "failed" : "idle");
     },
     restore,
     updateUser: setUser,

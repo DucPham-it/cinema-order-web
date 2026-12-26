@@ -9,7 +9,7 @@
 - [Triển khai Free và demo email](runbooks/deploy-free-and-email.md)
 - [Thiết kế tổng thể và danh mục API](design/thiet-ke-cinema-ticket-booking.md)
 - [Kiến trúc nền tảng và Front-end (N5)](design/kien-truc-nen-tang-n5.md) — sơ đồ SOA, route/component/Flux FE và thiết kế nền tảng Tuần 2.
-- [API Contract](design/api-contract.md) — chi tiết 85 endpoint, headers bảo mật, input/output và mã lỗi.
+- [API Contract](design/api-contract.md) — chi tiết 87 endpoint, headers bảo mật, input/output và mã lỗi.
 - [Database Contract](design/database-contract.md) — schema đích, constraint, transaction và tích hợp.
 - [Phụ lục mở rộng Cộng đồng (Chờ duyệt)](design/phu-luc-cong-dong-bai-viet.md) — đề xuất thiết kế đăng bài, thả cảm xúc và bình luận kèm checklist duyệt nhóm.
 - OpenAPI 3.1: [Core](../contracts/openapi.core.json) · [Payment](../contracts/openapi.payment.json) · [Notification](../contracts/openapi.notification.json) — request/response/status/permission và example; cơ chế credential HMAC được quy định trong Database Contract.

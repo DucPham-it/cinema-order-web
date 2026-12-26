@@ -10,6 +10,8 @@ import { createPaymentClient } from "../services/api/src/modules/booking/payment
 import { readMailConfig } from "../services/notification/src/modules/jobs/mail.js";
 import { readWebhookConfig } from "../services/payment/src/modules/webhooks/config.js";
 import { hasPrivateFrontendVariable } from "./lib/secret-hygiene.mjs";
+import { parseSeatWebSocketUrl } from "../apps/web/src/features/seatmap/seat-websocket-url.js";
+import { readSeatWebSocketConfig } from "../services/api/src/modules/realtime/seat-websocket.js";
 
 const profiles = ["core", "payment", "notification", "web"];
 const placeholder = /^(?:change[-_ ]?me|replace[-_ ]?(?:me|with)|your[-_]|example[-_]|placeholder|local-test-only|<|\$\{)/i;
@@ -17,6 +19,14 @@ const placeholder = /^(?:change[-_ ]?me|replace[-_ ]?(?:me|with)|your[-_]|exampl
 function publicHost(host) {
   return !placeholder.test(host) && host.includes(".") && !/(?:^|\.)(?:localhost|local|internal|invalid|test|example|example\.com)\.?$/i.test(host)
     && !/^\d+\.\d+\.\d+\.\d+$/.test(host);
+}
+
+// The notification client strips a single slash. Core and Payment strip all
+// trailing slashes before appending their endpoint. Origins must stay exact.
+export function normalizeEndpoint(key, value) {
+  if (key === "NOTIFICATION_BASE_URL") return value.replace(/\/$/, "");
+  if (key === "CORE_BASE_URL" || key === "PAYMENT_BASE_URL") return value.replace(/\/+$/, "");
+  return value;
 }
 
 export function checkCloud(profile, env, webConfig) {
@@ -32,7 +42,7 @@ export function checkCloud(profile, env, webConfig) {
   function endpoint(key, paths) {
     const url = URL.parse(env[key] ?? "");
     if (!url || url.protocol !== "https:" || !publicHost(url.hostname) || url.username || url.password ||
-        url.search || url.hash || !paths.includes(url.pathname.replace(/\/+$/, ""))) issues.add(key);
+        !paths.some(path => normalizeEndpoint(key, env[key]) === url.origin + path)) issues.add(key);
   }
   function secret(key) {
     required(key);
@@ -53,17 +63,30 @@ export function checkCloud(profile, env, webConfig) {
   if (hasPrivateFrontendVariable(env)) issues.add("private VITE variable");
   if (profile === "web") {
     if (env.VITE_DATA_SOURCE && env.VITE_DATA_SOURCE !== "api") issues.add("VITE_DATA_SOURCE");
-    if (env.VITE_API_BASE_URL && env.VITE_API_BASE_URL !== "/api/v1") endpoint("VITE_API_BASE_URL", ["/api/v1"]);
+    if (env.VITE_API_BASE_URL && env.VITE_API_BASE_URL !== "/api/v1") issues.add("VITE_API_BASE_URL");
+    const seatWsUrl = parseSeatWebSocketUrl(env.VITE_SEAT_WS_URL, { secure: true });
+    if (env.VITE_SEAT_WS_URL && (!seatWsUrl || !publicHost(seatWsUrl.hostname))) issues.add("VITE_SEAT_WS_URL");
     check("Vercel API and share rewrites", () => {
       const config = webConfig ?? JSON.parse(readFileSync(new URL("../apps/web/vercel.json", import.meta.url), "utf8"));
       const origins = new Set();
-      for (const path of ["/api/v1/:path*", "/share/:path*"]) {
-        const url = new URL(config.rewrites.find(r => r.source === path).destination);
+      // The demo uses two unconditional proxies followed by the SPA history fallback.
+      const paths = ["/api/v1/:path*", "/share/:path*", "/(.*)"];
+      if (!Array.isArray(config.rewrites) || config.rewrites.length !== paths.length) throw new Error();
+      for (const [index, path] of paths.entries()) {
+        const rule = config.rewrites[index];
+        if (rule.source !== path || typeof rule.destination !== "string" ||
+            Object.keys(rule).some(key => key !== "source" && key !== "destination")) throw new Error();
+        if (path === "/(.*)") {
+          if (rule.destination !== "/index.html") throw new Error();
+          continue;
+        }
+        const url = new URL(rule.destination);
         if (url.protocol !== "https:" || !publicHost(url.hostname) || url.username || url.password ||
-            url.pathname !== path || url.search || url.hash) throw new Error();
+            url.pathname !== path || rule.destination !== url.origin + path) throw new Error();
         origins.add(url.origin);
       }
       if (origins.size !== 1) throw new Error();
+      if (seatWsUrl && !origins.has(seatWsUrl.origin.replace(/^wss:/, "https:"))) issues.add("VITE_SEAT_WS_URL");
     });
     return [...issues];
   }
@@ -94,6 +117,7 @@ export function checkCloud(profile, env, webConfig) {
       issues.add(urlKey);
   });
   if (profile === "core") {
+    check("SEAT_WS_ENABLED or SEAT_WS_MAX_CONNECTIONS", () => readSeatWebSocketConfig(env, env.WEB_ORIGIN));
     endpoint("WEB_ORIGIN", [""]);
     endpoint("PAYMENT_BASE_URL", ["", "/api/v1"]);
     endpoint("NOTIFICATION_BASE_URL", ["/api/v1"]);

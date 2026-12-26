@@ -90,25 +90,15 @@ function RestoredCheckout({ saved, version }) {
 }
 
 function CheckoutResult({ booking, showtimeId }) {
-  const stepIndex = booking.status === "confirmed" ? 3 : 2;
-  return <div className="mx-auto max-w-3xl space-y-4">
-    <div className="stepper" aria-hidden="true">
-      <span>1. Chọn ghế</span>
-      <span>2. Thông tin &amp; combo</span>
-      <span className={stepIndex === 2 ? "on" : undefined}>3. Thanh toán</span>
-      <span className={stepIndex === 3 ? "on" : undefined}>4. Vé điện tử</span>
-    </div>
-    <div className="flex items-center gap-3">
-      <span className="section-accent-bar" aria-hidden="true" />
-      <h1 className="m-0 text-3xl">Đặt vé</h1>
-    </div>
-    {booking.bookingCode && <div className="panel panel-highlight space-y-2">
-      <p className="m-0 text-sm font-bold text-[#212156]">Mã dùng để tra cứu đặt chỗ</p>
-      <code className="block break-all select-all rounded-md bg-white px-3 py-2 text-sm font-extrabold text-[#A52C20] border border-[#DED1C5]">{booking.bookingCode}</code>
-      <p className="m-0 pt-1"><Link to="/lookup" className="text-sm font-bold text-[#A52C20] underline">Tra cứu đặt chỗ</Link></p>
+  return <div className="space-y-3">
+    <h1 className="text-2xl font-semibold">Đặt vé</h1>
+    {booking.bookingCode && <div className="panel">
+      <p>Mã dùng để tra cứu đặt chỗ</p>
+      <code className="break-all select-all">{booking.bookingCode}</code>
+      <p><Link to="/lookup" className="underline">Tra cứu đặt chỗ</Link></p>
     </div>}
     {booking.status === "pending_payment" ? <PaymentPanel booking={booking} showtimeId={showtimeId} />
-      : <section className="panel space-y-4"><BookingSummary booking={booking} /><TicketList booking={booking} /></section>}
+      : <section className="panel"><BookingSummary booking={booking} /><TicketList booking={booking} /></section>}
   </div>;
 }
 
@@ -173,28 +163,21 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
   }
 
   return <section className="panel form-panel">
-    <div className="stepper" aria-hidden="true">
-      <span>1. Chọn ghế</span>
-      <span className="on">2. Thông tin &amp; combo</span>
-      <span>3. Thanh toán</span>
-      <span>4. Vé điện tử</span>
-    </div>
-    <p className="cinema-eyebrow mb-1"><span className="cinema-eyebrow-dot" aria-hidden="true" />Xác nhận ghế &amp; bắp nước</p>
     <h1>Thông tin đặt vé</h1>
-    {remaining > 0 ? <p className="inline-flex items-center gap-2 rounded bg-[#FAE6B4] px-3 py-1 text-sm font-extrabold text-[#7D5001]">Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
-      : <p role="status" className="text-sm font-semibold text-[#212156]">Đang chờ kết quả đặt vé…</p>}
+    {remaining > 0 ? <p>Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
+      : <p role="status">Đang chờ kết quả đặt vé…</p>}
     <form noValidate onSubmit={handleSubmit(submitBooking)} className="mt-4 grid gap-4">
       <Field name="name" label="Họ tên" register={register} errors={errors} autoComplete="name" disabled={isSubmitting} />
       <Field name="email" label="Email" type="email" register={register} errors={errors} autoComplete="email" disabled={isSubmitting} />
       <Field name="phone" label="Số điện thoại" type="tel" register={register} errors={errors} autoComplete="tel" disabled={isSubmitting} />
-      <fieldset disabled={isSubmitting} className="space-y-2.5 rounded-lg border border-[#DED1C5] bg-[#F9EFE5] p-4">
-        <legend className="px-1 font-bold text-[#212156]">Combo bắp nước</legend>
-        {combos.isPending && <p role="status" className="text-sm text-[#645E69]">Đang tải combo…</p>}
+      <fieldset disabled={isSubmitting} className="space-y-2">
+        <legend className="font-semibold">Combo bắp nước</legend>
+        {combos.isPending && <p role="status">Đang tải combo…</p>}
         {combos.isError && <p role="alert" className="field-error">{requestMessage(combos.error)}</p>}
-        {combos.data?.length === 0 && <p className="text-sm text-[#645E69]">Rạp chưa có combo.</p>}
-        {combos.data?.map(combo => <label key={combo.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#DED1C5] bg-[#FFFAF5] px-3 py-2.5">
-          <span className="text-sm font-semibold text-[#24213D]">{combo.name} · <strong className="text-[#A52C20]">{formatVnd(combo.priceVnd)}</strong></span>
-          <input type="number" min="0" max={maxComboQuantity} step="1" value={quantities[combo.id] ?? 0} className="w-24 text-center font-bold"
+        {combos.data?.length === 0 && <p>Rạp chưa có combo.</p>}
+        {combos.data?.map(combo => <label key={combo.id} className="flex flex-wrap items-center justify-between gap-2">
+          <span>{combo.name} · {formatVnd(combo.priceVnd)}</span>
+          <input type="number" min="0" max={maxComboQuantity} step="1" value={quantities[combo.id] ?? 0} className="w-24"
             onChange={event => {
               const quantity = event.target.valueAsNumber;
               setQuantities(previous => ({ ...previous, [combo.id]:
@@ -202,9 +185,9 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
             }} />
         </label>)}
       </fieldset>
-      <p className="m-0 text-xs text-[#645E69]">Tổng tiền do máy chủ xác nhận sau khi tạo đơn.</p>
+      <p>Tổng tiền do máy chủ xác nhận sau khi tạo đơn.</p>
       {error && <p role="alert" className="field-error">{error}</p>}
-      <div><Button className="w-full" disabled={isSubmitting}>{isSubmitting ? "Đang tạo đơn…" : "Xác nhận đặt vé"}</Button></div>
+      <div><Button disabled={isSubmitting}>{isSubmitting ? "Đang tạo đơn…" : "Xác nhận đặt vé"}</Button></div>
     </form>
   </section>;
 }

@@ -9,57 +9,17 @@ export const bookingStatus = {
   expired: "Đã hết hạn", cancellation_pending: "Đang xử lý hủy", cancelled: "Đã hủy",
 };
 
-const statusClass = {
-  confirmed: "status-chip status-chip-confirmed",
-  pending_payment: "status-chip status-chip-warning",
-  cancellation_pending: "status-chip status-chip-warning",
-  payment_failed: "status-chip status-chip-danger",
-  expired: "status-chip status-chip-danger",
-  cancelled: "status-chip status-chip-danger",
-};
-
 export function BookingSummary({ booking, showStatus = true }) {
-  return (
-    <div className="space-y-2.5 rounded-lg bg-[#F9EFE5] border border-[#DED1C5] p-4 text-sm text-[#24213D]">
-      {showStatus && (
-        <p className="m-0 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#DED1C5] pb-2.5 font-semibold text-[#212156]">
-          Trạng thái{" "}
-          <strong className={statusClass[booking.status] ?? "status-chip"}>
-            {bookingStatus[booking.status] ?? "Đang cập nhật"}
-          </strong>
-        </p>
-      )}
-      {booking.showtime?.startsAt && (
-        <p className="m-0 font-bold text-[#212156]">
-          Suất chiếu {showtime.format(new Date(booking.showtime.startsAt))}
-        </p>
-      )}
-      {booking.seats?.length > 0 && (
-        <p className="m-0 font-bold text-[#A52C20]">
-          Ghế {booking.seats.map(seat => seat.seatLabel).join(", ")}
-        </p>
-      )}
-      {booking.combos?.length > 0 && (
-        <ul aria-label="Combo" className="m-0 list-disc pl-5 text-[#24213D]">
-          {booking.combos.map(combo => (
-            <li key={combo.comboId}>{combo.name} × {combo.quantity}</li>
-          ))}
-        </ul>
-      )}
-      {booking.contact && (
-        <p className="m-0 break-words text-[#645E69]">
-          Liên hệ {booking.contact.name} · {booking.contact.email}
-        </p>
-      )}
-      {booking.ticketSubtotalVnd !== undefined && (
-        <p className="m-0 text-[#645E69]">Tiền vé {formatVnd(booking.ticketSubtotalVnd)}</p>
-      )}
-      {booking.comboSubtotalVnd !== undefined && (
-        <p className="m-0 text-[#645E69]">Tiền combo {formatVnd(booking.comboSubtotalVnd)}</p>
-      )}
-      <p className="m-0 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#DED1C5] pt-2.5 text-base font-bold text-[#212156]">
-        Tổng tiền <strong className="text-xl font-extrabold text-[#A52C20]">{formatVnd(booking.totalVnd)}</strong>
-      </p>
-    </div>
-  );
+  return <div className="space-y-2">
+    {showStatus && <p>Trạng thái <strong>{bookingStatus[booking.status] ?? "Đang cập nhật"}</strong></p>}
+    {booking.showtime?.startsAt && <p>Suất chiếu {showtime.format(new Date(booking.showtime.startsAt))}</p>}
+    {booking.seats?.length > 0 && <p>Ghế {booking.seats.map(seat => seat.seatLabel).join(", ")}</p>}
+    {booking.combos?.length > 0 && <ul aria-label="Combo">{booking.combos.map(combo =>
+      <li key={combo.comboId}>{combo.name} × {combo.quantity}</li>,
+    )}</ul>}
+    {booking.contact && <p className="break-words">Liên hệ {booking.contact.name} · {booking.contact.email}</p>}
+    {booking.ticketSubtotalVnd !== undefined && <p>Tiền vé {formatVnd(booking.ticketSubtotalVnd)}</p>}
+    {booking.comboSubtotalVnd !== undefined && <p>Tiền combo {formatVnd(booking.comboSubtotalVnd)}</p>}
+    <p>Tổng tiền <strong>{formatVnd(booking.totalVnd)}</strong></p>
+  </div>;
 }

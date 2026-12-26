@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import pg from "pg";
 import { parse } from "yaml";
-import { checkCloud } from "./check-cloud.mjs";
+import { checkCloud, normalizeEndpoint } from "./check-cloud.mjs";
 
 const services = ["core", "payment", "notification"];
 const file = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -25,7 +25,7 @@ export function blueprint(config = parse(file("render.yaml"))) {
   const commands = ["npm start", "npm run start:payment", "npm run start:notification"];
   return Array.isArray(config?.services) && config.services.length === 3 && services.every((name, index) => {
     const app = config.services.find(s => s?.name === "cinema-" + name);
-    if (app?.type !== "web" || app.runtime !== "node" || app.healthCheckPath !== "/health" ||
+    if (app?.type !== "web" || app.plan !== "free" || app.buildCommand !== "npm ci --omit=dev" || app.runtime !== "node" || app.healthCheckPath !== "/health" ||
         app.startCommand !== commands[index] || !Array.isArray(app.envVars) ||
         !app.envVars.every(v => typeof v?.key === "string" && v.key.trim())) return false;
     const vars = new Map(app.envVars.map(v => [v.key, v]));
@@ -112,22 +112,41 @@ function validSuccessResponses(spec, operation, expected) {
   });
 }
 
-export async function httpSmoke(env, request = fetch, config = JSON.parse(file("apps/web/vercel.json"))) {
+export function checkOrigins(env, config = JSON.parse(file("apps/web/vercel.json"))) {
   const targets = ["CORE", "PAYMENT", "NOTIFICATION", "WEB"].map(key => {
     const value = env[key + "_ORIGIN"];
-    const url = new URL(value);
+    const url = URL.parse(value ?? "");
     const suffix = key === "WEB" ? ".vercel.app" : ".onrender.com";
-    if (url.protocol !== "https:" || !url.hostname.endsWith(suffix) || url.origin !== value ||
+    if (!url || url.protocol !== "https:" || !url.hostname.endsWith(suffix) ||
+        !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(url.hostname.slice(0, -suffix.length)) || url.origin !== value ||
         url.port || url.hostname.startsWith("replace-")) throw new Error("Invalid demo origin");
     return value;
   });
-  const [core, , , web] = targets;
+  const [core, payment, notification, web] = targets;
+  // Compare only public settings when supplied. Never combine service secrets.
+  const allowed = {
+    CORE_BASE_URL: [core, core + "/api/v1"],
+    PAYMENT_BASE_URL: [payment, payment + "/api/v1"],
+    NOTIFICATION_BASE_URL: [notification + "/api/v1"],
+    MAIL_ACTION_ORIGIN: [web],
+  };
+  for (const [name, values] of Object.entries(allowed)) {
+    if (env[name] !== undefined && !values.includes(normalizeEndpoint(name, env[name]))) {
+      throw new Error("Inconsistent service endpoint");
+    }
+  }
   // This probe exercises Vercel's same-origin proxy, just like the demo SPA.
   if (env.VITE_API_BASE_URL && env.VITE_API_BASE_URL !== "/api/v1") throw new Error("Expected API proxy");
   if (new Set(targets).size !== 4 || checkCloud("web", env, config).length ||
       config.rewrites[0]?.source !== "/api/v1/:path*" || config.rewrites[1]?.source !== "/share/:path*" ||
       config.rewrites.slice(0, 2).some(r => new URL(r.destination).origin !== core))
     throw new Error("Unexpected rewrites");
+  return targets;
+}
+
+export async function httpSmoke(env, request = fetch, config = JSON.parse(file("apps/web/vercel.json"))) {
+  const targets = checkOrigins(env, config);
+  const [core, , , web] = targets;
   const statuses = {};
   async function get(label, url, kind = "envelope") {
     const html = kind === "html";
@@ -213,13 +232,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const mode = process.argv[2] ?? "blueprint";
   const report = {
     at: new Date().toISOString(), passed: false,
-    check: ["blueprint", "http", ...services].includes(mode) ? mode : "unknown",
+    check: ["blueprint", "origins", "http", ...services].includes(mode) ? mode : "unknown",
   };
   try {
     report.baseSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
     report.dirty = !!execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim();
     if (mode === "blueprint") report.passed = blueprint();
-    else if (mode === "http") {
+    else if (mode === "origins") {
+      checkOrigins(process.env);
+      report.passed = blueprint();
+    } else if (mode === "http") {
       report.statuses = await httpSmoke(process.env);
       report.passed = true;
     } else if (services.includes(mode)) report.passed = await database(mode, process.env);

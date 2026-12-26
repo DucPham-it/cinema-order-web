@@ -1,10 +1,10 @@
 {
-  "total": 85,
-  "metadata": 36,
+  "total": 87,
+  "metadata": 38,
   "baseline": 49,
   "totals": {
     "core": {
-      "metadata": 32,
+      "metadata": 34,
       "baseline": 49
     },
     "payment": {
@@ -18,7 +18,7 @@
   },
   "counts": {
     "core/auth": {
-      "metadata": 14,
+      "metadata": 16,
       "baseline": 0
     },
     "core/admin": {
@@ -308,6 +308,16 @@
     },
     {
       "key": "core POST /auth/email-verifications",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /auth/google",
+      "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /auth/google/challenge",
       "module": "auth",
       "source": "metadata"
     },
