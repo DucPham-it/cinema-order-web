@@ -164,3 +164,34 @@ jobs:
       - name: Frontend audit
         if: always()
         run: npm --prefix apps/web audit --audit-level=high
+
+  sandbox-smoke:
+    name: Sandbox migration, seed and HTTP smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: n5-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+      N5_SANDBOX_LIVE: '1'
+      N5_SANDBOX_DB: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Start default stack on a fresh hosted runner
+        run: docker compose up -d --build --wait --wait-timeout 240
+      - name: Check migrations, seed, health, Swagger routes and SPA
+        env:
+          N5_SAVE_SNAPSHOT: ${{ runner.temp }}/n5-sandbox.snapshot
+        run: python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js
+      - name: Recreate the stack and verify the same database and seed
+        env:
+          N5_COMPARE_SNAPSHOT: ${{ runner.temp }}/n5-sandbox.snapshot
+        run: |
+          docker compose -f compose.yaml down
+          docker compose -f compose.yaml up -d --wait --wait-timeout 240
+          python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js
+      - name: Stop stack without deleting volumes
+        if: always()
+        run: docker compose -f compose.yaml down

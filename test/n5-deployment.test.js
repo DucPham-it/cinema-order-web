@@ -51,6 +51,34 @@ test("demo keeps developer storage separate and runs migration before seed", () 
   assert.throws(() => demoModel(["database/migrate-demo.mjs", "../seed-demo.mjs"]));
 });
 
+test("demo forbids service-specific overrides even when DATABASE_URL is valid", () => {
+  const keys = { api: "CORE_DATABASE_URL", payment: "PAYMENT_DATABASE_URL", notification: "NOTIFICATION_DATABASE_URL" };
+  for (const [service, key] of Object.entries(keys)) {
+    const model = demoModel();
+    validateDemo(model);
+    const env = model.services[service].environment;
+    for (const override of [model.services.initialize.environment.DATABASE_URL, env.DATABASE_URL, ""]) {
+      env[key] = override;
+      assert.throws(() => validateDemo(model), { message: "Invalid demo database override: " + service });
+    }
+  }
+});
+
+test("demo rejects owner or shared runtime passwords even when the service URI matches", () => {
+  for (const source of ["owner", "other", "empty"]) {
+    const model = demoModel();
+    const { db, initialize, payment } = model.services;
+    const env = initialize.environment;
+    const replacement = source === "owner" ? db.environment.POSTGRES_PASSWORD
+      : source === "other" ? env.CORE_DB_PASSWORD : "";
+    const uri = new URL(payment.environment.DATABASE_URL);
+    uri.password = replacement;
+    payment.environment.DATABASE_URL = uri.href;
+    env.PAYMENT_DB_PASSWORD = replacement;
+    assert.throws(() => validateDemo(model), { message: "Invalid demo role credentials" });
+  }
+});
+
 test("demo rejects missing services, test DB reuse and premature startup", () => {
   for (const key of ["db", "web", "initialize", "mailpit", "api", "payment", "notification"]) {
     const model = demoModel();
