@@ -27,13 +27,17 @@ ON CONFLICT DO NOTHING;
 
 -- CATALOG VENUES END
 -- CATALOG SCHEDULE BEGIN
+-- Posters via TMDB and trailers from the official YouTube uploads.
 INSERT INTO movies (id, title, slug, synopsis, poster_url, trailer_url, duration_minutes, age_rating, release_date, status) VALUES
-  (md5('cinema-demo:movie:1')::uuid, 'Mặt Trời', 'phim-demo-1', 'Phim minh họa', NULL, 'https://www.youtube.com/watch?v=DEMO_VIDEO1', 100, 'P', current_date - 7, 'now_showing'),
-  (md5('cinema-demo:movie:2')::uuid, 'Đêm Mưa', 'phim-demo-2', 'Phim minh họa', NULL, NULL, 100, 'P', current_date - 7, 'now_showing'),
-  (md5('cinema-demo:movie:3')::uuid, 'Đường Về', 'phim-demo-3', 'Phim minh họa', NULL, NULL, 100, 'P', current_date - 7, 'now_showing'),
-  (md5('cinema-demo:movie:4')::uuid, 'Phía Chân Trời', 'phim-demo-4', 'Phim minh họa', NULL, NULL, 100, 'P', current_date - 7, 'now_showing'),
-  (md5('cinema-demo:movie:5')::uuid, 'Ký Ức Mùa Hạ', 'phim-demo-5', 'Phim minh họa', NULL, NULL, 100, 'T13', current_date - 7, 'now_showing')
-ON CONFLICT DO NOTHING;
+  (md5('cinema-demo:movie:1')::uuid, 'Up', 'phim-demo-1', 'Carl buộc bóng bay vào căn nhà để đến Thác Thiên Đường. Cậu hướng đạo sinh Russell vô tình trở thành bạn đồng hành.', 'https://image.tmdb.org/t/p/w500/vpbaStTMt8qqXaEgnOR2EE4DNJk.jpg', 'https://www.youtube.com/watch?v=HWEW_qTLSEE', 96, 'P', '2009-05-29', 'now_showing'),
+  (md5('cinema-demo:movie:2')::uuid, 'Incredibles 2', 'phim-demo-2', 'Khi Helen trở lại làm siêu anh hùng, Bob ở nhà chăm các con và khám phá những năng lực khó kiểm soát của bé Jack-Jack.', 'https://image.tmdb.org/t/p/w500/9lFKBtaVIhP7E2Pk0IY1CwTKTMZ.jpg', 'https://www.youtube.com/watch?v=i5qOzqD9Rms', 118, 'P', '2018-06-15', 'now_showing'),
+  (md5('cinema-demo:movie:3')::uuid, 'Ratatouille', 'phim-demo-3', 'Chú chuột Rémy hợp tác với một phụ bếp vụng về để theo đuổi ước mơ nấu ăn trong một nhà hàng ở Paris.', 'https://image.tmdb.org/t/p/w500/t3vaWRPSf6WjDSamIkKDs1iQWna.jpg', 'https://www.youtube.com/watch?v=c3sBBRxDAqk', 111, 'P', '2007-06-29', 'now_showing'),
+  (md5('cinema-demo:movie:4')::uuid, 'Inside Out', 'phim-demo-4', 'Riley chuyển đến thành phố mới. Bên trong tâm trí cô bé, Niềm Vui và Nỗi Buồn tìm cách giúp cô thích nghi với cuộc sống xa nhà.', 'https://image.tmdb.org/t/p/w500/2H1TmgdfNtsKlU9jKdeNyYL5y8T.jpg', 'https://www.youtube.com/watch?v=yRUAzGQ3nSY', 95, 'P', '2015-06-19', 'now_showing'),
+  (md5('cinema-demo:movie:5')::uuid, 'Toy Story 4', 'phim-demo-5', 'Trong chuyến đi cùng gia đình Bonnie, Woody phải đưa món đồ chơi Forky trở về và bất ngờ gặp lại một người bạn cũ.', 'https://image.tmdb.org/t/p/w500/w9kR8qbmQ01HwnvK4alvnQ2ca0L.jpg', 'https://www.youtube.com/watch?v=wmiIUN-7qhE', 100, 'P', '2019-06-21', 'now_showing')
+ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, synopsis = EXCLUDED.synopsis,
+  poster_url = EXCLUDED.poster_url, trailer_url = EXCLUDED.trailer_url, duration_minutes = EXCLUDED.duration_minutes,
+  age_rating = EXCLUDED.age_rating, release_date = EXCLUDED.release_date
+WHERE movies.slug = EXCLUDED.slug AND movies.synopsis = 'Phim minh họa' AND movies.poster_url IS NULL;
 
 INSERT INTO genres (id, name) VALUES
   (md5('cinema-demo:genre:1')::uuid, 'Phiêu lưu'),
@@ -52,10 +56,10 @@ INSERT INTO movie_genres (movie_id, genre_id) VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO showtimes (id, movie_id, auditorium_id, format, starts_at, ends_at, status) VALUES
-  (md5('cinema-demo:show:1')::uuid, md5('cinema-demo:movie:1')::uuid, md5('cinema-demo:room:1')::uuid, '2D', now() - interval '15 minutes', now() + interval '85 minutes', 'started'),
-  (md5('cinema-demo:show:2')::uuid, md5('cinema-demo:movie:2')::uuid, md5('cinema-demo:room:1')::uuid, '2D', now() + interval '2 days', now() + interval '2 days 100 minutes', 'on_sale'),
-  (md5('cinema-demo:show:3')::uuid, md5('cinema-demo:movie:3')::uuid, md5('cinema-demo:room:3')::uuid, '2D', now() + interval '3 days', now() + interval '3 days 100 minutes', 'draft'),
-  (md5('cinema-demo:show:4')::uuid, md5('cinema-demo:movie:4')::uuid, md5('cinema-demo:room:4')::uuid, '3D', now() + interval '4 days', now() + interval '4 days 100 minutes', 'draft'),
+  (md5('cinema-demo:show:1')::uuid, md5('cinema-demo:movie:1')::uuid, md5('cinema-demo:room:1')::uuid, '2D', now() - interval '15 minutes', now() + interval '81 minutes', 'started'),
+  (md5('cinema-demo:show:2')::uuid, md5('cinema-demo:movie:2')::uuid, md5('cinema-demo:room:1')::uuid, '2D', now() + interval '2 days', now() + interval '2 days 118 minutes', 'on_sale'),
+  (md5('cinema-demo:show:3')::uuid, md5('cinema-demo:movie:3')::uuid, md5('cinema-demo:room:3')::uuid, '2D', now() + interval '3 days', now() + interval '3 days 111 minutes', 'draft'),
+  (md5('cinema-demo:show:4')::uuid, md5('cinema-demo:movie:4')::uuid, md5('cinema-demo:room:4')::uuid, '3D', now() + interval '4 days', now() + interval '4 days 95 minutes', 'draft'),
   (md5('cinema-demo:show:5')::uuid, md5('cinema-demo:movie:5')::uuid, md5('cinema-demo:room:5')::uuid, 'IMAX', now() + interval '5 days', now() + interval '5 days 100 minutes', 'draft')
 ON CONFLICT DO NOTHING;
 
