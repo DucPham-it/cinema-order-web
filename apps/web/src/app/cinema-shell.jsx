@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, matchPath, NavLink, useLocation, useNavigate } from "react-router";
 import { Button } from "../components/ui/button.jsx";
+import { useLanguage } from "../lib/i18n.js";
 import { useSession } from "./providers.jsx";
 import "./cinema-shell.css";
 
@@ -81,6 +82,7 @@ function Navigation({ session, hasRoute, workspace, links, operator }) {
   const { user, ready } = session;
   const role = user?.role;
   const { dark, toggleTheme } = useTheme();
+  const { language, setLanguage } = useLanguage();
   useNavigationFocus(toggle, header, setOpenedAt);
 
   useLayoutEffect(() => {
@@ -152,16 +154,30 @@ function Navigation({ session, hasRoute, workspace, links, operator }) {
           <NavLink className="nav-auth-ghost" to="/login">Đăng nhập</NavLink>
           <NavLink className="nav-auth-gold" to="/register">Đăng ký</NavLink>
         </>}
-        <button
-          type="button"
-          className="theme-toggle-btn"
-          aria-label={dark ? "Giao diện sáng" : "Giao diện tối"}
-          title={dark ? "Giao diện sáng" : "Giao diện tối"}
-          aria-pressed={dark}
-          onClick={toggleTheme}
-        >
-          {dark ? "☀" : "☾"}
-        </button>
+        <div className="appearance-controls">
+          <select
+            id="languagePreference"
+            className="language-select"
+            data-no-translate=""
+            aria-label="Ngôn ngữ"
+            title="Ngôn ngữ"
+            value={language}
+            onChange={event => setLanguage(event.target.value)}
+          >
+            <option value="vi">VI</option>
+            <option value="en">EN</option>
+          </select>
+          <button
+            type="button"
+            className="theme-toggle-btn"
+            aria-label={dark ? "Giao diện sáng" : "Giao diện tối"}
+            title={dark ? "Giao diện sáng" : "Giao diện tối"}
+            aria-pressed={dark}
+            onClick={toggleTheme}
+          >
+            {dark ? "☀" : "☾"}
+          </button>
+        </div>
       </nav>
     </div>
   </header>;

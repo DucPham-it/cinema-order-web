@@ -172,6 +172,34 @@
   background: #ffffff18;
   border-color: var(--gold, #efb63f);
 }
+.appearance-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+  margin-left: 0.25rem;
+}
+.language-select {
+  height: 42px;
+  min-width: 58px;
+  padding: 0 0.5rem;
+  background: #ffffff0e;
+  color: #fff4df;
+  border: 1px solid #fff4df55;
+  border-radius: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color-scheme: dark;
+  cursor: pointer;
+}
+.language-select option {
+  background: #212156;
+  color: #fff4df;
+}
+.language-select:hover {
+  background: #ffffff20;
+  border-color: var(--gold, #efb63f);
+}
 .theme-toggle-btn {
   min-width: 42px;
   min-height: 42px;
