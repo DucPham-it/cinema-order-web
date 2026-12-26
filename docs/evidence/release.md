@@ -1,5 +1,66 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-81-review"></a>
+## N5 · Rà soát triển khai theo [review #81](https://github.com/DucPham-it/cinema-order-web/pull/81#pullrequestreview-6514716174) ngày 26/12/2026
+
+### AC17 · Lệnh DB phát triển
+
+Đã rà README, runbook, script và workflow tại [7708f58](https://github.com/DucPham-it/cinema-order-web/commit/7708f58d353e6dc519f0544539aa70f2e658d319). [Bảng thay thế](../../README.md#đối-chiếu-lệnh-db-cũ-trong-tài-liệu-module) chỉ định `-f docker-compose.yml` cho DB và Mailpit phát triển. Không phát hiện script N5 gọi DB phát triển bằng Compose mặc định. Các tài liệu ngoài phần N5 cần chủ sở hữu cập nhật trực tiếp gồm [Core dòng 253](../../services/api/README.md), [Auth dòng 950, 1044 và 1046](../../services/api/src/modules/auth/README.md), [Notification dòng 129](../../services/notification/README.md) và [runbook email dòng 88, 95](../runbooks/deploy-free-and-email.md).
+
+### AC22 · Clone sạch nhánh nguồn
+
+Clone từ GitHub vào thư mục mới, xác nhận HEAD `7708f58d353e6dc519f0544539aa70f2e658d319`, `git status --porcelain` trống. Chọn project mới, kiểm tra trước cổng và tài nguyên. Không sao chép cấu hình hoặc DB cũ.
+
+```sh
+git clone --single-branch --depth 1 --branch chore/w3-n5-deployment-readiness https://github.com/DucPham-it/cinema-order-web.git
+cd cinema-order-web
+git rev-parse HEAD
+git status --porcelain
+export COMPOSE_PROJECT_NAME="n5-accept-$(date +%s)-$$"
+docker compose up -d --build --wait --wait-timeout 240
+docker compose -f compose.yaml ps -a
+docker compose -f compose.yaml exec -T db psql -XAt -U cinema_test -d cinema_w2_test -c "SELECT (SELECT count(*) FROM cinema_core.users), (SELECT count(*) FROM cinema_core.movies), string_agg(name, ',' ORDER BY name) FROM cinema_core.schema_migrations"
+npm ci
+N5_SANDBOX_LIVE=1 node --test test/n5-sandbox.test.js
+```
+
+| Kiểm tra | Kết quả trên clone nguồn |
+|---|---|
+| Khởi tạo | guard, keys, initialize đều thoát mã 0 |
+| Health | db, api, payment, notification, web, mailpit đều healthy |
+| DB | Ledger đủ 001–007, 7 tài khoản, 5 phim |
+| Smoke | 14/14 gồm Core health, API phim, SPA, SSR, Swagger UI và tài nguyên JS |
+| So khớp hợp đồng riêng | 82/83, thiếu POST /auth/google, không có operation dư. Chờ N1 và kiểm tra lại sau sửa |
+
+### Bản sửa local sau clone
+
+Trên cùng project, chạy `N5_SANDBOX_DB=1 N5_SANDBOX_LIVE=1 node --test test/n5-sandbox.test.js` qua scanner log trước và sau `docker compose -f compose.yaml up -d --wait --wait-timeout 120`. Cả hai lần đạt 18/18 với 7 migration, 7 tài khoản, 5 phim. Chạy thêm bộ Node N5, contracts và secret hygiene với Edge đạt 144/144. Phép so sánh đầy đủ Swagger chạy riêng vẫn báo thiếu operation nêu trên. Job `sandbox-smoke` chưa chạy trên GitHub. Cần lặp lại từ clone sạch trên SHA hoàn thiện để chốt AC22.
+
+### Kiểm tra lại sau khi #81 merge vào main tại 5cd26e0
+
+Đã áp dụng phần sửa N5 trên nền `5cd26e0` và dựng project riêng từ bản xuất Git index, chưa phải clone của commit phát hành. Lượt thử song song trước khi stack sẵn sàng gặp lỗi DB và HTTP. Chạy lại tuần tự theo [workflow](../../.github/workflows/verify.yml), đợi `up --wait` hoàn tất trước khi chạy smoke.
+
+| Bước | Kết quả local |
+|---|---|
+| Lần đầu với `N5_SAVE_SNAPSHOT` | 20/20, đúng tên 7 migration, 7 tài khoản và 5 phim |
+| `docker compose -f compose.yaml down` giữ volume rồi `up -d --wait --wait-timeout 240` | 6 container đang chạy có ID mới, 6 dịch vụ healthy |
+| Lần sau với `N5_COMPARE_SNAPSHOT` | 20/20, cùng cụm PostgreSQL, cùng tên migration, ID và vai trò/rạp của tài khoản, ID/slug/tiêu đề phim |
+| Hồi quy mở rộng và scanner | Node 147/147 gồm phiên Edge, scanner Python 12/12 |
+
+Cả hai lượt smoke bật `N5_SANDBOX_LIVE=1` và `N5_SANDBOX_DB=1`, dùng cùng đường dẫn tạm ngoài repo cho hai biến snapshot ở hai lần chạy riêng. Chỉ lưu giá trị băm. Bộ test kiểm tra cả trường hợp ghi đè URL riêng của ba dịch vụ, trùng seed và lệnh DB cũ trong bảng, inline code hoặc code block. Bài đối chiếu Swagger chạy riêng vẫn thiếu `POST /auth/google`. Cần xác nhận job mới trên GitHub sau khi mở PR.
+
+### AC23 · Bàn giao cấu hình demo cho N2
+
+Từ clone nguồn chạy `node scripts/demo-compose.mjs up` với mật khẩu seed tạm trong môi trường. Xác nhận ba kết nối runtime trong `pg_stat_activity`, đối chiếu `rolsuper`, `rolcanlogin`, `has_schema_privilege` và `has_table_privilege` trên PostgreSQL local. Cả ba role có LOGIN, không phải superuser. API phim, health và Swagger UI qua cổng 4181 trả HTTP 200.
+
+| Role | USAGE core | USAGE payment | USAGE notification | SELECT ledger |
+|---|---|---|---|---|
+| cinema_core_app | Có | Không | Không | Không |
+| cinema_payment_app | Không | Có | Không | Không |
+| cinema_notification_app | Không | Không | Có | Không |
+
+Đã hạ hai project thử. [Profile demo đề xuất](../runbooks/n5-cloud-readiness.md#demo-compose) cần N2 xác nhận cho bản trình diễn. Đây là kiểm tra local, chưa xác nhận Supabase hay toàn bộ quyền bảng. Sandbox vẫn dùng chung superuser.
+
 <a id="n5-stack-77"></a>
 ## N5 · Docker Compose sau khi tích hợp #77 ngày 26/12/2026
 

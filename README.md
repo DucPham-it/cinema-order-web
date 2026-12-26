@@ -12,12 +12,27 @@ React/Vite trên Vercel, ba dịch vụ Express trên Render và PostgreSQL Supa
 | Demo local | [Kiểm tra và chạy demo](#n5-demo-handoff) | Runner demo riêng, cấu hình tách biệt với test |
 | Cloud | [Hướng dẫn triển khai](#triển-khai) | Supabase, ba API Render và SPA Vercel. Xác minh riêng URL, quyền và cấu hình từng dịch vụ |
 
-**Lưu ý cho người chạy Core hoặc Auth riêng.** Từ khi có `compose.yaml`, lệnh `docker compose up -d db` mặc định chọn sandbox với DB `cinema_w2_test` không mở cổng ra host. Khi tài liệu module yêu cầu `cinema_local` trên `127.0.0.1:15432`, chỉ định file phát triển cho cả lệnh khởi động và các lệnh tiếp theo. Bỏ các biến `COMPOSE_FILE` và `COMPOSE_PROJECT_NAME` của project khác trước khi chạy.
+**Lưu ý cho người chạy Core hoặc Auth riêng.** Từ khi có `compose.yaml`, lệnh khởi động DB không chỉ định file mặc định chọn sandbox với DB `cinema_w2_test` không mở cổng ra host. Khi tài liệu module yêu cầu `cinema_local` trên `127.0.0.1:15432`, chỉ định file phát triển cho cả lệnh khởi động và các lệnh tiếp theo. Bỏ các biến `COMPOSE_FILE` và `COMPOSE_PROJECT_NAME` của project khác trước khi chạy.
 
 ```sh
 docker compose -f docker-compose.yml up -d db
 docker compose -f docker-compose.yml exec -T db pg_isready -U cinema_local -d cinema_local
 ```
+
+### Đối chiếu lệnh DB cũ trong tài liệu module
+
+Khi làm theo các tài liệu dưới đây ở thư mục gốc, dùng lệnh tương ứng trong bảng. Mỗi dòng phục vụ một tình huống riêng. Không chạy tuần tự cả bảng.
+
+| Tình huống | Lệnh cho DB phát triển |
+|---|---|
+| [Core](services/api/README.md) chạy API bên ngoài Docker | `docker compose -f docker-compose.yml up -d --wait` |
+| [Auth](services/api/src/modules/auth/README.md) khởi động DB, gồm cả bước chuẩn bị Google | `docker compose -f docker-compose.yml up -d db` |
+| Auth tạo DB Google test lần đầu nếu chưa có | `docker compose -f docker-compose.yml exec -T db createdb -U cinema_local cinema_google_test` |
+| [Notification](services/notification/README.md) chỉ chạy Mailpit | `docker compose -f docker-compose.yml --profile mail up -d mailpit` |
+| [Runbook email](docs/runbooks/deploy-free-and-email.md) chạy DB và Mailpit | `docker compose -f docker-compose.yml --profile mail up -d --wait` |
+| Chỉ cho smoke Notification starter trên volume cũ, khi cần theo runbook, dùng Bash | `docker compose -f docker-compose.yml exec -T db psql -v ON_ERROR_STOP=1 -U cinema_local -d cinema_local < database/002_notification_delivery.sql` |
+
+Mailpit phát triển dùng SMTP 1025 và giao diện 8025. Không áp dụng SQL starter cho DB demo hoặc cloud. Xem [phân quyền bản demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) trước khi trình diễn.
 
 ## Chạy toàn bộ ứng dụng trên máy cá nhân
 
@@ -58,6 +73,8 @@ try { node --test test/n5-sandbox.test.js } finally {
 Mỗi vai trò Admin, Manager và Staff dùng một phiên trình duyệt riêng. Test gọi API qua proxy cùng origin, kiểm tra cookie khi đăng nhập, xoay cookie khi refresh, xóa cookie khi logout và HTTP 401 khi refresh sau logout. Đây là kiểm tra phiên qua API trình duyệt. Luồng thao tác trên giao diện được kiểm tra riêng bằng Playwright E2E.
 
 **Giới hạn quyền DB.** Các dịch vụ sandbox dùng chung tài khoản PostgreSQL `cinema_test` có quyền superuser. Kết quả chạy local không xác nhận phân quyền từng dịch vụ hoặc quyền trên Supabase. Không dùng cấu hình này cho cloud.
+
+Để kiểm tra migration và seed trên project sandbox mới, đặt thêm `N5_SANDBOX_DB=1` cùng `N5_SANDBOX_LIVE=1` khi chạy test rồi bỏ cả hai biến sau khi dùng. Nếu khởi động bằng `-p`, đặt `COMPOSE_PROJECT_NAME` theo đúng project đó. Job `sandbox-smoke` kiểm tra trên sandbox mới, dùng `docker compose -f compose.yaml down` giữ volume rồi dựng lại toàn bộ stack. Lần đầu, `N5_SAVE_SNAPSHOT` trỏ đến file tạm chưa tồn tại để lưu dấu kiểm tra của cụm PostgreSQL, migration và dữ liệu mẫu. Lần sau chỉ đặt `N5_COMPARE_SNAPSHOT` trỏ đến file đó. Kiểm tra yêu cầu đúng 7 tài khoản và 5 phim, vì vậy không chạy trên DB đã thao tác demo. Test hợp đồng đầy đủ ở trên vẫn chạy riêng.
 
 Nếu DB còn dữ liệu nhưng mất khóa gốc, hoặc các volume chứa cấu hình không khớp, quá trình khởi động sẽ dừng. Dùng `docker compose -f compose.yaml ps -a` để xem bước lỗi. Giữ nguyên volume và khôi phục đồng bộ DB cùng bộ khóa từ cùng bản sao lưu. Không tạo lại riêng mật khẩu hoặc sao chép khóa từ project khác. Nếu chỉ thiếu file cấu hình dịch vụ, job keys có thể tạo lại từ bộ khóa gốc hợp lệ.
 

@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, writeFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -207,6 +208,136 @@ test("the legacy developer DB remains distinct from the default sandbox", () => 
   assert.ok(guide.includes("docker compose -f docker-compose.yml up -d db"));
   assert.ok(guide.includes("docker compose -f docker-compose.yml exec -T db"));
 });
+
+test("development instructions select the legacy file for database and mail commands", () => {
+  const dev = parse(readFileSync("docker-compose.yml", "utf8"));
+  assert.deepEqual(dev.services.mailpit.profiles, ["mail"]);
+  assert.deepEqual(dev.services.mailpit.ports, ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]);
+  const guide = readFileSync("README.md", "utf8");
+  for (const command of ["--profile mail up -d --wait", "exec -T db createdb -U cinema_local cinema_google_test",
+    "--profile mail up -d mailpit", "exec -T db psql -v ON_ERROR_STOP=1 -U cinema_local"]) {
+    assert.ok(guide.includes("docker compose -f docker-compose.yml " + command), command);
+  }
+  for (const file of ["README.md", "docs/runbooks/n5-cloud-readiness.md"]) {
+    checkDevelopmentCommands(readFileSync(file, "utf8"));
+  }
+});
+
+function checkDevelopmentCommands(markdown) {
+  const text = markdown.replace(/\\\r?\n\s*/g, " ");
+  for (const [cmd] of text.matchAll(/\bdocker[ \t]+compose\b[^\x60\r\n|;&]*/g)) {
+    if (/\bcinema_local\b|--profile[ =]+mail\b|\bup\b.*\b(?:db|mailpit)\b/.test(cmd)) {
+      const files = [...cmd.matchAll(/\s(?:-f\s+|--file[ =]+)(?:\.\/)?(\S+)/g)].map(m => m[1]);
+      assert.deepEqual(files, ["docker-compose.yml"], "expected only docker-compose.yml for development");
+    }
+  }
+}
+
+test("legacy DB instructions are checked inside tables, inline code and fenced blocks", () => {
+  for (const sample of [
+    "| Auth | `docker compose exec -T db createdb -U cinema_local demo` |",
+    "Chạy `docker compose --profile mail up -d mailpit`.",
+    "```bash\r\ndocker compose up -d db\r\n```",
+    "`docker compose -f compose.yaml up -d db`",
+  ]) {
+    assert.throws(() => checkDevelopmentCommands(sample), /docker/);
+    checkDevelopmentCommands(sample.replace(" -f compose.yaml", "").replace("docker compose", "docker compose -f docker-compose.yml"));
+  }
+  checkDevelopmentCommands("Chạy `docker compose up -d --build --wait`.");
+});
+
+test("CI checks the default stack twice on an isolated runner without removing volumes", () => {
+  const job = parse(readFileSync(".github/workflows/verify.yml", "utf8")).jobs["sandbox-smoke"];
+  assert.equal(job["runs-on"], "ubuntu-latest");
+  assert.equal(job.env.N5_SANDBOX_LIVE, "1");
+  assert.equal(job.env.N5_SANDBOX_DB, "1");
+  assert.match(job.env.COMPOSE_PROJECT_NAME, /github\.run_id.*github\.run_attempt/);
+  const runs = job.steps.map(step => step.run ?? "").join("\n");
+  assert.equal(runs.match(/check-artifacts\.py --run node --test test\/n5-sandbox\.test\.js/g)?.length, 2);
+  assert.match(runs, /docker compose up -d --build --wait/);
+  const [before, after] = job.steps.filter(step => step.run?.includes("test/n5-sandbox.test.js"));
+  assert.ok(before.env.N5_SAVE_SNAPSHOT);
+  assert.equal(after.env.N5_COMPARE_SNAPSHOT, before.env.N5_SAVE_SNAPSHOT);
+  assert.match(after.run, /^docker compose -f compose\.yaml down\ndocker compose -f compose\.yaml up .*--wait.*\npython3 /);
+  assert.doesNotMatch(runs, /\bdown\b.*(?:-v\b|--volumes)/);
+  assert.equal(job.steps.at(-1).if, "always()");
+  assert.equal(job.steps.at(-1).run, "docker compose -f compose.yaml down");
+});
+
+const migrations = [
+  "001_init_schema.sql", "002_notification_delivery.sql", "003_supabase_roles.sql",
+  "004_core_auth_version.sql", "005_week3_contract.sql", "006_google_auth.sql",
+  "007_google_login_challenges.sql",
+];
+
+function verifyDatabase(snapshot) {
+  assert.equal(snapshot.database, "cinema_w2_test");
+  assert.deepEqual(snapshot.versions, migrations);
+  assert.ok(snapshot.users === 7 && snapshot.roles === 3 && snapshot.movies === 5, "unexpected sandbox seed");
+  assert.ok(snapshot.google, "missing Google auth migrations");
+  assert.ok(snapshot.cluster && snapshot.accounts?.length === 7 && snapshot.catalog?.length === 5);
+}
+
+function checkSnapshot(snapshot, { N5_SAVE_SNAPSHOT: save, N5_COMPARE_SNAPSHOT: compare }) {
+  verifyDatabase(snapshot);
+  assert.ok(!(save && compare), "choose either save or compare");
+  // Keep only a digest of stable fixture fields. Salted password hashes change on seed.
+  const digest = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
+  if (save) writeFileSync(save, digest, { flag: "wx", mode: 0o600 });
+  if (compare) assert.ok(readFileSync(compare, "utf8") === digest, "database or seed changed after restart");
+}
+
+function databaseFixture() {
+  return { database: "cinema_w2_test", versions: migrations, cluster: "a",
+    users: 7, accounts: [1, 2, 3, 4, 5, 6, 7], roles: 3, movies: 5, catalog: [1, 2, 3, 4, 5], google: true };
+}
+
+test("database smoke rejects missing, renamed or duplicated migrations and unexpected seed", () => {
+  const sample = databaseFixture();
+  verifyDatabase(sample);
+  for (const patch of [{ database: "cinema_demo" }, { versions: migrations.slice(1) },
+    { versions: ["001_wrong.sql", ...migrations.slice(1)] }, { versions: [...migrations, migrations[0]] },
+    { users: 6 }, { users: 14 }, { movies: 10 }, { movies: 0 }, { roles: 2 }, { google: false }]) {
+    assert.throws(() => verifyDatabase({ ...sample, ...patch }));
+  }
+});
+
+test("restart requires the same cluster and fixtures even when counts match", t => {
+  const path = join(fixture(t), "baseline");
+  const save = { N5_SAVE_SNAPSHOT: path };
+  const compare = { N5_COMPARE_SNAPSHOT: path };
+  const sample = databaseFixture();
+  assert.throws(() => checkSnapshot(sample, compare), { code: "ENOENT" });
+  checkSnapshot(sample, save);
+  assert.throws(() => checkSnapshot(sample, save), { code: "EEXIST" });
+  checkSnapshot(sample, compare);
+  for (const patch of [{ cluster: "b" }, { catalog: [1, 2, 3, 4, 6] }, { accounts: [1, 2, 3, 4, 5, 6, 8] }]) {
+    assert.throws(() => checkSnapshot({ ...sample, ...patch }, compare), /changed after restart/);
+  }
+});
+
+if (process.env.N5_SANDBOX_DB === "1") {
+  test("live database has the sandbox migrations and seed", () => {
+    const result = spawnSync("docker", ["compose", "-f", "compose.yaml", "exec", "-T", "db",
+      "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "cinema_test", "-d", "cinema_w2_test", "-c",
+      `SELECT json_build_object(
+        'database', current_database(),
+        'versions', (SELECT json_agg(name ORDER BY name) FROM cinema_core.schema_migrations),
+        'cluster', (SELECT system_identifier::text FROM pg_control_system()),
+        'accounts', (SELECT json_agg(json_build_array(id, role, cinema_id) ORDER BY id) FROM cinema_core.users),
+        'catalog', (SELECT json_agg(json_build_array(id, slug, title) ORDER BY id) FROM cinema_core.movies),
+        'users', (SELECT count(*) FROM cinema_core.users),
+        'roles', (SELECT count(DISTINCT role) FROM cinema_core.users WHERE role IN ('admin','manager','staff')),
+        'movies', (SELECT count(*) FROM cinema_core.movies),
+        'google', to_regclass('cinema_core.google_login_challenges') IS NOT NULL AND EXISTS (
+          SELECT 1 FROM information_schema.columns WHERE table_schema='cinema_core'
+            AND table_name='users' AND column_name='google_sub'))`], { encoding: "utf8", timeout: 30000 });
+    assert.equal(result.status, 0, "Cannot query sandbox. Check COMPOSE_PROJECT_NAME.");
+    const snapshot = JSON.parse(result.stdout);
+    checkSnapshot(snapshot, process.env);
+    console.log("Sandbox migrations %d, users %d, movies %d", snapshot.versions.length, snapshot.users, snapshot.movies);
+  });
+}
 
 function operations(spec) {
   const methods = new Set(["get", "put", "post", "delete", "options", "head", "patch", "trace"]);
