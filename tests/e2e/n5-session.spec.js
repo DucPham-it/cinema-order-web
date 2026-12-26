@@ -223,7 +223,7 @@ test("Customer remains signed in when two tabs refresh together", async ({ page,
   const signedIn = await Promise.all(tabs.map(async tab => {
     const nav = tab.getByRole("navigation", { name: "Điều hướng chính" });
     const profile = nav.getByRole("link", { name: "Hồ sơ" });
-    const login = nav.getByRole("link", { name: "Đăng nhập", exact: true });
+    const login = tab.getByRole("banner").getByRole("link", { name: "Đăng nhập", exact: true });
     await expect(profile.or(login)).toBeVisible();
     return profile.isVisible();
   }));

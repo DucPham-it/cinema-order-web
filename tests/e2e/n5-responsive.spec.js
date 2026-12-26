@@ -188,12 +188,12 @@ for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
       if (role === "admin") expected.push("Danh mục", "Người dùng");
       await expect(nav.getByRole("link")).toHaveText(expected);
     }
+    const auth = page.locator("#cinema-auth-links");
     if (role === "guest") {
-      await expect(nav.getByRole("link")).toHaveText([
-        "Trang chủ", "Lịch chiếu", "Đặt vé", "Tra cứu vé", "Đăng nhập", "Đăng ký",
-      ]);
+      await expect(nav.getByRole("link")).toHaveText(["Trang chủ", "Lịch chiếu", "Đặt vé", "Tra cứu vé"]);
+      await expect(auth.getByRole("link")).toHaveText(["Đăng nhập", "Đăng ký"]);
       const [home, schedule, book, lookup, login, register] = await Promise.all(
-        (await nav.getByRole("link").all()).map(link => link.boundingBox()),
+        [...await nav.getByRole("link").all(), ...await auth.getByRole("link").all()].map(link => link.boundingBox()),
       );
       expect([home.x, schedule.x, book.x, lookup.x]).toEqual(Array(4).fill(home.x));
       expect(home.y).toBeLessThan(schedule.y);
@@ -206,7 +206,6 @@ for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
     for (const [label, allowed] of [
       ["Người dùng", role === "admin"], ["Danh mục", role === "admin"], ["Đơn đặt vé", ["admin", "manager"].includes(role)],
       ["Soát vé", ["admin", "manager", "staff"].includes(role)], ["Vé của tôi", role === "customer"],
-      ["Đăng ký", role === "guest"],
     ]) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveCount(allowed ? 1 : 0);
     await page.keyboard.press("Tab");
     await expect(nav.getByRole("link").first()).toBeFocused();
@@ -214,7 +213,7 @@ for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
     await expect(menu).toBeFocused();
     await expect(nav).toBeHidden();
     await menu.press("Space");
-    const target = role === "guest" ? nav.getByRole("link", { name: "Đăng ký", exact: true })
+    const target = role === "guest" ? auth.getByRole("link", { name: "Đăng ký", exact: true })
       : (await openAccountMenu(page)).getByRole("link", { name: "Hồ sơ", exact: true });
     await target.press("Enter");
     await expect(page).toHaveURL(role === "guest" ? /\/register$/ : /\/profile$/);
@@ -251,6 +250,34 @@ test("mobile avatar opens the account menu independently of navigation", async (
   await accountLinks.getByRole("link", { name: "Hồ sơ" }).click();
   await expect(page).toHaveURL(/\/profile$/);
   await expect(accountLinks).toBeHidden();
+});
+
+test("desktop guest header separates centered navigation and right-aligned actions", async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 850 });
+  await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 401);
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  const nav = header.getByRole("navigation", { name: "Điều hướng chính" });
+  await expect(nav.getByRole("link")).toHaveText(["Trang chủ", "Lịch chiếu", "Đặt vé", "Tra cứu vé"]);
+  const controls = [
+    header.getByRole("link", { name: "Starlight Cinema" }),
+    nav.getByRole("link", { name: "Trang chủ", exact: true }),
+    nav.getByRole("link", { name: "Tra cứu vé", exact: true }),
+    header.getByRole("combobox", { name: "Ngôn ngữ" }),
+    header.getByRole("button", { name: "Giao diện tối" }),
+    header.getByRole("link", { name: "Đăng nhập", exact: true }),
+    header.getByRole("link", { name: "Đăng ký", exact: true }),
+  ];
+  await expect(controls.at(-1)).toBeVisible();
+  for (const width of [1536, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 850 });
+    const boxes = await Promise.all(controls.map(control => control.boundingBox()));
+    for (const [index, next] of boxes.slice(1).entries()) {
+      const previous = boxes[index];
+      expect(previous.x + previous.width).toBeLessThanOrEqual(next.x);
+      expect(Math.abs(previous.y + previous.height / 2 - next.y - next.height / 2)).toBeLessThan(2);
+    }
+  }
 });
 
 for (const role of ["customer", "admin", "manager", "staff"]) {
@@ -323,6 +350,40 @@ test("desktop Admin sees the avatar and can open the account menu", async ({ pag
   await expect(avatar).toBeFocused();
   await expect(menu).toBeHidden();
 });
+
+for (const role of ["staff", "manager", "admin", "customer"]) {
+  test(`desktop header exposes the operations entry for ${role} only when authorized`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await signIn(page, role);
+    await expect(page).not.toHaveURL(/\/login$/);
+    const header = page.getByRole("banner");
+    const operations = header.getByRole("link", { name: "Vận hành", exact: true });
+    if (role === "customer") {
+      await expect(operations).toHaveCount(0);
+      return;
+    }
+    await checkViewport(page, operations);
+    await expect(operations).toHaveCSS("border-top-width", "0px");
+    const controls = [
+      operations,
+      header.getByRole("combobox", { name: "Ngôn ngữ" }),
+      header.getByRole("button", { name: "Giao diện tối" }),
+      header.getByRole("button", { name: "Menu tài khoản" }),
+    ];
+    const bounds = await Promise.all(controls.map(control => control.boundingBox()));
+    for (const [index, next] of bounds.slice(1).entries()) {
+      expect(bounds[index].x + bounds[index].width).toBeLessThanOrEqual(next.x);
+    }
+    await operations.hover();
+    await expect(operations).toHaveCSS("background-color", "rgba(255, 255, 255, 0.08)");
+    await operations.click();
+    await expect(page).toHaveURL(/\/operations\/showtimes$/);
+    await page.mouse.move(0, 0);
+    await expect(operations).toHaveAttribute("aria-current", "page");
+    await expect(operations).toHaveCSS("box-shadow", /inset/);
+    await expect(page.getByRole("navigation", { name: "Nghiệp vụ rạp" })).toBeVisible();
+  });
+}
 
 test("workspace keeps one active route and closes the menu when resizing", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });

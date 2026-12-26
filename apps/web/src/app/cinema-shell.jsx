@@ -78,7 +78,7 @@ function AccountLinks({ signOut, tickets = false }) {
   </>;
 }
 
-function Navigation({ session, hasRoute, links, operator }) {
+function Navigation({ session, hasRoute, links, operator, workspace }) {
   const { key } = useLocation();
   const [disclosure, setDisclosure] = useState(null);
   const open = disclosure?.panel === "navigation";
@@ -173,26 +173,28 @@ function Navigation({ session, hasRoute, links, operator }) {
         </div>
       </div>}
       <button className="cinema-toggle" type="button" ref={toggle} aria-label="Menu" aria-expanded={open}
-        aria-controls="cinema-links" onClick={() => togglePanel("navigation")}>
+        aria-controls={ready && !user ? "cinema-links cinema-auth-links" : "cinema-links"}
+        onClick={() => togglePanel("navigation")}>
         <Icon path={open ? "M5 5l14 14 M19 5L5 19" : "M3 6h18 M3 12h18 M3 18h18"} />
       </button>
-      <nav id="cinema-links" aria-label="Điều hướng chính"
-        className={[operator && "operations-nav", open && "is-open"].filter(Boolean).join(" ")}>
+      <nav id="cinema-links" aria-label="Điều hướng chính" className={open ? "is-open" : ""}>
+        {operator && <NavLink className={workspace ? "operations-entry is-active" : "operations-entry"}
+          to="/operations/showtimes" end>Vận hành</NavLink>}
         {links.length > 0 && <div className="mobile-work"><WorkLinks links={links} /></div>}
         {!operator && <>
-          <NavLink className="mobile-home" to="/" end>Trang chủ</NavLink>
+          <NavLink className="home-link" to="/" end>Trang chủ</NavLink>
           <NavLink to="/schedule">Lịch chiếu</NavLink>
           <NavLink to="/book">Đặt vé</NavLink>
         </>}
         {!operator && hasRoute("lookup") && <NavLink to="/lookup">Tra cứu vé</NavLink>}
         {hasTickets && <NavLink to="/me/bookings">Vé của tôi</NavLink>}
-        {!ready ? <span role="status">Đang kiểm tra phiên…</span> : user ?
-          !operator && <div className="nav-account-shortcuts"><AccountLinks signOut={session.signOut} /></div>
-        : <div className="nav-auth-links">
+        {ready && user && !operator && <div className="nav-account-shortcuts"><AccountLinks signOut={session.signOut} /></div>}
+      </nav>
+      {!ready ? <span className="cinema-session-status" role="status">Đang kiểm tra phiên…</span> :
+        !user && <div id="cinema-auth-links" className={open ? "nav-auth-links is-open" : "nav-auth-links"}>
           <NavLink className="nav-auth-ghost" to="/login">Đăng nhập</NavLink>
           <NavLink className="nav-auth-gold" to="/register">Đăng ký</NavLink>
         </div>}
-      </nav>
     </div>
   </header>;
 }
@@ -221,7 +223,8 @@ export function CinemaShell({ hasRoute, children }) {
   const isHome = pathname === "/";
   return <>
     <a className="skip-link" href="#main-content">Đến nội dung chính</a>
-    <Navigation key={[user?.id, user?.role, version].join(":")} session={session} hasRoute={hasRoute} links={links} operator={operator} />
+    <Navigation key={[user?.id, user?.role, version].join(":")} session={session} hasRoute={hasRoute}
+      links={links} operator={operator} workspace={workspace} />
     {session.logoutStatus === "pending" && <p className="container" role="status">Đang đăng xuất…</p>}
     {session.ready && session.logoutStatus === "failed" && <div className="container">
       <p role="alert">Đã xóa phiên trên thiết bị, nhưng chưa xác nhận đăng xuất với máy chủ.</p>
