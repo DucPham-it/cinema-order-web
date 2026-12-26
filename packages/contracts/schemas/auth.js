@@ -27,6 +27,17 @@ export const loginSchema = z.strictObject({
   password: loginPasswordSchema,
 });
 
+// POST /auth/google
+export const googleLoginSchema = z.strictObject({
+  credential: z.string().min(1).max(8192),
+});
+
+export const googleChallengeResponseSchema =
+  z.strictObject({
+    nonce: z.string().regex(/^[a-f0-9]{64}$/),
+    expiresIn: z.literal(300),
+});
+
 // POST /auth/email-verifications
 export const verifyEmailSchema = z.strictObject({
   token: emailTokenSchema,

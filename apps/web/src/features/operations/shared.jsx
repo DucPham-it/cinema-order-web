@@ -89,14 +89,14 @@ export function usePanel(busy) {
   const trigger = useRef(null);
   const heading = useRef(null);
   const panel = useRef(null);
-  const blocker = useBlocker(busy || dirty);
   function canLeave() {
     return !busy && (!dirty || window.confirm("Bỏ các thay đổi chưa lưu?"));
   }
+  // Decide at navigation time. A write can settle before React delivers the
+  // blocked state, but that must never authorize a previously blocked click.
+  const blocker = useBlocker(() => !canLeave());
   useEffect(() => {
-    if (blocker.state !== "blocked") return;
-    if (canLeave()) blocker.proceed();
-    else blocker.reset();
+    if (blocker.state === "blocked") blocker.reset();
   }, [blocker]);
   useBeforeUnload(event => {
     if (busy || dirty) {

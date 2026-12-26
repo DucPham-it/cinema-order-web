@@ -9,6 +9,8 @@ Hệ thống Cinema Ticket Booking gồm **1 Front-end SPA (React)** và **3 D�
 - **Payment Service (`services/payment`)**: Dịch vụ mô phỏng giao dịch thanh toán và hoàn tiền, phát webhook HMAC sang Core API. Base URL: `/api/v1` (Local: `http://localhost:3001/api/v1`).
 - **Notification Service (`services/notification`)**: Dịch vụ nhận job gửi email xác thực Customer, reset mật khẩu và phát hành vé điện tử có mã QR qua SMTP/Resend. Base URL: `/api/v1` (Local: `http://localhost:3002/api/v1`).
 
+Core cung cấp WebSocket công khai để thông báo thay đổi trạng thái ghế. Xem [đường dẫn, schema sự kiện và quy tắc kết nối](../runbooks/seat-websocket.md#giao-thuc).
+
 ### 1.1. Cấu trúc Response Envelope chuẩn
 
 Cả ba dịch vụ dùng chung cấu trúc phản hồi JSON trong `packages/server/http.js`. [Bộ đặc tả OpenAPI 3.1.0](../../contracts/) phiên bản 0.2.0 mô tả hợp đồng dự kiến. Trạng thái triển khai được kiểm tra riêng cho từng endpoint.
@@ -295,6 +297,8 @@ Cả ba dịch vụ dùng chung cấu trúc phản hồi JSON trong `packages/se
 |---|---|---|---|
 | **Access Token** | `Authorization: Bearer <jwt>` | Khách hàng đã đăng nhập, Nhân viên, Quản lý, Admin | JWT HS256, hạn 15 phút, chỉ lưu trong bộ nhớ (memory) của client, không lưu `localStorage`. |
 | **Refresh Cookie** | `Cookie: refresh_token=<string>` | `/auth/refresh`, `/auth/logout` | Chuỗi ngẫu nhiên 32 byte băm SHA-256 lưu DB, thuộc tính `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`. Yêu cầu kiểm tra header `Origin`. Family hạn tuyệt đối 7 ngày, xoay vòng không gia hạn, thu hồi cả family nếu reuse. |
+| **Google Challenge Cookie** | `Cookie: __Host-google_login_challenge=<token>` | `/auth/google` | Challenge token ngẫu nhiên 32 byte dạng base64url; lưu SHA-256 hash trong DB; TTL 5 phút; consume một lần. HttpOnly; Secure; SameSite=Strict; Path=/; Origin bắt buộc. |
+| **Google ID Token** | `credential` trong Request Body | `/auth/google` | JWT do Google phát hành. Core xác minh chữ ký, issuer, audience, expiration, email_verified, sub và nonce. Không thay thế User Access JWT. |
 | **Guest Session** | `X-Guest-Session: <uuid>` | `POST /showtimes/{id}/holds` | Bắt buộc với Guest khi tạo hold, UUID ngẫu nhiên theo tab; không thay thế credential holdToken. Dùng để chống giữ ghế ảo và gắn định danh actor cho phiên giữ. |
 | **Guest Hold Token** | `X-Hold-Token: <token>` | `DELETE/PATCH /holds/{id}`, `POST /bookings` | Token bảo mật 43 ký tự sinh bằng HMAC-SHA256 theo phiên bản khóa tại Core, cấp cho Guest khi giữ ghế. Bắt buộc gửi kèm để chứng minh quyền sở hữu phiên giữ khi đổi/nhả ghế hoặc tạo đơn. |
 | **Guest Booking Code** | `X-Booking-Code: <token>` | `POST .../payments`, `POST .../payments/{paymentId}/simulations`, `POST .../cancellations`; tra cứu qua body `POST /bookings/lookup` | Mã đặt chỗ bí mật sinh bằng HMAC-SHA256 cấp cho Guest sau khi tạo đơn. Bắt buộc gửi qua header khi thao tác thanh toán/hủy hoặc gửi qua body khi tra cứu. |
@@ -307,6 +311,11 @@ Cả ba dịch vụ dùng chung cấu trúc phản hồi JSON trong `packages/se
 **Quy tắc áp dụng:**
 
 - JWT người dùng: ký HS256, kiểm chữ ký/algorithm whitelist, iss/aud/exp/auth_version; role, rạp, trạng thái tài khoản hiện hành được kiểm tại Core. FE chỉ lưu access token trong memory; refresh/logout qua same-origin, Origin đúng WEB_ORIGIN. Logout thu hồi refresh family nhưng access JWT cũ có thể còn hiệu lực đến exp (tối đa 15 phút).
+- Google Sign-In chỉ hỗ trợ Customer. Xác minh Google ID Token bằng GOOGLE_CLIENT_ID và Origin khớp WEB_ORIGIN.
+- Sử dụng google_sub làm định danh Google; không tự động liên kết tài khoản theo email trùng.
+- Challenge có TTL 5 phút, được consume nguyên tử một lần trong PostgreSQL để chống replay.
+- Google Login dùng chung Access JWT, Refresh Token rotation, auth_version và session revocation với login mật khẩu.
+- Không lưu hoặc log Google ID Token và challenge token thô.
 - Các API nội bộ yêu cầu Service JWT. Core, Payment và Notification dùng chung giá trị `iss` theo `SERVICE_TOKEN_ISSUER` (mặc định `cinema-services`). Trình duyệt chỉ gọi Core.
 - Bên nhận xác định dịch vụ gọi theo endpoint, dùng khóa công khai đã cấu hình của dịch vụ đó để xác minh chữ ký và so sánh `X-API-Key` theo thời gian cố định. Bên nhận kiểm tra `iss`, `aud`, `scope`, `iat` và `exp`. Hai dịch vụ ký token là Core và Payment, mỗi dịch vụ giữ một cặp khóa riêng.
 - Với webhook, Core kiểm tra thêm chữ ký HMAC trên timestamp và các byte gốc của HTTP body. Timestamp được phép lệch tối đa 300 giây.
@@ -771,6 +780,202 @@ Set-Cookie: refresh_token=mock_refresh_token; Path=/api/v1/auth; Max-Age=604800;
 - **HTTP `422`**: Dữ liệu không hợp lệ
 - **HTTP `429`**: Quá nhiều yêu cầu
 - **HTTP `500`**: Lỗi hệ thống
+
+---
+
+
+### POST `/api/v1/auth/google/challenge`
+
+* **Chức năng:** Cấp nonce challenge cho Google Sign-In.
+* **Dịch vụ tiếp nhận:** Core Service.
+* **Quyền hạn truy cập:** Public.
+* **Xác thực thực tế:** Origin bắt buộc khớp WEB_ORIGIN.
+
+**Tham số Headers / Query / Path:**
+
+| Tên tham số | Vị trí | Kiểu | Bắt buộc | Mô tả & Ràng buộc |
+|---|---|---|---|---|
+| Origin | header | string | Có | Khớp WEB_ORIGIN |
+
+**Request Body:** Không yêu cầu dữ liệu nghiệp vụ.
+
+**Quy tắc xử lý nghiệp vụ:**
+
+- Kiểm tra Origin và rate limiting.
+- Sinh challenge token ngẫu nhiên 32 byte dạng base64url.
+- Tính SHA-256 từ challenge token để tạo nonce.
+- Lưu nonce_hash và expires_at trong PostgreSQL.
+- Challenge có TTL 300 giây.
+- Dọn các challenge hết hạn.
+- Thiết lập challenge cookie HttpOnly, Secure, SameSite=Strict.
+- Không trả challenge token thô trong response JSON.
+- Challenge chỉ được consume thành công một lần.
+
+**HTTP 200 — data**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc |
+|---|---|---|---|
+| nonce | string | Có | SHA-256 dạng 64 ký tự hex |
+| expiresIn | integer | Có | 300 giây |
+
+**Response header:**
+
+```http
+Set-Cookie: __Host-google_login_challenge=<token>; Path=/; Max-Age=300; HttpOnly; Secure; SameSite=Strict
+```
+
+**Response Body:**
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "OK",
+  "data": {
+    "nonce": "<sha256-hex>",
+    "expiresIn": 300
+  }
+}
+```
+
+**Phản hồi (Responses):**
+
+- **HTTP `200`**: Success
+- **HTTP `400`**: JSON không hợp lệ
+- **HTTP `403`**: Không có quyền thực hiện thao tác
+- **HTTP `413`**: Nội dung gửi quá lớn
+- **HTTP `429`**: Quá nhiều yêu cầu
+- **HTTP `500`**: Lỗi hệ thống
+
+---
+
+
+### POST `/api/v1/auth/google`
+
+* **Chức năng:** Đăng ký hoặc đăng nhập Customer bằng Google.
+* **Dịch vụ tiếp nhận:** Core Service.
+* **Quyền hạn truy cập:** Public.
+* **Xác thực thực tế:** Google ID Token, challenge cookie và Origin hợp lệ.
+
+**Tham số Headers / Query / Path:**
+
+| Tên tham số | Vị trí | Kiểu | Bắt buộc | Mô tả & Ràng buộc |
+|---|---|---|---|---|
+| Origin | header | string | Có | Khớp WEB_ORIGIN |
+| __Host-google_login_challenge | cookie | string | Có | Challenge token hợp lệ |
+
+**Request Body (application/json):**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc |
+|---|---|---|---|
+| credential | string | Có | Google ID Token, tối đa 8192 ký tự |
+
+```json
+{
+  "credential": "<google-id-token>"
+}
+```
+
+**Quy tắc xử lý nghiệp vụ:**
+
+1. Kiểm tra Origin và login rate limiter.
+2. Validate request body.
+3. Xác minh Google ID Token bằng google-auth-library.
+4. Kiểm tra chữ ký, issuer, audience và expiration.
+5. Kiểm tra sub, email, email_verified và nonce.
+6. Chỉ chấp nhận Gmail hoặc Google Workspace mà Google có thẩm quyền xác minh.
+7. Tính SHA-256 từ challenge cookie và đối chiếu nonce.
+8. Consume challenge hợp lệ trong PostgreSQL.
+9. Tìm Customer theo google_sub.
+10. Nếu chưa tồn tại và email chưa được sử dụng, tạo Customer mới.
+11. Kiểm tra trạng thái tài khoản.
+12. Cấp Access JWT và tạo refresh session.
+
+**Customer mới:**
+
+- Role mặc định customer.
+- Lưu google_sub từ claim sub.
+- Email được chuẩn hóa.
+- Thiết lập email_verified_at sau xác minh Google.
+- Tạo password_hash bcrypt từ mật khẩu ngẫu nhiên.
+- Không gửi lại email xác thực.
+- Không trả mật khẩu ngẫu nhiên cho người dùng.
+
+**Customer đã tồn tại:**
+
+- Định danh bằng google_sub.
+- Không tạo trùng tài khoản.
+- Không ghi đè thông tin tài khoản theo email.
+- Tạo phiên mới nếu tài khoản active.
+
+**Bảo mật và xử lý xung đột:**
+
+- Không tự động liên kết Google với tài khoản cũ theo email trùng.
+- Xung đột email Customer trả HTTP 409.
+- Staff, Manager và Admin không được đăng nhập Google.
+- Tài khoản disabled bị từ chối.
+- Challenge thiếu, hết hạn, không khớp hoặc đã consume bị từ chối.
+- Challenge đã consume không được khôi phục khi bước login tiếp theo thất bại.
+- UNIQUE constraint và transaction bảo vệ khỏi concurrent registration.
+- Không lưu Google ID Token, Google Access Token hoặc Google Refresh Token trong DB.
+- Không ghi credential hoặc challenge token vào log.
+
+**HTTP 200 — data**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc |
+|---|---|---|---|
+| accessToken | string | Có | Access JWT của Core |
+| expiresIn | integer | Có | 900 giây |
+| user | [User](#schema-user) | Có | User DTO dùng chung |
+
+**Response header:**
+
+```http
+Set-Cookie: refresh_token=<token>; Path=/api/v1/auth; Max-Age=604800; HttpOnly; Secure; SameSite=Strict
+```
+
+**Response Body:**
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "OK",
+  "data": {
+    "accessToken": "<access-token>",
+    "expiresIn": 900,
+    "user": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Nguyen Linh",
+      "email": "linh@example.test",
+      "phone": null,
+      "role": "customer",
+      "cinemaId": null,
+      "emailVerified": true,
+      "disabled": false
+    }
+  }
+}
+```
+
+**Phản hồi (Responses):**
+
+- **HTTP `200`**: Success
+- **HTTP `400`**: JSON không hợp lệ
+- **HTTP `401`**: Invalid Google credential
+- **HTTP `403`**: FORBIDDEN or ACCOUNT_NOT_ACTIVE
+- **HTTP `409`**: Email already belongs to an existing account
+- **HTTP `413`**: Nội dung gửi quá lớn
+- **HTTP `422`**: Dữ liệu không hợp lệ
+- **HTTP `429`**: Quá nhiều yêu cầu
+- **HTTP `500`**: Lỗi hệ thống
+
+**Quản lý phiên:**
+
+- Dùng chung Access JWT và refresh_sessions với login mật khẩu.
+- Giữ nguyên Refresh Token rotation và reuse detection.
+- Giữ nguyên Logout và session revocation.
+- Access JWT và Refresh Token của Google không thay thế token của Core.
 
 ---
 
@@ -7396,3 +7601,88 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 
 
 ---
+
+## Phụ lục A — API Cộng đồng (Mở rộng, chờ duyệt)
+
+> Xem tổng quan và danh sách điểm cần duyệt tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md). Các endpoint dưới đây dự kiến mount trên **Core API** (`/api/v1`) và tuân thủ nguyên vẹn Response Envelope, Pagination, ErrorResponse, `X-Request-Id`, UUID/ISO UTC và chuẩn bảo mật trong Mục 1.
+
+### A.1. Shared Schemas bổ sung
+
+**`CommunityAuthor`**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
+|---|---|---|---|
+| `id` | `string` | Có | UUID |
+| `fullName` | `string` | Có | 1–100 ký tự |
+| `role` | `string` | Có | Enum: `customer`, `staff`, `manager`, `admin` (không trả `email`, `phone`) |
+
+**`ReactionType` (Enum):** `"like" | "love" | "haha" | "wow" | "sad" | "angry"`
+
+**`ReactionCounts`**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
+|---|---|---|---|
+| `like` | `integer` | Có | `>= 0` |
+| `love` | `integer` | Có | `>= 0` |
+| `haha` | `integer` | Có | `>= 0` |
+| `wow` | `integer` | Có | `>= 0` |
+| `sad` | `integer` | Có | `>= 0` |
+| `angry` | `integer` | Có | `>= 0` |
+| `total` | `integer` | Có | Tổng 6 loại cảm xúc |
+
+**`CommunityPost`**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
+|---|---|---|---|
+| `id` | `string` | Có | UUID |
+| `author` | `CommunityAuthor` | Có | Không nhận trường ngoài schema |
+| `movie` | `object hoặc null` | Có | `{ id, title, slug, posterUrl }` nếu bài viết có gắn thẻ phim |
+| `content` | `string` | Có | 1–5000 ký tự |
+| `imageUrl` | `string hoặc null` | Có | URL hợp lệ (`https://` hoặc `http://` ở môi trường local) hoặc `null` |
+| `reactionCounts` | `ReactionCounts` | Có | Tổng hợp theo bài viết |
+| `viewerReaction` | `ReactionType hoặc null` | Có | Cảm xúc của user đang đăng nhập; `null` nếu chưa thả hoặc là Guest |
+| `commentCount` | `integer` | Có | Số bình luận chưa bị xóa (`>= 0`) |
+| `createdAt` | `string` | Có | ISO 8601 UTC |
+| `updatedAt` | `string hoặc null` | Có | ISO 8601 UTC; `null` nếu chưa từng chỉnh sửa |
+
+**`CommunityComment`**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc & Ghi chú |
+|---|---|---|---|
+| `id` | `string` | Có | UUID |
+| `postId` | `string` | Có | UUID |
+| `parentCommentId` | `string hoặc null` | Có | UUID bình luận cha (tối đa 1 cấp) hoặc `null` |
+| `author` | `CommunityAuthor` | Có | — |
+| `content` | `string` | Có | 1–2000 ký tự |
+| `createdAt` | `string` | Có | ISO 8601 UTC |
+| `updatedAt` | `string hoặc null` | Có | ISO 8601 UTC; `null` nếu chưa từng chỉnh sửa |
+
+### A.2. Danh sách Endpoints (Core API `/api/v1`)
+
+| Method | Endpoint | Chức năng | Input chính (Params / Query / Body) | Output thành công | Quyền |
+|---|---|---|---|---|---|
+| GET | `/api/v1/posts` | Danh sách bài viết (bảng tin) | Query: `page` (1), `pageSize` (20, max 100), `movieId?` (UUID), `authorId?` (UUID) | `200` `{ items: CommunityPost[], pagination: Pagination }` | Public (optional Bearer JWT để điền `viewerReaction`) |
+| GET | `/api/v1/posts/{postId}` | Chi tiết một bài viết | Path: `postId` (UUID) | `200` `CommunityPost` | Public (optional Bearer JWT) |
+| POST | `/api/v1/posts` | Đăng bài viết mới | Body: `{ content* (1..5000), movieId? (UUID \| null), imageUrl? (URL \| null) }` | `201` `CommunityPost` | Authenticated (`customer`, `staff`, `manager`, `admin`) |
+| PATCH | `/api/v1/posts/{postId}` | Chỉnh sửa bài viết | Path: `postId`; Body: `{ content?, movieId?, imageUrl? }` (ít nhất 1 trường) | `200` `CommunityPost` | Chính chủ (`author_id === user.id`) |
+| DELETE | `/api/v1/posts/{postId}` | Xóa bài viết (soft delete) | Path: `postId` | `200` `{ deleted: true }` | Chính chủ hoặc `admin` |
+| PUT | `/api/v1/posts/{postId}/reaction` | Thả hoặc đổi cảm xúc | Path: `postId`; Body: `{ type* (ReactionType) }` | `200` `{ postId, viewerReaction, reactionCounts }` | Authenticated |
+| DELETE | `/api/v1/posts/{postId}/reaction` | Gỡ cảm xúc của bản thân | Path: `postId` | `200` `{ postId, viewerReaction: null, reactionCounts }` | Authenticated |
+| GET | `/api/v1/posts/{postId}/comments` | Danh sách bình luận của bài viết | Path: `postId`; Query: `page` (1), `pageSize` (20, max 100) | `200` `{ items: CommunityComment[], pagination: Pagination }` | Public |
+| POST | `/api/v1/posts/{postId}/comments` | Tạo bình luận (hoặc trả lời 1 cấp) | Path: `postId`; Body: `{ content* (1..2000), parentCommentId? (UUID \| null) }` | `201` `CommunityComment` | Authenticated |
+| PATCH | `/api/v1/comments/{commentId}` | Chỉnh sửa bình luận | Path: `commentId`; Body: `{ content* (1..2000) }` | `200` `CommunityComment` | Chính chủ (`author_id === user.id`) |
+| DELETE | `/api/v1/comments/{commentId}` | Xóa bình luận (soft delete) | Path: `commentId` | `200` `{ deleted: true }` | Chính chủ hoặc `admin` |
+
+### A.3. Quy tắc lỗi nghiệp vụ & Rate Limit
+
+* **HTTP Status & Mã lỗi:**
+  * `401 UNAUTHORIZED`: Chưa đăng nhập hoặc access token không hợp lệ khi gọi các API ghi.
+  * `403 FORBIDDEN`: Sửa bài/bình luận của người khác, hoặc xóa bài/bình luận của người khác khi không phải `admin`.
+  * `404 NOT_FOUND`: `postId`, `commentId`, `movieId` hoặc `parentCommentId` không tồn tại (hoặc bài viết/bình luận đã bị xóa).
+  * `409 INVALID_COMMENT_PARENT`: `parentCommentId` không thuộc cùng `postId` hoặc bình luận cha đã là một bình luận trả lời (cấm lồng quá 1 cấp).
+  * `422 VALIDATION_ERROR`: Nội dung rỗng/chỉ chứa khoảng trắng, vượt độ dài, `type` cảm xúc sai enum, `imageUrl` sai định dạng hoặc dùng scheme nguy hiểm (`javascript:`, `data:`).
+  * `429 RATE_LIMITED`: Vượt giới hạn tần suất tạo bài/cảm xúc/bình luận.
+* **OpenAPI Integration (chờ nhóm chốt R5):**
+  * Nếu giữ nguyên spec gốc (Phương án A): không sửa `contracts/openapi.core.json`.
+  * Nếu đưa vào Swagger `/docs/` (Phương án B): đăng ký Zod schemas và route metadata trong `packages/contracts/`, chạy `npm run contracts:generate` và cập nhật `inventory.mjs --write`.
+

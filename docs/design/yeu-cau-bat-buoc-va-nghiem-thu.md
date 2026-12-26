@@ -104,3 +104,26 @@ Dùng path tương đối /api/v1. [Core](../../contracts/openapi.core.json), [P
 | REP-05 | Chức năng chính, ảnh desktop/mobile | N5 + owner module T3. |
 | REP-06 | SEC-01..09, so sánh API key/HMAC/service JWT; QA và coverage; EXPLAIN/Lighthouse | N2 EXPLAIN/API list+seats; N1 Lighthouse/CSR-SSR/SOA; N1/N3 security; N5 tổng hợp kết quả thật |
 | REP-07 | Phân công, commit/PR từng người, khó khăn/bài học; README demo accounts, URL SPA/Swagger, quyền chấm; video <=15 phút đủ 5 luồng | N1–N5 cung cấp GitHub PR review chéo có link/SHA/scope theo task, N1–N4 tự ghi evidence module/README, N5 tổng hợp T3; PDF/video/thuyết trình ngoài plan |
+
+---
+
+## Phụ lục A — Tiêu chí nghiệm thu tính năng Cộng đồng (Chờ duyệt)
+
+> Xem tổng quan tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md). Phụ lục này bổ sung tiêu chí nghiệm thu cho tính năng mở rộng mà **không thay đổi FR/AC/SEC/QA của 5 luồng cốt lõi**.
+
+### A.1. Yêu cầu chức năng bổ sung (FR mở rộng)
+
+| Mã | Vai trò | Chức năng & Tiêu chí nghiệm thu |
+|---|---|---|
+| COM-01 | Guest (chưa đăng nhập) | Xem bảng tin bài viết (`/community`), lọc theo phim, xem tổng số cảm xúc và danh sách bình luận; nút đăng bài/thả cảm xúc/bình luận yêu cầu đăng nhập hoặc dẫn tới `/login`; `viewerReaction` luôn là `null`. |
+| COM-02 | User đã đăng nhập (`customer`, `staff`, `manager`, `admin`) | Đăng bài viết mới (text + tùy chọn `movieId`, `imageUrl` hợp lệ); chỉnh sửa bài viết của chính mình; xóa bài viết của chính mình (soft delete). |
+| COM-03 | User đã đăng nhập | Thả cảm xúc (`like`, `love`, `haha`, `wow`, `sad`, `angry`), đổi loại cảm xúc (upsert không tạo bản ghi trùng) và gỡ cảm xúc; số lượng cảm xúc cập nhật chính xác khi tải lại trang. |
+| COM-04 | User đã đăng nhập | Tạo bình luận trên bài viết, trả lời bình luận gốc (tối đa 1 cấp), sửa bình luận của chính mình, xóa bình luận của chính mình. |
+| COM-05 | Admin | Có quyền xóa mềm bài viết hoặc bình luận vi phạm của người dùng khác; người dùng thường hoặc Staff/Manager xóa bài người khác bị từ chối `403 FORBIDDEN`. |
+
+### A.2. Bảo mật, Kiểm thử & CI bắt buộc cho phần mở rộng
+
+- **Bảo mật:** Kế thừa `SEC-01..08`: kiểm tra JWT/auth_version khi ghi, parameterized query qua Knex, validate mọi input qua Zod 4, không trả `email`/`phone` tác giả trong feed công khai, chặn `imageUrl` ngoài `http(s):`, rate limit thao tác tạo bài/reaction/comment chống spam.
+- **Kiểm thử & Coverage (`QA-05`):** Bổ sung unit/integration test cho module `services/api/src/modules/community/` (tối thiểu các ca CRUD, quyền sở hữu `403`, reaction idempotent, comment 1 cấp `409`, validation `422`) và RTL component test cho UI cộng đồng để giữ coverage `services/api` đạt `>= 60%`.
+- **OpenAPI & CI (theo Review Gate R5):** Nếu chọn Phương án B đưa vào OpenAPI, mọi PR triển khai phải cập nhật `packages/contracts/` và snapshot `docs/evidence/w2-n5-registry.json` đồng thời giữ `npm run contracts:check` và `npm run contracts:lint` xanh.
+

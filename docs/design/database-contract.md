@@ -1,6 +1,6 @@
 # Database Contract — Cinema Ticket Booking System
 
-**Auth policy:** Customer phải verify email trước login; Staff/Manager active do Admin tạo trực tiếp với password login/refresh được dù emailVerified=false/email_verified_at NULL, vẫn áp dụng role/cinema scope/auth_version/refresh rotation/revoke. Disabled/locked bị từ chối. Không activation token/email/endpoint/resend hoặc gán verified=true giả. Password tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement/bcrypt; không lưu/log/trả plaintext/hash hoặc email mật khẩu.
+**Auth policy:** Customer đăng nhập bằng mật khẩu phải verify email trước login. Customer Google được xác thực email sau khi Core xác minh Google ID Token và quyền xác thực email của Google. Google Sign-In chỉ dành cho Customer, định danh bằng google_sub, không tự động liên kết tài khoản theo email trùng. Staff/Manager active do Admin tạo trực tiếp với password login/refresh được dù emailVerified=false/email_verified_at NULL. Vẫn áp dụng role/cinema scope/auth_version/refresh rotation/revoke. Disabled/locked bị từ chối. Không activation token/email/endpoint/resend hoặc gán verified=true giả. Password tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement/bcrypt; không lưu/log/trả plaintext/hash hoặc email mật khẩu.
 
 ## 1. Phạm vi và quy ước
 
@@ -14,9 +14,10 @@ Hold `holdToken` và Guest `bookingCode` vẫn dùng HMAC-SHA256 purpose/UUID v�
 
 | Bảng | Cột và kiểu dữ liệu | Ràng buộc/index |
 |---|---|---|
-| users | id; email text!; password_hash text!; full_name text!; phone text?; role text! default customer; cinema_id uuid?; email_verified_at timestamptz?; disabled_at timestamptz?; created_at timestamptz! default now(); auth_version integer! default 1 | UNIQUE email normalized lower(trim); role customer/staff/manager/admin; FK cinema_id → cinemas; cinema_id nonnull iff staff/manager; auth_version>=1. Không chuyển Customer/Admin sang role vận hành hoặc ngược lại; bảo vệ admin active cuối trong transaction. Admin trực tiếp tạo Staff/Manager active ngay từ email/fullName/role/cinemaId/password ban đầu; bcrypt password_hash; `email_verified_at` vẫn NULL nếu chưa xác thực, không cản staff/manager login. Không lưu/log/trả mật khẩu thô. |
+| users | id; email text!; password_hash text!; full_name text!; phone text?; role text! default customer; cinema_id uuid?; email_verified_at timestamptz?; disabled_at timestamptz?; created_at timestamptz! default now(); auth_version integer! default 1; google_sub text? | UNIQUE email normalized lower(trim); role customer/staff/manager/admin; FK cinema_id → cinemas; cinema_id nonnull iff staff/manager; auth_version>=1. UNIQUE google_sub; CHECK google_sub IS NULL OR role = 'customer'. Customer Google mới được định danh bằng google_sub, có email_verified_at và password_hash bcrypt từ mật khẩu ngẫu nhiên. Không tự động liên kết tài khoản theo email trùng. Không chuyển Customer/Admin sang role vận hành hoặc ngược lại; bảo vệ admin active cuối trong transaction. Admin trực tiếp tạo Staff/Manager active ngay từ email/fullName/role/cinemaId/password ban đầu; bcrypt password_hash; `email_verified_at` vẫn NULL nếu chưa xác thực, không cản staff/manager login. Không lưu/log/trả mật khẩu thô. |
 | refresh_sessions | id; user_id uuid!; family_id uuid!; token_hash text!; expires_at timestamptz!; used_at timestamptz?; revoked_at timestamptz? | FK user; UNIQUE token_hash; index(user_id,family_id). Hạn tuyệt đối family 7 ngày: rotation giữ expires_at gốc. Giữ token cũ để phát hiện replay. |
 | email_tokens | id; user_id uuid!; purpose text!; token_hash text!; expires_at timestamptz!; used_at timestamptz? | FK user; UNIQUE token_hash; purpose **chỉ** verify_email/reset_password của Customer; index(user_id,purpose,expires_at). Không có activate_staff; token mới vô hiệu token chưa dùng cùng purpose, khóa user khi cấp/consume. |
+| google_login_challenges | nonce_hash text!; expires_at timestamptz! | PK nonce_hash; CHECK nonce_hash gồm 64 ký tự hex SHA-256; index(expires_at); TTL 300 giây; consume nguyên tử một lần; không lưu challenge token thô. |
 | cinemas | id; name text!; address text!; status text! default active | status active/inactive. Không inactive khi còn suất chưa hoàn tất; không hard-delete referenced. |
 | auditoriums | id; cinema_id uuid!; name text!; status text! default active | FK cinema; UNIQUE(cinema_id,name); active/inactive; không chuyển rạp phòng referenced. |
 | seats | id; auditorium_id uuid!; row_label text!; seat_number integer!; segment_no integer! default 1; kind text!; x integer!; y integer!; is_active boolean! default true | FK auditorium; seat_number,segment_no>=1; x,y>=0; kind standard/vip/couple; UNIQUE(room,row,number), UNIQUE(room,x,y), UNIQUE(id,auditorium_id). segment_no phân đoạn hàng theo lối đi, thứ tự seat_number; không đổi room khi referenced; chặn sửa layout ảnh hưởng suất chưa kết thúc. |
@@ -30,6 +31,55 @@ Hold `holdToken` và Guest `bookingCode` vẫn dùng HMAC-SHA256 purpose/UUID v�
 Tạo suất: starts_at > now, ends_at = starts_at + duration tại lúc tạo, occupied_until = ends_at + 15m. Update draft tính lại cả ba mốc, không nhận endsAt từ FE. Mở bán tạo kho snapshot trong transaction; đủ active price cho mọi kind (0 hợp lệ). Không sửa phim/phòng/giờ sau mở bán. Khi starts_at đến, không tạo hold dù trạng thái còn on_sale. Manager/Admin thao tác started (now>=starts_at), completed (now>=ends_at); không nhảy trạng thái. Migration DB cũ backfill occupied_until rồi kiểm lịch xung đột trước thay exclusion.
 
 **Đổi/đặt lại mật khẩu (không thêm bảng/cột):** `PUT /me/password` — User active (Customer/Staff/Manager/Admin) tự đổi mật khẩu với currentPassword/newPassword. Kiểm bcrypt mật khẩu hiện tại dưới user lock; sai 401 INVALID_CREDENTIALS. Thành công 200 data.updated=true, clear refresh cookie như logout; client xóa access/session/cache, yêu cầu login lại. Không tự refresh/retry khi INVALID_CREDENTIALS. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên. `PUT /admin/users/{userId}/password` — Chỉ Admin active đặt lại mật khẩu Staff/Manager theo userId với newPassword, không cần mật khẩu hiện tại của target. Target Customer/Admin trả 403 FORBIDDEN, không tồn tại 404 NOT_FOUND. Target disabled có thể reset nhưng không tự mở khóa. Thành công 200 data.updated=true, không clear phiên Admin. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, Zod refinement và bcrypt. Transaction khóa user, kiểm lại quyền/trạng thái và auth_version của caller; cập nhật password_hash, auth_version++, revoke mọi refresh family của target, vô hiệu reset_password token chưa dùng nếu có. Khóa user thống nhất với refresh/email reset để phiên cũ không hồi sinh. JWT cũ bị từ chối ngay theo auth_version. Không đổi role/cinema scope/email_verified_at/disabled_at, không gửi email, không log/trả password/hash. Không thêm bảng/cột/template. Customer verify/reset email giữ nguyên.
+
+
+### Google Sign-In — định danh và transaction
+
+- google_sub lưu định danh sub ổn định của Google.
+- UNIQUE google_sub bảo đảm không tạo nhiều Customer cho cùng một tài khoản Google.
+- UNIQUE email tiếp tục áp dụng cho toàn bộ tài khoản.
+- google_sub chỉ được khác NULL đối với Customer.
+- Không tự động liên kết Google với tài khoản cũ theo email trùng.
+- Customer mới từ Google phải có password_hash bcrypt hợp lệ.
+- Customer Google có thể thiết lập mật khẩu bằng luồng password reset hiện có.
+- Password reset không thay đổi google_sub.
+- Sử dụng transaction và UNIQUE constraint để xử lý concurrent registration.
+- Không cấp phiên cho tài khoản disabled hoặc role không hợp lệ.
+- Sử dụng bảng refresh_sessions hiện có.
+- Không tạo bảng Google session riêng.
+
+### Google Challenge — chống replay
+
+- Challenge token ngẫu nhiên 32 byte dạng base64url.
+- nonce_hash là SHA-256 của challenge token.
+- Database chỉ lưu nonce_hash và expires_at.
+- Challenge có thời hạn tuyệt đối 300 giây.
+- Consume challenge bằng DELETE nguyên tử với nonce_hash khớp và expires_at còn hiệu lực.
+- Challenge hết hạn hoặc đã consume không thể sử dụng lại.
+- Challenge đã consume không được khôi phục nếu bước đăng nhập tiếp theo thất bại.
+- Dọn challenge hết hạn khi cấp challenge mới.
+- cinema_core_app có quyền SELECT, INSERT, DELETE trên google_login_challenges.
+- Không lưu Google ID Token hoặc challenge token thô trong database.
+
+### Google OAuth migrations
+
+| Migration | Nội dung |
+|---|---|
+| 006_google_auth.sql | Thêm google_sub, UNIQUE constraint và Customer-only CHECK constraint. |
+| 007_google_login_challenges.sql | Tạo bảng google_login_challenges, index expires_at và cấp quyền runtime. |
+
+Migration được áp dụng theo thứ tự sau 005_week3_contract.sql.
+
+Tài khoản tồn tại trước Google OAuth giữ google_sub bằng NULL.
+
+Không thay đổi cấu trúc refresh_sessions và email_tokens.
+
+database/migrate-w3.mjs chỉ sử dụng cho PostgreSQL test cô lập.
+
+N2 và N5 phối hợp kiểm tra schema, lịch sử migration và quyền runtime trước khi áp dụng migration trên Supabase.
+
+Không chạy đè baseline hoặc xóa dữ liệu production để cập nhật Google OAuth.
+
 
 ## 3. Core — Booking, Payment projection, Ticket
 
@@ -137,5 +187,30 @@ Core Auth outbox do N1 sở hữu và Core Booking/Ticket outbox do N3 sở hữ
 Dùng `processed_payment_events` làm projection, không thêm ledger. Ngày chiếu theo timezone VN, fromDate/toDate inclusive, max366 ngày; chỉ suất đã tạo kho (on_sale/started/completed), Manager ép scope rạp; groupBy movie/cinema/day, default day. Aggregate thu/hoàn theo economic identity trước join với booking/ghế/combo. Mỗi event success hợp lệ full amount: ticketRevenueVnd phần snapshot vé, comboRevenueVnd phần snapshot combo; refund trừ đúng các phần tương ứng. netRevenueVnd=ticketRevenueVnd+comboRevenueVnd; khoản muộn đã thu/hoàn cùng booking tính thu/hoàn một lần nếu refs hợp lệ; mismatch không phân bổ, log mismatch. Free: tiền=0, vẫn có vé. issuedTicketCount = tất cả ticket, cancelledTicketCount = void, activeTicketCount = valid+checked_in, ticketCount alias active. soldSeatCount=active; capacity=count(showtime_seats) snapshot, occupancyRate=active/capacity hoặc 0 nếu capacity=0; couple một vị trí; totals trước paginate, tỷ lệ có trọng số sức chứa. Dữ liệu lịch sử không mất khi ngừng bán/archive. 
 
 Seed test: 2 rạp, Admin/Customer/Staff/Manager mỗi scope, phim 3 format, 3 kind ghế và nhiều segment, suất liền nhau đúng 15 phút và fixture overlap; booking paid/free/pending/failed/expired/cancelled/cancellation_pending, refund late/success/fail, QR used/unused, event duplicate. Test DB độc lập cloud. Migration mỗi service có baseline verify/mark cho DB đã init, chạy lại no-op, rollback migration mới trên test DB, seed idempotent; test role không đọc/ghi schema khác. Chỉ sửa SQL thực tế trong task implementation, không thực thi migration từ tài liệu này. N1 viết seed Auth/Users (Admin/Customer/Staff/Manager, email token/session nếu cần) và Notification jobs; N2 viết seed Catalog/Showtimes/Pricing (rạp/phòng/ghế/thể loại/phim/suất/giá/combo) và fixture benchmark; N3 viết seed Hold/Booking/Tickets, kho ghế, check-in state và Booking/Ticket outbox; N4 viết seed Payment/Refund/webhook events/delivery. N2 quản lý entrypoint seed chung, thứ tự phụ thuộc, ID/FK, tính nhất quán và idempotency; không viết thay seed nghiệp vụ. N5 chạy seed trên local/CI/demo Supabase. Seed module bàn giao qua file/đoạn script riêng; N2 duy nhất sửa entrypoint. Credential fixture dùng helper N1 và khóa test/demo từ env, không hardcode secret. Không nạp seed starter trước khi schema đạt contract.
+
+---
+
+## Phụ lục A — CSDL Cộng đồng (Mở rộng, chờ duyệt)
+
+> Xem tổng quan và danh sách điểm cần duyệt tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md). Phần này **chỉ bổ sung bảng mới** trong schema `cinema_core` qua migration độc lập (dự kiến `database/006_community_posts.sql`), **không sửa đổi 26 bảng và các migration `001`–`005` gốc**.
+
+### A.1. Bảng mới trong schema `cinema_core`
+
+| Bảng | Cột và kiểu dữ liệu | Ràng buộc / Index |
+|---|---|---|
+| `posts` | `id uuid! DEFAULT gen_random_uuid()`; `author_id uuid!`; `movie_id uuid?`; `content text!`; `image_url text?`; `created_at timestamptz! DEFAULT now()`; `updated_at timestamptz?`; `deleted_at timestamptz?` | FK `author_id` → `cinema_core.users(id)`; FK `movie_id` → `cinema_core.movies(id)`; CHECK `char_length(btrim(content)) BETWEEN 1 AND 5000`; CHECK `image_url IS NULL OR image_url ~ '^https?://'`; partial index `(created_at DESC, id DESC) WHERE deleted_at IS NULL`; partial index `(movie_id, created_at DESC) WHERE deleted_at IS NULL AND movie_id IS NOT NULL`; partial index `(author_id, created_at DESC) WHERE deleted_at IS NULL`. |
+| `post_reactions` | `post_id uuid!`; `user_id uuid!`; `type text!`; `created_at timestamptz! DEFAULT now()`; `updated_at timestamptz!` | `PK (post_id, user_id)`; FK `post_id` → `cinema_core.posts(id)`; FK `user_id` → `cinema_core.users(id)`; CHECK `type IN ('like','love','haha','wow','sad','angry')`; index `(post_id, type)`. Mỗi người dùng chỉ giữ tối đa 1 cảm xúc trên mỗi bài viết (upsert khi đổi loại cảm xúc). |
+| `post_comments` | `id uuid! DEFAULT gen_random_uuid()`; `post_id uuid!`; `author_id uuid!`; `parent_comment_id uuid?`; `content text!`; `created_at timestamptz! DEFAULT now()`; `updated_at timestamptz?`; `deleted_at timestamptz?` | FK `post_id` → `cinema_core.posts(id)`; FK `author_id` → `cinema_core.users(id)`; FK `parent_comment_id` → `cinema_core.post_comments(id)`; CHECK `parent_comment_id IS NULL OR parent_comment_id <> id`; CHECK `char_length(btrim(content)) BETWEEN 1 AND 2000`; partial index `(post_id, created_at ASC, id ASC) WHERE deleted_at IS NULL`; partial index `(parent_comment_id, created_at ASC) WHERE deleted_at IS NULL AND parent_comment_id IS NOT NULL`. |
+
+### A.2. Quy tắc toàn vẹn, Transaction & Quyền DB
+
+- **Không join xuyên schema:** Mọi bảng cộng đồng nằm hoàn toàn trong `cinema_core`, sử dụng role runtime `cinema_core_app` (`SELECT, INSERT, UPDATE, DELETE` theo `ALTER DEFAULT PRIVILEGES` của `003_supabase_roles.sql`).
+- **Tài khoản bị khóa / chưa xác thực:** Tầng ứng dụng chỉ cho user đang hoạt động (`disabled_at IS NULL`, Customer đã `email_verified_at IS NOT NULL`) tạo/sửa/xóa bài, thả cảm xúc và bình luận; khi user bị vô hiệu hóa về sau, các bài viết/bình luận cũ vẫn giữ nguyên toàn vẹn tham chiếu FK.
+- **Trả lời bình luận tối đa 1 cấp:** Khi tạo comment có `parent_comment_id`, transaction kiểm tra comment cha tồn tại, `deleted_at IS NULL`, có cùng `post_id`, và `parent_comment_id IS NULL` (không cho trả lời lồng cấp 2; nếu vi phạm trả `409` hoặc `422` theo API Contract).
+- **Xóa mềm (Soft Delete):**
+  - Xóa bài viết gán `deleted_at = now()`; mọi API đọc feed/chi tiết/thả cảm xúc/bình luận đối với bài đã xóa phải trả `404 NOT_FOUND`.
+  - Xóa bình luận gốc (`parent_comment_id IS NULL`) có thể gán `deleted_at = now()` cho bình luận đó và đồng thời ẩn/đánh dấu `deleted_at` các bình luận con trực tiếp thuộc nhánh đó trong cùng transaction (hoặc hiển thị placeholder — nhóm chốt tại Review Gate R3).
+- **Thống kê cảm xúc & bình luận:** Dùng truy vấn tổng hợp (aggregate `GROUP BY` theo danh sách `post_id` của trang hiện tại, tránh N+1 query); không lưu cột đếm dư thừa nếu chưa cần thiết để tránh lệch bộ đếm khi concurrent reaction/delete.
+
 
 

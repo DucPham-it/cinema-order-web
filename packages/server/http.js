@@ -109,7 +109,7 @@ export function createApp({
   return app;
 }
 
-export function listen(app, db, port, { beforeDestroy } = {}) {
+export function listen(app, db, port, { beforeClose, beforeDestroy } = {}) {
   async function destroy() {
     try {
       await beforeDestroy?.();
@@ -124,12 +124,14 @@ export function listen(app, db, port, { beforeDestroy } = {}) {
   server.once("error", (error) => {
     process.stderr.write(`HTTP server failed: ${error.code ?? error.name}\n`);
     process.exitCode = 1;
+    beforeClose?.();
     destroy().catch(() => {});
   });
 
   function shutdown() {
     const deadline = setTimeout(() => process.exit(1), 12_000);
     deadline.unref();
+    beforeClose?.();
     server.close(async (error) => {
       try {
         await destroy();

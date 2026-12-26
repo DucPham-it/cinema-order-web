@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, writeFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -26,6 +27,20 @@ test("sandbox has its own database and exposes only loopback SPA and inbox", () 
   assert.deepEqual(services.web.ports, ["127.0.0.1:4182:80"]);
   assert.deepEqual(services.mailpit.ports, ["127.0.0.1:8028:8025"]);
   assert.equal(services.notification.network_mode, "service:api");
+});
+
+test("Core image contains the shared SeatMap parser and writable sandbox directories for the node user", () => {
+  const dockerfile = readFileSync("Dockerfile", "utf8");
+  const parser = "apps/web/src/features/seatmap/seat-websocket-url.js";
+  assert.ok(existsSync(parser));
+  assert.ok(dockerfile.includes(`COPY ${parser} ./${parser}`));
+  const setup = dockerfile.split(/\r?\n/).find(line => line.startsWith("RUN mkdir -p /sandbox/"));
+  assert.ok(setup);
+  for (const volume of services.keys.volumes) {
+    assert.ok(setup.split(" ").includes(volume.split(":")[1]), volume);
+  }
+  assert.match(setup, /chown -R node:node \/sandbox/);
+  assert.ok(dockerfile.indexOf(setup) < dockerfile.lastIndexOf("USER node"));
 });
 
 test("the default stack requires keys, a healthy database, migration, seed and three healthy APIs", () => {
@@ -177,6 +192,248 @@ test("nginx forwards Core and Swagger assets without swallowing SPA navigation",
   assert.match(nginx, /try_files \$uri \$uri\/ \/index.html/);
 });
 
+test("the legacy developer DB remains distinct from the default sandbox", () => {
+  const dev = parse(readFileSync("docker-compose.yml", "utf8"), { merge: true });
+  assert.equal(dev.name, "cinema-local");
+  assert.notEqual(dev.name, name);
+  const db = dev.services.db;
+  assert.equal(db.environment.POSTGRES_USER, "cinema_local");
+  assert.equal(db.environment.POSTGRES_DB, "cinema_local");
+  assert.deepEqual(db.ports, ["127.0.0.1:15432:5432"]);
+  assert.ok(db.volumes.includes("cinema_local_data:/var/lib/postgresql/data"));
+  assert.equal(services.db.ports, undefined);
+  assert.equal(services.db.environment.POSTGRES_USER, "cinema_test");
+  assert.ok(!services.db.volumes.some(v => v.startsWith("cinema_local_data:")));
+  const guide = readFileSync("README.md", "utf8");
+  assert.ok(guide.includes("docker compose -f docker-compose.yml up -d db"));
+  assert.ok(guide.includes("docker compose -f docker-compose.yml exec -T db"));
+});
+
+test("development instructions select the legacy file for database and mail commands", () => {
+  const dev = parse(readFileSync("docker-compose.yml", "utf8"));
+  assert.deepEqual(dev.services.mailpit.profiles, ["mail"]);
+  assert.deepEqual(dev.services.mailpit.ports, ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]);
+  const guide = readFileSync("README.md", "utf8");
+  for (const command of ["--profile mail up -d --wait", "exec -T db createdb -U cinema_local cinema_google_test",
+    "--profile mail up -d mailpit", "exec -T db psql -v ON_ERROR_STOP=1 -U cinema_local"]) {
+    assert.ok(guide.includes("docker compose -f docker-compose.yml " + command), command);
+  }
+  for (const file of ["README.md", "docs/runbooks/n5-cloud-readiness.md"]) {
+    checkDevelopmentCommands(readFileSync(file, "utf8"));
+  }
+});
+
+function checkDevelopmentCommands(markdown) {
+  const text = markdown.replace(/\\\r?\n\s*/g, " ");
+  for (const [cmd] of text.matchAll(/\bdocker[ \t]+compose\b[^\x60\r\n|;&]*/g)) {
+    if (/\bcinema_local\b|--profile[ =]+mail\b|\bup\b.*\b(?:db|mailpit)\b/.test(cmd)) {
+      const files = [...cmd.matchAll(/\s(?:-f\s+|--file[ =]+)(?:\.\/)?(\S+)/g)].map(m => m[1]);
+      assert.deepEqual(files, ["docker-compose.yml"], "expected only docker-compose.yml for development");
+    }
+  }
+}
+
+test("legacy DB instructions are checked inside tables, inline code and fenced blocks", () => {
+  for (const sample of [
+    "| Auth | `docker compose exec -T db createdb -U cinema_local demo` |",
+    "Chạy `docker compose --profile mail up -d mailpit`.",
+    "```bash\r\ndocker compose up -d db\r\n```",
+    "`docker compose -f compose.yaml up -d db`",
+  ]) {
+    assert.throws(() => checkDevelopmentCommands(sample), /docker/);
+    checkDevelopmentCommands(sample.replace(" -f compose.yaml", "").replace("docker compose", "docker compose -f docker-compose.yml"));
+  }
+  checkDevelopmentCommands("Chạy `docker compose up -d --build --wait`.");
+});
+
+test("CI checks the default stack twice on an isolated runner without removing volumes", () => {
+  const job = parse(readFileSync(".github/workflows/verify.yml", "utf8")).jobs["sandbox-smoke"];
+  assert.equal(job["runs-on"], "ubuntu-latest");
+  assert.equal(job.env.N5_SANDBOX_LIVE, "1");
+  assert.equal(job.env.N5_SANDBOX_DB, "1");
+  assert.match(job.env.COMPOSE_PROJECT_NAME, /github\.run_id.*github\.run_attempt/);
+  const runs = job.steps.map(step => step.run ?? "").join("\n");
+  assert.equal(runs.match(/check-artifacts\.py --run node --test test\/n5-sandbox\.test\.js/g)?.length, 2);
+  assert.match(runs, /docker compose up -d --build --wait/);
+  const [before, after] = job.steps.filter(step => step.run?.includes("test/n5-sandbox.test.js"));
+  assert.ok(before.env.N5_SAVE_SNAPSHOT);
+  assert.equal(after.env.N5_COMPARE_SNAPSHOT, before.env.N5_SAVE_SNAPSHOT);
+  assert.match(after.run, /^docker compose -f compose\.yaml down\ndocker compose -f compose\.yaml up .*--wait.*\npython3 /);
+  assert.doesNotMatch(runs, /\bdown\b.*(?:-v\b|--volumes)/);
+  assert.equal(job.steps.at(-1).if, "always()");
+  assert.equal(job.steps.at(-1).run, "docker compose -f compose.yaml down");
+});
+
+const migrations = [
+  "001_init_schema.sql", "002_notification_delivery.sql", "003_supabase_roles.sql",
+  "004_core_auth_version.sql", "005_week3_contract.sql", "006_google_auth.sql",
+  "007_google_login_challenges.sql",
+];
+
+function verifyDatabase(snapshot) {
+  assert.equal(snapshot.database, "cinema_w2_test");
+  assert.deepEqual(snapshot.versions, migrations);
+  assert.ok(snapshot.users === 7 && snapshot.roles === 3 && snapshot.movies === 5, "unexpected sandbox seed");
+  assert.ok(snapshot.google, "missing Google auth migrations");
+  assert.ok(snapshot.cluster && snapshot.accounts?.length === 7 && snapshot.catalog?.length === 5);
+}
+
+function checkSnapshot(snapshot, { N5_SAVE_SNAPSHOT: save, N5_COMPARE_SNAPSHOT: compare }) {
+  verifyDatabase(snapshot);
+  assert.ok(!(save && compare), "choose either save or compare");
+  // Keep only a digest of stable fixture fields. Salted password hashes change on seed.
+  const digest = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
+  if (save) writeFileSync(save, digest, { flag: "wx", mode: 0o600 });
+  if (compare) assert.ok(readFileSync(compare, "utf8") === digest, "database or seed changed after restart");
+}
+
+function databaseFixture() {
+  return { database: "cinema_w2_test", versions: migrations, cluster: "a",
+    users: 7, accounts: [1, 2, 3, 4, 5, 6, 7], roles: 3, movies: 5, catalog: [1, 2, 3, 4, 5], google: true };
+}
+
+test("database smoke rejects missing, renamed or duplicated migrations and unexpected seed", () => {
+  const sample = databaseFixture();
+  verifyDatabase(sample);
+  for (const patch of [{ database: "cinema_demo" }, { versions: migrations.slice(1) },
+    { versions: ["001_wrong.sql", ...migrations.slice(1)] }, { versions: [...migrations, migrations[0]] },
+    { users: 6 }, { users: 14 }, { movies: 10 }, { movies: 0 }, { roles: 2 }, { google: false }]) {
+    assert.throws(() => verifyDatabase({ ...sample, ...patch }));
+  }
+});
+
+test("restart requires the same cluster and fixtures even when counts match", t => {
+  const path = join(fixture(t), "baseline");
+  const save = { N5_SAVE_SNAPSHOT: path };
+  const compare = { N5_COMPARE_SNAPSHOT: path };
+  const sample = databaseFixture();
+  assert.throws(() => checkSnapshot(sample, compare), { code: "ENOENT" });
+  checkSnapshot(sample, save);
+  assert.throws(() => checkSnapshot(sample, save), { code: "EEXIST" });
+  checkSnapshot(sample, compare);
+  for (const patch of [{ cluster: "b" }, { catalog: [1, 2, 3, 4, 6] }, { accounts: [1, 2, 3, 4, 5, 6, 8] }]) {
+    assert.throws(() => checkSnapshot({ ...sample, ...patch }, compare), /changed after restart/);
+  }
+});
+
+if (process.env.N5_SANDBOX_DB === "1") {
+  test("live database has the sandbox migrations and seed", () => {
+    const result = spawnSync("docker", ["compose", "-f", "compose.yaml", "exec", "-T", "db",
+      "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "cinema_test", "-d", "cinema_w2_test", "-c",
+      `SELECT json_build_object(
+        'database', current_database(),
+        'versions', (SELECT json_agg(name ORDER BY name) FROM cinema_core.schema_migrations),
+        'cluster', (SELECT system_identifier::text FROM pg_control_system()),
+        'accounts', (SELECT json_agg(json_build_array(id, role, cinema_id) ORDER BY id) FROM cinema_core.users),
+        'catalog', (SELECT json_agg(json_build_array(id, slug, title) ORDER BY id) FROM cinema_core.movies),
+        'users', (SELECT count(*) FROM cinema_core.users),
+        'roles', (SELECT count(DISTINCT role) FROM cinema_core.users WHERE role IN ('admin','manager','staff')),
+        'movies', (SELECT count(*) FROM cinema_core.movies),
+        'google', to_regclass('cinema_core.google_login_challenges') IS NOT NULL AND EXISTS (
+          SELECT 1 FROM information_schema.columns WHERE table_schema='cinema_core'
+            AND table_name='users' AND column_name='google_sub'))`], { encoding: "utf8", timeout: 30000 });
+    assert.equal(result.status, 0, "Cannot query sandbox. Check COMPOSE_PROJECT_NAME.");
+    const snapshot = JSON.parse(result.stdout);
+    checkSnapshot(snapshot, process.env);
+    console.log("Sandbox migrations %d, users %d, movies %d", snapshot.versions.length, snapshot.users, snapshot.movies);
+  });
+}
+
+function operations(spec) {
+  const methods = new Set(["get", "put", "post", "delete", "options", "head", "patch", "trace"]);
+  return new Set(Object.entries(spec.paths).flatMap(([path, item]) =>
+    Object.keys(item).filter(key => methods.has(key)).map(key => key.toUpperCase() + " " + path)));
+}
+
+function operationDrift(expected, actual) {
+  const registry = operations(expected);
+  const live = operations(actual);
+  assert.ok(registry.size > 0, "empty Core registry");
+  return {
+    missing: [...registry].filter(op => !live.has(op)).sort(),
+    extra: [...live].filter(op => !registry.has(op)).sort(),
+  };
+}
+
+test("Swagger comparison ignores metadata but detects method swaps even with equal counts", () => {
+  const registry = { paths: { "/movies": { get: {}, parameters: [] }, "/auth/google": { post: {} } } };
+  const live = { paths: { "/auth/google": { post: {}, summary: "OAuth" }, "/movies": { get: {} } } };
+  assert.deepEqual(operationDrift(registry, live), { missing: [], extra: [] });
+  delete live.paths["/auth/google"].post;
+  assert.deepEqual(operationDrift(registry, live), { missing: ["POST /auth/google"], extra: [] });
+  live.paths["/auth/google"].get = {};
+  assert.deepEqual(operationDrift(registry, live), {
+    missing: ["POST /auth/google"], extra: ["GET /auth/google"],
+  });
+  assert.throws(() => operationDrift({ paths: {} }, live), /empty Core registry/);
+});
+
+if (process.env.N5_SANDBOX_CONTRACT === "1") {
+  test("live Core Swagger matches every registry operation", async () => {
+    const registry = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+    const response = await fetch("http://localhost:4182/openapi.json", {
+      redirect: "error", signal: AbortSignal.timeout(8000),
+    });
+    assert.equal(response.status, 200);
+    const drift = operationDrift(registry, await response.json());
+    assert.deepEqual(drift, { missing: [], extra: [] }, JSON.stringify(drift));
+  });
+}
+
+if (process.env.N5_SANDBOX_BROWSER === "1") {
+  test("browser session on the local Compose stack", async t => {
+    assert.ok(!process.env.DEBUG && !process.env.PWDEBUG, "Disable debug logging before testing credentials");
+    const { chromium } = await import("@playwright/test");
+    function compose(...args) {
+      const result = spawnSync("docker", ["compose", "-f", "compose.yaml", ...args],
+        { encoding: "utf8", timeout: 45000 });
+      assert.equal(result.status, 0, "Check the running sandbox and COMPOSE_PROJECT_NAME");
+      return result.stdout.trim();
+    }
+    assert.equal(compose("port", "web", "80"), "127.0.0.1:4182");
+    const password = compose("run", "--rm", "--no-deps", "-T", "initialize", "node", "-e",
+      "process.stdout.write(require('/sandbox/initialize/env.json').W3_SEED_PASSWORD)");
+    assert.ok(password.length > 0);
+    const browser = await chromium.launch({
+      channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+      args: ["--host-resolver-rules=MAP localhost 127.0.0.1"],
+    });
+    t.after(() => browser.close());
+    for (const role of ["admin", "manager", "staff"]) {
+      await t.test(role, async sub => {
+        const context = await browser.newContext();
+        sub.after(() => context.close());
+        const page = await context.newPage();
+        // Use a same-origin document without the SPA's automatic refresh.
+        await page.goto("http://localhost:4182/health");
+        assert.equal(page.url(), "http://localhost:4182/health");
+        const email = role + "@cinema.example";
+        const post = (step, body = {}) => page.evaluate(async ({ step, body }) => {
+          const res = await fetch("/api/v1/auth/" + step, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(10000),
+          });
+          const data = (await res.json()).data;
+          return { status: res.status, role: data?.user?.role, email: data?.user?.email,
+            token: typeof data?.accessToken === "string" && data.accessToken.length > 0 };
+        }, { step, body });
+        const cookie = async () => (await context.cookies("http://localhost:4182/api/v1/auth/refresh"))
+          .find(item => item.name === "refresh_token");
+        assert.deepEqual(await post("login", { email, password }), { status: 200, role, email, token: true });
+        const first = await cookie();
+        assert.ok(first?.httpOnly && first.secure && first.sameSite === "Strict");
+        const refreshed = await post("refresh");
+        assert.ok(refreshed.status === 200 && refreshed.token);
+        const next = await cookie();
+        assert.ok(next?.httpOnly && next.secure && next.value !== first.value);
+        assert.equal((await post("logout")).status, 200);
+        assert.ok(!(await cookie()));
+        assert.equal((await post("refresh")).status, 401);
+      });
+    }
+  });
+}
+
 if (process.env.N5_SANDBOX_LIVE === "1") {
   test("live sandbox returns real Core payloads and keeps SPA deep links", async () => {
     async function get(path, type) {
@@ -193,6 +450,14 @@ if (process.env.N5_SANDBOX_LIVE === "1") {
     for (const path of ["/docs", "/docs/"]) assert.match(await get(path, "text/html"), /id="swagger-ui"/);
     assert.match(await get("/docs/swagger-ui-init.js", "javascript"), /SwaggerUIBundle/);
     assert.match(await get("/login", "text/html"), /id="root"/);
+    const movies = await get("/api/v1/movies", "application/json");
+    const movie = movies.data.items[0];
+    assert.ok(movie?.id, "sandbox seed must include a movie");
+    const id = encodeURIComponent(movie.id);
+    assert.match(await get("/movies/" + id, "text/html"), /id="root"/);
+    const share = await get("/share/movies/" + id, "text/html");
+    assert.match(share, /<meta property="og:title" content="[^"]+"/);
+    assert.doesNotMatch(share, /id="root"/);
   });
 }
 

@@ -60,31 +60,99 @@ test("keyboard skip link moves focus past navigation into the login form", async
   await expect(email).toBeFocused();
 });
 
+test("compact header keeps the brand and Menu on one row with fallback fonts", async ({ page }) => {
+  await page.route("https://fonts.googleapis.com/**", route => route.abort());
+  await page.goto("/login");
+  await checkCompactHeader(page);
+});
+
+test("compact header fits wide fallback fonts without condensed system fonts", async ({ page }) => {
+  await page.goto("/login");
+  await page.addStyleTag({ content: ".cinema-bar .cinema-brand { font-family: Arial, sans-serif; }" });
+  await checkCompactHeader(page);
+});
+
+async function checkCompactHeader(page) {
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const brand = page.locator(".cinema-brand");
+  for (const width of [320, 360, 390, 768]) {
+    await page.setViewportSize({ width, height: 640 });
+    await checkViewport(page, brand);
+    await checkViewport(page, menu);
+    const logo = await brand.boundingBox();
+    const toggle = await menu.boundingBox();
+    expect(logo.x + logo.width).toBeLessThanOrEqual(toggle.x);
+    expect(Math.abs(logo.y + logo.height / 2 - toggle.y - toggle.height / 2)).toBeLessThan(2);
+    expect(toggle.height).toBeGreaterThanOrEqual(44);
+    expect(await page.locator("header.cinema-header").evaluate(el => el.offsetHeight)).toBeLessThanOrEqual(64);
+  }
+}
+
 test("mock login text, error messages and input borders have sufficient contrast", async ({ page }) => {
   await page.goto("/login");
+  await checkLoginContrast(page);
+});
+
+test("dark login keeps input borders and validation readable after reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Giao diện tối" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await checkLoginContrast(page);
+});
+
+async function checkLoginContrast(page) {
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await expect(page.locator(".field-error").first()).toBeVisible();
-  const ratios = await page.evaluate(() => {
-    function luminance(color) {
-      const rgb = color.match(/[0-9.]+/g).slice(0, 3).map(Number).map(channel => {
-        const n = channel / 255;
-        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
-      });
-      return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
-    }
-    function contrast(selector, background, property = "color") {
-      const fg = luminance(getComputedStyle(document.querySelector(selector))[property]);
-      const bg = luminance(getComputedStyle(document.querySelector(background)).backgroundColor);
-      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
-    }
-    return {
-      label: contrast("label", ".panel"), error: contrast(".field-error", ".panel"),
-      button: contrast("main button", "main button"), link: contrast("header a", "header"),
-      border: contrast("input", ".panel", "borderTopColor"),
-    };
-  });
+  const ratios = {
+    label: await contrast(page.locator("label").first(), page.locator(".panel").first()),
+    error: await contrast(page.locator(".field-error").first(), page.locator(".panel").first()),
+    button: await contrast(page.locator("main button").first()),
+    link: await contrast(page.locator("header a").first(), page.locator("header")),
+    border: await contrast(page.locator("input").first(), page.locator(".panel").first(), "borderTopColor"),
+  };
   for (const [part, ratio] of Object.entries(ratios)) expect(ratio, part).toBeGreaterThanOrEqual(part === "border" ? 3 : 4.5);
-});
+}
+
+function luminance(color) {
+  const rgb = color.match(/[0-9.]+/g).slice(0, 3).map(Number).map(channel => {
+    const n = channel / 255;
+    return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+  });
+  return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+}
+
+async function contrast(control, background = control, property = "color") {
+  const fg = luminance(await control.evaluate((el, prop) => getComputedStyle(el)[prop], property));
+  const bg = luminance(await background.evaluate(el => getComputedStyle(el).backgroundColor));
+  return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+}
+
+for (const theme of ["light", "dark"]) {
+  test("showtime filter borders have sufficient contrast in " + theme + " mode", async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 850 });
+    await page.addInitScript(value => localStorage.setItem("starlight-theme", value), theme);
+    await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 200);
+    await respond(page, "**/api/v1/me", "/me", "get", 200, body => {
+      body.data.role = "admin";
+      body.data.cinemaId = null;
+      return body;
+    });
+    await page.goto("/operations/showtimes");
+    if (theme === "dark") await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const filters = page.getByRole("form", { name: "Bộ lọc suất chiếu" });
+    for (const label of ["Ngày chiếu", "Rạp", "Trạng thái"]) {
+      const field = label === "Ngày chiếu"
+        ? filters.getByLabel(label, { exact: true })
+        : filters.getByRole("combobox", { name: label, exact: true });
+      await expect(field).toBeVisible();
+      await expect(field).toBeEnabled();
+      await expect(field).toHaveCSS("border-top-style", "solid");
+      expect(await contrast(field, field, "borderTopColor"), label).toBeGreaterThanOrEqual(3);
+    }
+  });
+}
 
 for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
   test("role menu is compact, keyboard accessible and scoped for " + role, async ({ page }) => {
@@ -237,11 +305,15 @@ for (const width of [360, 768, 1280]) {
     await expect(poster).toHaveAttribute("alt", "");
     const { id, title } = example("/movies", "get", 200).data.items[0];
     const link = card.getByRole("link", { name: title, exact: true });
+    // The title should be reachable without scrolling past a full-height poster.
+    await checkViewport(page, link);
+    const initialScroll = await page.evaluate(() => window.scrollY);
     // Focusing the link directly would bypass tabindex.
     await page.getByRole("button", { name: "Tìm phim", exact: true }).focus();
     await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
     await checkViewport(page, link);
+    expect(await page.evaluate(() => window.scrollY)).toBe(initialScroll);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/movies/" + id);
     await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();

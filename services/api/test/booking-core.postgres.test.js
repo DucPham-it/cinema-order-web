@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { createApp } from "../../../packages/server/http.js";
 import { createCoreRoutes } from "../src/app.js";
 import { createAuthMiddleware, readAccessConfig } from "../src/modules/auth/middleware.js";
+import { createBookingRepository } from "../src/modules/booking/repository.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (databaseUrl) {
@@ -34,6 +35,7 @@ describe.skipIf(!databaseUrl)("Booking Core on PostgreSQL", () => {
   let api;
   let customerTokens;
   let invalidToken;
+  const publishSeatUpdate = vi.fn();
 
   let paymentFetch;
   let paymentClient;
@@ -97,6 +99,7 @@ describe.skipIf(!databaseUrl)("Booking Core on PostgreSQL", () => {
   });
 
   beforeEach(async () => {
+    publishSeatUpdate.mockReset();
     showtime = await db.transaction(async (trx) => {
       const { auditorium, movie, seats } = fixtures;
       const show = await insert(trx, "showtimes", {
@@ -127,6 +130,7 @@ describe.skipIf(!databaseUrl)("Booking Core on PostgreSQL", () => {
         db,
         config: { webOrigin },
         paymentClient,
+        publishSeatUpdate,
       }),
     }));
   });
@@ -253,6 +257,84 @@ function paymentOutbox(bookingId) {
       return expiresAt;
     });
   }
+
+  test("publishes once for a multi-seat hold, then once for a change and a release", async () => {
+    const [first, second] = fixtures.seats;
+    const key = randomUUID();
+    const guest = randomUUID();
+    const reserve = () => api.post(`/api/v1/showtimes/${showtime.id}/holds`)
+      .set("Idempotency-Key", key).set("X-Guest-Session", guest).send({ seatIds: [first.id, second.id] });
+    const committed = Promise.withResolvers();
+    publishSeatUpdate.mockImplementationOnce(async () => {
+      const rows = await table("showtime_seats").where({ showtime_id: showtime.id }).orderBy("seat_number");
+      committed.resolve(rows.map(row => row.status));
+    });
+
+    const { body: { data: hold } } = await reserve().expect(201);
+    expect(await committed.promise).toEqual(["held", "held"]);
+    expect(publishSeatUpdate).toHaveBeenCalledExactlyOnceWith(showtime.id);
+
+    publishSeatUpdate.mockClear();
+    await reserve().expect(201);
+    await createHold(first.id).expect(409);
+    await api.get(`/api/v1/showtimes/${showtime.id}/seats`).expect(200);
+    const patch = (version, seatIds) => api.patch(`/api/v1/holds/${hold.id}`)
+      .set("X-Hold-Token", hold.holdToken).send({ expectedVersion: version, seatIds });
+    await patch(hold.version, [first.id, second.id]).expect(200);
+    expect(publishSeatUpdate).not.toHaveBeenCalled();
+    await patch(hold.version, [second.id]).expect(200);
+    expect(publishSeatUpdate).toHaveBeenCalledExactlyOnceWith(showtime.id);
+    publishSeatUpdate.mockClear();
+    await patch(hold.version, [first.id]).expect(409);
+    expect(publishSeatUpdate).not.toHaveBeenCalled();
+    await api.delete(`/api/v1/holds/${hold.id}`).set("X-Hold-Token", hold.holdToken).expect(200);
+    expect(publishSeatUpdate).toHaveBeenCalledExactlyOnceWith(showtime.id);
+  });
+
+  test("suppresses rolled back writes and isolates publisher failures from committed releases", async () => {
+    const { body: { data: hold } } = await createHold().expect(201);
+    publishSeatUpdate.mockClear();
+    const repository = createBookingRepository(db, { publishSeatUpdate });
+    await expect(repository.withLockedShowtime(showtime.id, async ({ trx }) => {
+      await repository.releaseSeatsForHold(trx, { showtimeId: showtime.id, holdId: hold.id });
+      throw new Error("rollback fixture");
+    })).rejects.toThrow("rollback fixture");
+    expect(publishSeatUpdate).not.toHaveBeenCalled();
+    expect((await seatState()).status).toBe("held");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      publishSeatUpdate.mockImplementationOnce(() => { throw new Error("broadcast fixture"); });
+      await api.delete(`/api/v1/holds/${hold.id}`).set("X-Hold-Token", hold.holdToken).expect(200);
+      expect((await seatState()).status).toBe("available");
+      expect(warn).toHaveBeenCalledExactlyOnceWith("Seat update publication failed after commit");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test.each(["hold", "booking"])("publishes lazy %s expiry only when it releases a row", async (kind) => {
+    const { body: { data: hold } } = await createHold().expect(201);
+    publishSeatUpdate.mockClear();
+    if (kind === "booking") {
+      const { body: { data: booking } } = await createBooking(hold).expect(201);
+      expect(publishSeatUpdate).not.toHaveBeenCalled();
+      await table("bookings").where({ id: booking.id }).update({
+        expires_at: db.raw("clock_timestamp() - interval '1 second'"),
+      });
+    }
+    await setHoldExpiry(hold.id, "-1 second");
+    await api.get(`/api/v1/showtimes/${showtime.id}/seats`).expect(200);
+    expect(publishSeatUpdate).not.toHaveBeenCalled();
+    expect((await seatState()).status).toBe("held");
+    const repository = createBookingRepository(db, { publishSeatUpdate });
+    const expire = () => repository.withLockedShowtime(showtime.id, ({ trx, dbNow }) =>
+      repository.expireStaleForShowtime(trx, showtime.id, dbNow));
+    await expire();
+    expect((await seatState()).status).toBe("available");
+    expect(publishSeatUpdate).toHaveBeenCalledExactlyOnceWith(showtime.id);
+    await expire();
+    expect(publishSeatUpdate).toHaveBeenCalledTimes(1);
+  });
 
   test.each(["guest", "customer"])(
     "uses PostgreSQL time for %s booking expiry when Core clock is behind",
@@ -608,7 +690,9 @@ function paymentOutbox(bookingId) {
     test("issues a valid ticket immediately for a zero-VND booking", async () => {
       const freeSeat = fixtures.seats[1].id;
       const { body: { data: hold } } = await createHold(freeSeat).expect(201);
+      publishSeatUpdate.mockClear();
       const { body: { data } } = await createBooking(hold).expect(201);
+      expect(publishSeatUpdate).toHaveBeenCalledExactlyOnceWith(showtime.id);
 
       expect(data).toMatchObject({ status: "confirmed", totalVnd: 0, paymentRequired: false });
       expect(data.tickets).toEqual([{
@@ -657,11 +741,13 @@ function paymentOutbox(bookingId) {
     test("cancels an unpaid booking and makes the seat bookable again", async () => {
       const booking = await bookAsGuest();
       expect(booking.status).toBe("pending_payment");
+      publishSeatUpdate.mockClear();
       const { body: { data } } = await api.post(`/api/v1/bookings/${booking.id}/cancellations`)
         .set("X-Booking-Code", booking.bookingCode).expect(200);
       expect(data).toMatchObject({ status: "cancelled" });
       expect(await table("bookings").where({ id: booking.id }).first()).toMatchObject({ status: "cancelled" });
       expect(await seatState()).toMatchObject(availableSeat);
+      expect(publishSeatUpdate).toHaveBeenCalledExactlyOnceWith(showtime.id);
       await createHold().expect(201);
     });
   });

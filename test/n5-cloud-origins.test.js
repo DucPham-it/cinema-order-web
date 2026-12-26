@@ -38,6 +38,15 @@ test("all three Render services must use the demo plan and lockfile build", () =
   }
 });
 
+test("optional WebSocket preflight requires WSS on the same Core origin", () => {
+  assert.doesNotThrow(() => checkOrigins({ ...env, VITE_SEAT_WS_URL: "wss://core-demo.onrender.com/ws/seats" }, config));
+  for (const VITE_SEAT_WS_URL of [
+    "ws://core-demo.onrender.com/ws/seats",
+    "wss://payment-demo.onrender.com/ws/seats",
+    "wss://core-demo.onrender.com/ws/seats?showtimeId=fixture",
+  ]) assert.throws(() => checkOrigins({ ...env, VITE_SEAT_WS_URL }, config));
+});
+
 test("service base URLs accept backend trailing slashes without relaxing origin checks", () => {
   for (const suffix of ["", "/", "/api/v1", "/api/v1/", "/api/v1//"]) {
     assert.doesNotThrow(() => checkOrigins({ ...env,

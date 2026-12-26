@@ -23,7 +23,7 @@ Each service has its own @asteasolutions/zod-to-openapi registry. OpenApiGenerat
 
 Schemas must be representable by Zod 4 JSON Schema conversion (input and output modes); unsupported transforms fail rather than silently weakening a contract. Supply descriptions/examples/security/headers from the module contract. Include validation tests in the owner's module. N5 does not supply business schemas for N1–N4.
 
-The registry loads Auth (8 operations), Users (7) and Notification (1) from N1, Operations/Reporting (3) from N2, Booking/Tickets (13) from N3 and Payment (3) plus the Core webhook (1) from N4. For a matching method and path, the generator fills missing operation IDs, descriptions, permission and service-auth metadata, and security requirements from the baseline. An explicit empty security list stays public. Parameter examples match by location and name, ignoring case only for headers. Matching headers retain the public spelling from the baseline. Booking responses share the generated Ticket component when their item schemas match exactly. The Operations ticket DTO remains separate. The generator preserves missing response headers and error-code lists only for retained statuses. It never restores removed parameters or overrides the owner's Zod validation.
+The registry loads Auth (10 operations), Users (7) and Notification (1) from N1, Operations/Reporting (3) from N2, Booking/Tickets (13) from N3 and Payment (3) plus the Core webhook (1) from N4. For a matching method and path, the generator fills missing operation IDs, descriptions, permission and service-auth metadata, and security requirements from the baseline. An explicit empty security list stays public. Parameter examples match by location and name, ignoring case only for headers. Matching headers retain the public spelling from the baseline. Booking responses share the generated Ticket component when their item schemas match exactly. The Operations ticket DTO remains separate. The generator preserves missing response headers and error-code lists only for retained statuses. It never restores removed parameters or overrides the owner's Zod validation.
 
 The remaining 49 Core operations for Catalog, showtime management and Admin still use the W1 baseline.
 
@@ -50,3 +50,17 @@ Run `node --test test/booking-adapter.test.js test/contracts.test.js` after gene
 Run `node packages/contracts/registry/inventory.mjs` from the repository root. The [reviewed snapshot](../../docs/evidence/w2-n5-registry.json) lists each service, method and path, grouped by baseline tag or first URL segment. Metadata coverage counts registered operations, not implemented endpoints. The summary is separate from test coverage.
 
 After an owner delivers route metadata, run `node packages/contracts/registry/inventory.mjs --write` and inspect the diff alongside the generated specs. The check detects lost metadata, removed operations, unknown or duplicate registrations, security requirement changes and lost JSON examples. Explicit contract changes require owner review. Keep the old snapshot until the change has been assessed. Run `node --test test/n5-readiness.test.js` and `npm run contracts:check` before submitting.
+
+### Google OAuth handoff
+
+The Auth module includes two Google Sign-In operations:
+
+- POST /auth/google/challenge
+- POST /auth/google
+
+Both operations are generated from N1's Auth route metadata
+and Zod schemas.
+
+The Core baseline and reviewed operation inventory include
+these operations to preserve contract coverage, security
+requirements and regression checks.

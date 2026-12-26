@@ -1,6 +1,8 @@
 
 import { Router } from "express";
-import { z } from "zod";
+import {
+  operationsShowtimeFilters, showtimeBody, showtimeStatusBody, uuid,
+} from "../../../../../packages/contracts/schemas/catalog.js";
 import { AppError, send } from "../../../../../packages/server/http.js";
 
 import {
@@ -8,36 +10,6 @@ import {
   cinemaScope,
   scopeToCinema,
 } from "../auth/middleware.js";
-
-const uuid = z.guid().toLowerCase();
-
-const page = z.object({
-  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-});
-
-const listFilters = page.extend({
-  cinemaId: uuid.optional(),
-  date: z.iso.date().optional(),
-  status: z.enum([
-    "draft",
-    "on_sale",
-    "started",
-    "completed",
-    "cancelled",
-  ]).optional(),
-});
-
-const showtimeBody = z.object({
-  movieId: uuid,
-  auditoriumId: uuid,
-  startsAt: z.string().datetime(),
-  format: z.enum(["2D", "3D", "IMAX"]),
-});
-
-const showtimeStatusBody = z.object({
-  status: z.enum(["on_sale", "started", "completed"]),
-});
 
 export const operationsShowtimesPaths = [
   "/operations/showtimes",
@@ -69,7 +41,7 @@ export function createShowtimesRouter(showtimes, repository) {
     "/operations/showtimes",
     authorize("staff", "manager", "admin"),
     async (req, res) => {
-      const filters = listFilters.parse(req.query);
+      const filters = operationsShowtimeFilters.parse(req.query);
       const allowedCinemaId = cinemaScope(req.user);
 
       if (allowedCinemaId !== null) {
