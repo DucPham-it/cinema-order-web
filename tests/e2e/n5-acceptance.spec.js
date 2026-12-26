@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { test, expect } from "@playwright/test";
-import { example, signIn } from "./helpers.js";
+import { example, openAccountMenu, openAdminPasswordReset, signIn } from "./helpers.js";
 
 // Optional local audit. An explicit request must fail if axe is missing.
 const axe = process.env.N5_AXE === "1" ? createRequire(import.meta.url)("axe-core") : null;
@@ -45,8 +45,8 @@ for (const width of [360, 768, 1280]) {
         await page.goto("/login");
       }
       if (link) {
-        if (width < 1024) await page.getByRole("button", { name: "Menu", exact: true }).press("Enter");
-        await page.getByRole("link", { name: link, exact: true }).press("Enter");
+        if (link === "Reset nhân viên") await openAdminPasswordReset(page);
+        else await (await openAccountMenu(page)).getByRole("link", { name: link, exact: true }).press("Enter");
       }
       const controls = fields.map(name => page.getByLabel(name, { exact: true }));
       const first = controls[0];

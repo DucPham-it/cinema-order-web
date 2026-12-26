@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { example, respond } from "./helpers.js";
+import { example, openAccountMenu, respond } from "./helpers.js";
 
 // Keep the real router, session provider, API client and query cache. Only HTTP is mocked.
 async function restore(page, role) {
@@ -15,7 +15,7 @@ async function restore(page, role) {
 const bookings = "/operations/bookings";
 for (const [role, path, link] of [
   ["customer", "/admin/catalog", "Danh mục"],
-  ["staff", "/operations/reports", "Doanh thu"],
+  ["staff", "/operations/reports", "Báo cáo"],
   ["customer", bookings, "Đơn đặt vé"],
   ["staff", bookings, "Đơn đặt vé"],
 ]) {
@@ -36,9 +36,9 @@ for (const [role, path, link] of [
 
 async function logout(page) {
   const result = page.waitForResponse(r => r.url().endsWith("/auth/logout"));
-  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await (await openAccountMenu(page)).getByRole("button", { name: "Đăng xuất", exact: true }).click();
   expect((await result).status()).toBe(200);
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("navigation", { name: "Nghiệp vụ rạp" })).toHaveCount(0);
 }
 
@@ -74,6 +74,7 @@ test("Operations logout and another Manager login isolate movie choices in the s
   await films.selectOption(movieId);
   await logout(page);
   second = true;
+  await page.goto("/login");
   await page.route("**/api/v1/auth/login", route => {
     const body = example("/auth/login", "post", 200);
     Object.assign(body.data.user, { role: "manager", id: "00000000-0000-4000-8000-000000000080",
@@ -83,8 +84,7 @@ test("Operations logout and another Manager login isolate movie choices in the s
   await page.getByLabel("Email", { exact: true }).fill("manager-b@example.test");
   await page.getByLabel("Mật khẩu", { exact: true }).fill("demo-pass-123");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await page.getByRole("link", { name: "Vận hành", exact: true }).click();
-  await page.getByRole("link", { name: "Doanh thu", exact: true }).click();
+  await page.getByRole("link", { name: "Báo cáo", exact: true }).click();
   await expect(films).toContainText("Phim rạp B");
   await expect(films).not.toContainText("Phim rạp A");
   await expect(films).toHaveValue("");

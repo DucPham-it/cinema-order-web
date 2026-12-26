@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { example, respond, signIn } from "./helpers.js";
+import { example, openAccountMenu, openAdminPasswordReset, respond, signIn } from "./helpers.js";
 
 async function checkViewport(page, control) {
   await expect(control).toBeVisible();
@@ -11,7 +11,10 @@ for (const width of [360, 768, 1280]) {
   test("N5 mock catalog, login and SeatMap at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/");
-    await checkViewport(page, page.getByRole("main").getByRole("link", { name: "Mặt Trời" }));
+    await checkViewport(page, page.getByRole("heading", { name: "NOW SHOWING", exact: true }));
+    const movie = page.getByRole("region", { name: "Kết quả tìm phim" }).getByRole("link", { name: "Mặt Trời" });
+    await movie.scrollIntoViewIfNeeded();
+    await checkViewport(page, movie);
     await page.goto("/login");
     await checkViewport(page, page.getByLabel("Email", { exact: true }));
     await checkViewport(page, page.getByRole("button", { name: "Đăng nhập", exact: true }));
@@ -31,13 +34,15 @@ for (const width of [360, 768, 1280]) {
     await signIn(page, "admin");
     await checkViewport(page, page.getByLabel("Vai trò", { exact: true }));
     for (const [link, label] of [
-      ["Reset nhân viên", "ID nhân viên"],
-      ["Hồ sơ", "Họ tên"],
+      ["Hồ sơ", "Họ và tên"],
       ["Đổi mật khẩu", "Mật khẩu hiện tại"],
       ["Soát vé", "Mã vé"],
     ]) {
-      if (width < 1024) await page.getByRole("button", { name: "Menu" }).press("Enter");
-      const target = page.getByRole("link", { name: link, exact: true });
+      const operational = link === "Soát vé";
+      if (operational && width < 1024) await page.getByRole("button", { name: "Menu", exact: true }).press("Enter");
+      if (operational && width >= 1024) await page.getByRole("link", { name: "Starlight Cinema" }).click();
+      const scope = operational ? page : await openAccountMenu(page);
+      const target = scope.getByRole("link", { name: link, exact: true });
       await target.scrollIntoViewIfNeeded();
       await checkViewport(page, target);
       await target.press("Enter");
@@ -49,7 +54,7 @@ for (const width of [360, 768, 1280]) {
 test("keyboard skip link moves focus past navigation into the login form", async ({ page }) => {
   await page.goto("/login");
   const email = page.getByLabel("Email", { exact: true });
-  await expect(email).toBeVisible();
+  await expect(email).toBeEnabled();
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Đến nội dung chính" });
   await expect(skip).toBeFocused();
@@ -74,16 +79,22 @@ test("compact header fits wide fallback fonts without condensed system fonts", a
 
 async function checkCompactHeader(page) {
   const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const language = page.getByRole("combobox", { name: "Ngôn ngữ" });
+  const theme = page.getByRole("button", { name: "Giao diện tối" });
   const brand = page.locator(".cinema-brand");
   for (const width of [320, 360, 390, 768]) {
     await page.setViewportSize({ width, height: 640 });
-    await checkViewport(page, brand);
-    await checkViewport(page, menu);
-    const logo = await brand.boundingBox();
-    const toggle = await menu.boundingBox();
-    expect(logo.x + logo.width).toBeLessThanOrEqual(toggle.x);
-    expect(Math.abs(logo.y + logo.height / 2 - toggle.y - toggle.height / 2)).toBeLessThan(2);
-    expect(toggle.height).toBeGreaterThanOrEqual(44);
+    const bounds = [];
+    for (const control of [brand, language, theme, menu]) {
+      await checkViewport(page, control);
+      bounds.push(await control.boundingBox());
+    }
+    for (const [index, current] of bounds.slice(1).entries()) {
+      const previous = bounds[index];
+      expect(previous.x + previous.width).toBeLessThanOrEqual(current.x);
+      expect(Math.abs(previous.y + previous.height / 2 - current.y - current.height / 2)).toBeLessThan(2);
+    }
+    expect(bounds.at(-1).height).toBeGreaterThanOrEqual(44);
     expect(await page.locator("header.cinema-header").evaluate(el => el.offsetHeight)).toBeLessThanOrEqual(64);
   }
 }
@@ -171,6 +182,27 @@ for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
     await menu.press("Enter");
     await expect(menu).toHaveAttribute("aria-expanded", "true");
     const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+    if (["staff", "manager", "admin"].includes(role)) {
+      const expected = ["Suất chiếu", "Soát vé"];
+      if (role !== "staff") expected.push("Đơn đặt vé", "Báo cáo");
+      if (role === "admin") expected.push("Danh mục", "Người dùng");
+      await expect(nav.getByRole("link")).toHaveText(expected);
+    }
+    if (role === "guest") {
+      await expect(nav.getByRole("link")).toHaveText([
+        "Trang chủ", "Lịch chiếu", "Đặt vé", "Tra cứu vé", "Đăng nhập", "Đăng ký",
+      ]);
+      const [home, schedule, book, lookup, login, register] = await Promise.all(
+        (await nav.getByRole("link").all()).map(link => link.boundingBox()),
+      );
+      expect([home.x, schedule.x, book.x, lookup.x]).toEqual(Array(4).fill(home.x));
+      expect(home.y).toBeLessThan(schedule.y);
+      expect(schedule.y).toBeLessThan(book.y);
+      expect(book.y).toBeLessThan(lookup.y);
+      expect(lookup.y + lookup.height).toBeLessThan(login.y);
+      expect(login.y).toBe(register.y);
+      expect(login.x + login.width).toBeLessThan(register.x);
+    }
     for (const [label, allowed] of [
       ["Người dùng", role === "admin"], ["Danh mục", role === "admin"], ["Đơn đặt vé", ["admin", "manager"].includes(role)],
       ["Soát vé", ["admin", "manager", "staff"].includes(role)], ["Vé của tôi", role === "customer"],
@@ -182,21 +214,124 @@ for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
     await expect(menu).toBeFocused();
     await expect(nav).toBeHidden();
     await menu.press("Space");
-    const target = nav.getByRole("link", { name: role === "guest" ? "Đăng ký" : "Hồ sơ", exact: true });
+    const target = role === "guest" ? nav.getByRole("link", { name: "Đăng ký", exact: true })
+      : (await openAccountMenu(page)).getByRole("link", { name: "Hồ sơ", exact: true });
     await target.press("Enter");
     await expect(page).toHaveURL(role === "guest" ? /\/register$/ : /\/profile$/);
     await expect(menu).toHaveAttribute("aria-expanded", "false");
   });
 }
 
+test("mobile avatar opens the account menu independently of navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await respond(page, "**/api/v1/me", "/me", "get", 200);
+  await signIn(page, "customer");
+  const avatar = page.getByRole("button", { name: "Menu tài khoản", exact: true });
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const accountLinks = page.locator("#cinema-account-links");
+  await checkViewport(page, avatar);
+  await expect(avatar.locator(".cinema-avatar")).toBeVisible();
+  const theme = await page.getByRole("button", { name: "Giao diện tối" }).boundingBox();
+  const avatarBox = await avatar.boundingBox();
+  const menuBox = await menu.boundingBox();
+  expect(theme.x + theme.width).toBeLessThanOrEqual(avatarBox.x);
+  expect(avatarBox.x + avatarBox.width).toBeLessThanOrEqual(menuBox.x);
+  expect(avatarBox.y).toBe(menuBox.y);
+  await menu.press("Enter");
+  await avatar.press("Enter");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(avatar).toHaveAttribute("aria-expanded", "true");
+  await expect(accountLinks.getByRole("link")).toHaveText(["Hồ sơ", "Vé của tôi", "Đổi mật khẩu"]);
+  await page.keyboard.press("Tab");
+  await expect(accountLinks.getByRole("link", { name: "Hồ sơ" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(avatar).toBeFocused();
+  await expect(accountLinks).toBeHidden();
+  await avatar.press("Enter");
+  await accountLinks.getByRole("link", { name: "Hồ sơ" }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(accountLinks).toBeHidden();
+});
+
+for (const role of ["customer", "admin", "manager", "staff"]) {
+  test(`profile follows the account layout for ${role}`, async ({ page }) => {
+    await respond(page, "**/api/v1/me", "/me", "get", 200, body => {
+      body.data.role = role;
+      return body;
+    });
+    await signIn(page, role);
+    await expect(page).not.toHaveURL(/\/login$/);
+    await (await openAccountMenu(page)).getByRole("link", { name: "Hồ sơ", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Hồ sơ cá nhân" })).toBeVisible();
+    const email = page.getByLabel("Email", { exact: true });
+    await expect(email).not.toHaveValue("");
+    await expect(email).toHaveJSProperty("readOnly", true);
+    for (const width of [360, 1280]) {
+      await page.setViewportSize({ width, height: 950 });
+      await checkViewport(page, page.getByRole("button", { name: "Chọn ảnh" }));
+      await checkViewport(page, page.getByRole("button", { name: "Lưu thay đổi" }));
+    }
+    if (role === "admin") {
+      await respond(page, "**/api/v1/me", "/me", "put", 200, body => {
+        body.data.role = role;
+        return body;
+      });
+      await page.locator('input[type="file"]').setInputFiles({
+        name: "avatar.png",
+        mimeType: "image/png",
+        buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jv7kAAAAASUVORK5CYII=", "base64"),
+      });
+      await expect(page.locator(".profile-avatar-pane .has-avatar")).toBeVisible();
+      const save = page.waitForRequest(request => request.url().endsWith("/api/v1/me") && request.method() === "PUT");
+      await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+      expect(Object.keys((await save).postDataJSON()).sort()).toEqual(["fullName", "phone"]);
+      await expect(page.getByRole("status")).toHaveText("Đã lưu hồ sơ.");
+      await expect(page.locator(".cinema-account .has-avatar")).toBeVisible();
+      await page.getByRole("button", { name: "Xóa ảnh" }).click();
+      await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+      await expect(page.locator(".cinema-account .has-avatar")).toHaveCount(0);
+    }
+  });
+}
+
+test("desktop Admin sees the avatar and can open the account menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 850 });
+  await signIn(page, "admin");
+  await expect(page).toHaveURL(/\/admin\/users\/new$/);
+  await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 200);
+  await respond(page, "**/api/v1/me", "/me", "get", 200, body => {
+    body.data.role = "admin";
+    body.data.fullName = "Quản trị viên Starlight";
+    return body;
+  });
+  await page.goto("/");
+
+  const avatar = page.getByRole("button", { name: "Menu tài khoản", exact: true });
+  await expect(avatar).toContainText("Quản trị viên Starlight");
+  await expect(avatar.locator(".cinema-account-name")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Điều hướng chính" })
+    .getByRole("button", { name: "Đăng xuất" })).toHaveCount(0);
+  for (const width of [1536, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 850 });
+    await checkViewport(page, avatar.locator(".cinema-avatar"));
+  }
+  await avatar.press("Enter");
+  const menu = page.locator("#cinema-account-links");
+  await expect(menu.getByRole("link")).toHaveText(["Hồ sơ", "Đổi mật khẩu"]);
+  await expect(menu.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
+  await avatar.press("Escape");
+  await expect(avatar).toBeFocused();
+  await expect(menu).toBeHidden();
+});
+
 test("workspace keeps one active route and closes the menu when resizing", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(page, "admin");
   const rail = page.getByRole("navigation", { name: "Nghiệp vụ rạp" });
-  await expect(rail.locator('[aria-current="page"]')).toHaveText("Tạo nhân viên");
+  await expect(rail.locator('[aria-current="page"]')).toHaveText("Người dùng");
   await rail.getByRole("link", { name: "Soát vé" }).press("Enter");
   await expect(rail.locator('[aria-current="page"]')).toHaveText("Soát vé");
-  const menu = page.getByRole("button", { name: "Menu" });
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
   await page.setViewportSize({ width: 768, height: 850 });
   await expect(rail).toBeHidden();
   await menu.click();
@@ -223,7 +358,7 @@ async function openStaff(page, url = "/operations/check-in", width = 360) {
 for (const width of [360, 768]) {
   test("menu preserves the first outside submit at " + width, async ({ page }) => {
     await openStaff(page, undefined, width);
-    const menu = page.getByRole("button", { name: "Menu" });
+    const menu = page.getByRole("button", { name: "Menu", exact: true });
     await menu.click();
     await expect(menu).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("button", { name: "Kiểm tra vé" }).click();
@@ -235,7 +370,7 @@ for (const width of [360, 768]) {
 
 test("menu focuses the destination after keyboard navigation", async ({ page }) => {
   await openStaff(page);
-  await page.getByRole("button", { name: "Menu" }).press("Enter");
+  await page.getByRole("button", { name: "Menu", exact: true }).press("Enter");
   await page.getByRole("link", { name: "Suất chiếu", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "Suất chiếu", exact: true })).toBeVisible();
   await expect(page.getByRole("main")).toBeFocused();
@@ -252,7 +387,7 @@ for (const url of ["/operations/check-in/", "/OPERATIONS/CHECK-IN"]) {
 
 test("menu transfers focus across breakpoints without stealing form focus", async ({ page }) => {
   await openStaff(page);
-  const menu = page.getByRole("button", { name: "Menu" });
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
   await menu.press("Enter");
   const link = page.getByRole("link", { name: "Suất chiếu", exact: true });
   await link.focus();
@@ -274,7 +409,8 @@ test("Admin selects an employee from the directory instead of typing an ID", asy
   });
   await respond(page, "**/api/v1/admin/cinemas?*", "/admin/cinemas", "get", 200);
   await signIn(page, "admin");
-  await page.getByRole("link", { name: "Reset nhân viên" }).click();
+  await expect(page).toHaveURL(/\/admin\/users\/new$/);
+  await openAdminPasswordReset(page);
   await page.getByRole("link", { name: "Chọn nhân viên từ danh sách" }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);
   await page.getByRole("button", { name: "Đặt mật khẩu", exact: true }).click();
@@ -305,11 +441,12 @@ for (const width of [360, 768, 1280]) {
     await expect(poster).toHaveAttribute("alt", "");
     const { id, title } = example("/movies", "get", 200).data.items[0];
     const link = card.getByRole("link", { name: title, exact: true });
-    // The title should be reachable without scrolling past a full-height poster.
+    // Start from the search control below the carousel and quick booking form.
+    const search = page.getByRole("button", { name: "Tìm phim", exact: true });
+    await search.evaluate(button => button.scrollIntoView({ block: "start" }));
+    await search.focus();
     await checkViewport(page, link);
     const initialScroll = await page.evaluate(() => window.scrollY);
-    // Focusing the link directly would bypass tabindex.
-    await page.getByRole("button", { name: "Tìm phim", exact: true }).focus();
     await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
     await checkViewport(page, link);

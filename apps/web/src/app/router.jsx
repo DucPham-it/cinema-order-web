@@ -15,7 +15,7 @@ function Layout() {
 function RequireSession({ roles }) {
   const session = useSession();
   if (!session.ready) return <p role="status">Đang kiểm tra phiên…</p>;
-  if (!session.user) return <Navigate to="/login" replace />;
+  if (!session.user) return session.logoutRedirect ? null : <Navigate to="/login" replace />;
   if (roles && !roles.includes(session.user.role)) return <p role="alert">Bạn không có quyền truy cập màn hình này.</p>;
   return <Outlet />;
 }
@@ -43,6 +43,9 @@ export const router = createBrowserRouter([{
   children: [
     { index: true, lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovies, Component: module.MoviesPage }; } },
     { path: "cinemas", lazy: async () => ({ Component: (await import("../features/catalog/schedule.jsx")).CinemasPage }) },
+    { path: "schedule", lazy: async () => { const module = await import("../features/catalog/schedule-page.jsx"); return { loader: module.loadSchedule, Component: module.SchedulePage }; } },
+    { path: "book", lazy: async () => { const module = await import("../features/catalog/book-page.jsx"); return { loader: module.loadBookPage, Component: module.BookPage }; } },
+    { path: "book/:movieId", lazy: async () => { const module = await import("../features/catalog/book-page.jsx"); return { loader: module.loadBookPage, Component: module.BookPage }; } },
     { path: "movies/:movieId",
       shouldRevalidate: ({ currentParams, nextParams }) => currentParams.movieId !== nextParams.movieId,
       lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },

@@ -92,7 +92,7 @@ function RestoredCheckout({ saved, version }) {
 
 function CheckoutResult({ booking, showtimeId }) {
   return <div className="space-y-3">
-    <BookingTimeline step={booking.status === "pending_payment" ? 4 : 5} />
+    <BookingTimeline step={booking.status === "pending_payment" ? 3 : 4} />
     <h1 className="text-2xl font-semibold">Đặt vé</h1>
     {booking.bookingCode && <div className="panel">
       <p>Mã dùng để tra cứu đặt chỗ</p>
@@ -104,14 +104,7 @@ function CheckoutResult({ booking, showtimeId }) {
   </div>;
 }
 
-const comboImages = {
-  "Combo Gấu": "Combo_G_u_k_m_Snack_Th_i_.jpg?rand=1788947004",
-  "Combo Có Gấu": "Combo_C_G_u_k_m_Snack_Th_i_.jpg?rand=1785204020",
-  "Combo Nhà Gấu": "Combo_Nh_G_u_k_m_Snack_Th_i_.jpg?rand=1785204020",
-};
-
 function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBooked }) {
-  const [contactStep, setContactStep] = useState(false);
   const [quantities, setQuantities] = useState({});
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
@@ -171,42 +164,48 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
     }
   }
 
-  const selected = (combos.data ?? []).filter(c => quantities[c.id]);
-  const subtotal = selected.reduce((sum, c) => sum + c.priceVnd * quantities[c.id], 0);
-  return <><BookingTimeline step={contactStep ? 3 : 2} /><section className="panel form-panel">
-    <h1>{contactStep ? "Thông tin đặt vé" : "Chọn bắp nước"}</h1>
-    {remaining > 0 ? <p>Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
-      : <p role="status">Đang chờ kết quả đặt vé…</p>}
-    {!contactStep ? <div className="grid gap-4 mt-4">
-      {combos.isPending && <p role="status">Đang tải combo…</p>}
-      {combos.isError && <p role="alert">{requestMessage(combos.error)} <button onClick={() => combos.refetch()}>Thử lại</button></p>}
-      {combos.data?.length === 0 && <p>Rạp chưa có combo.</p>}
-      {combos.data?.map(combo => {
-        const [title, description] = combo.name.split(" · ");
-        const image = comboImages[title];
-        return <label key={combo.id} className="snack-choice">
-          {image && <img src={`https://api-website.cinestar.com.vn/media/.thumbswysiwyg/pictures/HINHQRORDER/${image}`}
-            alt="" onError={event => { event.currentTarget.hidden = true; }} />}
-          <span><strong>{title}</strong>{description && <small>{description}</small>}{formatVnd(combo.priceVnd)}</span>
-          <input type="number" min="0" max={maxComboQuantity} step="1" value={quantities[combo.id] ?? 0}
-            onChange={event => {
-              const quantity = event.target.valueAsNumber;
-              setQuantities(previous => ({ ...previous, [combo.id]:
-                Number.isInteger(quantity) && quantity > 0 ? Math.min(quantity, maxComboQuantity) : 0 }));
-            }} />
-        </label>;
-      })}
-      <strong aria-live="polite">Bắp nước · {formatVnd(subtotal)}</strong>
-      <Button type="button" onClick={() => setContactStep(true)}>{selected.length ? "Tiếp tục" : "Bỏ qua bắp nước"}</Button>
-    </div> : <form noValidate onSubmit={handleSubmit(submitBooking)} className="mt-4 grid gap-4">
-      <Field name="name" label="Họ tên" register={register} errors={errors} autoComplete="name" disabled={isSubmitting} />
-      <Field name="email" label="Email" type="email" register={register} errors={errors} autoComplete="email" disabled={isSubmitting} />
-      <Field name="phone" label="Số điện thoại" type="tel" register={register} errors={errors} autoComplete="tel" disabled={isSubmitting} />
-      {selected.map(c => <p key={c.id}>{quantities[c.id]} × {c.name} · {formatVnd(c.priceVnd * quantities[c.id])}</p>)}
-      <Button type="button" disabled={isSubmitting} onClick={() => setContactStep(false)}>Chỉnh bắp nước</Button>
-      <p>Tổng tiền do máy chủ xác nhận sau khi tạo đơn.</p>
-      {error && <p role="alert" className="field-error">{error}</p>}
-      <div><Button disabled={isSubmitting}>{isSubmitting ? "Đang tạo đơn…" : "Xác nhận đặt vé"}</Button></div>
-    </form>}
-  </section></>;
+  const selectedCombos = (combos.data ?? []).filter(combo => quantities[combo.id] > 0);
+
+  return <><BookingTimeline step={2} />
+    <h1>Thông tin đặt vé</h1>
+    <form noValidate onSubmit={handleSubmit(submitBooking)} className="checkout-layout">
+      <div className="checkout-fields">
+        <section className="panel">
+          <h2>Thông tin liên hệ</h2>
+          <Field name="name" label="Họ tên" register={register} errors={errors} autoComplete="name" disabled={isSubmitting} />
+          <Field name="email" label="Email" type="email" register={register} errors={errors} autoComplete="email" disabled={isSubmitting} />
+          <Field name="phone" label="Số điện thoại" type="tel" register={register} errors={errors} autoComplete="tel" disabled={isSubmitting} />
+        </section>
+        <section className="panel">
+          <h2 id="checkout-combos">Combo bắp nước</h2>
+          <fieldset disabled={isSubmitting} aria-labelledby="checkout-combos" className="space-y-2">
+            {combos.isPending && <p role="status">Đang tải combo…</p>}
+            {combos.isError && <p role="alert" className="field-error">{requestMessage(combos.error)}</p>}
+            {combos.data?.length === 0 && <p>Rạp chưa có combo.</p>}
+            {combos.data?.map(combo => <label key={combo.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span>{combo.name} · {formatVnd(combo.priceVnd)}</span>
+              <input type="number" min="0" max={maxComboQuantity} step="1" value={quantities[combo.id] ?? 0} className="w-24"
+                onChange={event => {
+                  const quantity = event.target.valueAsNumber;
+                  setQuantities(previous => ({ ...previous, [combo.id]:
+                    Number.isInteger(quantity) && quantity > 0 ? Math.min(quantity, maxComboQuantity) : 0 }));
+                }} />
+            </label>)}
+          </fieldset>
+        </section>
+      </div>
+      <aside className="panel checkout-summary">
+        <h2>Tổng kết đơn hàng</h2>
+        {remaining > 0 ? <p className="checkout-countdown">Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
+          : <p role="status">Đang chờ kết quả đặt vé…</p>}
+        {Array.isArray(hold.seatIds) && <p>Số ghế đang giữ <strong>{hold.seatIds.length}</strong></p>}
+        {selectedCombos.length > 0 && <ul aria-label="Combo đã chọn">
+          {selectedCombos.map(combo => <li key={combo.id}>{combo.name} × {quantities[combo.id]}</li>)}
+        </ul>}
+        <p>Tổng tiền do máy chủ xác nhận sau khi tạo đơn.</p>
+        {error && <p role="alert" className="field-error">{error}</p>}
+        <Button disabled={isSubmitting}>{isSubmitting ? "Đang tạo đơn…" : "Xác nhận đặt vé"}</Button>
+      </aside>
+    </form>
+  </>;
 }

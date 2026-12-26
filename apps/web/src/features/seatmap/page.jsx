@@ -223,13 +223,24 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       <div className="screen" aria-hidden="true">MÀN HÌNH</div>
       <div className="seat-map-scroll"><div className="seat-map" aria-label="Sơ đồ ghế"
         style={{ gridTemplateColumns: `repeat(${Math.max(...seats.map(seat => (seat.x ?? 1) + offsetX))}, minmax(44px, 1fr))` }}>
-        {seats.map(seat => <Button key={seat.id} variant="outline" aria-pressed={selected.includes(seat.id)}
-          style={{ gridColumn: seat.x == null ? undefined : seat.x + offsetX, gridRow: seat.y == null ? undefined : seat.y + offsetY }}
-          disabled={!session.ready || pending || !!change || operational || (!selectable(seat) && !selected.includes(seat.id)) || (!selected.includes(seat.id) && selected.length >= 8)}
-          className={selected.includes(seat.id) ? "seat selected" : "seat"} onClick={() => toggle(seat.id)}>
-          {seat.label ?? `${seat.rowLabel}${seat.seatNumber}`}
-        </Button>)}
+        {seats.map(seat => {
+          const seatKind = seat.seatKind ?? seat.seatType ?? seat.kind;
+          const kindClass = seatKind === "vip" ? " vip" : seatKind === "couple" ? " couple" : "";
+          return <Button key={seat.id} variant="outline" aria-pressed={selected.includes(seat.id)}
+            style={{ gridColumn: seat.x == null ? undefined : seat.x + offsetX, gridRow: seat.y == null ? undefined : seat.y + offsetY }}
+            disabled={!session.ready || pending || !!change || operational || (!selectable(seat) && !selected.includes(seat.id)) || (!selected.includes(seat.id) && selected.length >= 8)}
+            className={selected.includes(seat.id) ? `seat${kindClass} selected` : `seat${kindClass}`} onClick={() => toggle(seat.id)}>
+            {seat.label ?? `${seat.rowLabel}${seat.seatNumber}`}
+          </Button>;
+        })}
       </div></div>
+      <div className="seat-legend" aria-label="Chú giải ghế" role="group">
+        <span><i className="seat-swatch" aria-hidden="true" />Thường</span>
+        <span><i className="seat-swatch vip" aria-hidden="true" />VIP</span>
+        <span><i className="seat-swatch couple" aria-hidden="true" />Đôi</span>
+        <span><i className="seat-swatch selected" aria-hidden="true" />Đang chọn</span>
+        <span><i className="seat-swatch unavailable" aria-hidden="true" />Đã bán / Giữ</span>
+      </div>
       <p>Đã chọn {selected.length}/8 vị trí ghế.</p>
       {hold && <p role="status">{remaining > 0 ? `Còn ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} giữ ghế` : "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại."}</p>}
       {!change && (!session.ready ? <p role="status">Đang kiểm tra phiên…</p>

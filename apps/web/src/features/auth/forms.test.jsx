@@ -41,13 +41,13 @@ describe("N5 mock forms", () => {
     }
     mount(<ProfileNavigation />);
     const user = userEvent.setup();
-    const name = await screen.findByLabelText("Họ tên");
+    const name = await screen.findByLabelText("Họ và tên");
     await user.clear(name); await user.type(name, "Tên mới");
-    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+    await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     await screen.findByRole("status");
     await user.click(screen.getByRole("button", { name: "Rời hồ sơ" }));
     await user.click(screen.getByRole("button", { name: "Quay lại hồ sơ" }));
-    expect(await screen.findByLabelText("Họ tên")).toHaveValue("Tên mới");
+    expect(await screen.findByLabelText("Họ và tên")).toHaveValue("Tên mới");
     expect(get).toHaveBeenCalledTimes(1);
   });
 

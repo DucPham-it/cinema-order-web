@@ -401,17 +401,17 @@ test(
     // 3. Profile loads from the real /me API.
     await page.goto("/profile");
 
-    await expect(page.getByLabel("Họ tên", {
+    await expect(page.getByLabel("Họ và tên", {
       exact: true,
     })).toHaveValue(fullName);
 
     // 4. Invalid phone shows a validation error.
-    await page.getByLabel("Điện thoại", {
+    await page.getByLabel("Số điện thoại", {
       exact: true,
     }).fill("abc");
 
     await page.getByRole("button", {
-      name: "Xác nhận",
+      name: "Lưu thay đổi",
       exact: true,
     }).click();
 
@@ -421,11 +421,11 @@ test(
     )).toBeVisible();
 
     // 5. Update the profile successfully.
-    await page.getByLabel("Họ tên", {
+    await page.getByLabel("Họ và tên", {
       exact: true,
     }).fill(updatedName);
 
-    await page.getByLabel("Điện thoại", {
+    await page.getByLabel("Số điện thoại", {
       exact: true,
     }).fill(phone);
 
@@ -436,7 +436,7 @@ test(
     );
 
     await page.getByRole("button", {
-      name: "Xác nhận",
+      name: "Lưu thay đổi",
       exact: true,
     }).click();
 
@@ -452,7 +452,7 @@ test(
     });
 
     await expect(page.getByRole("status"))
-      .toContainText("Thao tác thành công");
+      .toContainText("Đã lưu hồ sơ.");
 
     // 6. Capture the current refresh session.
     const cookie = (await context.cookies()).find(

@@ -36,10 +36,11 @@ function BookingLookupForm({ session }) {
     }
   }
 
-  return <div className="mx-auto grid max-w-3xl gap-4">
-    <section className="panel">
+  return <div className="lookup-page">
+    <section className="panel lookup-form-panel">
       <h1>Tra cứu đặt chỗ</h1>
-      <form className="max-w-lg" noValidate onSubmit={handleSubmit(lookup)}>
+      <p className="lookup-help">Nhập mã đặt chỗ đã nhận qua email để xem đơn.</p>
+      <form noValidate onSubmit={handleSubmit(lookup)}>
         <Field name="bookingCode" label="Mã đặt chỗ" register={register} errors={errors}
           autoComplete="off" spellCheck={false} maxLength={512} disabled={isSubmitting} />
         <Button disabled={isSubmitting}>{isSubmitting ? "Đang tra cứu…" : "Tra cứu"}</Button>
