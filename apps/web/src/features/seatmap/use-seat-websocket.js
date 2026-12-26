@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { parseSeatWebSocketUrl } from "./seat-websocket-url.js";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const MAX_INITIAL_FAILURES = 5;
 
 function isSeatUpdate(data, roomId) {
   if (typeof data !== "string") return false;
@@ -39,6 +40,9 @@ export function useSeatWebSocket(showtimeId) {
     let dirty = false;
     let refreshing = false;
 
+    let initialFailures = 0;
+    let everConnected = false;
+
     function scheduleRefresh() {
       dirty = true;
       if (refreshing || refreshTimer != null) return;
@@ -58,6 +62,17 @@ export function useSeatWebSocket(showtimeId) {
     }
 
     function retry() {
+      if (disposed) return;
+
+      if (!everConnected) {
+        initialFailures += 1;
+
+        if (initialFailures >= MAX_INITIAL_FAILURES) {
+          setStatus("polling");
+          return;
+        }
+      }
+
       setStatus("reconnecting");
       reconnectTimer = setTimeout(connect, delay);
       delay = Math.min(delay * 2, 30_000);
@@ -76,7 +91,11 @@ export function useSeatWebSocket(showtimeId) {
       const isCurrent = () => !disposed && socket === current;
       current.onopen = () => {
         if (!isCurrent()) return;
+
+        everConnected = true;
+        initialFailures = 0;
         delay = 1000;
+
         setStatus("live");
         scheduleRefresh();
       };

@@ -93,25 +93,79 @@ it("queues a trailing refetch when updates arrive during an in-flight invalidati
 
 it("backs off, resyncs on reconnect, and resets delay after a successful connection", async () => {
   const { result, invalidate } = mountHook();
+
   await advance(0);
-  act(() => { sockets[0].onerror(); sockets[0].onclose(); });
+
+  act(() => sockets[0].onopen());
+  await advance(100);
+
+  expect(result.current).toBe("live");
+  invalidate.mockClear();
+
+  act(() => {
+    sockets[0].onerror();
+    sockets[0].onclose();
+  });
+
   expect(result.current).toBe("reconnecting");
+
   let nextDelay = 1000;
+
   for (const expected of [2, 3, 4, 5, 6, 7, 8]) {
     await advance(nextDelay - 1);
+
     expect(sockets).toHaveLength(expected - 1);
+
     await advance(1);
+
     expect(sockets).toHaveLength(expected);
-    if (expected !== 8) act(() => sockets.at(-1).onclose());
+
+    if (expected !== 8) {
+      act(() => sockets.at(-1).onclose());
+    }
+
     nextDelay = Math.min(nextDelay * 2, 30_000);
   }
+
   act(() => sockets.at(-1).onopen());
   await advance(100);
+
   expect(result.current).toBe("live");
-  expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: key, exact: true });
+  expect(invalidate).toHaveBeenCalledExactlyOnceWith({
+    queryKey: key,
+    exact: true,
+  });
+
   act(() => sockets.at(-1).onclose());
   await advance(1000);
+
   expect(sockets).toHaveLength(9);
+});
+
+it("falls back to polling after five failed initial connections", async () => {
+  const { result } = mountHook();
+
+  await advance(0);
+  expect(sockets).toHaveLength(1);
+
+  for (const delay of [1000, 2000, 4000, 8000]) {
+    act(() => sockets.at(-1).onclose());
+
+    expect(result.current).toBe("reconnecting");
+
+    await advance(delay);
+  }
+
+  expect(sockets).toHaveLength(5);
+
+  act(() => sockets.at(-1).onclose());
+
+  expect(result.current).toBe("polling");
+
+  await advance(120_000);
+
+  expect(sockets).toHaveLength(5);
+  expect(result.current).toBe("polling");
 });
 
 it("clears stale handlers, refreshes and retries when switching shows or unmounting", async () => {
