@@ -43,6 +43,7 @@ export function AppProviders({ children }) {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
   const [logoutStatus, setLogoutStatus] = useState(() => readLogoutIntent() ? "failed" : "idle");
+  const [logoutRedirect, setLogoutRedirect] = useState(null);
   const loginLogoutIntent = useRef(null);
   const sessionEpoch = useRef(0);
   const [sessionVersion, setSessionVersion] = useState(0);
@@ -148,9 +149,11 @@ export function AppProviders({ children }) {
     };
   }, []);
   const session = useMemo(() => ({
-    user, ready, logoutStatus, guestSession, version: sessionVersion,
+    user, ready, logoutStatus, logoutRedirect, guestSession, version: sessionVersion,
     isCurrent: version => version === sessionEpoch.current,
+    clearLogoutRedirect: () => setLogoutRedirect(null),
     async signIn(values, method="password") {
+      setLogoutRedirect(null);
       loginLogoutIntent.current = readLogoutIntent();
       advanceSession();
       const epoch = sessionEpoch.current;
@@ -166,7 +169,10 @@ export function AppProviders({ children }) {
     },
     async signOut() {
       if (!ready || logoutStatus === "pending") return;
-      if (user) resetSessionState();
+      if (user) {
+        setLogoutRedirect("/");
+        resetSessionState();
+      }
       const epoch = sessionEpoch.current;
       setLogoutStatus("pending");
       try {
@@ -179,7 +185,7 @@ export function AppProviders({ children }) {
     restore,
     updateUser: setUser,
     forgetSession,
-  }), [user, ready, logoutStatus, queryClient, sessionVersion]);
+  }), [user, ready, logoutStatus, logoutRedirect, queryClient, sessionVersion]);
   return <QueryClientProvider client={queryClient}><SessionContext.Provider value={session}>
     <BookingContext.Provider value={{ bookings, dispatch }}>{children}</BookingContext.Provider>
   </SessionContext.Provider></QueryClientProvider>;

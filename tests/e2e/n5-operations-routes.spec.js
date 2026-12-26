@@ -38,7 +38,7 @@ async function logout(page) {
   const result = page.waitForResponse(r => r.url().endsWith("/auth/logout"));
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
   expect((await result).status()).toBe(200);
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("navigation", { name: "Nghiệp vụ rạp" })).toHaveCount(0);
 }
 
@@ -74,6 +74,7 @@ test("Operations logout and another Manager login isolate movie choices in the s
   await films.selectOption(movieId);
   await logout(page);
   second = true;
+  await page.goto("/login");
   await page.route("**/api/v1/auth/login", route => {
     const body = example("/auth/login", "post", 200);
     Object.assign(body.data.user, { role: "manager", id: "00000000-0000-4000-8000-000000000080",

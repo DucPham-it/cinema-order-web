@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, matchPath, NavLink, useLocation } from "react-router";
+import { Link, matchPath, NavLink, useLocation, useNavigate } from "react-router";
 import { Button } from "../components/ui/button.jsx";
 import { useSession } from "./providers.jsx";
 import "./cinema-shell.css";
@@ -73,6 +73,7 @@ function useNavigationFocus(toggle, header, close) {
 
 function Navigation({ session, hasRoute, workspace, links, operator }) {
   const { key } = useLocation();
+  const navigate = useNavigate();
   const [openedAt, setOpenedAt] = useState(null);
   const open = openedAt !== null;
   const toggle = useRef(null);
@@ -112,6 +113,11 @@ function Navigation({ session, hasRoute, workspace, links, operator }) {
       });
     }
   }
+  function handleSignOut() {
+    if (!ready || session.logoutStatus === "pending") return;
+    navigate("/", { replace: true });
+    void session.signOut();
+  }
   return <header ref={header} className="cinema-header" onKeyDown={handleKey}>
     <div className="cinema-bar">
       <Link className="cinema-brand" to={operator ? "/operations/showtimes" : "/"}>
@@ -141,7 +147,7 @@ function Navigation({ session, hasRoute, workspace, links, operator }) {
               <Link to="/admin/users/password">Reset nhân viên</Link></>}
           </div>
           <NavLink to="/profile">Hồ sơ</NavLink><NavLink to="/account/password">Đổi mật khẩu</NavLink>
-          <Button variant="outline" onClick={session.signOut}>Đăng xuất</Button>
+          <Button variant="outline" onClick={handleSignOut}>Đăng xuất</Button>
         </> : <>
           <NavLink className="nav-auth-ghost" to="/login">Đăng nhập</NavLink>
           <NavLink className="nav-auth-gold" to="/register">Đăng ký</NavLink>
@@ -168,8 +174,11 @@ function WorkLinks({ links }) {
 
 export function CinemaShell({ hasRoute, children }) {
   const session = useSession();
-  const { user, version } = session;
+  const { user, version, logoutRedirect, clearLogoutRedirect } = session;
   const { pathname } = useLocation();
+  useEffect(() => {
+    if (logoutRedirect && pathname === logoutRedirect) clearLogoutRedirect();
+  }, [logoutRedirect, pathname, clearLogoutRedirect]);
   const operator = ["admin", "manager", "staff"].includes(user?.role);
   const links = operator ? screens.filter(([, , , allowed]) => !allowed || allowed.includes(user.role)) : [];
   const workspace = operator && ["admin", "operations"].some(prefix => matchPath(prefix + "/*", pathname));

@@ -15,7 +15,7 @@ function Layout() {
 function RequireSession({ roles }) {
   const session = useSession();
   if (!session.ready) return <p role="status">Đang kiểm tra phiên…</p>;
-  if (!session.user) return <Navigate to="/login" replace />;
+  if (!session.user) return <Navigate to={session.logoutRedirect ?? "/login"} replace />;
   if (roles && !roles.includes(session.user.role)) return <p role="alert">Bạn không có quyền truy cập màn hình này.</p>;
   return <Outlet />;
 }
