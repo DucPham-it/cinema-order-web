@@ -51,29 +51,29 @@ try {
     report.checks.push({ name, url: page.url(), source, result: "Pass", screenshot: `w1-n5-${name}.png` });
   }
   await page.goto(origin);
-  await capture("home", () => page.getByRole("link", { name: "Mặt Trời", exact: true }).waitFor(), "Core + fresh seed");
-  await page.getByRole("searchbox").fill("Mặt");
+  await capture("home", () => page.getByRole("link", { name: "Up", exact: true }).waitFor(), "Core + fresh seed");
+  await page.getByRole("searchbox").fill("Up");
   await page.getByRole("button", { name: "Tìm phim", exact: true }).click();
   await page.waitForURL(/q=/);
-  await page.getByRole("link", { name: "Mặt Trời", exact: true }).waitFor();
+  await page.getByRole("link", { name: "Up", exact: true }).waitFor();
   assert.equal(await page.locator(".movie-grid li").count(), 1);
-  report.checks.push({ name: "search", result: "Pass", query: "Mặt", count: 1, source: "Core + fresh seed" });
-  await page.getByRole("link", { name: "Mặt Trời", exact: true }).click();
+  report.checks.push({ name: "search", result: "Pass", query: "Up", count: 1, source: "Core + fresh seed" });
+  await page.getByRole("link", { name: "Up", exact: true }).click();
   await page.waitForURL(/\/movies\//);
   const detailUrl = page.url();
   assert.equal((await page.reload()).status(), 200);
   assert.equal(page.url(), detailUrl);
   await capture("detail-reloaded", async () => {
-    await page.getByRole("heading", { name: "Mặt Trời", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Up", exact: true }).waitFor();
     await page.getByRole("button", { name: "Xem trailer" }).waitFor();
     await page.getByText("Chưa có suất chiếu mở bán.", { exact: true }).waitFor();
   }, "Core + fresh seed; direct detail URL reloaded, movie1 started");
   await page.goto(origin);
-  await page.getByRole("link", { name: "Đêm Mưa", exact: true }).click();
+  await page.getByRole("link", { name: "Incredibles 2", exact: true }).click();
   await capture("on-sale", async () => {
     await page.locator(".showtimes li").first().waitFor();
-    assert.equal(await page.getByRole("button", { name: "Xem trailer" }).count(), 0);
-  }, "Core + fresh seed; movie2 on_sale, trailerUrl null");
+    await page.getByRole("button", { name: "Xem trailer" }).waitFor();
+  }, "Core + fresh seed; movie2 on_sale, official trailer");
   await page.goto(`${origin}/?q=khong-co-phim-w1-xyz`);
   await capture("empty", () => page.getByText("Không có phim phù hợp.", { exact: true }).waitFor(), "Core real empty search");
   await page.goto(`${origin}/movies/00000000-0000-4000-8000-000000000000`);
