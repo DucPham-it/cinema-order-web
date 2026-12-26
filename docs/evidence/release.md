@@ -1,5 +1,43 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+## W3-N5 · Kiểm tra lại AC05 và chuẩn bị AC03 ngày 25/12/2026
+
+### AC05 · Catalog trước và sau Google OAuth
+
+Kiểm tra local trên Node 24.21.0 với bản sửa N5 dựa trên [#68 tại 73ae887](https://github.com/DucPham-it/cinema-order-web/pull/68). Hai bản sao độc lập dùng schema, metadata và test Catalog của [#60 tại f7ec2f2](https://github.com/DucPham-it/cinema-order-web/pull/60). Bản thứ hai ghép thêm cây mã nguồn [#66 tại 00b2968](https://github.com/DucPham-it/cinema-order-web/pull/66) vào nền #68 trước khi đưa Catalog vào. Chỉ thử hợp đồng API. Khi ghép nguyên hai nhánh #60 và #66, Git báo xung đột ở `database/migrate-w3.mjs` và `docs/runbooks/n5-cloud-readiness.md`.
+
+| Phép kiểm tra | Chưa có OAuth | Có OAuth |
+|---|---|---|
+| Metadata trước preview | 36/85 | 38/87 |
+| Metadata trong preview | 85/85 | 87/87 |
+| Kiểm tra drift bản công bố và preview | 3/3 mỗi bộ | 3/3 mỗi bộ |
+| Redocly | 0 lỗi, 3 cảnh báo | 0 lỗi, 3 cảnh báo |
+| Node test N5 mở rộng, gồm hợp đồng, mock, kiểm tra triển khai và adapter | 145/145 | 146/146 |
+| HTTP mock trên preview | 703 ví dụ, 743 request | 718 ví dụ, 758 request |
+| Vitest Catalog của N2 | 3/3 | 2/3 |
+
+Chạy từ gốc từng bản sao có lịch sử Git, sau khi cài dependency ở gốc và `apps/web`. Nhánh N5 chưa có metadata Catalog dùng fixture để kiểm tra generator và đạt 145/145. Bản ghép OAuth có thêm một test về biến môi trường Google. Kết quả Node trong bảng không bao gồm Vitest của N2.
+
+~~~sh
+node --test test/contracts.test.js test/n5-*.test.js test/db-handoff.test.js test/secret-hygiene.test.js test/mock-*.test.js test/*adapter.test.js
+~~~
+
+Các ca hồi quy trong [contracts.test.js](../../test/contracts.test.js) xác nhận preview từ chối khi mất tham số GET /movies, đổi tên, vị trí hoặc tính bắt buộc, thêm 202 hay mất mã lỗi. Đổi thứ tự tham số vẫn hợp lệ. Preview cũng từ chối khi chuyển cả login và hai route Google sang Users, đổi operationId, lặp ID trong cùng dịch vụ hoặc làm sai snapshot dù tổng giữ nguyên. Fixture dùng ba ID riêng cho login, Google và challenge. Đã thử lại các trường hợp mất tham số, thêm 202, sai ID, chuyển module và snapshot trùng hoặc sai module trên bản ghép 87 operation.
+
+Dùng [quy trình preview bên dưới](#n5-w3-handoff). Đối chiếu với bản công bố tương ứng, chỉ Core thay đổi ở 49 nhóm responses, 35 nhóm parameters và 17 requestBody. Không đổi tập method/path, operationId, security, x-permissions, tên/vị trí/tính bắt buộc của tham số hoặc mã trạng thái. Hai operation Google giữ nguyên. Kiểm tra độc lập bằng safeParse đạt 17/17 body và 49/49 response mẫu trên mỗi bản. Cảnh báo Redocly đều là `no-server-example.com`. Để chạy HTTP mock, dùng bản sao riêng chứa các script mock và đặt ba spec preview vào `contracts/` của bản sao đó, sau đó chạy `npm run test:mock` với package.json tương ứng.
+
+Trước bản sửa, generator từ chối 87 operation. Bản sửa dùng inventory đã duyệt, kiểm tra đủ 49 route Catalog và yêu cầu cả hai POST Google cùng module Auth khi có OAuth. [Test của N2 dòng 17](https://github.com/DucPham-it/cinema-order-web/blob/f7ec2f221b771939488b53a234589043752afe53/packages/contracts/test/catalog-metadata.test.js#L17) vẫn cố định 85. Cần N2 đối chiếu tổng theo inventory tương ứng và giữ điều kiện baseline bằng 0. Chưa đăng ký Catalog chính thức hoặc xác nhận AC05 trên main.
+
+### AC03 · Chuẩn bị xác minh cloud
+
+1. Theo [phản hồi N4](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6499227576), Supabase đã áp dụng 001–005. Xác nhận đúng project và lịch sử `supabase_migrations.schema_migrations` cùng N2/N4 trước khi kiểm tra. Không suy ra thiếu migration từ ledger local hoặc chạy lại DDL. Nếu phát hành #66, đối chiếu thêm 006 và 007 với N1/N2.
+2. Dùng [runbook N5](../runbooks/n5-cloud-readiness.md) kiểm tra riêng từng profile bằng `node scripts/check-cloud.mjs <profile>`. Đối chiếu các khóa Core, outbox và ticket với cấu hình seed đã bàn giao trong môi trường riêng. Không đưa secret backend vào Web. Khi bật Google, chạy thêm `node scripts/check-cloud.mjs google` trong môi trường chỉ cấp hai ID công khai `GOOGLE_CLIENT_ID` và `VITE_GOOGLE_CLIENT_ID`. Lệnh so khớp ID, không xác minh quyền Google hay thay thế kiểm tra Web. Web cần bản hỗ trợ OAuth từ #66.
+3. Sau khi được cấp quyền, chạy `scripts/cloud-smoke.mjs` lần lượt với core, payment, notification và http theo runbook. Kiểm tra TLS, login thực tế, chín cặp role/schema bằng SQL chỉ đọc của N2 và rollback. Xác nhận riêng quyền ledger với N2. Ghi SHA, thời điểm và kết quả đã ẩn dữ liệu.
+
+[Kiểm thử cấu hình](../../test/n5-readiness.test.js) kiểm tra cặp ID khớp, thiếu, khác nhau, placeholder, định dạng sai và biến VITE chứa secret. Khi chạy riêng CLI với bốn cặp ID giả lập, một cặp hợp lệ qua và ba cặp sai bị từ chối. Không có ID nào xuất hiện trên stdout hoặc stderr.
+
+Blueprint và fixture offline đã qua. Chưa xác minh trực tiếp Supabase, cấu hình triển khai, đăng nhập OAuth hoặc HTTP cloud.
+
 <a id="n5-w3-handoff"></a>
 ## W3-N5 · Thử bàn giao ngày 25/12/2026
 
