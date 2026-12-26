@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -19,6 +20,7 @@ export function LookupPage() {
 }
 
 function BookingLookupForm({ session }) {
+  const { t } = useLanguage();
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
@@ -38,15 +40,15 @@ function BookingLookupForm({ session }) {
 
   return <div className="lookup-page">
     <section className="panel lookup-form-panel">
-      <h1>Tra cứu đặt chỗ</h1>
-      <p className="lookup-help">Nhập mã đặt chỗ đã nhận qua email để xem đơn.</p>
+      <h1>{t("Tra cứu đặt chỗ")}</h1>
+      <p className="lookup-help">{t("Nhập mã đặt chỗ đã nhận qua email để xem đơn.")}</p>
       <form noValidate onSubmit={handleSubmit(lookup)}>
-        <Field name="bookingCode" label="Mã đặt chỗ" register={register} errors={errors}
+        <Field name="bookingCode" label={t("Mã đặt chỗ")} register={register} errors={errors}
           autoComplete="off" spellCheck={false} maxLength={512} disabled={isSubmitting} />
-        <Button disabled={isSubmitting}>{isSubmitting ? "Đang tra cứu…" : "Tra cứu"}</Button>
+        <Button disabled={isSubmitting}>{isSubmitting ? t("Đang tra cứu…") : t("Tra cứu")}</Button>
       </form>
-      {error && <p role="alert" className="field-error">{error}</p>}
-      {result && !result.booking && <p role="status">Chưa có thông tin đặt chỗ.</p>}
+      {error && <p role="alert" className="field-error">{t(error)}</p>}
+      {result && !result.booking && <p role="status">{t("Chưa có thông tin đặt chỗ.")}</p>}
     </section>
     {result?.booking && <BookingDetails booking={result.booking} code={result.bookingCode}
       onCancelled={booking => setResult(current => current === result ? { ...current, booking } : current)} />}

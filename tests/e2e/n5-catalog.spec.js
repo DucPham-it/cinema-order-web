@@ -77,6 +77,7 @@ for (const width of [360, 768, 1280]) test("mock filters, local time and empty r
   await page.getByLabel("Tìm rạp").clear();
   await page.getByText(/Bộ lọc giờ/).click();
   await page.getByLabel("Từ giờ").fill("19:00");
+  await expect.poll(() => new URL(page.url()).searchParams.get("fromTime")).toBe("19:00");
   await page.getByLabel("Đến giờ").fill("18:00");
   await expect(page.getByText("Giờ kết thúc phải sau giờ bắt đầu.")).toBeVisible();
   await page.getByLabel("Đến giờ").fill("20:00");
@@ -136,6 +137,31 @@ test("quick booking clears dependent choices and opens seats", async ({ page }) 
   await bar.getByLabel("Giờ chiếu").selectOption({ index: 1 });
   await submit.click();
   await expect(page).toHaveURL(/\/seats$/);
+});
+
+test("public schedule requests one server-filtered page at a time", async ({ page }) => {
+  const requests = [];
+  await page.route("**/api/v1/showtimes?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    requests.push(Object.fromEntries(params));
+    const body = example("/showtimes", "get", 200);
+    const pageNumber = Number(params.get("page"));
+    body.data.pagination = { page: pageNumber, pageSize: 20, total: params.has("format") ? 1 : 21 };
+    return route.fulfill({ json: body });
+  });
+  await page.goto("/schedule");
+  await expect(page.getByRole("heading", { name: "Lịch chiếu", exact: true })).toBeVisible();
+  expect(requests).toEqual([{ page: "1", pageSize: "20" }]);
+  await page.getByRole("button", { name: "Trang sau" }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await page.getByLabel("Định dạng").selectOption("2D");
+  await expect(page).toHaveURL(/format=2D$/);
+  expect(requests).toEqual([
+    { page: "1", pageSize: "20" },
+    { page: "2", pageSize: "20" },
+    { format: "2D", page: "1", pageSize: "20" },
+  ]);
+  await expect(page.getByRole("button", { name: "Trang sau" })).toHaveCount(0);
 });
 
 test("cinema directory hides venues without a showtime", async ({ page }) => {

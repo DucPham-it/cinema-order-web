@@ -22,19 +22,19 @@ export function useBookingShowtime(id, bookedShowtime) {
   const movie = useQuery({
     queryKey: ["booking-movie", movieId],
     queryFn: ({ signal }) => publicDetail("/movies/" + movieId, signal),
-    enabled: !!movieId,
+    enabled: !!movieId && !bookedShowtime?.movieTitle,
     staleTime: 60_000,
   });
   const cinemas = useQuery({
     queryKey: ["booking-cinemas"],
     queryFn: ({ signal }) => fetchAllItems("/cinemas", { signal, skipAuth: true }),
-    enabled: !!cinemaId,
+    enabled: !!cinemaId && !bookedShowtime?.cinemaName,
     staleTime: 60_000,
   });
   return {
     detail,
     error: showtime.error,
-    movieTitle: movie.data?.title,
-    cinemaName: cinemas.data?.find(cinema => cinema.id === cinemaId)?.name,
+    movieTitle: bookedShowtime?.movieTitle ?? movie.data?.title,
+    cinemaName: bookedShowtime?.cinemaName ?? cinemas.data?.find(cinema => cinema.id === cinemaId)?.name,
   };
 }

@@ -334,21 +334,24 @@ for (const role of ["customer", "admin", "manager", "staff"]) {
     const email = page.getByLabel("Email", { exact: true });
     await expect(email).not.toHaveValue("");
     await expect(email).toHaveJSProperty("readOnly", true);
-    for (const width of [360, 1280]) {
+    for (const width of [360, 768, 1280]) {
       await page.setViewportSize({ width, height: 950 });
       await checkViewport(page, page.getByRole("button", { name: "Chọn ảnh" }));
       await checkViewport(page, page.getByRole("button", { name: "Lưu thay đổi" }));
     }
     if (role === "admin") {
+      await expect(page.getByText(/Ảnh tạm thời sẽ mất khi tải lại trang/)).toBeVisible();
       await respond(page, "**/api/v1/me", "/me", "put", 200, body => {
         body.data.role = role;
         return body;
       });
-      await page.locator('input[type="file"]').setInputFiles({
+      const image = {
         name: "avatar.png",
         mimeType: "image/png",
         buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jv7kAAAAASUVORK5CYII=", "base64"),
-      });
+      };
+      const input = page.locator('input[type="file"]');
+      await input.setInputFiles(image);
       await expect(page.locator(".profile-avatar-pane .has-avatar")).toBeVisible();
       const save = page.waitForRequest(request => request.url().endsWith("/api/v1/me") && request.method() === "PUT");
       await page.getByRole("button", { name: "Lưu thay đổi" }).click();
@@ -357,6 +360,14 @@ for (const role of ["customer", "admin", "manager", "staff"]) {
       await expect(page.locator(".cinema-account .has-avatar")).toBeVisible();
       await page.getByRole("button", { name: "Xóa ảnh" }).click();
       await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+      await expect(page.locator(".cinema-account .has-avatar")).toHaveCount(0);
+      await input.setInputFiles(image);
+      await expect(page.locator(".profile-avatar-pane .has-avatar")).toBeVisible();
+      await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+      await expect(page.locator(".cinema-account .has-avatar")).toBeVisible();
+      await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 200);
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "Hồ sơ cá nhân" })).toBeVisible();
       await expect(page.locator(".cinema-account .has-avatar")).toHaveCount(0);
     }
   });
@@ -394,6 +405,39 @@ test("desktop Admin lands on the showtimes list and can open the account menu", 
   await expect(avatar).toBeFocused();
   await expect(menu).toBeHidden();
 });
+
+for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
+  test(`${role} navigation and landing page fit mobile, tablet and desktop`, async ({ page }) => {
+    if (role === "guest") {
+      await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 401);
+      await page.goto("/login");
+    } else await signIn(page, role);
+    const header = page.getByRole("banner");
+    const menu = header.getByRole("button", { name: "Menu", exact: true });
+    const nav = header.getByRole("navigation", { name: "Điều hướng chính" });
+    const landingControl = role === "guest" ? page.getByLabel("Email", { exact: true })
+      : role === "customer" ? page.getByRole("heading", { name: "Phim tại rạp" })
+      : role === "admin" ? page.getByLabel("Ngày chiếu", { exact: true })
+      : page.getByLabel("Mã vé", { exact: true });
+    for (const width of [360, 768, 1280]) {
+      await page.setViewportSize({ width, height: 950 });
+      await landingControl.scrollIntoViewIfNeeded();
+      await checkViewport(page, landingControl);
+      await checkViewport(page, header.getByRole("combobox", { name: "Ngôn ngữ" }));
+      if (width < 1024) {
+        await checkViewport(page, menu);
+        await menu.press("Enter");
+        await expect(nav).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(menu).toBeFocused();
+      } else if (role === "admin") {
+        await expect(page.getByRole("navigation", { name: "Nghiệp vụ rạp" })).toBeVisible();
+      } else {
+        await expect(nav.getByRole("link").first()).toBeVisible();
+      }
+    }
+  });
+}
 
 for (const role of ["staff", "manager", "admin", "customer"]) {
   test(`desktop header exposes the operations entry for ${role} only when authorized`, async ({ page }) => {

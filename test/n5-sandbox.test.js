@@ -268,6 +268,7 @@ const migrations = [
   "001_init_schema.sql", "002_notification_delivery.sql", "003_supabase_roles.sql",
   "004_core_auth_version.sql", "005_week3_contract.sql", "006_google_auth.sql",
   "007_google_login_challenges.sql",
+  "008_booking_showtime_snapshot.sql",
 ];
 
 function verifyDatabase(snapshot) {

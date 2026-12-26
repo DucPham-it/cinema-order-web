@@ -43,6 +43,12 @@ function mapBookingRow(row) {
     showtimeId: row.showtime_id,
     holdId: row.hold_id,
     userId: row.user_id,
+    showtimeSnapshot: row.starts_at_snapshot == null ? null : {
+      movieTitle: row.movie_title_snapshot,
+      cinemaName: row.cinema_name_snapshot,
+      auditoriumName: row.auditorium_name_snapshot,
+      startsAt: toIso(row.starts_at_snapshot),
+    },
     bookingCodeHash: row.booking_code_hash,
     contactName: row.contact_name,
     contactEmail: row.contact_email,
@@ -642,12 +648,8 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
     async listCustomerBookings(userId, { page = 1, pageSize = 20, status }) {
       return db.transaction(async (trx) => {
         const source = from(trx, "bookings as b").where({ "b.user_id": userId })
-          .join("showtimes as s", "s.id", "b.showtime_id")
-          .join("movies as m", "m.id", "s.movie_id")
-          .join("auditoriums as a", "a.id", "s.auditorium_id")
-          .join("cinemas as c", "c.id", "a.cinema_id")
           .select("b.id", "b.showtime_id", "b.total_vnd", "b.created_at", "b.expires_at",
-            "s.starts_at", "m.title as movie_title", "c.name as cinema_name",
+            "b.starts_at_snapshot", "b.movie_title_snapshot", "b.cinema_name_snapshot",
             trx.raw(`CASE WHEN b.status = 'pending_payment' AND b.expires_at <= CURRENT_TIMESTAMP
                           THEN 'expired' ELSE b.status END AS status`));
         const base = trx.from(source.as("listed"));
@@ -672,9 +674,9 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
             totalVnd: Number(row.total_vnd),
             createdAt: toIso(row.created_at),
             expiresAt: toIso(row.expires_at),
-            startsAt: toIso(row.starts_at),
-            movieTitle: row.movie_title,
-            cinemaName: row.cinema_name,
+            startsAt: toIso(row.starts_at_snapshot),
+            movieTitle: row.movie_title_snapshot,
+            cinemaName: row.cinema_name_snapshot,
             seatLabels: (seatsByBooking.get(row.id) ?? []).map(seat => seat.seat_label),
           })),
           pagination: { page, pageSize, total: Number(count) },

@@ -1,19 +1,21 @@
+import { useLanguage } from "../lib/i18n.js";
 import { useId, useState } from "react";
 import { Input } from "./ui/input.jsx";
 
 export function Field({ name, label, register, errors, type = "text", options, showPasswordToggle = false, ...props }) {
+  const { t } = useLanguage();
   const id = useId();
   const [passwordVisible, setPasswordVisible] = useState(false);
   const error = errors[name];
   const inputProps = { id, "aria-invalid": !!error, "aria-describedby": error ? `${id}-error` : undefined, ...register(name), ...props };
-  return <div className="field"><label htmlFor={id}>{label}</label>
+  return <div className="field"><label htmlFor={id}>{t(label)}</label>
     {options ? <select {...inputProps}>{options.map(({ value, label, noTranslate }) =>
-      <option key={value} value={value} data-no-translate={noTranslate ? "" : undefined}>{label}</option>
+      <option key={value} value={value} data-no-translate={noTranslate ? "" : undefined}>{noTranslate ? label : t(label)}</option>
     )}</select> : type === "password" && showPasswordToggle ? (
       <div className="password-field">
         <Input type={passwordVisible ? "text" : "password"} {...inputProps} />
         <button className="password-toggle" type="button" aria-controls={id}
-          aria-label={passwordVisible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+          aria-label={passwordVisible ? t("Ẩn mật khẩu") : t("Hiện mật khẩu")}
           onClick={() => setPasswordVisible(visible => !visible)}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -27,7 +29,7 @@ export function Field({ name, label, register, errors, type = "text", options, s
         </button>
       </div>
     ) : <Input type={type} {...inputProps} />}
-    {error && <p id={`${id}-error`} className="field-error">{error.message}</p>}
+    {error && <p id={`${id}-error`} className="field-error">{t(error.message)}</p>}
   </div>;
 }
 

@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,6 +24,7 @@ function checkInMessage(error) {
 }
 
 export function CheckInPage() {
+  const { t } = useLanguage();
   const [ticket, setTicket] = useState(null);
   const [copyMessage, setCopyMessage] = useState("");
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { qrToken: "" } });
@@ -49,28 +51,28 @@ export function CheckInPage() {
     catch (error) { form.setError("root", { message: checkInMessage(error) }); }
   }
   return <section className="ops">
-    <WorkspaceHeading title="Soát vé" description="Nhập hoặc dán mã QR 8 ký tự. Không cần camera." />
+    <WorkspaceHeading title={t("Soát vé")} description={t("Nhập hoặc dán mã QR 8 ký tự. Không cần camera.")} />
     <div className="checkin-layout">
     <section className="panel form-panel">
-      <h2>Kiểm tra vé điện tử</h2>
+      <h2>{t("Kiểm tra vé điện tử")}</h2>
     <form onChange={clearResult} onSubmit={form.handleSubmit(submit, clearResult)} noValidate>
       <fieldset disabled={form.formState.isSubmitting}>
-        <Field name="qrToken" label="Mã vé" register={form.register} errors={form.formState.errors} autoComplete="off" spellCheck={false} maxLength={64} />
-        {canonical.length === 8 && <p>Mã chuẩn: <strong>{canonical.slice(0, 4)}-{canonical.slice(4)}</strong></p>}
-        {/^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/.test(canonical) && <Button type="button" variant="outline" onClick={copyCode}>Sao chép mã</Button>}
-        <Button type="submit">{form.formState.isSubmitting ? "Đang kiểm tra…" : "Kiểm tra vé"}</Button>
+        <Field name="qrToken" label={t("Mã vé")} register={form.register} errors={form.formState.errors} autoComplete="off" spellCheck={false} maxLength={64} />
+        {canonical.length === 8 && <p>{t("Mã chuẩn: ")}<strong>{canonical.slice(0, 4)}-{canonical.slice(4)}</strong></p>}
+        {/^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/.test(canonical) && <Button type="button" variant="outline" onClick={copyCode}>{t("Sao chép mã")}</Button>}
+        <Button type="submit">{form.formState.isSubmitting ? t("Đang kiểm tra…") : t("Kiểm tra vé")}</Button>
       </fieldset>
-      {form.formState.errors.root && <p role="alert" className="field-error">{form.formState.errors.root.message}</p>}
-      {ticket && <p role="status">Soát vé thành công · Ghế {ticket.seatLabel}</p>}
-      {copyMessage && <p role="status">{copyMessage}</p>}
+      {form.formState.errors.root && <p role="alert" className="field-error">{t(form.formState.errors.root.message)}</p>}
+      {ticket && <p role="status">{t("Soát vé thành công · Ghế ")}{ticket.seatLabel}</p>}
+      {copyMessage && <p role="status">{t(copyMessage)}</p>}
     </form>
     </section>
     <section className="panel">
-      <h2>Quy trình soát vé</h2>
+      <h2>{t("Quy trình soát vé")}</h2>
       <ol className="checkin-steps">
-        <li>Nhập mã và kiểm tra quyền tại rạp.</li>
-        <li>Kiểm tra thời gian, trạng thái suất chiếu và vé.</li>
-        <li>Xác nhận kết quả trên màn hình trước khi cho khách vào rạp.</li>
+        <li>{t("Nhập mã và kiểm tra quyền tại rạp.")}</li>
+        <li>{t("Kiểm tra thời gian, trạng thái suất chiếu và vé.")}</li>
+        <li>{t("Xác nhận kết quả trên màn hình trước khi cho khách vào rạp.")}</li>
       </ol>
     </section>
     </div>

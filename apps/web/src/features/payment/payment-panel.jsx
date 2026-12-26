@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { BookingStatusCheck } from "../bookings/booking-status-check.jsx";
@@ -18,6 +19,7 @@ export function PaymentPanel({
   inCheckout = false,
   showtimeInfo,
 }) {
+  const { t } = useLanguage();
   const [paymentId, setPaymentId] = useState(null);
   const [preparing, setPreparing] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -74,22 +76,22 @@ export function PaymentPanel({
 
   return <div className="payment-review">
     <section className="panel checkout-summary">
-      <h2>Tổng kết đơn hàng</h2>
+      <h2>{t("Tổng kết đơn hàng")}</h2>
       <BookingSummary booking={current} showtimeInfo={showtimeInfo} showStatus={!(pending && (processing || expired))} />
       {!pending && <TicketList booking={current} />}
     </section>
-    <section className="panel payment-actions" aria-label="Thanh toán">
+    <section className="panel payment-actions" aria-label={t("Thanh toán")}>
       {pending && <div className="payment-action-heading">
-        <h2>Thanh toán mô phỏng</h2>
-        <div className="payment-amount"><span className="booking-muted">Số tiền thanh toán</span><strong>{formatVnd(current.totalVnd)}</strong></div>
+        <h2>{t("Thanh toán mô phỏng")}</h2>
+        <div className="payment-amount"><span className="booking-muted">{t("Số tiền thanh toán")}</span><strong>{formatVnd(current.totalVnd)}</strong></div>
       </div>}
       {pending && preparing && !expired && (
-        <p role="status">Đang chuẩn bị giao dịch…</p>
+        <p role="status">{t("Đang chuẩn bị giao dịch…")}</p>
       )}
-      {processing && pending && <p role="status">Đang chờ máy chủ xác nhận kết quả…</p>}
+      {processing && pending && <p role="status">{t("Đang chờ máy chủ xác nhận kết quả…")}</p>}
       {pending && !expired && error && (
         <p role="alert" className="field-error">
-          {error}
+          {t(error)}
         </p>
       )}
       {pending && (processing || (expired && !busy)) && (
@@ -102,7 +104,7 @@ export function PaymentPanel({
       )}
       {pending && !processing && expired && (
         <p role="status" className="field-error">
-          Đơn đã hết hạn thanh toán.
+          {t("Đơn đã hết hạn thanh toán.")}
         </p>
       )}
 
@@ -115,7 +117,7 @@ export function PaymentPanel({
                 disabled={busy}
                 onClick={() => submitPaymentAction("succeeded")}
               >
-                Mô phỏng thành công
+                {t("Mô phỏng thành công")}
               </Button>
 
               <Button
@@ -124,7 +126,7 @@ export function PaymentPanel({
                 disabled={busy}
                 onClick={() => submitPaymentAction("failed")}
               >
-                Mô phỏng thất bại
+                {t("Mô phỏng thất bại")}
               </Button>
             </>
           ) : (
@@ -134,12 +136,12 @@ export function PaymentPanel({
               onClick={() => submitPaymentAction()}
             >
               {busy
-                ? "Đang tạo giao dịch…"
+                ? t("Đang tạo giao dịch…")
                 : preparing
-                  ? "Kiểm tra giao dịch"
+                  ? t("Kiểm tra giao dịch")
                   : onResolved && !inCheckout
-                    ? "Tiếp tục thanh toán"
-                    : "Tạo giao dịch"}
+                    ? t("Tiếp tục thanh toán")
+                    : t("Tạo giao dịch")}
             </Button>
           )}
 
@@ -150,15 +152,15 @@ export function PaymentPanel({
               disabled={busy}
               onClick={onCancel}
             >
-              Hủy đặt chỗ
+              {t("Hủy đặt chỗ")}
             </Button>
           )}
         </div>
       )}
       {["payment_failed", "expired"].includes(current.status) && <div>
-        <p>Hãy giữ ghế và tạo đơn mới để tiếp tục.</p>
+        <p>{t("Hãy giữ ghế và tạo đơn mới để tiếp tục.")}</p>
         <Button asChild variant="outline">
-          <Link to={"/showtimes/" + encodeURIComponent(showtimeId) + "/seats"}>Chọn ghế cho đơn mới</Link>
+          <Link to={"/showtimes/" + encodeURIComponent(showtimeId) + "/seats"}>{t("Chọn ghế cho đơn mới")}</Link>
         </Button>
       </div>}
     </section>

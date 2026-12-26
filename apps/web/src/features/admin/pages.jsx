@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { useState } from "react";
@@ -11,16 +12,17 @@ import { Button } from "../../components/ui/button.jsx";
 import { WorkspaceHeading } from "../operations/shared.jsx";
 
 export function StaffCreatePage() {
+  const { t } = useLanguage();
   const [created, setCreated] = useState(null);
   const cinemas = useQuery({
     queryKey: ["cinemas", "staff-form"],
     queryFn: ({ signal }) => fetchAllItems("/cinemas", { signal, skipAuth: true }),
   });
-  if (cinemas.isPending) return <p role="status">Đang tải rạp…</p>;
-  if (cinemas.isError) return <p role="alert">{requestMessage(cinemas.error)} <Button onClick={() => cinemas.refetch()}>Thử lại</Button></p>;
-  if (!cinemas.data.length) return <p>Chưa có rạp để phân công nhân viên.</p>;
+  if (cinemas.isPending) return <p role="status">{t("Đang tải rạp…")}</p>;
+  if (cinemas.isError) return <p role="alert">{t(requestMessage(cinemas.error))} <Button onClick={() => cinemas.refetch()}>{t("Thử lại")}</Button></p>;
+  if (!cinemas.data.length) return <p>{t("Chưa có rạp để phân công nhân viên.")}</p>;
   return <section className="ops ops-form-page">
-    <WorkspaceHeading title="Tạo nhân viên" description="Tài khoản Staff/Manager hoạt động ngay sau khi tạo." />
+    <WorkspaceHeading title={t("Tạo nhân viên")} description={t("Tài khoản Staff/Manager hoạt động ngay sau khi tạo.")} />
     <AccountForm schema={staffSchema}
     defaults={{ email: "", fullName: "", password: "", role: "staff", cinemaId: "" }}
     fields={[
@@ -29,22 +31,23 @@ export function StaffCreatePage() {
       { name: "role", label: "Vai trò", options: [{ value: "staff", label: "Staff" }, { value: "manager", label: "Manager" }] },
       { name: "cinemaId", label: "Rạp", options: [{ value: "", label: "Chọn rạp" }, ...cinemas.data.map(cinema => ({ value: cinema.id, label: cinema.name, noTranslate: true }))] },
       { name: "password", label: "Mật khẩu ban đầu", type: "password", autoComplete: "new-password" },
-    ]} submitLabel="Tạo tài khoản"
+    ]} submitLabel={t("Tạo tài khoản")}
     submit={async values => { setCreated(null); const { data } = await api.post("/admin/users", values); setCreated(data.data); }}
-    success="Đã tạo tài khoản. Nhân viên có thể đăng nhập trực tiếp." />
+    success={t("Đã tạo tài khoản. Nhân viên có thể đăng nhập trực tiếp.")} />
     {created && <p><span data-no-translate="">{created.fullName} · {created.email}</span> · {created.role}</p>}
   </section>;
 }
 
 export function StaffPasswordPage() {
+  const { t } = useLanguage();
   return <section className="ops ops-form-page">
-    <WorkspaceHeading title="Đặt lại mật khẩu Staff / Manager"
-      description={<><Link to="/admin/users">Chọn nhân viên từ danh sách</Link> để đặt mật khẩu, hoặc nhập ID bên dưới.</>} />
+    <WorkspaceHeading title={t("Đặt lại mật khẩu Staff / Manager")}
+      description={<><Link to="/admin/users">{t("Chọn nhân viên từ danh sách")}</Link>{t(" để đặt mật khẩu, hoặc nhập ID bên dưới.")}</>} />
     <AccountForm
     schema={z.object({ userId: z.guid("ID nhân viên không hợp lệ."), newPassword: password })}
     defaults={{ userId: "", newPassword: "" }}
     fields={[{ name: "userId", label: "ID nhân viên" }, { name: "newPassword", label: "Mật khẩu mới", type: "password", autoComplete: "new-password" }]}
     submit={({ userId, newPassword }) => api.put(`/admin/users/${userId}/password`, { newPassword })}
-    success="Đã đặt lại mật khẩu nhân viên. Phiên Admin được giữ nguyên." />
+    success={t("Đã đặt lại mật khẩu nhân viên. Phiên Admin được giữ nguyên.")} />
   </section>;
 }

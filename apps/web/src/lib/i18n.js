@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "starlight-language";
 
-// Vietnamese -> English dictionary adapted from docs/design/prototype.html
-// plus phrases used by the React SPA.
+// The Vietnamese source messages are the keys. Pass only UI messages to t(),
+// and interpolate values such as titles, names, and codes separately.
 export const translations = {
   "Trạng thái UI": "UI states",
   "Vai trò:": "Role:",
@@ -90,7 +90,7 @@ export const translations = {
   "Mở trên YouTube": "Open on YouTube",
   "Tối đa 8 vị trí ghế mỗi lần giữ.": "Up to 8 seat positions per hold.",
   "Chưa có ghế cho suất này.": "No seats available for this showtime.",
-  "Sơ đồ phòng chiếu": "Seating map",
+  "Sơ đồ phòng chiếu": "Auditorium seating",
   "Sơ đồ ghế": "Seat map",
   "Chú giải ghế": "Seat legend",
   "MÀN HÌNH": "SCREEN",
@@ -122,9 +122,7 @@ export const translations = {
   "Tiến trình đặt vé": "Booking progress",
   "Đường dẫn": "Breadcrumb",
   "Kiểm tra thông tin liên hệ và lựa chọn đồ ăn, thức uống.": "Review your contact details and choose snacks or drinks.",
-  "Chọn phim và suất chiếu phù hợp để bắt đầu.": "Choose a movie and showtime to get started.",
   "Chọn tối đa 8 ghế. Thời hạn giữ ghế là 5 phút.": "Select up to 8 seats. Holds last 5 minutes.",
-  "Sơ đồ phòng chiếu": "Auditorium seating",
   "Giữ ghế:": "Seat hold:",
   "Thời hạn không đặt lại khi đổi ghế.": "Changing seats does not extend your hold.",
   "Thông tin suất chiếu": "Showtime details",
@@ -269,7 +267,6 @@ export const translations = {
   "Nghiệp vụ rạp": "Cinema operations",
   "Điều hướng chính": "Main navigation",
   "Đến nội dung chính": "Skip to main content",
-  "Tiến trình đặt vé": "Booking progress",
   "Quản trị viên": "Admin",
   "Quản lý rạp": "Cinema manager",
   "Nhân viên": "Staff",
@@ -352,26 +349,323 @@ export const translations = {
   "Xóa": "Delete",
   "Hủy": "Cancel",
   "Đóng": "Close",
+  "/ Vận hành": "/ Operations",
+  "Hoạt động": "Active",
+  "Ngừng hoạt động": "Inactive",
+  "Chọn phòng": "Choose an auditorium",
+  "Ngừng sử dụng": "Out of service",
+  "Chọn…": "Choose…",
+  "Lưu": "Save",
+  "bản ghi": "records",
+  "Thêm mới": "Add new",
+  "Đã cập nhật danh mục.": "Catalog updated.",
+  "Xác nhận xóa": "Confirm deletion",
+  "Giữ lại": "Keep",
+  "Chỉnh sửa": "Edit",
+  "Chưa có rạp để phân công nhân viên.": "No cinemas are available for assigning staff.",
+  "Đã tạo tài khoản. Nhân viên có thể đăng nhập trực tiếp.": "Account created. The staff member can sign in now.",
+  "Đặt lại mật khẩu Staff / Manager": "Reset a staff or manager password",
+  "Chọn nhân viên từ danh sách": "Select a staff member from the list",
+  "để đặt mật khẩu, hoặc nhập ID bên dưới.": "to reset their password, or enter an ID below.",
+  "Đã đặt lại mật khẩu nhân viên. Phiên Admin được giữ nguyên.": "The staff password was reset. You are still signed in as admin.",
+  "Chỉnh sửa tài khoản": "Edit account",
+  "Quyền truy cập": "Access permissions",
+  "Dữ liệu tài khoản đã thay đổi hoặc không tải được. Đóng và chọn lại tài khoản.": "The account changed or failed to load. Close this form and select the account again.",
+  "Vai trò mới": "New role",
+  "Rạp phân công": "Assigned cinema",
+  "Chọn rạp đang hoạt động": "Choose an active cinema",
+  "Trạng thái tài khoản": "Account status",
+  "Đã khóa": "Locked",
+  "Đang lưu…": "Saving…",
+  "Lưu quyền": "Save permissions",
+  "Tất cả vai trò": "All roles",
+  "Lọc tài khoản": "Filter accounts",
+  "Lọc": "Filter",
+  "Chưa có tên rạp": "Cinema name unavailable",
+  "Sửa quyền": "Edit permissions",
+  "Đặt mật khẩu": "Set password",
+  "Ảnh tạm thời sẽ mất khi tải lại trang hoặc kết thúc phiên đăng nhập.": "This temporary photo is cleared when you reload the page or end your sign-in session.",
+  "Hủy đặt chỗ": "Cancel booking",
+  "Bạn muốn gửi yêu cầu hủy đặt chỗ này?": "Do you want to request cancellation of this booking?",
+  "Xác nhận hủy": "Confirm cancellation",
+  "Quay lại": "Go back",
+  "để xem lịch sử đặt vé.": "to view your booking history.",
+  "Màn hình dành cho khách hàng.": "This page is for customers.",
+  "Đang tải lịch sử…": "Loading booking history…",
+  "Chưa có đơn đặt vé.": "You have no bookings yet.",
+  "Ghế": "Seats",
+  "Xem chi tiết": "View details",
+  "Chi tiết đặt vé": "Booking details",
+  "Đang tải chi tiết…": "Loading booking details…",
+  "Chưa có thông tin đặt chỗ.": "No booking details are available.",
+  "Máy chủ đang giới hạn tra cứu. Hệ thống sẽ tự kiểm tra lại.": "The server is limiting lookups. We will check again automatically.",
+  "Kiểm tra trạng thái": "Check status",
+  "1 ×": "1 ×",
+  "Đang cập nhật": "Updating",
+  "Vé đã chọn ·": "Tickets selected ·",
+  "ghế": "seats",
+  "Chưa chọn": "None selected",
+  "×": "×",
+  "Trạng thái phim": "Movie status",
+  "Mô tả": "Description",
+  "Nội dung phim": "Movie synopsis",
+  "Khu vực": "Region",
+  "Tất cả khu vực": "All regions",
+  "Tìm rạp": "Find a cinema",
+  "Tên rạp, quận, thành phố": "Cinema name, district or city",
+  "Không tìm thấy rạp. Hãy thử khu vực hoặc tên khác.": "No cinemas found. Try another area or name.",
+  "Không tải được danh sách rạp.": "Could not load the cinema list.",
+  "← Đổi rạp": "← Change cinema",
+  "Không tải được lịch chiếu. Vui lòng tải lại trang.": "Could not load showtimes. Reload the page to try again.",
+  "Xem tất cả rạp": "View all cinemas",
+  "Bộ lọc giờ và định dạng": "Time and format filters",
+  "• Đang áp dụng": "• Filters active",
+  "Tải thêm phim": "Load more movies",
+  "Tải thêm suất chiếu": "Load more showtimes",
+  "Giờ kết thúc phải sau giờ bắt đầu.": "The end time must be after the start time.",
+  "suất chiếu": "showtimes",
+  "Tìm phim tại rạp": "Find a movie at this cinema",
+  "Chọn ghế cho đơn mới": "Select seats for a new booking",
+  "Chi tiết đơn": "Booking details",
+  "Kiểm tra lại trạng thái": "Check status again",
+  "Kiểm tra lại trạng thái để xác minh quyền Admin.": "Check the status again to verify admin access.",
+  "Chọn “Kiểm tra lại trạng thái” để cập nhật đơn. Cần xác minh riêng kết quả hoàn tiền với bộ phận phụ trách.": "Select “Check status again” to refresh the booking. Verify the refund separately with the responsible team.",
+  "Trạng thái đơn chưa đồng bộ. Hãy kiểm tra lại.": "The booking status is out of date. Check it again.",
+  "Đang ngoại tuyến. Cần kết nối để xác minh đơn.": "You are offline. Connect to verify the booking.",
+  "Không thể xác minh đơn.": "Could not verify the booking.",
+  "Giờ chiếu (UTC+7)": "Showtime (UTC+7)",
+  "Vé": "Tickets",
+  "Hủy lúc": "Cancelled at",
+  "Tối đa 500 ký tự. Không nhập mã vé hoặc thông tin thanh toán.": "Maximum 500 characters. Do not enter ticket codes or payment information.",
+  "Đang gửi…": "Sending…",
+  "Yêu cầu hủy đơn": "Request booking cancellation",
+  "Bộ lọc đơn đặt vé": "Booking filters",
+  "Mã suất chiếu": "Showtime ID",
+  "Mã suất chiếu phải là UUID.": "The showtime ID must be a UUID.",
+  "Đang cập nhật danh sách…": "Updating the list…",
+  "Chưa rõ": "Unknown",
+  "Mã chuẩn:": "Canonical code:",
+  "Sao chép mã": "Copy code",
+  "Đang kiểm tra…": "Checking…",
+  "Soát vé thành công · Ghế": "Check-in successful · Seat",
+  "Không tải được biểu đồ. Xem số liệu trong bảng bên dưới.": "Could not load the chart. See the figures in the table below.",
+  "Thử lại biểu đồ": "Retry chart",
+  "Đang tải biểu đồ…": "Loading chart…",
+  "Doanh thu ròng": "Net revenue",
+  "Vé phát hành": "Tickets issued",
+  "Tỷ lệ lấp đầy": "Occupancy rate",
+  "Bộ lọc doanh thu": "Revenue filters",
+  "Từ ngày": "From date",
+  "Đến ngày": "To date",
+  "Nhóm theo": "Group by",
+  "Xem báo cáo": "View report",
+  "Chọn Xem báo cáo để áp dụng bộ lọc.": "Select View report to apply the filters.",
+  "Đang tải báo cáo…": "Loading the report…",
+  "Đang tải phim trong kỳ báo cáo…": "Loading movies in the reporting period…",
+  "Xem số liệu trong bảng": "View the figures in the table",
+  "Tổng kỳ": "Period total",
+  "Vé đã hủy": "Cancelled tickets",
+  "· Ghế đã bán / sức chứa": "· Seats sold / capacity",
+  "Trước": "Previous",
+  "mục": "items",
+  "Bảng kết quả": "Results table",
+  "Không tìm thấy phim trong trang này.": "No movies found on this page.",
+  "Không có dữ liệu phù hợp.": "No matching data.",
+  "Danh sách khán giả ·": "Audience list ·",
+  "Cập nhật": "Update",
+  "Mở form soát vé": "Open the ticket check-in form",
+  "Đã soát": "Checked in",
+  "Chưa soát": "Not checked in",
+  "Mã phòng của rạp": "Cinema auditorium ID",
+  "Nhập UUID phòng do Admin cung cấp": "Enter the auditorium UUID supplied by an admin",
+  "Giờ chiếu (Việt Nam)": "Showtime (Vietnam time)",
+  "Gợi ý từ lịch của rạp. Với phòng mới, nhập UUID do Admin cung cấp.": "Suggestions come from this cinema's schedule. For a new auditorium, enter the UUID supplied by an admin.",
+  "Hai suất cùng phòng cần cách nhau ít nhất 15 phút sau khi phim kết thúc.": "Allow at least 15 minutes after a film ends before the next show in the same auditorium.",
+  "Lưu suất": "Save showtime",
+  "Lịch vận hành ·": "Operations schedule ·",
+  "Rạp được phân công": "Assigned cinema",
+  "Tạo suất": "Create showtime",
+  "Đang mở bán": "On sale",
+  "Bộ lọc suất chiếu": "Showtime filters",
+  "Đang cập nhật lịch…": "Updating the schedule…",
+  "Đã cập nhật lịch chiếu.": "Showtime updated.",
+  "Sửa suất nháp": "Edit draft showtime",
+  "Tạo suất nháp": "Create draft showtime",
+  "Đang chuẩn bị giao dịch…": "Preparing the transaction…",
+  "Đang chờ máy chủ xác nhận kết quả…": "Waiting for the server to confirm the result…",
+  "Đơn đã hết hạn thanh toán.": "The payment deadline has passed.",
+  "Mô phỏng thành công": "Simulate success",
+  "Mô phỏng thất bại": "Simulate failure",
+  "Đang tạo giao dịch…": "Creating the transaction…",
+  "Kiểm tra giao dịch": "Check transaction",
+  "Tiếp tục thanh toán": "Continue to payment",
+  "Tạo giao dịch": "Create transaction",
+  "Hãy giữ ghế và tạo đơn mới để tiếp tục.": "Hold seats and create a new booking to continue.",
+  "/8 vị trí ghế.": "/8 seat positions.",
+  "Tổng": "Total",
+  "← Quay lại": "← Go back",
+  "Chưa xác nhận được kết quả đổi ghế. Vui lòng thử lại cùng lựa chọn trước khi đặt vé.": "The seat change could not be confirmed. Try again with the same selection before booking.",
+  "Mã QR soát vé": "Ticket check-in QR code",
+  "Sao chép mã vé": "Copy ticket code",
+  "Mã vé chưa có": "Ticket code unavailable",
+  "Tài khoản {email}": "Account {email}",
+  "Giảm {combo}": "Remove one {combo}",
+  "Số lượng {combo}": "{combo} quantity",
+  "Thêm {combo}": "Add {combo}",
+  "Xem đơn {id}": "View booking {id}",
+  "Xác nhận yêu cầu hủy đơn {id}?": "Confirm cancellation for booking {id}?",
+  "Doanh thu ròng · {scope}": "Net revenue · {scope}",
+  "Doanh thu theo {group} · {scope}": "Revenue by {group} · {scope}",
+  "Tổng kỳ {from} – {to} · theo {group} · {cinema} · {movie}": "Period total {from} – {to} · by {group} · {cinema} · {movie}",
+  "Trang {page}/{last} · {total} mục": "Page {page}/{last} · {total} items",
+  "Sau": "Next",
+  "Mã cần ít nhất 8 ký tự.": "Enter at least 8 characters.",
+  "Mã tối đa 64 ký tự.": "Enter at most 64 characters.",
+  "Mã vé gồm 8 ký tự hợp lệ, có thể nhập dạng XXXX-XXXX.": "Enter 8 valid characters. You can use the format XXXX-XXXX.",
+  "Chưa sao chép được. Bạn có thể chọn và sao chép mã ở trên.": "Could not copy. You can select and copy the code above.",
+  "Bỏ các thay đổi chưa lưu?": "Discard unsaved changes?",
+  "Thông tin đăng nhập hoặc mật khẩu hiện tại không đúng.": "The sign-in details or current password are incorrect.",
+  "Tài khoản chưa xác minh email hoặc đã bị khóa. Vui lòng kiểm tra email hoặc liên hệ quản trị viên.": "The email has not been verified or the account is locked. Check your email or contact an admin.",
+  "Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.": "Your session is invalid. Sign in again.",
+  "Bạn không có quyền thực hiện thao tác này.": "You do not have permission to do this.",
+  "Không tìm thấy dữ liệu hoặc vé không hợp lệ.": "No matching data was found or the ticket is invalid.",
+  "Dữ liệu đã thay đổi hoặc thao tác bị trùng. Vui lòng kiểm tra lại.": "The data changed or the action was already taken. Check again.",
+  "Dữ liệu không hợp lệ. Vui lòng kiểm tra các trường.": "Check the highlighted fields and try again.",
+  "Bạn thao tác quá nhiều. Vui lòng thử lại sau.": "Too many requests. Try again later.",
+  "Chưa kết nối được dịch vụ. Vui lòng thử lại.": "Could not reach the service. Try again.",
+  "Tên": "Name",
+  "Tạm dừng": "Paused",
+  "Áp dụng": "Apply",
+  "Lưu trữ": "Archived",
+  "Địa chỉ": "Address",
+  "Hàng": "Row",
+  "Số ghế": "Seat number",
+  "Loại ghế": "Seat type",
+  "Cột X": "X column",
+  "Dòng Y": "Y row",
+  "Phân đoạn": "Segment",
+  "Sử dụng": "In use",
+  "Thể loại": "Genre",
+  "Đường dẫn ngắn": "Slug",
+  "Thời lượng (phút)": "Runtime (min)",
+  "Phân loại tuổi": "Age rating",
+  "Ngày khởi chiếu": "Release date",
+  "URL poster (tùy chọn)": "Poster URL (optional)",
+  "URL YouTube (tùy chọn)": "YouTube URL (optional)",
+  "Thể loại (chọn nhiều)": "Genres (select multiple)",
+  "Tóm tắt": "Synopsis",
+  "Giá vé": "Ticket prices",
+  "Giá (₫)": "Price (₫)",
+  "Kiểm tra giá trị.": "Check the value.",
+  "Giá trị quá lớn.": "The value is too large.",
+  "Chọn một mục.": "Choose an item.",
+  "Chọn ngày hợp lệ.": "Choose a valid date.",
+  "Dùng URL https://www.youtube.com/watch?v= và mã video 11 ký tự.": "Use https://www.youtube.com/watch?v= followed by the 11-character video ID.",
+  "Nhập URL hợp lệ.": "Enter a valid URL.",
+  "Nhập thông tin.": "Enter a value.",
+  "Có": "Yes",
+  "Không": "No",
+  "ID nhân viên không hợp lệ.": "The staff ID is invalid.",
+  "ID nhân viên": "Staff ID",
+  "Thao tác thành công.": "Done successfully.",
+  "Phiên đăng ký Google đã hết hạn.": "The Google sign-up session expired.",
+  "Phiên đăng nhập Google đã hết hạn.": "The Google sign-in session expired.",
+  "Phiên đăng ký Google đã hết hạn. Vui lòng thử lại.": "The Google sign-up session expired. Try again.",
+  "Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại.": "The Google sign-in session expired. Try again.",
+  "Phiên đăng ký Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.": "The Google sign-up session is invalid or expired. Try again.",
+  "Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.": "The Google sign-in session is invalid or expired. Try again.",
+  "Không thể tải Google Sign-In. Vui lòng thử lại hoặc đăng ký bằng email.": "Could not load Google Sign-In. Try again or sign up using email.",
+  "Không thể tải Google Sign-In. Vui lòng thử lại hoặc đăng nhập bằng mật khẩu.": "Could not load Google Sign-In. Try again or sign in with your password.",
+  "Đang thực hiện đăng nhập.": "Signing in.",
+  "Nhập mật khẩu.": "Enter your password.",
+  "Đang thực hiện đăng ký.": "Signing up.",
+  "Nhập mật khẩu hiện tại.": "Enter your current password.",
+  "Số điện thoại không hợp lệ.": "The phone number is invalid.",
+  "Đạo diễn": "Director",
+  "Diễn viên": "Cast",
+  "Khởi chiếu": "Release",
+  "Cập nhật quyền của {email}? Các phiên đăng nhập của tài khoản này sẽ hết hiệu lực.": "Update access for {email}? This account will be signed out of all sessions.",
+  "Phải giữ ít nhất một quản trị viên đang hoạt động.": "At least one admin must remain active.",
+  "Rạp không còn hoạt động. Vui lòng chọn rạp khác.": "This cinema is inactive. Choose another cinema.",
+  "Không thể đổi giữa hai vai trò này.": "You cannot switch between these roles.",
+  "Đã đặt lại mật khẩu nhân viên.": "The staff password was reset.",
+  "Đã cập nhật quyền truy cập.": "Access permissions updated.",
+  "Mật khẩu cần ít nhất 8 ký tự.": "Enter a password with at least 8 characters.",
+  "Mật khẩu tối đa 72 byte UTF-8.": "Use at most 72 UTF-8 bytes in the password.",
+  "Email không hợp lệ.": "Enter a valid email address.",
+  "Nhập họ tên.": "Enter your full name.",
+  "Token phải có ít nhất 32 ký tự.": "The token must be at least 32 characters.",
+  "Chọn rạp hợp lệ.": "Choose a valid cinema.",
+  "Đơn đã có vé được soát nên không thể hủy.": "A ticket from this booking was already checked in. The booking cannot be cancelled.",
+  "Chưa xác định được giờ chiếu.": "The showtime is unavailable.",
+  "Chỉ được hủy khi còn ít nhất 120 phút trước giờ chiếu.": "Bookings may be cancelled up to 120 minutes before the showtime.",
+  "Đơn đặt vé không đủ điều kiện hủy.": "This booking cannot be cancelled.",
+  "Đang xử lý hủy": "Cancellation pending",
+  "Nhập email hợp lệ.": "Enter a valid email address.",
+  "Nhập số điện thoại hợp lệ.": "Enter a valid phone number.",
+  "Máy chủ từ chối thông tin này. Vui lòng kiểm tra lại.": "The server rejected these details. Check them and try again.",
+  "Mã đặt chỗ phải có từ 32 đến 512 ký tự.": "The booking code must have 32 to 512 characters.",
+  "Hết hạn": "Expired",
+  "Thanh toán lỗi": "Payment failed",
+  "Đã yêu cầu hủy": "Cancellation requested",
+  "Còn hiệu lực": "Valid",
+  "Vô hiệu": "Void",
+  "Nhập lý do hủy.": "Enter a cancellation reason.",
+  "Lý do tối đa 500 ký tự.": "Use at most 500 characters for the reason.",
+  "Chưa rõ kết quả. Kiểm tra lại trạng thái đơn trước khi thao tác tiếp.": "The result is unknown. Check the booking status again before continuing.",
+  "Đã hủy đơn.": "Booking cancelled.",
+  "Xác nhận yêu cầu hủy đơn": "Confirm booking cancellation",
+  "Đã nhận yêu cầu hủy, chưa xác nhận hoàn tiền.": "The cancellation request was received. The refund is pending confirmation.",
+  "Đơn không đủ điều kiện hủy theo chính sách.": "This booking does not meet the cancellation policy.",
+  "ID đơn": "Booking ID",
+  "Ngày tạo": "Created at",
+  "Vé đã được soát. Không thể soát lại.": "This ticket has already been checked in.",
+  "Vé không hợp lệ để soát.": "This ticket is invalid for check-in.",
+  "Ngoài thời gian soát vé.": "Ticket check-in is closed.",
+  "Đã sao chép mã vé.": "Ticket code copied.",
+  "Ngày": "Date",
+  "Chọn năm hợp lệ.": "Choose a valid year.",
+  "Mã không hợp lệ.": "The ID is invalid.",
+  "Chọn nhóm.": "Choose a group.",
+  "Chọn khoảng ngày hợp lệ, tối đa 366 ngày.": "Choose a valid date range of up to 366 days.",
+  "· theo": "· by",
+  "Vé hiệu lực": "Valid tickets",
+  "Lấp đầy": "Occupancy",
+  "Chỉ có thể sửa hoặc xóa suất nháp. Hãy tải lại lịch.": "You can edit or delete only draft showtimes. Reload the schedule.",
+  "Kiểm tra phim đã lưu trữ hoặc rạp, phòng đã ngừng hoạt động.": "Check for an archived movie or an inactive cinema or auditorium.",
+  "Chưa đủ giá vé. Kiểm tra rạp, định dạng và từng loại ghế.": "Ticket prices are missing. Check the cinema, format and seat types.",
+  "Sơ đồ ghế đã khóa. Kiểm tra các suất đang dùng phòng này.": "The seating plan is locked. Check the showtimes using this auditorium.",
+  "Trùng lịch phòng hoặc thiếu 15 phút dọn phòng.": "Another show overlaps or the 15-minute turnaround is missing.",
+  "Chỉ mở bán trước giờ chiếu.": "Sales can open only before the showtime.",
+  "Kiểm tra giờ bắt đầu suất chiếu.": "Check the start time.",
+  "Kiểm tra giờ kết thúc suất chiếu.": "Check the end time.",
+  "Không thể chuyển trạng thái suất.": "Could not change the showtime status.",
+  "Hãy tải lại lịch.": "Reload the schedule.",
+  "{minutes} phút": "{minutes} min",
+  "Mở bán": "Open sales",
+  "Bắt đầu": "Start",
+  "Kết thúc": "End",
+  "Trạng thái vé": "Ticket status",
+  "Chọn phim.": "Choose a movie.",
+  "Chọn phòng hoặc nhập UUID hợp lệ.": "Choose an auditorium or enter a valid UUID.",
+  "Nhập giờ chiếu hợp lệ.": "Enter a valid showtime.",
+  "Nhập giờ Việt Nam.": "Enter the time in Vietnam time.",
+  "Chọn định dạng.": "Choose a format.",
+  "Chưa có tên phòng": "Auditorium name unavailable",
+  "Xóa suất nháp": "Delete draft showtime",
+  "Giờ Việt Nam": "Vietnam time",
+  "Phim và phòng": "Movie and auditorium",
+  "Cập nhật trực tiếp": "Live updates",
+  "Đang kết nối lại": "Reconnecting",
+  "Một số ghế không còn trống. Vui lòng kiểm tra lại lựa chọn.": "Some seats are no longer available. Check your selection.",
+  "Phiên giữ ghế đã thay đổi. Dừng đổi ghế để tránh ghi đè. Vui lòng kiểm tra lại phiên đang giữ.": "The hold changed. Check the current hold before editing the seats again.",
+  "Lựa chọn ghế chưa hợp lệ. Không để lại một ghế trống mới giữa các ghế trong cùng đoạn; ghế sát mép vẫn có thể chọn.": "Do not create a new gap of one empty seat in a row segment. You can still select seats at the edge.",
+  "Chưa tạo được ảnh QR. Bạn vẫn có thể dùng mã vé.": "Could not create a QR image. You can still use the ticket code.",
+  "Hãy chọn và sao chép mã vé ở trên.": "Select and copy the ticket code above.",
+  "Đã soát vé": "Checked in",
 };
 
-const patternEscape = value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const phrasePattern = new RegExp(
-  "(?<![\\p{L}\\p{N}])(?:" +
-    Object.keys(translations)
-      .sort((a, b) => b.length - a.length)
-      .map(patternEscape)
-      .join("|") +
-    ")(?![\\p{L}\\p{N}])",
-  "gu",
-);
-
-const translationNodes = new WeakMap();
-const translationAttrs = new WeakMap();
-const ATTRS = ["aria-label", "placeholder", "title", "alt"];
-const ATTR_SELECTOR = ATTRS.map(name => `[${name}]`).join(",");
-const SKIP_SELECTOR = "script,style,textarea,svg,code,[data-no-translate]";
-
-function readStoredLanguage() {
+function readLanguage() {
   try {
     return localStorage.getItem(STORAGE_KEY) === "en" ? "en" : "vi";
   } catch {
@@ -379,148 +673,34 @@ function readStoredLanguage() {
   }
 }
 
-function writeStoredLanguage(value) {
-  try {
-    localStorage.setItem(STORAGE_KEY, value);
-  } catch {}
-}
-
-let currentLanguage = readStoredLanguage();
-let observer = null;
-let observedBody = null;
+let currentLanguage = readLanguage();
 const listeners = new Set();
+const subscribe = listener => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+export const getLanguage = () => currentLanguage;
 
-export function getLanguage() {
-  return currentLanguage;
-}
-
-export function translateText(text, lang = currentLanguage) {
-  if (lang !== "en" || !text || !text.trim()) return text;
-  const trimmed = text.trim();
-  if (Object.prototype.hasOwnProperty.call(translations, trimmed)) {
-    return text.replace(trimmed, translations[trimmed]);
-  }
-  return text.replace(phrasePattern, match => translations[match]);
-}
-
-function translateNode(node, lang) {
-  if (!node.parentElement || node.parentElement.closest(SKIP_SELECTOR)) return;
-  const previous = translationNodes.get(node);
-  const raw = previous && node.nodeValue === previous.last ? previous.original : node.nodeValue;
-  const next = translateText(raw, lang);
-  if (next !== raw) translationNodes.set(node, { original: raw, last: next });
-  else translationNodes.delete(node);
-  if (node.nodeValue !== next) node.nodeValue = next;
-}
-
-function translateAttributes(element, lang, names = ATTRS) {
-  if (element.closest(SKIP_SELECTOR)) return;
-  const attrs = translationAttrs.get(element) ?? {};
-  for (const name of names) {
-    const value = element.getAttribute(name);
-    const previous = attrs[name];
-    const raw = previous && value === previous.last ? previous.original : value;
-    const next = translateText(raw, lang);
-    if (next !== raw) attrs[name] = { original: raw, last: next };
-    else delete attrs[name];
-    if (value !== next) element.setAttribute(name, next);
-  }
-  if (Object.keys(attrs).length) translationAttrs.set(element, attrs);
-  else translationAttrs.delete(element);
-}
-
-function translateSubtree(root, lang) {
-  if (root.nodeType === Node.TEXT_NODE) {
-    translateNode(root, lang);
-    return;
-  }
-  if (root.nodeType !== Node.ELEMENT_NODE || root.closest(SKIP_SELECTOR)) return;
-  translateAttributes(root, lang);
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  let node;
-  while ((node = walker.nextNode())) translateNode(node, lang);
-  for (const element of root.querySelectorAll(ATTR_SELECTOR)) translateAttributes(element, lang);
-}
-
-export function translateUI(lang = currentLanguage) {
-  if (typeof document === "undefined" || !document.body) return;
-  translateSubtree(document.body, lang);
-  observer?.takeRecords();
-}
-
-function translateMutations(records) {
-  if (currentLanguage !== "en") return;
-  const added = new Set();
-  const text = new Set();
-  const attributes = new Map();
-  for (const record of records) {
-    if (record.type === "childList") {
-      for (const node of record.addedNodes) added.add(node);
-    } else if (record.type === "characterData") {
-      text.add(record.target);
-    } else {
-      if (!attributes.has(record.target)) attributes.set(record.target, new Set());
-      attributes.get(record.target).add(record.attributeName);
-    }
-  }
-  function isInsideAddedSubtree(node) {
-    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
-      if (added.has(parent)) return true;
-    }
-    return false;
-  }
-  for (const node of added) {
-    if (observedBody.contains(node) && !isInsideAddedSubtree(node)) translateSubtree(node, "en");
-  }
-  for (const node of text) {
-    if (observedBody.contains(node) && !added.has(node) && !isInsideAddedSubtree(node)) translateNode(node, "en");
-  }
-  for (const [element, names] of attributes) {
-    if (observedBody.contains(element) && !added.has(element) && !isInsideAddedSubtree(element)) {
-      translateAttributes(element, "en", names);
-    }
-  }
-  // Ignore mutation records created by these synchronous translation writes.
-  observer.takeRecords();
+export function translateText(key, language = currentLanguage, values) {
+  if (typeof key !== "string") return key;
+  const trimmed = key.trim();
+  const template = language === "en" && Object.hasOwn(translations, trimmed)
+    ? key.replace(trimmed, () => translations[trimmed])
+    : key;
+  return values ? template.replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token) : template;
 }
 
 export function setLanguage(next) {
-  const normalized = next === "en" ? "en" : "vi";
-  currentLanguage = normalized;
-  if (typeof document !== "undefined") {
-    document.documentElement.lang = normalized;
-  }
-  writeStoredLanguage(normalized);
-  translateUI(normalized);
-  for (const listener of listeners) listener(normalized);
-}
-
-export function initI18n() {
-  if (typeof document === "undefined" || !document.body || observedBody === document.body) return;
-  currentLanguage = readStoredLanguage();
-  document.documentElement.lang = currentLanguage;
-  observedBody = document.body;
-  if (typeof MutationObserver !== "undefined") {
-    observer?.disconnect();
-    observer = new MutationObserver(translateMutations);
-    observer.observe(observedBody, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributeFilter: ATTRS,
-    });
-  }
-  if (currentLanguage === "en") translateUI("en");
+  currentLanguage = next === "en" ? "en" : "vi";
+  if (typeof document !== "undefined") document.documentElement.lang = currentLanguage;
+  try {
+    localStorage.setItem(STORAGE_KEY, currentLanguage);
+  } catch {}
+  for (const listener of listeners) listener();
 }
 
 export function useLanguage() {
-  const [language, setState] = useState(() => currentLanguage);
-  useEffect(() => {
-    listeners.add(setState);
-    initI18n();
-    return () => {
-      listeners.delete(setState);
-    };
-  }, []);
-  return { language, setLanguage };
+  const language = useSyncExternalStore(subscribe, getLanguage, () => "vi");
+  const t = useCallback((key, values) => translateText(key, language, values), [language]);
+  return { language, locale: language === "en" ? "en-GB" : "vi-VN", setLanguage, t };
 }

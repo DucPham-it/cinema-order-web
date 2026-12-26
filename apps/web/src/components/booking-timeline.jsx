@@ -1,3 +1,4 @@
+import { useLanguage } from "../lib/i18n.js";
 import { Link } from "react-router";
 
 const STEPS = [
@@ -9,8 +10,9 @@ const STEPS = [
 ];
 
 export function BookingTimeline({ step = 0 }) {
+  const { t } = useLanguage();
   return (
-    <nav className="booking-timeline" aria-label="Tiến trình đặt vé">
+    <nav className="booking-timeline" aria-label={t("Tiến trình đặt vé")}>
       <ol>
         {STEPS.map((label, index) => {
           const state = index < step ? "is-done" : index === step ? "is-current" : "is-next";
@@ -23,7 +25,7 @@ export function BookingTimeline({ step = 0 }) {
               <span className="timeline-dot" aria-hidden="true">
                 {index < step ? "✓" : String(index + 1)}
               </span>
-              <span className="timeline-label">{label}</span>
+              <span className="timeline-label">{t(label)}</span>
             </li>
           );
         })}
@@ -32,14 +34,15 @@ export function BookingTimeline({ step = 0 }) {
   );
 }
 export function BookingHeading({ step, title, description, headingRef }) {
+  const { t } = useLanguage();
   return <>
-    {step !== 4 && <nav className="booking-breadcrumb" aria-label="Đường dẫn">
-      <Link to="/">Trang chủ</Link> / <span aria-current="page">{title}</span>
+    {step !== 4 && <nav className="booking-breadcrumb" aria-label={t("Đường dẫn")}>
+      <Link to="/">{t("Trang chủ")}</Link> / <span aria-current="page">{t(title)}</span>
     </nav>}
     <BookingTimeline step={step} />
     <header className="booking-heading">
-      <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>
-      <p>{description}</p>
+      <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{t(title)}</h1>
+      <p>{t(description)}</p>
     </header>
   </>;
 }

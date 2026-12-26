@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -15,24 +16,26 @@ const next = { draft: "on_sale", on_sale: "started", started: "completed" };
 const verbs = { on_sale: "Mở bán", started: "Bắt đầu", completed: "Kết thúc" };
 
 function ShowtimeMetric({ label, date, status }) {
+  const { t } = useLanguage();
   const query = useList(path, { date, ...(status && { status }), page: 1, pageSize: 1 });
-  return <div className="metric">{label}<strong>{query.data?.pagination.total ?? "—"}</strong></div>;
+  return <div className="metric">{t(label)}<strong>{query.data?.pagination.total ?? "—"}</strong></div>;
 }
 
 function Attendees({ show, title, close, panelProps }) {
+  const { t, locale } = useLanguage();
   const [page, setPage] = useState(1);
   const query = useList(path + "/" + show.id + "/attendees", { page, pageSize: 20 });
   return <section className="panel" {...panelProps}>
-    <h2>Danh sách khán giả · <span data-no-translate="">{title}</span></h2>
-    <p>{localTime(show.startsAt)} · {show.format}</p>
+    <h2>{t("Danh sách khán giả · ")}<span data-no-translate="">{title}</span></h2>
+    <p>{localTime(show.startsAt, locale)} · {show.format}</p>
     <div className="ops-actions">
-      <Button onClick={() => query.refetch()} disabled={query.isFetching}>Cập nhật</Button>
-      <Link to="/operations/check-in">Mở form soát vé</Link>
-      <Button variant="outline" onClick={close}>Đóng</Button>
+      <Button onClick={() => query.refetch()} disabled={query.isFetching}>{t("Cập nhật")}</Button>
+      <Link to="/operations/check-in">{t("Mở form soát vé")}</Link>
+      <Button variant="outline" onClick={close}>{t("Đóng")}</Button>
     </div>
     <Results query={query} onPage={setPage} headings={["Ghế", "Khán giả", "Trạng thái vé"]} renderRow={r =>
       <tr key={r.ticketId}><td data-no-translate="">{r.seatLabel}</td><td data-no-translate="">{r.contactNameMasked}</td>
-        <td>{r.status === "checked_in" ? "Đã soát" : "Chưa soát"}{r.checkedInAt && <small>{localTime(r.checkedInAt)}</small>}</td></tr>} />
+        <td>{r.status === "checked_in" ? t("Đã soát") : t("Chưa soát")}{r.checkedInAt && <small>{localTime(r.checkedInAt, locale)}</small>}</td></tr>} />
   </section>;
 }
 
@@ -77,6 +80,7 @@ function useManagerRooms() {
 }
 
 function ShowForm({ row, lists, save, markDirty }) {
+  const { t } = useLanguage();
   const rooms = useManagerRooms();
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(showSchema),
@@ -84,36 +88,37 @@ function ShowForm({ row, lists, save, markDirty }) {
       startsAt: row.startsAt ? vietnamInput(row.startsAt) : "", format: row.format ?? "2D" },
   });
   const field = key => ({ ...register(key), "aria-invalid": !!errors[key] });
-  const error = key => errors[key] && <span role="alert" className="field-error">{errors[key].message}</span>;
+  const error = key => errors[key] && <span role="alert" className="field-error">{t(errors[key].message)}</span>;
   return <form noValidate onChange={markDirty} onSubmit={handleSubmit(save)}>
     <div className="ops-grid">
       <label>Phim<select required {...field("movieId")}>
-        <option value="">Chọn phim</option>
+        <option value="">{t("Chọn phim")}</option>
         {lists.movies.map(movie => <option value={movie.id} key={movie.id} data-no-translate="">{movie.title}</option>)}
       </select>{error("movieId")}</label>
-      {lists.auditoriums ? <label>Phòng<select required {...field("auditoriumId")}>
-        <option value="">Chọn phòng</option>
+      {lists.auditoriums ? <label>{t("Phòng")}<select required {...field("auditoriumId")}>
+        <option value="">{t("Chọn phòng")}</option>
         {lists.auditoriums.map(room => <option key={room.id} value={room.id} data-no-translate="">
           {lists.cinemas.find(c => c.id === room.cinemaId)?.name} · {room.name}
         </option>)}
-      </select>{error("auditoriumId")}</label> : <label>Mã phòng của rạp
-        <input {...field("auditoriumId")} required list="room-ids" title="Nhập UUID phòng do Admin cung cấp" />
+      </select>{error("auditoriumId")}</label> : <label>{t("Mã phòng của rạp")}
+        <input {...field("auditoriumId")} required list="room-ids" title={t("Nhập UUID phòng do Admin cung cấp")} />
         <datalist id="room-ids">{rooms.data?.map(([id, name]) => <option key={id} value={id} label={name || undefined} />)}</datalist>
         {error("auditoriumId")}
       </label>}
-      <label>Giờ chiếu (Việt Nam)<input type="datetime-local" step="1" required {...field("startsAt")} />{error("startsAt")}</label>
-      <label>Định dạng<select {...field("format")}>{["2D","3D","IMAX"].map(f => <option key={f}>{f}</option>)}</select>{error("format")}</label>
+      <label>{t("Giờ chiếu (Việt Nam)")}<input type="datetime-local" step="1" required {...field("startsAt")} />{error("startsAt")}</label>
+      <label>{t("Định dạng")}<select {...field("format")}>{["2D","3D","IMAX"].map(f => <option key={f}>{f}</option>)}</select>{error("format")}</label>
     </div>
     {!lists.auditoriums && <>
-      <p>Gợi ý từ lịch của rạp. Với phòng mới, nhập UUID do Admin cung cấp.</p>
+      <p>{t("Gợi ý từ lịch của rạp. Với phòng mới, nhập UUID do Admin cung cấp.")}</p>
       <LoadState query={rooms} />
     </>}
-    <p>Hai suất cùng phòng cần cách nhau ít nhất 15 phút sau khi phim kết thúc.</p>
-    <Button>Lưu suất</Button>
+    <p>{t("Hai suất cùng phòng cần cách nhau ít nhất 15 phút sau khi phim kết thúc.")}</p>
+    <Button>{t("Lưu suất")}</Button>
   </form>;
 }
 
 export function Showtimes() {
+  const { t, locale } = useLanguage();
   const { user } = useSession();
   const admin = user.role === "admin";
   const manage = admin || user.role === "manager";
@@ -162,46 +167,46 @@ export function Showtimes() {
   const today = localDate();
   const assignedCinema = lists.cinemas.find(c => c.id === user.cinemaId)?.name;
   return <>
-    <WorkspaceHeading headingProps={panel.headingProps} title="Suất chiếu"
-      description={<>Lịch vận hành · {admin ? "Tất cả rạp"
-        : assignedCinema ? <span data-no-translate="">{assignedCinema}</span> : "Rạp được phân công"}</>}
+    <WorkspaceHeading headingProps={panel.headingProps} title={t("Suất chiếu")}
+      description={<>{t("Lịch vận hành · ")}{admin ? t("Tất cả rạp")
+        : assignedCinema ? <span data-no-translate="">{assignedCinema}</span> : t("Rạp được phân công")}</>}
       action={manage && <Button type="button" disabled={busy || choices.pending || !!choices.failed}
-        onClick={event => open("edit", {}, event)}><span aria-hidden="true">+</span> Tạo suất</Button>} />
-    {admin && <section className="ops-grid report-metrics" aria-label="Thống kê suất chiếu hôm nay">
-      <ShowtimeMetric label="Suất hôm nay" date={today} />
-      <ShowtimeMetric label="Đang mở bán" date={today} status="on_sale" />
-      <ShowtimeMetric label="Đang chiếu" date={today} status="started" />
-      <ShowtimeMetric label="Đã kết thúc" date={today} status="completed" />
+        onClick={event => open("edit", {}, event)}><span aria-hidden="true">+</span>{t(" Tạo suất")}</Button>} />
+    {admin && <section className="ops-grid report-metrics" aria-label={t("Thống kê suất chiếu hôm nay")}>
+      <ShowtimeMetric label={t("Suất hôm nay")} date={today} />
+      <ShowtimeMetric label={t("Đang mở bán")} date={today} status="on_sale" />
+      <ShowtimeMetric label={t("Đang chiếu")} date={today} status="started" />
+      <ShowtimeMetric label={t("Đã kết thúc")} date={today} status="completed" />
     </section>}
     <section className="panel ops-list-panel">
-      <form aria-label="Bộ lọc suất chiếu" onSubmit={filter}><fieldset disabled={busy} className="ops-grid ops-inline-filters">
-        <label>Ngày chiếu<input type="date" name="date" /></label>
-        {admin && <label>Tìm phim trong trang này<input type="search" disabled={busy || !!action}
+      <form aria-label={t("Bộ lọc suất chiếu")} onSubmit={filter}><fieldset disabled={busy} className="ops-grid ops-inline-filters">
+        <label>{t("Ngày chiếu")}<input type="date" name="date" /></label>
+        {admin && <label>{t("Tìm phim trong trang này")}<input type="search" disabled={busy || !!action}
           value={search} onChange={e => setSearch(e.target.value)} /></label>}
-        {admin && <label>Rạp<select name="cinemaId"><option value="">Tất cả rạp</option>
+        {admin && <label>{t("Rạp")}<select name="cinemaId"><option value="">{t("Tất cả rạp")}</option>
           {lists.cinemas.map(c => <option value={c.id} key={c.id} data-no-translate="">{c.name}</option>)}</select></label>}
-        <label>Trạng thái<select name="status"><option value="">Tất cả</option>
-          {Object.entries(statuses).map(([s, title]) => <option key={s} value={s}>{title}</option>)}</select></label>
-        <Button disabled={query.isFetching}>Lọc suất</Button>
+        <label>{t("Trạng thái")}<select name="status"><option value="">{t("Tất cả")}</option>
+          {Object.entries(statuses).map(([s, title]) => <option key={s} value={s}>{t(title)}</option>)}</select></label>
+        <Button disabled={query.isFetching}>{t("Lọc suất")}</Button>
       </fieldset></form>
-      {query.isFetching && !query.isPending && <p role="status">Đang cập nhật lịch…</p>}
+      {query.isFetching && !query.isPending && <p role="status">{t("Đang cập nhật lịch…")}</p>}
       {choices.failed && <LoadState query={choices.failed} />}
-      {mutation.isSuccess && <p role="status">Đã cập nhật lịch chiếu.</p>}
+      {mutation.isSuccess && <p role="status">{t("Đã cập nhật lịch chiếu.")}</p>}
       {action?.mode === "view" && <Attendees panelProps={panel.panelProps} key={action.row.id} show={action.row} title={movie(action.row) + " · " + place(action.row)} close={() => open(null)} />}
       {manage && action && action.mode !== "view" && <section {...panel.panelProps} key={action.mode + action.row.id} className="panel">
-        <h2>{action.mode === "edit" ? (action.row.id ? "Sửa suất nháp" : "Tạo suất nháp")
-          : (action.mode === "delete" ? "Xóa suất nháp" : verbs[next[action.row.status]]) + "?"}</h2>
-        {action.row.id && <p data-no-translate="">{movie(action.row)} · {place(action.row)} · {localTime(action.row.startsAt)}</p>}
+        <h2>{action.mode === "edit" ? (action.row.id ? t("Sửa suất nháp") : t("Tạo suất nháp"))
+          : t(action.mode === "delete" ? "Xóa suất nháp" : verbs[next[action.row.status]]) + "?"}</h2>
+        {action.row.id && <p data-no-translate="">{movie(action.row)} · {place(action.row)} · {localTime(action.row.startsAt, locale)}</p>}
         <fieldset disabled={busy}>
           {action.mode === "edit" ? <ShowForm row={action.row} lists={lists} markDirty={panel.markDirty} save={body => mutation.mutate({ ...action, body })} />
-            : <Button onClick={() => mutation.mutate(action)}>Xác nhận</Button>}
-          <Button variant="outline" onClick={() => open(null)}>Đóng</Button>
+            : <Button onClick={() => mutation.mutate(action)}>{t("Xác nhận")}</Button>}
+          <Button variant="outline" onClick={() => open(null)}>{t("Đóng")}</Button>
         </fieldset>
         {mutation.isError && <p role="alert" className="field-error">
-          {operationMessage(mutation.error, next[action.row.status])}
+          {operationMessage(mutation.error, next[action.row.status], t)}
         </p>}
       </section>}
-      {!admin && <label className="show-search">Tìm phim trong trang này
+      {!admin && <label className="show-search">{t("Tìm phim trong trang này")}
         <input type="search" disabled={busy || !!action} value={search} onChange={e => setSearch(e.target.value)} />
       </label>}
       <Results filterItem={search.trim() ? row => movie(row).toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi")) : null}
@@ -211,14 +216,14 @@ export function Showtimes() {
         <tr key={r.id}>{admin
           ? <><td data-no-translate="">{movie(r)}</td><td data-no-translate="">{cinema(r)}</td><td data-no-translate="">{auditorium(r)}</td><td>{r.format}</td></>
           : <td data-no-translate="">{movie(r)} · {r.format}<small>{place(r)}</small></td>}
-          <td>{localTime(r.startsAt)}</td>
-          <td><span className="state-chip" data-state={r.status}>{statuses[r.status] ?? "Chưa rõ"}</span></td><td><fieldset className="ops-actions" disabled={busy}>
-            <Button variant="outline" onClick={event => open("view", r, event)}>Khán giả</Button>
+          <td>{localTime(r.startsAt, locale)}</td>
+          <td><span className="state-chip" data-state={r.status}>{t(statuses[r.status] ?? "Chưa rõ")}</span></td><td><fieldset className="ops-actions" disabled={busy}>
+            <Button variant="outline" onClick={event => open("view", r, event)}>{t("Khán giả")}</Button>
             {manage && r.status === "draft" && <>
-              <Button disabled={choices.pending || !!choices.failed} variant="outline" onClick={event => open("edit", r, event)}>Sửa</Button>
-              <Button variant="outline" onClick={event => open("delete", r, event)}>Xóa</Button>
+              <Button disabled={choices.pending || !!choices.failed} variant="outline" onClick={event => open("edit", r, event)}>{t("Sửa")}</Button>
+              <Button variant="outline" onClick={event => open("delete", r, event)}>{t("Xóa")}</Button>
             </>}
-            {manage && next[r.status] && <Button onClick={event => open("status", r, event)}>{verbs[next[r.status]]}</Button>}
+            {manage && next[r.status] && <Button onClick={event => open("status", r, event)}>{t(verbs[next[r.status]])}</Button>}
           </fieldset></td></tr>} />
     </section>
   </>;

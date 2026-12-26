@@ -236,7 +236,7 @@
 
 .ops .report-filters button { min-height: 44px; }
 .ops .report-filters [aria-invalid="true"] { border: 2px solid var(--red, #a52c20); }
-.ops .report-period { margin: 0; overflow-wrap: anywhere; font-size: 0.96rem; color: var(--muted-ink, #6a6370); font-weight: 600; }
+.ops .report-period { margin: 0; overflow-wrap: anywhere; font: 600 0.96rem/1.6 var(--font-body); letter-spacing: normal; text-transform: none; color: var(--muted-ink, #6a6370); }
 .ops .report-metrics { align-items: stretch; gap: 0.85rem; }
 .ops .report-chart { padding: 1rem; margin: 0; }
 .ops .report-chart figcaption { font: 750 1.25rem/1.35 var(--font-body); color: var(--navy); margin-bottom: 0.75rem; }

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client.js";
 import { QuickBookForm } from "./quick-book.jsx";
 import { Schedule } from "./schedule.jsx";
+import { showtimeDateKey } from "./showtime-date.js";
 
 const movies = Array.from({ length: 101 }, (_, index) => ({ id: `m${index + 1}`, title: `Phim ${index + 1}` }));
 const cinemas = Array.from({ length: 101 }, (_, index) => ({ id: `c${index + 1}`, name: `Rạp ${index + 1}` }));
@@ -30,7 +31,8 @@ function mockCatalog(inventory = showtimes) {
   return vi.spyOn(api, "get").mockImplementation(async (path, { params }) => {
     const items = path === "/showtimes" ? inventory.filter(item =>
       (!params.movieId || item.movieId === params.movieId) &&
-      (!params.cinemaId || item.cinemaId === params.cinemaId)
+      (!params.cinemaId || item.cinemaId === params.cinemaId) &&
+      (!params.date || showtimeDateKey(item.startsAt) === params.date)
     ) : datasets[path];
     return pageResponse(items, params);
   });
@@ -76,23 +78,34 @@ describe("public booking catalog", () => {
     const user = userEvent.setup();
     renderRoute("/", QuickBookForm);
 
+    await user.click(await screen.findByRole("button", { name: "Tải thêm phim" }));
     await screen.findByRole("option", { name: movie.title });
     await user.selectOptions(screen.getByLabelText("Phim"), movie.id);
+    await user.click(await screen.findByRole("button", { name: "Tải thêm suất chiếu" }));
     await screen.findByRole("option", { name: "Rạp 101" });
     await user.selectOptions(screen.getByLabelText("Rạp"), "c101");
     await user.selectOptions(screen.getByLabelText("Ngày chiếu"), "2030-08-06");
+    await screen.findByRole("option", { name: /00:30/ });
     await user.selectOptions(screen.getByLabelText("Giờ chiếu"), secondNight.id);
     await user.click(screen.getByRole("button", { name: /Chọn ghế/ }));
     expect(await screen.findByRole("heading", { name: "/showtimes/second-night/seats" })).toBeVisible();
 
     const params = get.mock.calls.filter(([path]) => path === "/showtimes").map(([, options]) => options.params);
-    expect(params).toEqual([1, 2].map(page => ({ movieId: movie.id, page, pageSize: 100 })));
+    expect(params).toEqual([
+      ...[1, 2].map(page => ({ movieId: movie.id, page, pageSize: 100 })),
+      { movieId: movie.id, cinemaId: "c101", date: "2030-08-06", page: 1, pageSize: 100 },
+    ]);
   });
 
-  it("offers movies from later pages in the home QuickBook", async () => {
+  it("loads later pages of movies only on request in the home QuickBook", async () => {
     const get = mockCatalog();
+    const user = userEvent.setup();
     render(withQueries(<MemoryRouter><QuickBookForm /></MemoryRouter>));
 
+    const more = await screen.findByRole("button", { name: "Tải thêm phim" });
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("option", { name: movie.title })).not.toBeInTheDocument();
+    await user.click(more);
     expect(await screen.findByRole("option", { name: movie.title })).toHaveAttribute("data-no-translate");
     expect(get).toHaveBeenCalledWith("/movies", expect.objectContaining({
       params: { status: "now_showing", page: 2, pageSize: 100 },

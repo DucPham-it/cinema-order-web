@@ -423,6 +423,40 @@ function paymentOutbox(bookingId) {
     expect(detail.body.data.status).toBe("expired");
   });
 
+  test("booking creation, history and ticket details retain the booked showtime after catalog edits", async () => {
+    const token = customerTokens[0];
+    const { body: { data: hold } } = await createHold(fixtures.seats[1].id, { token }).expect(201);
+    const { body: { data: booking } } = await createBooking(hold, { token }).expect(201);
+    const snapshot = {
+      movieTitle: fixtures.movie.title,
+      cinemaName: fixtures.cinema.name,
+      startsAt: new Date(showtime.starts_at).toISOString(),
+    };
+    expect(booking.showtime).toMatchObject({ ...snapshot, auditoriumName: fixtures.auditorium.name });
+    try {
+      await db.transaction(async trx => {
+        await table("movies", trx).where({ id: fixtures.movie.id }).update({ title: "Edited title" });
+        await table("cinemas", trx).where({ id: fixtures.cinema.id }).update({ name: "Edited cinema" });
+        await table("auditoriums", trx).where({ id: fixtures.auditorium.id }).update({ name: "Edited auditorium" });
+        await table("showtimes", trx).where({ id: showtime.id }).update({
+          starts_at: trx.raw("starts_at + interval '1 day'"),
+          ends_at: trx.raw("ends_at + interval '1 day'"),
+        });
+      });
+      const history = await api.get("/api/v1/me/bookings").set("Authorization", `Bearer ${token}`).expect(200);
+      expect(history.body.data.items).toContainEqual(expect.objectContaining({ id: booking.id, ...snapshot }));
+      const detail = await api.get(`/api/v1/bookings/${booking.id}`).set("Authorization", `Bearer ${token}`).expect(200);
+      expect(detail.body.data.showtime).toMatchObject({ ...snapshot, auditoriumName: fixtures.auditorium.name });
+      expect(detail.body.data.tickets).toHaveLength(1);
+    } finally {
+      await db.transaction(async trx => {
+        await table("movies", trx).where({ id: fixtures.movie.id }).update({ title: fixtures.movie.title });
+        await table("cinemas", trx).where({ id: fixtures.cinema.id }).update({ name: fixtures.cinema.name });
+        await table("auditoriums", trx).where({ id: fixtures.auditorium.id }).update({ name: fixtures.auditorium.name });
+      });
+    }
+  });
+
   test.each(["admin", "manager"])(
   "operations bookings reports overdue bookings and filters correctly for %s",
     async (role) => {

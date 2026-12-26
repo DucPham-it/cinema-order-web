@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useForm } from "react-hook-form";
@@ -29,6 +30,7 @@ export function AccountForm({
   disabled = false,
   footer,
 }) {
+  const { t } = useLanguage();
   const [message, setMessage] = useState("");
   const form = useForm({ resolver: zodResolver(schema), defaultValues: defaults });
   async function onSubmit(values) {
@@ -40,15 +42,15 @@ export function AccountForm({
     } catch (error) { form.setError("root", { message: requestMessage(error) }); }
   }
   return <section className="panel form-panel auth-panel">
-    {title && <h1>{title}</h1>}
-    {subtitle && <p className="auth-subtitle muted">{subtitle}</p>}
+    {title && <h1>{t(title)}</h1>}
+    {subtitle && <p className="auth-subtitle muted">{t(subtitle)}</p>}
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <fieldset disabled={disabled || form.formState.isSubmitting}>
         {fields.map(field => <Field key={field.name} {...field} register={form.register} errors={form.formState.errors} />)}
-        <Button type="submit" className="auth-submit-btn">{form.formState.isSubmitting ? "Đang xử lý…" : submitLabel}</Button>
+        <Button type="submit" className="auth-submit-btn">{form.formState.isSubmitting ? t("Đang xử lý…") : t(submitLabel)}</Button>
       </fieldset>
-      {form.formState.errors.root && <p role="alert" className="field-error">{form.formState.errors.root.message}</p>}
-      {message && <p role="status">{message}</p>}
+      {form.formState.errors.root && <p role="alert" className="field-error">{t(form.formState.errors.root.message)}</p>}
+      {message && <p role="status">{t(message)}</p>}
     </form>
     {children}
     {footer && <>
@@ -321,6 +323,7 @@ function useGoogleAuthFlow({ session, navigate, authInFlight, otherBusy, mode })
 }
 
 function GoogleAuthSection({ mode, session, otherBusy, google }) {
+  const { t } = useLanguage();
   if (!google.googleEnabled || session.user) return null;
 
   const isRegister = mode === "register";
@@ -331,13 +334,13 @@ function GoogleAuthSection({ mode, session, otherBusy, google }) {
   return (
     <div className="google-auth google-sign-in">
       <div className="google-divider login-divider">
-        <span>hoặc</span>
+        <span>{t("hoặc")}</span>
       </div>
 
       {google.googleBusy ? (
         <p role="status">{busyLabel}</p>
       ) : otherBusy || !session.ready ? (
-        <p role="status">Đang xử lý phiên đăng nhập…</p>
+        <p role="status">{t("Đang xử lý phiên đăng nhập…")}</p>
       ) : google.retryRequired ? (
         <Button type="button" onClick={google.retryGoogleChallenge}>
           {retryLabel}
@@ -366,7 +369,7 @@ function GoogleAuthSection({ mode, session, otherBusy, google }) {
             );
           }}
         >
-          {!google.sdkReady && <p role="status">Đang tải Google Sign-In…</p>}
+          {!google.sdkReady && <p role="status">{t("Đang tải Google Sign-In…")}</p>}
 
           <div className="google-auth-button-wrap">
             <GoogleLogin
@@ -390,17 +393,17 @@ function GoogleAuthSection({ mode, session, otherBusy, google }) {
       )}
 
       {isRegister && <p className="google-auth-note muted">
-        Lần đầu đăng ký bằng Google sẽ tạo tài khoản mới.
+        {t("Lần đầu đăng ký bằng Google sẽ tạo tài khoản mới.")}
       </p>}
 
       {google.googleError && (
         <p role="alert" className="field-error google-auth-error">
-          {google.googleError}
+          {t(google.googleError)}
           {isRegister && google.googleErrorCode === "EMAIL_ALREADY_EXISTS" && (
             <>
               {" "}
               <Link to="/login" className="google-text-button">
-                Đăng nhập bằng mật khẩu
+                {t("Đăng nhập bằng mật khẩu")}
               </Link>
             </>
           )}
@@ -411,6 +414,7 @@ function GoogleAuthSection({ mode, session, otherBusy, google }) {
 }
 
 export function LoginPage() {
+  const { t } = useLanguage();
   const session = useSession();
   const navigate = useNavigate();
   const [passwordBusy, setPasswordBusy] = useState(false);
@@ -454,24 +458,24 @@ export function LoginPage() {
 
   return (
     <AccountForm
-      title="Đăng nhập"
-      subtitle="Chào mừng bạn trở lại Starlight."
+      title={t("Đăng nhập")}
+      subtitle={t("Chào mừng bạn trở lại Starlight.")}
       schema={z.object({
         email,
         password: z.string().min(1, "Nhập mật khẩu."),
       })}
       fields={[emailField, { ...passwordField, showPasswordToggle: true }]}
       defaults={{ email: "", password: "" }}
-      submitLabel="Đăng nhập"
+      submitLabel={t("Đăng nhập")}
       disabled={google.googleBusy || passwordBusy || !session.ready}
       submit={handlePasswordLogin}
       footer={
         <>
-          Chưa có tài khoản? <Link to="/register">Đăng ký</Link>
+          {t("Chưa có tài khoản? ")}<Link to="/register">{t("Đăng ký")}</Link>
           {" · "}
-          <Link to="/resend-verification">Gửi lại xác thực</Link>
+          <Link to="/resend-verification">{t("Gửi lại xác thực")}</Link>
           {" · "}
-          <Link to="/forgot-password">Quên mật khẩu?</Link>
+          <Link to="/forgot-password">{t("Quên mật khẩu?")}</Link>
         </>
       }
     >
@@ -486,6 +490,7 @@ export function LoginPage() {
 }
 
 export function RegisterPage() {
+  const { t } = useLanguage();
   const session = useSession();
   const navigate = useNavigate();
   const [registerBusy, setRegisterBusy] = useState(false);
@@ -525,8 +530,8 @@ export function RegisterPage() {
 
   return (
     <AccountForm
-      title="Đăng ký"
-      subtitle="Tạo tài khoản mới"
+      title={t("Đăng ký")}
+      subtitle={t("Tạo tài khoản mới")}
       schema={z.object({ fullName, email, password })}
       fields={[
         { name: "fullName", label: "Họ tên", autoComplete: "name" },
@@ -536,8 +541,8 @@ export function RegisterPage() {
       defaults={{ fullName: "", email: "", password: "" }}
       disabled={google.googleBusy || registerBusy || !session.ready}
       submit={handleRegister}
-      success="Yêu cầu đã được tiếp nhận. Kiểm tra email để xác thực tài khoản."
-      footer={<Link to="/login">Quay lại đăng nhập</Link>}
+      success={t("Yêu cầu đã được tiếp nhận. Kiểm tra email để xác thực tài khoản.")}
+      footer={<Link to="/login">{t("Quay lại đăng nhập")}</Link>}
     >
       <GoogleAuthSection
         mode="register"
@@ -550,32 +555,36 @@ export function RegisterPage() {
 }
 
 export function VerifyPage() {
+  const { t } = useLanguage();
   const [query] = useSearchParams();
-  return <AccountForm title="Xác thực email" subtitle="Mở liên kết xác thực được gửi vào hộp thư của bạn." schema={z.object({ token })}
+  return <AccountForm title={t("Xác thực email")} subtitle={t("Mở liên kết xác thực được gửi vào hộp thư của bạn.")} schema={z.object({ token })}
     defaults={{ token: query.get("token") ?? "" }} fields={[{ name: "token", label: "Mã xác thực", autoComplete: "off" }]}
-    submit={values => api.post("/auth/email-verifications", values, { skipAuth: true })} success="Email đã xác thực. Bạn có thể đăng nhập."
-    footer={<><Link to="/resend-verification">Gửi lại email xác thực</Link>{" · "}<Link to="/login">Quay lại đăng nhập</Link></>} />;
+    submit={values => api.post("/auth/email-verifications", values, { skipAuth: true })} success={t("Email đã xác thực. Bạn có thể đăng nhập.")}
+    footer={<><Link to="/resend-verification">{t("Gửi lại email xác thực")}</Link>{" · "}<Link to="/login">{t("Quay lại đăng nhập")}</Link></>} />;
 }
 
 export function ResendVerificationPage() {
-  return <AccountForm title="Gửi lại email xác thực" subtitle="Nhập địa chỉ email của tài khoản." schema={z.object({ email })} fields={[emailField]} defaults={{ email: "" }}
+  const { t } = useLanguage();
+  return <AccountForm title={t("Gửi lại email xác thực")} subtitle={t("Nhập địa chỉ email của tài khoản.")} schema={z.object({ email })} fields={[emailField]} defaults={{ email: "" }}
     submit={values => api.post("/auth/email-verification-requests", values, { skipAuth: true })}
-    success="Nếu tài khoản phù hợp, bạn sẽ nhận được email xác thực."
-    footer={<Link to="/login">Quay lại đăng nhập</Link>} />;
+    success={t("Nếu tài khoản phù hợp, bạn sẽ nhận được email xác thực.")}
+    footer={<Link to="/login">{t("Quay lại đăng nhập")}</Link>} />;
 }
 
 export function ForgotPasswordPage() {
-  return <AccountForm title="Quên mật khẩu" subtitle="Nhập email để nhận liên kết đặt lại mật khẩu." schema={z.object({ email })} fields={[emailField]} defaults={{ email: "" }}
+  const { t } = useLanguage();
+  return <AccountForm title={t("Quên mật khẩu")} subtitle={t("Nhập email để nhận liên kết đặt lại mật khẩu.")} schema={z.object({ email })} fields={[emailField]} defaults={{ email: "" }}
     submit={values => api.post("/auth/password-reset-requests", values, { skipAuth: true })}
-    success="Nếu tài khoản phù hợp, bạn sẽ nhận được email đặt lại mật khẩu."
-    footer={<Link to="/login">Quay lại đăng nhập</Link>} />;
+    success={t("Nếu tài khoản phù hợp, bạn sẽ nhận được email đặt lại mật khẩu.")}
+    footer={<Link to="/login">{t("Quay lại đăng nhập")}</Link>} />;
 }
 
 export function ResetPasswordPage() {
+  const { t } = useLanguage();
   const [query] = useSearchParams();
   const session = useSession();
   const navigate = useNavigate();
-  return <AccountForm title="Đặt lại mật khẩu" subtitle="Chọn mật khẩu mới cho tài khoản." schema={z.object({ token, newPassword: password })}
+  return <AccountForm title={t("Đặt lại mật khẩu")} subtitle={t("Chọn mật khẩu mới cho tài khoản.")} schema={z.object({ token, newPassword: password })}
     fields={[{ name: "token", label: "Mã đặt lại mật khẩu", autoComplete: "off" }, { name: "newPassword", label: "Mật khẩu mới", type: "password", autoComplete: "new-password" }]}
     defaults={{ token: query.get("token") ?? "", newPassword: "" }}
     submit={async values => {
@@ -596,24 +605,26 @@ export function ResetPasswordPage() {
           }
         }
       }
-    }} success="Đã đặt lại mật khẩu. Vui lòng đăng nhập."
-    footer={<Link to="/login">Quay lại đăng nhập</Link>} />;
+    }} success={t("Đã đặt lại mật khẩu. Vui lòng đăng nhập.")}
+    footer={<Link to="/login">{t("Quay lại đăng nhập")}</Link>} />;
 }
 
 export function PasswordPage() {
+  const { t } = useLanguage();
   const session = useSession();
   const navigate = useNavigate();
-  return <AccountForm title="Đổi mật khẩu" subtitle="Sau khi đổi mật khẩu, bạn cần đăng nhập lại." schema={z.object({ currentPassword: z.string().min(1, "Nhập mật khẩu hiện tại."), newPassword: password })}
+  return <AccountForm title={t("Đổi mật khẩu")} subtitle={t("Sau khi đổi mật khẩu, bạn cần đăng nhập lại.")} schema={z.object({ currentPassword: z.string().min(1, "Nhập mật khẩu hiện tại."), newPassword: password })}
     defaults={{ currentPassword: "", newPassword: "" }}
     fields={[{ name: "currentPassword", label: "Mật khẩu hiện tại", type: "password", autoComplete: "current-password" }, { name: "newPassword", label: "Mật khẩu mới", type: "password", autoComplete: "new-password" }]}
     submit={async values => { await api.put("/me/password", values); session.forgetSession(); navigate("/login", { replace: true }); }} />;
 }
 
 export function ProfilePage() {
+  const { t } = useLanguage();
   const session = useSession();
   const profile = useQuery({ queryKey: ["me"], queryFn: async ({ signal }) => (await api.get("/me", { signal })).data.data });
-  if (profile.isPending) return <p role="status">Đang tải hồ sơ…</p>;
-  if (profile.isError) return <p role="alert">{requestMessage(profile.error)} <Button onClick={() => profile.refetch()}>Thử lại</Button></p>;
+  if (profile.isPending) return <p role="status">{t("Đang tải hồ sơ…")}</p>;
+  if (profile.isError) return <p role="alert">{t(requestMessage(profile.error))} <Button onClick={() => profile.refetch()}>{t("Thử lại")}</Button></p>;
   return <ProfileForm key={`${session.version}:${profile.data.id}`} profile={profile.data} session={session} />;
 }
 
@@ -625,6 +636,7 @@ const avatarTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxAvatarBytes = 2 * 1024 * 1024;
 
 function ProfileForm({ profile, session }) {
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
   const [avatar, setAvatar] = useState(session.profileAvatar);
   const [reading, setReading] = useState(false);
@@ -688,34 +700,34 @@ function ProfileForm({ profile, session }) {
   }
 
   return <div className="profile-page">
-    <h1>Tài khoản</h1>
-    <p className="muted">Quản lý hồ sơ và bảo mật.</p>
+    <h1>{t("Tài khoản")}</h1>
+    <p className="muted">{t("Quản lý hồ sơ và bảo mật.")}</p>
     <section className="panel">
-      <h2>Hồ sơ cá nhân</h2>
+      <h2>{t("Hồ sơ cá nhân")}</h2>
       <form className="profile-form" noValidate onSubmit={form.handleSubmit(save)}>
         <fieldset className="profile-avatar-pane" disabled={isSubmitting}>
-          <legend>Ảnh đại diện</legend>
+          <legend>{t("Ảnh đại diện")}</legend>
           <AccountAvatar src={avatar} />
           <div className="profile-actions">
-            <Button type="button" variant="outline" onClick={() => picker.current.click()}>Chọn ảnh</Button>
-            <Button type="button" variant="outline" onClick={removeAvatar} disabled={!avatar && !reading}>Xóa ảnh</Button>
+            <Button type="button" variant="outline" onClick={() => picker.current.click()}>{t("Chọn ảnh")}</Button>
+            <Button type="button" variant="outline" onClick={removeAvatar} disabled={!avatar && !reading}>{t("Xóa ảnh")}</Button>
           </div>
           <input ref={picker} type="file" accept={avatarTypes.join(",")} onChange={chooseAvatar} hidden />
-          <p className="muted">JPG, PNG hoặc WebP · tối đa 2 MB.</p>
-          <p className="muted">Ảnh hiển thị trong phiên trình duyệt này.</p>
-          {avatarError && <p role="alert" className="field-error">{avatarError}</p>}
+          <p className="muted">{t("JPG, PNG hoặc WebP · tối đa 2 MB.")}</p>
+          <p className="muted">{t("Ảnh tạm thời sẽ mất khi tải lại trang hoặc kết thúc phiên đăng nhập.")}</p>
+          {avatarError && <p role="alert" className="field-error">{t(avatarError)}</p>}
         </fieldset>
         <fieldset className="profile-details-pane" disabled={isSubmitting}>
-          <legend>Thông tin cá nhân</legend>
-          <Field name="fullName" label="Họ và tên" register={form.register} errors={errors} autoComplete="name" />
+          <legend>{t("Thông tin cá nhân")}</legend>
+          <Field name="fullName" label={t("Họ và tên")} register={form.register} errors={errors} autoComplete="name" />
           <label className="profile-email">Email<Input type="email" value={profile.email ?? ""} readOnly /></label>
-          <Field name="phone" label="Số điện thoại" type="tel" register={form.register} errors={errors} autoComplete="tel" />
+          <Field name="phone" label={t("Số điện thoại")} type="tel" register={form.register} errors={errors} autoComplete="tel" />
           <div className="profile-actions">
-            <Button type="submit" disabled={reading}>{isSubmitting ? "Đang xử lý…" : "Lưu thay đổi"}</Button>
-            <Button asChild variant="outline"><Link to="/account/password">Đổi mật khẩu</Link></Button>
+            <Button type="submit" disabled={reading}>{isSubmitting ? t("Đang xử lý…") : t("Lưu thay đổi")}</Button>
+            <Button asChild variant="outline"><Link to="/account/password">{t("Đổi mật khẩu")}</Link></Button>
           </div>
-          {errors.root && <p role="alert" className="field-error">{errors.root.message}</p>}
-          {saved && <p role="status">Đã lưu hồ sơ.</p>}
+          {errors.root && <p role="alert" className="field-error">{t(errors.root.message)}</p>}
+          {saved && <p role="status">{t("Đã lưu hồ sơ.")}</p>}
         </fieldset>
       </form>
     </section>
