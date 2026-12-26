@@ -7,11 +7,11 @@
   "rewrites": [
     {
       "source": "/api/v1/:path*",
-      "destination": "https://replace-with-core.onrender.com/api/v1/:path*"
+      "destination": "https://cinema-core.onrender.com/api/v1/:path*"
     },
     {
       "source": "/share/:path*",
-      "destination": "https://replace-with-core.onrender.com/share/:path*"
+      "destination": "https://cinema-core.onrender.com/share/:path*"
     },
     {
       "source": "/(.*)",

@@ -29,4 +29,3 @@ export function BookingTimeline({ step = 0 }) {
     </nav>
   );
 }
-

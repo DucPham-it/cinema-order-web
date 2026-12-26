@@ -26,7 +26,7 @@ function useTheme() {
     typeof document !== "undefined" && document.documentElement.dataset.theme === "dark"
   );
   function toggleTheme() {
-    setDark(prev => {
+    setDark((prev) => {
       const next = !prev;
       if (typeof document !== "undefined") {
         document.documentElement.dataset.theme = next ? "dark" : "light";
@@ -43,7 +43,6 @@ function useTheme() {
 function useNavigationFocus(toggle, header, close) {
   useEffect(() => {
     const wide = window.matchMedia("(min-width: 64rem)");
-    // CSS can hide the focused link before matchMedia fires.
     let last = document.activeElement;
     function remember(event) { last = event.target; }
     function resize() {
@@ -56,7 +55,6 @@ function useNavigationFocus(toggle, header, close) {
         toggle.current.focus();
         return;
       }
-      // The header shortcut and the workspace link can share a URL.
       const sameTarget = link => link.href === previous.href && link.getClientRects().length;
       const equivalent = Array.from(document.querySelectorAll(".work-rail a")).find(sameTarget)
         ?? Array.from(header.current.querySelectorAll("#cinema-links a")).find(sameTarget);
@@ -84,7 +82,6 @@ function Navigation({ session, hasRoute, workspace, links, operator }) {
   useNavigationFocus(toggle, header, setOpenedAt);
 
   useLayoutEffect(() => {
-    // Wait for the router to commit. A dirty form can block navigation.
     if (open && openedAt !== key) {
       setOpenedAt(null);
       document.getElementById("main-content")?.focus();
@@ -93,7 +90,6 @@ function Navigation({ session, hasRoute, workspace, links, operator }) {
 
   useEffect(() => {
     if (!open) return;
-    // Collapsing on pointerdown/blur would move the target before pointerup.
     function outside(event) {
       if (!header.current?.contains(event.target)) setOpenedAt(null);
     }
@@ -120,7 +116,7 @@ function Navigation({ session, hasRoute, workspace, links, operator }) {
   }
   return <header ref={header} className="cinema-header" onKeyDown={handleKey}>
     <div className="cinema-bar">
-      <Link className="cinema-brand" to={operator ? "/operations/showtimes" : "/"}>
+      <Link className="cinema-brand" to="/" aria-label="Starlight Cinema">
         <span className="logo-wordmark">
           <span className="logo-reel" aria-hidden="true" />
           STARLIGHT

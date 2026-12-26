@@ -10,6 +10,17 @@ export function normalizeQrToken(raw) { return raw.toUpperCase().replace(/[-\s]/
 const schema = z.object({ qrToken: z.string().min(8, "Mã cần ít nhất 8 ký tự.").max(64, "Mã tối đa 64 ký tự.")
   .refine(raw => /^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/.test(normalizeQrToken(raw)), "Mã vé gồm 8 ký tự hợp lệ, có thể nhập dạng XXXX-XXXX.") });
 
+function checkInMessage(error) {
+  if (error.response?.status === 409) {
+    switch (error.response.data?.error?.code) {
+      case "TICKET_ALREADY_USED": return "Vé đã được soát. Không thể soát lại.";
+      case "TICKET_NOT_VALID": return "Vé không hợp lệ để soát.";
+      case "CHECK_IN_WINDOW_CLOSED": return "Ngoài thời gian soát vé.";
+    }
+  }
+  return requestMessage(error);
+}
+
 export function CheckInPage() {
   const [ticket, setTicket] = useState(null);
   const [copyMessage, setCopyMessage] = useState("");
@@ -34,7 +45,7 @@ export function CheckInPage() {
   async function submit(values) {
     clearResult();
     try { const { data } = await api.post("/ticket-check-ins", { qrToken: values.qrToken }); setTicket(data.data); }
-    catch (error) { form.setError("root", { message: requestMessage(error) }); }
+    catch (error) { form.setError("root", { message: checkInMessage(error) }); }
   }
   return <section className="panel form-panel"><h1>Soát vé</h1><p>Nhập hoặc dán mã trên vé điện tử.</p>
     <form onChange={clearResult} onSubmit={form.handleSubmit(submit, clearResult)} noValidate>
