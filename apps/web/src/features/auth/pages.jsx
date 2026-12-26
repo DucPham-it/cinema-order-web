@@ -387,11 +387,9 @@ function GoogleAuthSection({ mode, session, otherBusy, google }) {
         </GoogleOAuthProvider>
       )}
 
-      <p className="google-auth-note muted">
-        {isRegister
-          ? "Dành cho khách hàng (Customer). Lần đầu đăng ký bằng Google sẽ tạo tài khoản mới."
-          : "Dành cho khách hàng (Customer)."}
-      </p>
+      {isRegister && <p className="google-auth-note muted">
+        Lần đầu đăng ký bằng Google sẽ tạo tài khoản mới.
+      </p>}
 
       {google.googleError && (
         <p role="alert" className="field-error google-auth-error">
