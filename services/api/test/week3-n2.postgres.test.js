@@ -461,6 +461,7 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
 
   test("real showtime schedule exclusion, editable draft, zero-price snapshot and protected layout", async () => {
     const room = await insert("auditoriums", { cinema_id: cinema.id, name: "Schedule room" });
+    const targetRoom = await insert("auditoriums", { cinema_id: cinema.id, name: "Schedule room B" });
     const seatBody = {
       auditoriumId: room.id, rowLabel: "A", seatNumber: 1, kind: "standard", x: 1, y: 1, isActive: true, segmentNo: 2,
     };
@@ -480,12 +481,17 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     expect(draftResults.map(({ status }) => status).sort()).toEqual([201, 409]);
     const draft = draftResults.find(({ status }) => status === 201).body.data;
     seeded.push({ name: "showtimes", where: { id: draft.id } });
+    expect(draft).toMatchObject({ auditoriumId: room.id, auditoriumName: room.name });
     const end = Date.parse(draft.endsAt);
     await submit({ ...input, startsAt: new Date(end + 899_000).toISOString() }).expect(409);
     const adjacent = (await submit({ ...input, startsAt: new Date(end + 900_000).toISOString() }).expect(201)).body.data;
     seeded.push({ name: "showtimes", where: { id: adjacent.id } });
-    await call("put", `${path}/${draft.id}/status`, "manager").send({ status: "on_sale" }).expect(200);
+    const updated = await call("put", `${path}/${adjacent.id}`, "manager")
+      .send({ ...input, auditoriumId: targetRoom.id, startsAt: adjacent.startsAt }).expect(200);
+    expect(updated.body.data).toMatchObject({ auditoriumId: targetRoom.id, auditoriumName: targetRoom.name });
+    const opened = await call("put", `${path}/${draft.id}/status`, "manager").send({ status: "on_sale" }).expect(200);
     seeded.push({ name: "showtime_seats", where: { showtime_id: draft.id, seat_id: seat.id } });
+    expect(opened.body.data).toMatchObject({ auditoriumId: room.id, auditoriumName: room.name, status: "on_sale" });
     const { data } = (await call("get", `/showtimes/${draft.id}/seats`).expect(200)).body;
     expect(data.seats).toMatchObject([{
       id: seat.id, rowLabel: "A", seatNumber: 1, segmentNo: 2, priceVnd: 0, status: "available",
