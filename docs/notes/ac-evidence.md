@@ -306,11 +306,11 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 
 | AC ID | Nhóm nội dung | Mã yêu cầu liên quan | PR/SHA | Test/minh chứng thực tế | Kết quả |
 |---|---|---|---|---|---|
-| [W2-N5-AC01](task-briefs/tuan-2.md#w2-n5-ac01) | Theo dõi tiến độ và evidence | REP-01 | `5643962 + local` · 22/12 | [#16](https://github.com/DucPham-it/cinema-order-web/pull/16), [#25](https://github.com/DucPham-it/cinema-order-web/pull/25) và [#28](https://github.com/DucPham-it/cinema-order-web/pull/28) đã merge. [#31](https://github.com/DucPham-it/cinema-order-web/pull/31) đã merge tại `9c98e07`. [#39](https://github.com/DucPham-it/cinema-order-web/pull/39) đã merge tại `238242d`. [#41](https://github.com/DucPham-it/cinema-order-web/pull/41) đã merge tại `49cc221`. [Merge #44 và #45, CI #46 và phụ thuộc](#n5-w2-2212). | Đã cập nhật |
+| [W2-N5-AC01](task-briefs/tuan-2.md#w2-n5-ac01) | Theo dõi tiến độ và evidence | REP-01 | `5643962 + local` · 22/12 · [844e37b · 25/12](#n5-w2-2512) | [#16](https://github.com/DucPham-it/cinema-order-web/pull/16), [#25](https://github.com/DucPham-it/cinema-order-web/pull/25) và [#28](https://github.com/DucPham-it/cinema-order-web/pull/28) đã merge. [#31](https://github.com/DucPham-it/cinema-order-web/pull/31) đã merge tại `9c98e07`. [#39](https://github.com/DucPham-it/cinema-order-web/pull/39) đã merge tại `238242d`. [#41](https://github.com/DucPham-it/cinema-order-web/pull/41) đã merge tại `49cc221`. [Merge #44 và #45, CI #46 và phụ thuộc](#n5-w2-2212). [#48](https://github.com/DucPham-it/cinema-order-web/pull/48) đã merge tại [01ee94a](https://github.com/DucPham-it/cinema-order-web/commit/01ee94ad7eb01c05d9c00f5847eb856486ec72f3). | Đã cập nhật |
 | [W2-N5-AC02](task-briefs/tuan-2.md#w2-n5-ac02) | OpenAPI mock/fixture | API-12, SEC-05 | `b263880` · 20/12 | [Mock smoke](../../scripts/smoke-mock.mjs) kiểm tra 44 ví dụ request body, 94 tham số và 703 response qua 743 request HTTP, gồm CORS cho PATCH, ID vé giữa tra cứu và check-in, ID phim/rạp của bộ lọc doanh thu và các lỗi 404/409/422/429. Metadata còn thiếu theo AC05. | Pass mock |
-| [W2-N5-AC03](task-briefs/tuan-2.md#w2-n5-ac03) | Env, secret và mail sandbox | SEC-09 | `5643962 + local` · 22/12 | [Secret check](../../scripts/check-secrets.mjs) đạt trên source và bundle. Regression test cho mã check-in 8 ký tự, mật khẩu seed từ 8 ký tự, biến VITE và khóa dịch vụ tạm. Mailpit chỉ bind loopback. Chưa xác minh Supabase và secret cloud. [Kiểm tra role trên PostgreSQL test](#n5-w2-2012). [Quét artifact và kiểm tra trước triển khai](#n5-w2-2212). | Một phần |
+| [W2-N5-AC03](task-briefs/tuan-2.md#w2-n5-ac03) | Env, secret và mail sandbox | SEC-09 | `5643962 + local` · 22/12 · [844e37b · 25/12](#n5-w2-cloud-2512) | [Secret check](../../scripts/check-secrets.mjs) đạt trên source và bundle. Regression test cho mã check-in 8 ký tự, mật khẩu seed từ 8 ký tự, biến VITE và khóa dịch vụ tạm. Mailpit chỉ bind loopback. Chưa xác minh Supabase và secret cloud. [Kiểm tra role trên PostgreSQL test](#n5-w2-2012). [Quét artifact và kiểm tra trước triển khai](#n5-w2-2212). | Một phần |
 | [W2-N5-AC04](task-briefs/tuan-2.md#w2-n5-ac04) | CI đầy đủ và tích hợp tooling | TECH-01, QA-01, QA-02, TECH-09, API-12, TECH-11, QA-05 | `f6e9a73` · 22/12 | [CI #46](https://github.com/DucPham-it/cinema-order-web/actions/runs/51039152265) đạt cả ba job. Coverage API 84,74%. [Kết quả và artifact](#n5-w2-2212). | Pass CI |
-| [W2-N5-AC05](task-briefs/tuan-2.md#w2-n5-ac05) | OpenAPI generator, registry, Redocly và drift | TECH-09, API-12 | `5643962 + local` · 22/12 | [Registry](../../packages/contracts/registry/modules.mjs) có 36 operation từ N1 (16), N2 (3), N3 (13) và N4 (4). [Test contract](../../test/contracts.test.js) kiểm tra check-in raw 8–64 ký tự, Ticket và Notification chuẩn 8 ký tự. Drift đạt trên 3 spec, lint còn 3 cảnh báo localhost. [Còn 49](#n5-w2-2212) operation Core thuộc Catalog, quản lý suất chiếu và Admin dùng baseline W1. | Một phần |
+| [W2-N5-AC05](task-briefs/tuan-2.md#w2-n5-ac05) | OpenAPI generator, registry, Redocly và drift | TECH-09, API-12 | `5643962 + local` · 22/12 · [844e37b · 25/12](#n5-w2-registry-2512) | [Registry](../../packages/contracts/registry/modules.mjs) có 36 operation từ N1 (16), N2 (3), N3 (13) và N4 (4). [Test contract](../../test/contracts.test.js) kiểm tra check-in raw 8–64 ký tự, Ticket và Notification chuẩn 8 ký tự. Drift đạt trên 3 spec, lint còn 3 cảnh báo localhost. [Còn 49](#n5-w2-2212) operation Core thuộc Catalog, quản lý suất chiếu và Admin dùng baseline W1. | Một phần |
 | [W2-N5-AC06](task-briefs/tuan-2.md#w2-n5-ac06) | Stack FE và test framework | TECH-02, TECH-03, TECH-04, TECH-05, TECH-06, QA-06 | `09e6ebe` + local 14/12 | [FE package](../../apps/web/package.json), provider/reducer, shared button/input, Tailwind 4 và lazy routes; build/Data Router mock smoke pass. | Pass local |
 | [W2-N5-AC07](task-briefs/tuan-2.md#w2-n5-ac07) | Stack FE và test framework | TECH-03, TECH-05 | `09e6ebe` + local 14/12 | Form RHF/Zod + Query tải rạp và tạo Staff; [RTL](../../apps/web/src/features/auth/forms.test.jsx) và Playwright mock pass. | Pass mock/local |
 | [W2-N5-AC08](task-briefs/tuan-2.md#w2-n5-ac08) | Stack FE và test framework | QA-01, QA-02, QA-03, QA-04 | `5643962 + local` · 22/12 | 60/60 Playwright mock đạt. [Compose API thật](#n5-w2-2212) đạt 2/2 và 10/10 với [hai stack lần lượt](../../tests/e2e/README.md#running-all-compose-suites) để tách hạn mức đăng nhập. | Pass theo nhóm |
@@ -326,6 +326,75 @@ Nguồn chuẩn: [phiếu Tuần 1](task-briefs/tuan-1.md), [phiếu Tuần 2](t
 | [W2-N5-AC18](task-briefs/tuan-2.md#w2-n5-ac18) | Nghiệm thu UI theo nghiệp vụ | API-02 | `3c4d23f` + local 16/12 | [SeatMap RTL](../../apps/web/src/features/seatmap/page.test.jsx) giữ deadline và token ban đầu. Từ chối PATCH kéo dài TTL, thử lại thành công khi phản hồi hợp lệ. Chỉ giữ nguyên version khi bộ ghế không đổi. | Pass mock/local |
 | [W2-N5-AC19](task-briefs/tuan-2.md#w2-n5-ac19) | Nghiệm thu UI theo nghiệp vụ | API-02 | `3c4d23f` + local 16/12 | [SeatMap](../../apps/web/src/features/seatmap/page.jsx) cho thử lại cùng key khi POST thiếu dữ liệu hoặc timeout, giữ key và ghế khi retry liên tiếp gặp 429. PATCH 404 xóa hold. PATCH 200 thiếu version hoặc retry gặp 422 sau timeout vẫn khóa Checkout. Lỗi từ chối đổi ghế xác định khôi phục lựa chọn đã xác nhận. [Phản hồi N1](https://github.com/DucPham-it/cinema-order-web/pull/28#issuecomment-7764599575). | Pass mock/local |
 | [W2-N5-AC20](task-briefs/tuan-2.md#w2-n5-ac20) | Review chéo GitHub | REP-07 | `5643962 + local` · 22/12 | N5 đã review [#26](https://github.com/DucPham-it/cinema-order-web/pull/26#pullrequestreview-6342141542) tại `5f64ed1` và [#30](https://github.com/DucPham-it/cinema-order-web/pull/30#pullrequestreview-6351939697) tại `5c9a415`. [Rà soát local #22, #23 và #24](#n5-w2-1612). Đã yêu cầu sửa [#24](https://github.com/DucPham-it/cinema-order-web/pull/24#pullrequestreview-6371590445) tại `0fb50d8` và [#32](https://github.com/DucPham-it/cinema-order-web/pull/32#pullrequestreview-6371215580) tại `a7c6f02`. N5 đã approve [#32](https://github.com/DucPham-it/cinema-order-web/pull/32#pullrequestreview-6383553351) tại `89c3ef1`. [Kiểm tra lại hold và review bổ sung](#n5-w2-2012). [Đối chiếu review #45 và #46](#n5-w2-2212). | Đã review |
+
+<a id="n5-w2-2512"></a>
+#### Đối chiếu W2-N5 ngày 25/12/2026
+
+Rà lại 20 tiêu chí trên [main 844e37b](https://github.com/DucPham-it/cinema-order-web/commit/844e37b20e47c4cf2cde5e3588537fbfc4b95681). Giữ phạm vi và kết quả lịch sử trong bảng. AC03 và AC05 còn một phần. Lần kiểm tra local này dùng Windows và Node 24.21.0, khác Node 22 của dự án.
+
+- **AC01, AC02, AC04.** Đối chiếu [CI main](https://github.com/DucPham-it/cinema-order-web/actions/runs/51738918012) với các mốc mock và CI trong bảng. Sau khi cài phụ thuộc ở gốc và `apps/web`, lệnh `node --test test/n5-*.test.js test/contracts.test.js test/secret-hygiene.test.js` đạt 105/105. Giữ số liệu mock và coverage theo lần chạy gốc.
+- **AC04 · [#48](https://github.com/DucPham-it/cinema-order-web/pull/48).** Tách fixture Playwright và Git index, kiểm tra artifact và cập nhật minh chứng hồi quy. Head [333ca4d](https://github.com/DucPham-it/cinema-order-web/commit/333ca4d2bd2506c4d1ba2f4bc2d14080bde41873) đạt [3 job GitHub Actions](https://github.com/DucPham-it/cinema-order-web/actions/runs/51070843955) và 2 kiểm tra Vercel. Merge lúc 20:23:08 ngày 23/12/2026 (UTC+7).
+- **AC06–AC09.** Build frontend thành công. Vitest frontend đạt 238/238 trên 9 file. [Bốn nhóm Compose](#n5-db-clean) trên DB test bổ sung minh chứng cho runner và hạ tầng.
+- **AC10–AC14.** Playwright mock trên Edge với `n5-forms.spec.js`, `n5-responsive.spec.js` và `seatmap.spec.js` đạt 39/39 không retry. Phạm vi gồm tài khoản, soát vé, Catalog, SeatMap và điều hướng 360/768/1280 px.
+- **AC15–AC19.** Đối chiếu [SeatMap RTL](../../apps/web/src/features/seatmap/page.test.jsx) và [Playwright](../../tests/e2e/seatmap.spec.js) về polling, tối đa tám ghế, lỗi ghế lẻ, hạn giữ ghế và lựa chọn đã xác nhận sau lỗi PATCH. Các ca RTL nằm trong tổng Vitest ở trên.
+- **AC20.** N5 đã duyệt sau sửa [N1 #38 tại c517617](https://github.com/DucPham-it/cinema-order-web/pull/38#pullrequestreview-6427811094) và [N4 #43 tại 00e2903](https://github.com/DucPham-it/cinema-order-web/pull/43#pullrequestreview-6480603221).
+
+<a id="n5-w2-cloud-2512"></a>
+##### AC03 · Bằng chứng local và phần cần kiểm tra trên cloud
+
+- [#52 · e217dc8](https://github.com/DucPham-it/cinema-order-web/pull/52) bổ sung kiểm tra cấu hình DB và [minh chứng Compose](../evidence/w3-n5-db-compose.json) trên SHA `ab226bf`. Auth Staff 2/2, Auth Customer 3/3, Operations 2/2 và Booking 10/10 dùng DB test tạm.
+- [#58 · 92c4a84](https://github.com/DucPham-it/cinema-order-web/pull/58) khôi phục liên kết minh chứng AC21–23 và kiểm thử hồi quy. [#62 · 7e00f08](https://github.com/DucPham-it/cinema-order-web/pull/62) bổ sung kiểm tra dữ liệu Compose và cấu hình origin cloud. Các PR này xác minh công cụ và bằng chứng local.
+- Sau build, `npm run check:secrets` đạt trên các mẫu được quét trong source và bundle. Ba URL DB và các origin dịch vụ kiểm tra offline đang dùng môi trường local/Compose. Hai rewrite API và share trong [Vercel](../../apps/web/vercel.json) còn dùng URL mẫu. Chưa có đủ hồ sơ để kiểm tra TLS và phân quyền trên Supabase.
+- **Điều kiện chốt.** Theo [runbook](../runbooks/n5-cloud-readiness.md), đối chiếu project ref độc lập, kiểm tra ba profile DB với TLS verify-full, phối hợp N2 xác minh role/schema. Kiểm tra cấu hình từng dịch vụ, rewrite HTTPS và quyền riêng tư của inbox demo. Chỉ ghi SHA, thời điểm và kết quả đã ẩn thông tin nhạy cảm. Lượt này không kết nối DB hoặc triển khai cloud.
+
+<a id="n5-w2-registry-2512"></a>
+##### AC05 · Đối chiếu registry chính thức và preview Catalog
+
+- **Chính thức.** [Registry trên main](../evidence/w2-n5-registry.json) có 36/85 operation dùng metadata, 49 còn dùng baseline. `npm run contracts:check` khớp ba spec đã commit. `npm run contracts:lint` đạt với ba cảnh báo `no-server-example.com`.
+- **Preview tách biệt.** Với [generator N5 ce05f65](https://github.com/DucPham-it/cinema-order-web/commit/ce05f652f3165fcb5e09c41f1b9954d3edd41f88) và hai file Catalog từ [N2 #60 tại f7ec2f2](https://github.com/DucPham-it/cinema-order-web/commit/f7ec2f221b771939488b53a234589043752afe53), tám module cung cấp 85/85 operation gồm Core 81, Payment 3, Notification 1. Ba spec khớp bản preview vừa sinh, Redocly còn ba cảnh báo cùng loại. Đổi riêng `info.title` của Core trong bản thử khiến kiểm tra dừng với mã 1 và `SPEC DRIFT: core`. Khôi phục file rồi chạy lại đạt.
+- **Khác biệt với main.** Payment và Notification tương đương khi so sánh JSON. Core giữ nguyên 81 cặp phương thức/đường dẫn và các `operationId`. Có thay đổi ở `components` và 49 operation có `responses` khác, trong đó 35 thay đổi `parameters` và 17 thay đổi `requestBody`. Các nhóm có thể trùng nhau. Kết quả preview chưa xác nhận tương thích nghiệp vụ.
+- **Điều kiện chốt.** Sau khi metadata N2 được merge, tích hợp Catalog vào registry chính thức, rà khác biệt schema với N2, sinh lại spec và inventory, chạy kiểm tra contract, drift, lint và lưu CI đúng SHA. Kiểm lại tổng operation nếu các module khác thay đổi trước khi tích hợp.
+
+###### Tái lập AC05 trong thư mục tạm
+
+**Không chạy trực tiếp trên main tại `844e37b`.** Generator ở SHA này bỏ qua `--catalog-preview`. Lệnh kiểm tra có thể trả mã 0 với 7 module dù vẫn dùng baseline. Khi thiếu `--check`, generator cũ còn ghi vào thư mục spec chính thức.
+
+Chạy từ gốc repo bằng PowerShell 7.3+ với Git, tar và npm. Nếu thiếu commit, chạy `git fetch --no-tags origin refs/heads/test/w3-n5-catalog-acceptance refs/pull/60/head` trước. Dùng đúng hai SHA dưới đây. Giải nén N5 trước để lấy cả lockfile, sau đó bổ sung đúng hai file N2. Lệnh cài dependencies ngay trong thư mục tạm và chỉ chấp nhận kết quả 85/85, 3 spec khớp và 8 module.
+
+```powershell
+$n5 = 'ce05f652f3165fcb5e09c41f1b9954d3edd41f88'
+$n2 = 'f7ec2f221b771939488b53a234589043752afe53'
+$tmp = [System.IO.Directory]::CreateTempSubdirectory('n5-ac05-').FullName
+Write-Output $tmp
+git archive -o "$tmp/n5.tar" $n5
+if ($LASTEXITCODE) { throw 'Thiếu nguồn N5' }
+git archive -o "$tmp/n2.tar" $n2 packages/contracts/schemas/catalog.js packages/contracts/schemas/catalog.metadata.js
+if ($LASTEXITCODE) { throw 'Thiếu nguồn N2' }
+Push-Location -LiteralPath $tmp -ErrorAction Stop
+try {
+  foreach ($source in 'n5.tar', 'n2.tar') {
+    tar -xf $source
+    if ($LASTEXITCODE) { throw "Không giải nén được $source" }
+  }
+  npm ci --no-audit --no-fund
+  if ($LASTEXITCODE) { throw 'Không cài được dependencies' }
+  $gen = 'packages/contracts/scripts/generate-openapi.mjs'
+  node $gen --catalog-preview
+  if ($LASTEXITCODE) { throw 'Không sinh được preview' }
+  $result = node $gen --catalog-preview --check
+  if ($LASTEXITCODE -or $result -cne 'Catalog preview: 85/85 operations with metadata. OpenAPI: 3 specs match; 8 owner modules registered.') {
+    throw 'Sai phạm vi preview hoặc spec bị lệch'
+  }
+  Write-Output $result
+  $out = 'packages/contracts/dist/catalog-preview'
+  npm run contracts:lint -- "$out/openapi.core.json" "$out/openapi.payment.json" "$out/openapi.notification.json"
+  if ($LASTEXITCODE) { throw 'Redocly thất bại' }
+} finally {
+  Pop-Location
+}
+```
+
+Đối chiếu file trong `packages/contracts/dist/catalog-preview/` của thư mục tạm được in ra với `contracts/` tại `844e37b`. Nếu kiểm tra drift, chỉ sửa bản preview trong thư mục tạm. Sau khi xác nhận mã 1, sinh lại preview rồi kiểm tra lại trước khi dùng kết quả.
 
 <a id="n5-w2-2212"></a>
 #### Đối chiếu W2-N5 ngày 22/12/2026
