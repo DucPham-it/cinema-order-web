@@ -227,7 +227,7 @@ for (const width of [360, 768, 1280]) {
     await expect(page.getByText("Đã xác nhận", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Tạo giao dịch" })).toHaveCount(0);
     await page.getByRole("link", { name: "Lịch sử" }).click();
-    const order = page.getByRole("link", { name: "Đơn " + booking.id });
+    const order = page.getByRole("link", { name: "Xem chi tiết" });
     await expect(order).toBeVisible();
     await checkScreen(page, testInfo, "customer-booking-history");
     await order.click();
@@ -403,7 +403,7 @@ for (const signedIn of [false, true]) {
       }).click();
 
       await page.getByRole("link", {
-        name: "Đơn " + booking.id,
+        name: "Xem chi tiết",
       }).click();
     } else {
       // Guest rời checkout trước khi tạo giao dịch.

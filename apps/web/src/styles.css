@@ -1239,6 +1239,10 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .booking-status { border-radius: 0.25rem; padding: 0.35rem 0.6rem; background: var(--muted); font-weight: 750; }
 .booking-status-pending_payment { color: #754708; background: #fae6b2; }
 .booking-status-confirmed, .booking-confirmation { color: var(--green); background: color-mix(in srgb, var(--green) 14%, var(--white)); }
+.booking-status-expired, .booking-status-payment_failed, .booking-status-cancelled {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 17%, var(--white));
+}
 .booking-confirmation { border: 1px solid color-mix(in srgb, var(--green) 50%, var(--line)); border-radius: 0.3rem; padding: 0.55rem 0.75rem; margin-top: 0.55rem; }
 .booking-pair, .booking-price-line { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
 .booking-pair strong, .booking-price-line > strong { text-align: end; overflow-wrap: anywhere; }
@@ -1292,6 +1296,44 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   border-top: 2px dashed var(--line);
 }
 .ticket-qr { display: block; margin: 0 auto 0.65rem; max-width: 100%; height: auto; }
+
+#root:has(.booking-history) { display: flex; flex-direction: column; min-height: 100vh; }
+#root:has(.booking-history) > .cinema-footer { margin-top: auto; }
+.booking-history { width: min(100%, 53.75rem); margin-inline: auto; }
+.booking-history h1 {
+  font-family: "Big Shoulders Display", "Arial Narrow", Bahnschrift, "Segoe UI", sans-serif;
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  font-stretch: condensed;
+  margin: 0 0 0.25rem;
+}
+.booking-history .booking-breadcrumb { margin-bottom: 0.45rem; }
+.booking-history-intro { margin: 0 0 1rem; color: var(--muted-ink); }
+.booking-history-panel { padding: 1rem; color: var(--navy); }
+.booking-history-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; margin-bottom: 0.5rem; }
+.booking-history-filters .field { flex: 0 1 18rem; margin: 0; min-width: 0; font-weight: 700; }
+.booking-history-filters select {
+  display: block;
+  min-height: 2.65rem;
+  border-color: var(--line);
+}
+.booking-history-list { margin: 0; padding: 0; list-style: none; }
+.booking-history-row { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; padding-block: 0.75rem; }
+.booking-history-row > div { min-width: 0; overflow-wrap: anywhere; }
+.booking-history-row + .booking-history-row { border-top: 1px solid var(--line); }
+.booking-history-row h2 {
+  font: 750 1.25rem/1.3 var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+  margin: 0 0 0.15rem;
+}
+.booking-history-row p { margin: 0; }
+.booking-history-actions { display: flex; align-items: center; flex: none; flex-wrap: wrap; gap: 0.7rem; max-width: 100%; }
+.booking-history-actions a { border-color: var(--red); color: var(--red); }
+.booking-history-panel .pager:empty { display: none; }
+@media (max-width: 35rem) {
+  .booking-history-row { flex-direction: column; align-items: start; gap: 0.5rem; }
+  .booking-history-filters .field { flex: 1 1 10rem; }
+}
 
 .lookup-page {
   display: grid;

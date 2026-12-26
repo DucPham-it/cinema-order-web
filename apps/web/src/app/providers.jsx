@@ -209,4 +209,4 @@ export function useBooking(showtimeId) {
     ? bookings.values().next().value : bookings.get(showtimeId);
   return { ...(entry ?? emptyBooking), dispatch };
 }
-export const roleHome = role => role === "admin" ? "/admin/users/new" : ["staff", "manager"].includes(role) ? "/operations/check-in" : "/";
+export const roleHome = role => role === "admin" ? "/operations/showtimes" : ["staff", "manager"].includes(role) ? "/operations/check-in" : "/";

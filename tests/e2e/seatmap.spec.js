@@ -1,18 +1,21 @@
 import { test, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
-import { respond } from "./helpers.js";
+import { example, respond } from "./helpers.js";
 
 test("shared router offers checkout only with the N4 route manifest and a confirmed hold", async ({ page }) => {
   const integrated = existsSync(new URL("../../apps/web/src/features/checkout/booking-routes.js", import.meta.url));
   await page.setViewportSize({ width: 360, height: 800 });
-  await respond(page, "**/api/v1/showtimes/*/holds", "/showtimes/{showtimeId}/holds", "post", 201, body => {
-    body.data.expiresAt = new Date(Date.now() + 120000).toISOString();
-    return body;
-  });
-  await page.goto("/showtimes/00000000-0000-4000-8000-000000000009/seats");
+  const showtime = example("/showtimes", "get", 200).data.items[0];
+  await page.goto("/book");
+  await page.getByRole("combobox", { name: "Phim", exact: true }).selectOption(showtime.movieId);
+  await page.getByRole("combobox", { name: "Rạp", exact: true }).selectOption(showtime.cinemaId);
+  await page.getByRole("combobox", { name: "Ngày chiếu", exact: true }).selectOption({ index: 1 });
+  await page.getByRole("combobox", { name: "Giờ chiếu", exact: true }).selectOption(showtime.id);
+  await page.getByRole("button", { name: "Chọn ghế →" }).click();
+  await expect(page).toHaveURL(new RegExp("/showtimes/" + showtime.id + "/seats$"));
   const checkout = page.getByRole("button", { name: integrated ? "Tiếp tục →" : "Giữ ghế", exact: true });
   await expect(checkout).toBeDisabled();
-  await page.getByRole("button", { name: "A1", exact: true }).click();
+  await page.getByRole("button", { name: "A2", exact: true }).click();
   await expect(checkout).toBeEnabled();
   await checkout.focus();
   await page.keyboard.press("Enter");
@@ -22,6 +25,7 @@ test("shared router offers checkout only with the N4 route manifest and a confir
   }
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(page.getByRole("heading", { name: "Thông tin đặt vé" })).toBeVisible();
+  await expect(page.locator(".booking-review")).toContainText("A2");
   await expect(page.getByLabel("Họ và tên")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -57,11 +61,6 @@ test("mock Staff session is restored before a direct public SeatMap can create a
 test("mock customer uses JWT without guest credentials on hold and PATCH", async ({ page }) => {
   await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 200);
   await respond(page, "**/api/v1/me", "/me", "get", 200);
-  await respond(page, "**/api/v1/showtimes/*/holds", "/showtimes/{showtimeId}/holds", "post", 201, body => {
-    body.data.expiresAt = new Date(Date.now() + 240000).toISOString();
-    delete body.data.holdToken;
-    return body;
-  });
   await page.goto("/showtimes/00000000-0000-4000-8000-000000000009/seats");
   await page.getByRole("button", { name: "A1", exact: true }).click();
   for (const method of ["POST", "PATCH"]) {
@@ -78,6 +77,8 @@ test("mock customer uses JWT without guest credentials on hold and PATCH", async
     expect(headers["x-hold-token"]).toBeUndefined();
     expect(Boolean(headers["idempotency-key"])).toBe(method === "POST");
   }
+  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(page.locator(".booking-review")).toContainText("A1, A2");
 });
 
 test("zero-based grid and selected seat remain visually distinct", async ({ page }) => {

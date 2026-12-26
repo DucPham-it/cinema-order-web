@@ -396,7 +396,7 @@ function paymentOutbox(bookingId) {
 
   test("customer history reports overdue pending bookings as expired before opening details", async () => {
     const token = customerTokens[0];
-    const history = () => api.get("/api/v1/me/bookings").set("Authorization", `Bearer ${token}`).expect(200);
+    const history = (query = {}) => api.get("/api/v1/me/bookings").query(query).set("Authorization", `Bearer ${token}`).expect(200);
     const reserve = async seat => {
       const { body: { data: hold } } = await createHold(seat.id, { token }).expect(201);
       const { body: { data: booking } } = await createBooking(hold, { token }).expect(201);
@@ -405,7 +405,10 @@ function paymentOutbox(bookingId) {
     const freeId = await reserve(fixtures.seats[1]);
     const paidId = await reserve(fixtures.seats[0]);
     const before = await history();
-    expect(before.body.data.items).toContainEqual(expect.objectContaining({ id: paidId, status: "pending_payment" }));
+    expect(before.body.data.items).toContainEqual(expect.objectContaining({
+      id: paidId, status: "pending_payment", startsAt: new Date(showtime.starts_at).toISOString(),
+      cinemaName: fixtures.cinema.name, seatLabels: ["A1"],
+    }));
 
     await table("bookings").whereIn("id", [paidId, freeId]).update({ expires_at: db.fn.now() });
     const after = await history();
@@ -413,6 +416,9 @@ function paymentOutbox(bookingId) {
       expect.objectContaining({ id: paidId, status: "expired" }),
       expect.objectContaining({ id: freeId, status: "confirmed" }),
     ]));
+    const filtered = await history({ status: "expired", pageSize: 1 });
+    expect(filtered.body.data.pagination.total).toBe(1);
+    expect(filtered.body.data.items).toEqual([expect.objectContaining({ id: paidId, status: "expired" })]);
     const detail = await api.get(`/api/v1/bookings/${paidId}`).set("Authorization", `Bearer ${token}`).expect(200);
     expect(detail.body.data.status).toBe("expired");
   });

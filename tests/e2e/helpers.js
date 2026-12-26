@@ -37,3 +37,10 @@ export async function openAdminPasswordReset(page) {
   await page.getByRole("link", { name: "Người dùng", exact: true }).press("Enter");
   await page.getByRole("link", { name: "Đặt mật khẩu theo ID", exact: true }).press("Enter");
 }
+
+export async function openStaffCreation(page) {
+  const mobileMenu = page.getByRole("button", { name: "Menu", exact: true });
+  if (await mobileMenu.isVisible()) await mobileMenu.press("Space");
+  await page.getByRole("link", { name: "Người dùng", exact: true }).press("Enter");
+  await page.getByRole("link", { name: "Tạo nhân viên", exact: true }).press("Enter");
+}

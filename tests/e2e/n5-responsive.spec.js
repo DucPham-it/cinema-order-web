@@ -206,7 +206,7 @@ for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
     }
     for (const [label, allowed] of [
       ["Người dùng", role === "admin"], ["Danh mục", role === "admin"], ["Đơn đặt vé", ["admin", "manager"].includes(role)],
-      ["Soát vé", ["admin", "manager", "staff"].includes(role)], ["Vé của tôi", role === "customer"],
+      ["Soát vé", ["admin", "manager", "staff"].includes(role)], ["Vé của tôi", false],
     ]) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveCount(allowed ? 1 : 0);
     await page.keyboard.press("Tab");
     await expect(nav.getByRole("link").first()).toBeFocused();
@@ -248,9 +248,44 @@ test("mobile avatar opens the account menu independently of navigation", async (
   await expect(avatar).toBeFocused();
   await expect(accountLinks).toBeHidden();
   await avatar.press("Enter");
-  await accountLinks.getByRole("link", { name: "Hồ sơ" }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  await accountLinks.getByRole("link", { name: "Vé của tôi" }).click();
+  await expect(page).toHaveURL(/\/me\/bookings$/);
+  await expect(page.getByRole("heading", { name: "Vé của tôi", exact: true })).toBeVisible();
   await expect(accountLinks).toBeHidden();
+});
+
+test("desktop My tickets is in the avatar menu and filters booking status", async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 850 });
+  await respond(page, "**/api/v1/me", "/me", "get", 200);
+  await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 200);
+  await signIn(page, "customer");
+
+  const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+  await expect(nav.getByRole("link", { name: "Vé của tôi", exact: true })).toHaveCount(0);
+  const menu = await openAccountMenu(page);
+  await menu.getByRole("link", { name: "Vé của tôi", exact: true }).click();
+  await expect(menu).toBeHidden();
+
+  const item = example("/me/bookings", "get", 200).data.items[0];
+  const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: item.movieTitle }) });
+  await expect(row).toContainText(item.cinemaName);
+  await expect(row).toContainText(item.seatLabels[0]);
+  await expect(row).toContainText("Đã xác nhận");
+
+  const status = page.getByRole("combobox", { name: "Trạng thái đơn", exact: true });
+  await status.selectOption("pending_payment");
+  await expect(row).toBeVisible();
+  await page.getByRole("button", { name: "Lọc đơn" }).click();
+  await expect(page).toHaveURL(/status=pending_payment/);
+  await expect(page.getByText("Không có đơn phù hợp.")).toBeVisible();
+  await page.reload();
+  await expect(status).toHaveValue("pending_payment");
+  await expect(page.getByText("Không có đơn phù hợp.")).toBeVisible();
+
+  await status.selectOption("confirmed");
+  await page.getByRole("button", { name: "Lọc đơn" }).click();
+  await row.getByRole("link", { name: "Xem chi tiết" }).click();
+  await expect(page).toHaveURL(new RegExp("/me/bookings/" + item.id + "$"));
 });
 
 test("desktop guest header separates centered navigation and right-aligned actions", async ({ page }) => {
@@ -322,10 +357,13 @@ for (const role of ["customer", "admin", "manager", "staff"]) {
   });
 }
 
-test("desktop Admin sees the avatar and can open the account menu", async ({ page }) => {
+test("desktop Admin lands on the showtimes list and can open the account menu", async ({ page }) => {
   await page.setViewportSize({ width: 1536, height: 850 });
   await signIn(page, "admin");
-  await expect(page).toHaveURL(/\/admin\/users\/new$/);
+  await expect(page).toHaveURL(/\/operations\/showtimes$/);
+  await expect(page.getByRole("heading", { name: "Suất chiếu", exact: true })).toBeVisible();
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tạo suất nháp", exact: true })).toHaveCount(0);
   await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 200);
   await respond(page, "**/api/v1/me", "/me", "get", 200, body => {
     body.data.role = "admin";
@@ -390,7 +428,7 @@ test("workspace keeps one active route and closes the menu when resizing", async
   await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(page, "admin");
   const rail = page.getByRole("navigation", { name: "Nghiệp vụ rạp" });
-  await expect(rail.locator('[aria-current="page"]')).toHaveText("Người dùng");
+  await expect(rail.locator('[aria-current="page"]')).toHaveText("Suất chiếu");
   await rail.getByRole("link", { name: "Soát vé" }).press("Enter");
   await expect(rail.locator('[aria-current="page"]')).toHaveText("Soát vé");
   const menu = page.getByRole("button", { name: "Menu", exact: true });
@@ -471,7 +509,7 @@ test("Admin selects an employee from the directory instead of typing an ID", asy
   });
   await respond(page, "**/api/v1/admin/cinemas?*", "/admin/cinemas", "get", 200);
   await signIn(page, "admin");
-  await expect(page).toHaveURL(/\/admin\/users\/new$/);
+  await expect(page).toHaveURL(/\/operations\/showtimes$/);
   await openAdminPasswordReset(page);
   await page.getByRole("link", { name: "Chọn nhân viên từ danh sách" }).click();
   await expect(page).toHaveURL(/\/admin\/users$/);

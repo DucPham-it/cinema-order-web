@@ -3,9 +3,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
+import { Button } from "../../components/ui/button.jsx";
 import { BookingDetails } from "./booking-details.jsx";
 import { bookingStatus, formatVnd } from "./booking-summary.jsx";
 import { fetchBookingDetails } from "./booking-api.js";
+
+const showDate = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric",
+});
+const showTime = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
 
 function CustomerOnly({ children }) {
   const { ready, user, version } = useSession();
@@ -24,9 +32,19 @@ function BookingHistoryContent() {
   const { version } = useSession();
   const requestedPage = Number(params.get("page"));
   const page = Number.isInteger(requestedPage) && requestedPage > 0 && requestedPage <= 1_000_000 ? requestedPage : 1;
+  const requestedStatus = params.get("status");
+  const status = Object.hasOwn(bookingStatus, requestedStatus) ? requestedStatus : "";
+  function setFilters(nextPage, nextStatus) {
+    setParams({
+      ...(nextStatus && { status: nextStatus }),
+      ...(nextPage > 1 && { page: nextPage }),
+    });
+  }
   const list = useQuery({
-    queryKey: ["customer-bookings", version, page],
-    queryFn: async ({ signal }) => (await api.get("/me/bookings", { params: { page, pageSize: 20 }, signal })).data.data,
+    queryKey: ["customer-bookings", version, page, status],
+    queryFn: async ({ signal }) => (await api.get("/me/bookings", {
+      params: { page, pageSize: 20, ...(status && { status }) }, signal,
+    })).data.data,
     refetchInterval: ({ state }) => {
       const deadlines = (state.data?.items ?? []).filter(item => item.status === "pending_payment")
         .map(item => Date.parse(item.expiresAt)).filter(Number.isFinite);
@@ -36,22 +54,61 @@ function BookingHistoryContent() {
     refetchOnWindowFocus: "always",
   });
 
-  return <section className="panel space-y-3">
-    <h1>Lịch sử đặt vé</h1>
-    {list.isPending ? <p role="status">Đang tải lịch sử…</p>
-      : list.isError ? <p role="alert">{requestMessage(list.error)}</p>
-      : list.data.items.length ? <ul className="grid list-none gap-3 md:grid-cols-2">
-        {list.data.items.map(item => <li key={item.id} className="panel space-y-1">
-          <Link className="break-all underline" to={"/me/bookings/" + item.id}>Đơn {item.id}</Link>
-          <p>{bookingStatus[item.status]} · {formatVnd(item.totalVnd)}</p>
-        </li>)}
-      </ul> : <p>Chưa có đơn đặt vé.</p>}
-    <div className="pager">
-      {page > 1 && <button type="button" onClick={() => setParams({ page: page - 1 })}>Trang trước</button>}
-      {list.data && page * list.data.pagination.pageSize < list.data.pagination.total &&
-        <button type="button" onClick={() => setParams({ page: page + 1 })}>Trang sau</button>}
-    </div>
+  return <section className="booking-history">
+    <nav className="booking-breadcrumb" aria-label="Đường dẫn">
+      <Link to="/">Trang chủ</Link> / <span aria-current="page">Vé của tôi</span>
+    </nav>
+    <h1>Vé của tôi</h1>
+    <p className="booking-history-intro">Theo dõi trạng thái và quản lý các đơn đặt vé.</p>
+    <section className="panel booking-history-panel" aria-label="Danh sách đơn đặt vé">
+      <form className="booking-history-filters" onSubmit={event => {
+        event.preventDefault();
+        setFilters(1, event.currentTarget.elements.namedItem("status").value);
+      }}>
+        <div className="field">
+          <label htmlFor="booking-history-status">Trạng thái đơn</label>
+          <select id="booking-history-status" key={status} name="status" defaultValue={status}>
+            <option value="">Tất cả trạng thái</option>
+            {Object.entries(bookingStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+        <Button type="submit">Lọc đơn</Button>
+      </form>
+      {list.isPending ? <p role="status">Đang tải lịch sử…</p>
+        : list.isError ? <p role="alert">{requestMessage(list.error)}</p>
+        : list.data.items.length ? <ul className="booking-history-list">
+          {list.data.items.map(item => <BookingHistoryRow key={item.id} item={item} />)}
+        </ul> : <p>{status ? "Không có đơn phù hợp." : "Chưa có đơn đặt vé."}</p>}
+      <div className="pager">
+        {page > 1 && <button type="button" onClick={() => setFilters(page - 1, status)}>Trang trước</button>}
+        {list.data && page * list.data.pagination.pageSize < list.data.pagination.total &&
+          <button type="button" onClick={() => setFilters(page + 1, status)}>Trang sau</button>}
+      </div>
+    </section>
   </section>;
+}
+
+function BookingHistoryRow({ item }) {
+  const startsAt = Date.parse(item.startsAt);
+  const showtime = Number.isFinite(startsAt) ? `${showDate.format(startsAt)} · ${showTime.format(startsAt)}` : null;
+  const titleId = "booking-title-" + item.id;
+  return <li className="booking-history-row">
+    <div>
+      <h2 id={titleId}>{item.movieTitle ? <span data-no-translate="">{item.movieTitle}</span> : "Đơn đặt vé"}</h2>
+      <p className="booking-muted">
+        <span title={item.id}>{item.id.slice(-8).toUpperCase()}</span>
+        {item.cinemaName && <> · <span data-no-translate="">{item.cinemaName}</span></>}
+        {showtime && <> · <time dateTime={item.startsAt}>{showtime}</time></>}
+      </p>
+      <p>{item.seatLabels?.length > 0 && <>Ghế {item.seatLabels.join(", ")} · </>}{formatVnd(item.totalVnd)}</p>
+    </div>
+    <div className="booking-history-actions">
+      <span className={`booking-status booking-status-${item.status}`}>{bookingStatus[item.status]}</span>
+      <Button asChild variant="outline">
+        <Link to={"/me/bookings/" + item.id} aria-describedby={titleId}>Xem chi tiết</Link>
+      </Button>
+    </div>
+  </li>;
 }
 
 export function BookingDetailPage() {
@@ -66,7 +123,7 @@ function BookingDetailContent({ bookingId }) {
   const detail = useQuery({ queryKey: key, queryFn: ({ signal }) => fetchBookingDetails(bookingId, null, signal) });
 
   return <div className="space-y-3">
-    <Link to="/me/bookings" className="underline">Về lịch sử đặt vé</Link>
+    <Link to="/me/bookings" className="underline">Về Vé của tôi</Link>
     <h1 className="text-2xl font-semibold">Chi tiết đặt vé</h1>
     {detail.isPending ? <p role="status">Đang tải chi tiết…</p>
       : detail.isError ? <p role="alert">{requestMessage(detail.error)}</p>

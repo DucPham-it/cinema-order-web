@@ -7505,6 +7505,22 @@
             },
             "example": 20,
             "required": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending_payment",
+                "confirmed",
+                "expired",
+                "payment_failed",
+                "cancellation_pending",
+                "cancelled"
+              ]
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -7567,7 +7583,13 @@
                         "status": "confirmed",
                         "totalVnd": 160000,
                         "createdAt": "2026-12-20T10:00:00Z",
-                        "expiresAt": "2026-12-20T10:05:00Z"
+                        "expiresAt": "2026-12-20T10:05:00Z",
+                        "movieTitle": "Mặt Trời",
+                        "cinemaName": "Cinema Quận 1",
+                        "startsAt": "2026-12-20T12:30:00Z",
+                        "seatLabels": [
+                          "A1"
+                        ]
                       }
                     ],
                     "pagination": {
@@ -24534,6 +24556,29 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "movieTitle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "cinemaName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seatLabels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "maxItems": 8
           }
         },
         "required": [

@@ -990,11 +990,11 @@ export function createBookingService({
     },
 
     // 6. GET /me/bookings (Customer)
-    async listCustomerBookings({ actor, page = 1, pageSize = 20 }) {
+    async listCustomerBookings({ actor, page = 1, pageSize = 20, status }) {
       if (!actor || actor.role !== "customer") {
         throw new AppError(403, "FORBIDDEN", "Chỉ khách hàng được xem lịch sử đơn");
       }
-      return repository.listCustomerBookings(actor.id, { page, pageSize });
+      return repository.listCustomerBookings(actor.id, { page, pageSize, status });
     },
 
     // 7. GET /bookings/:bookingId (Customer owner)

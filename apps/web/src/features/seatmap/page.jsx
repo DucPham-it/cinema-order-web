@@ -13,7 +13,6 @@ import { useSeatWebSocket } from "./use-seat-websocket.js";
 const connectionLabels = {
   live: "Cập nhật trực tiếp",
   reconnecting: "Đang kết nối lại",
-  polling: "Cập nhật định kỳ",
 };
 
 export function SeatMapPage({ checkoutEnabled = false }) {
@@ -268,11 +267,13 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
             <span><i className="seat-swatch" aria-hidden="true" />Thường</span>
             <span><i className="seat-swatch vip" aria-hidden="true" />VIP</span>
             <span><i className="seat-swatch couple" aria-hidden="true" />Đôi</span>
-            <span><i className="seat-swatch unavailable" aria-hidden="true" />Đã bán / Giữ</span>
+            <span><i className="seat-swatch unavailable" aria-hidden="true" />Đã bán</span>
             <span><i className="seat-swatch selected" aria-hidden="true" />Đang chọn</span>
           </div>
         </>}
-        <p className="seat-connection booking-muted" aria-live="polite">{connectionLabels[connection]}</p>
+        {connectionLabels[connection] && <p className="seat-connection booking-muted" aria-live="polite">
+          {connectionLabels[connection]}
+        </p>}
         <p className="sr-only" aria-live="polite">Đã chọn {selected.length}/8 vị trí ghế.</p>
       </section>
       <aside className="panel seat-order">

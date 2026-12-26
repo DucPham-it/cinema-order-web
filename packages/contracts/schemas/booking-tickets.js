@@ -59,6 +59,10 @@ export const paginationQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+export const bookingHistoryQuerySchema = paginationQuerySchema.extend({
+  status: bookingStatusSchema.optional(),
+});
+
 export const paginationMetaSchema = z
   .object({
     page: z.number().int().min(1),
@@ -191,6 +195,10 @@ export const bookingSummarySchema = z
     totalVnd: vndAmountSchema,
     createdAt: isoDateTimeSchema,
     expiresAt: isoDateTimeSchema,
+    movieTitle: z.string().min(1).max(500).optional(),
+    cinemaName: z.string().min(1).max(500).optional(),
+    startsAt: isoDateTimeSchema.optional(),
+    seatLabels: z.array(bookedSeatSchema.shape.seatLabel).max(8).optional(),
   })
   .strict();
 
@@ -498,7 +506,7 @@ export const bookingTicketRoutes = Object.freeze([
     tags: ["booking"],
     permissions: "Customer",
     request: {
-      query: paginationQuerySchema,
+      query: bookingHistoryQuerySchema,
     },
     responses: {
       200: bookingListResponseSchema,

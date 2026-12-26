@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { test, expect } from "@playwright/test";
-import { example, openAccountMenu, openAdminPasswordReset, signIn } from "./helpers.js";
+import { example, openAccountMenu, openAdminPasswordReset, openStaffCreation, signIn } from "./helpers.js";
 
 // Optional local audit. An explicit request must fail if axe is missing.
 const axe = process.env.N5_AXE === "1" ? createRequire(import.meta.url)("axe-core") : null;
@@ -9,7 +9,7 @@ const forms = [
   { fields: ["Email", "Mật khẩu"], submit: "Đăng nhập" },
   { role: "staff", fields: ["Mã vé"], submit: "Kiểm tra vé" },
   { role: "customer", link: "Đổi mật khẩu", fields: ["Mật khẩu hiện tại", "Mật khẩu mới"], submit: "Xác nhận" },
-  { role: "admin", fields: ["Email", "Họ tên", "Vai trò", "Rạp", "Mật khẩu ban đầu"], submit: "Tạo tài khoản" },
+  { role: "admin", link: "Tạo nhân viên", fields: ["Email", "Họ tên", "Vai trò", "Rạp", "Mật khẩu ban đầu"], submit: "Tạo tài khoản" },
   { role: "admin", link: "Reset nhân viên", fields: ["ID nhân viên", "Mật khẩu mới"], submit: "Xác nhận" },
   { role: "manager", link: "Đổi mật khẩu", fields: ["Mật khẩu hiện tại", "Mật khẩu mới"], submit: "Xác nhận" },
 ];
@@ -46,6 +46,7 @@ for (const width of [360, 768, 1280]) {
       }
       if (link) {
         if (link === "Reset nhân viên") await openAdminPasswordReset(page);
+        else if (link === "Tạo nhân viên") await openStaffCreation(page);
         else await (await openAccountMenu(page)).getByRole("link", { name: link, exact: true }).press("Enter");
       }
       const controls = fields.map(name => page.getByLabel(name, { exact: true }));

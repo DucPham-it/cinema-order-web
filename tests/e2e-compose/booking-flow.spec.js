@@ -140,7 +140,7 @@ test("Customer books a free showtime and sees the ticket in history against Comp
   expect(booking.totalVnd).toBe(0);
   await expect(page.getByRole("button", { name: "Tạo giao dịch" })).toHaveCount(0);
   await page.goto("/me/bookings");
-  await page.getByRole("link", { name: "Đơn " + booking.id }).click();
+  await page.locator(`a[href="/me/bookings/${booking.id}"]`).click();
   await expectTicketText(page, booking.tickets[0].qrToken);
   await expectTicketQr(page, booking.tickets[0].qrToken);
   expect((await requestCancellation(page)).status()).toBe(200);
@@ -178,7 +178,7 @@ test("Customer pays and can copy the same ticket from history while another acco
   const detailsRequest = page.waitForResponse(response =>
     response.request().method() === "GET" && response.url().endsWith("/api/v1/bookings/" + booking.id),
   );
-  await page.getByRole("link", { name: "Đơn " + booking.id }).click();
+  await page.locator(`a[href="/me/bookings/${booking.id}"]`).click();
   const details = await detailsRequest;
   expect(details.status()).toBe(200);
   const { data } = await details.json();

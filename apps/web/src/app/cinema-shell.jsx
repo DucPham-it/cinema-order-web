@@ -187,7 +187,6 @@ function Navigation({ session, hasRoute, links, operator, workspace }) {
           <NavLink to="/book">Đặt vé</NavLink>
         </>}
         {!operator && hasRoute("lookup") && <NavLink to="/lookup">Tra cứu vé</NavLink>}
-        {hasTickets && <NavLink to="/me/bookings">Vé của tôi</NavLink>}
         {ready && user && !operator && <div className="nav-account-shortcuts"><AccountLinks signOut={session.signOut} /></div>}
       </nav>
       {!ready ? <span className="cinema-session-status" role="status">Đang kiểm tra phiên…</span> :

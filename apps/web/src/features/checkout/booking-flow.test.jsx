@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import { api } from "../../api/client.js";
@@ -181,8 +181,9 @@ it("refreshes an open Customer history when the payment deadline passes", async 
   api.get.mockResolvedValueOnce(response(page))
     .mockResolvedValue(response({ ...page, items: [{ ...item, status: "expired" }] }));
   show(<BookingHistoryPage />);
-  expect(await screen.findByText(/Chờ thanh toán/)).toBeVisible();
-  expect(await screen.findByText(/Đã hết hạn/, {}, { timeout: 3000 })).toBeVisible();
+  const order = within(await screen.findByRole("listitem"));
+  expect(order.getByText("Chờ thanh toán")).toBeVisible();
+  expect(await order.findByText("Đã hết hạn", {}, { timeout: 3000 })).toBeVisible();
   expect(api.get).toHaveBeenCalledTimes(2);
 });
 

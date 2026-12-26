@@ -639,34 +639,47 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
 
     // --- Listing Queries ---
 
-    async listCustomerBookings(userId, { page = 1, pageSize = 20 }) {
-      const base = from(db, "bookings").where({ user_id: userId });
-      const [{ count }] = await base.clone().count({ count: "*" });
-      const rows = await base
-        .orderBy([
-          { column: "created_at", order: "desc" },
-          { column: "id", order: "desc" },
-        ])
-        .limit(pageSize)
-        .offset((page - 1) * pageSize)
-        .select("id", "showtime_id", "total_vnd", "created_at", "expires_at",
-          db.raw(`CASE WHEN status = 'pending_payment' AND expires_at <= statement_timestamp()
-                       THEN 'expired' ELSE status END AS status`));
+    async listCustomerBookings(userId, { page = 1, pageSize = 20, status }) {
+      return db.transaction(async (trx) => {
+        const source = from(trx, "bookings as b").where({ "b.user_id": userId })
+          .join("showtimes as s", "s.id", "b.showtime_id")
+          .join("movies as m", "m.id", "s.movie_id")
+          .join("auditoriums as a", "a.id", "s.auditorium_id")
+          .join("cinemas as c", "c.id", "a.cinema_id")
+          .select("b.id", "b.showtime_id", "b.total_vnd", "b.created_at", "b.expires_at",
+            "s.starts_at", "m.title as movie_title", "c.name as cinema_name",
+            trx.raw(`CASE WHEN b.status = 'pending_payment' AND b.expires_at <= CURRENT_TIMESTAMP
+                          THEN 'expired' ELSE b.status END AS status`));
+        const base = trx.from(source.as("listed"));
+        if (status) base.where("listed.status", status);
 
-      return {
-        items: rows.map((row) => {
-          const b = mapBookingRow(row);
-          return {
-            id: b.id,
-            showtimeId: b.showtimeId,
-            status: b.status,
-            totalVnd: b.totalVnd,
-            createdAt: b.createdAt,
-            expiresAt: b.expiresAt,
-          };
-        }),
-        pagination: { page, pageSize, total: Number(count) },
-      };
+        const [{ count }] = await base.clone().count({ count: "*" });
+        const rows = await base
+          .orderBy([{ column: "created_at", order: "desc" }, { column: "id", order: "desc" }])
+          .limit(pageSize)
+          .offset((page - 1) * pageSize);
+        const bookedSeats = await from(trx, "booking_seats")
+          .whereIn("booking_id", rows.map(row => row.id))
+          .orderBy("seat_label")
+          .select("booking_id", "seat_label");
+        const seatsByBooking = Map.groupBy(bookedSeats, seat => seat.booking_id);
+
+        return {
+          items: rows.map(row => ({
+            id: row.id,
+            showtimeId: row.showtime_id,
+            status: row.status,
+            totalVnd: Number(row.total_vnd),
+            createdAt: toIso(row.created_at),
+            expiresAt: toIso(row.expires_at),
+            startsAt: toIso(row.starts_at),
+            movieTitle: row.movie_title,
+            cinemaName: row.cinema_name,
+            seatLabels: (seatsByBooking.get(row.id) ?? []).map(seat => seat.seat_label),
+          })),
+          pagination: { page, pageSize, total: Number(count) },
+        };
+      });
     },
 
     async listOperationsBookings({

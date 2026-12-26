@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { example, openAccountMenu, openAdminPasswordReset, respond, signIn } from "./helpers.js";
+import { example, openAccountMenu, openAdminPasswordReset, openStaffCreation, respond, signIn } from "./helpers.js";
 
 for (const role of ["staff", "manager"]) test(`mock Admin creates ${role}, logs out and new account logs in directly`, async ({ page }) => {
   let created;
@@ -12,6 +12,7 @@ for (const role of ["staff", "manager"]) test(`mock Admin creates ${role}, logs 
     await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(body) });
   });
   await signIn(page, "admin");
+  await openStaffCreation(page);
   await expect(page.getByRole("heading", { name: "Tạo Staff / Manager" })).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill("new-staff@example.test");
   await page.getByLabel("Họ tên", { exact: true }).fill("Nhân viên mới");
@@ -59,7 +60,7 @@ for (const role of ["customer", "staff", "manager", "admin"]) test(`mock ${role}
 
 test("mock Admin reset keeps the Admin session and current page", async ({ page }) => {
   await signIn(page, "admin");
-  await expect(page).toHaveURL(/\/admin\/users\/new$/);
+  await expect(page).toHaveURL(/\/operations\/showtimes$/);
   await openAdminPasswordReset(page);
   await page.getByLabel("ID nhân viên", { exact: true }).fill("00000000-0000-4000-8000-000000000002");
   await page.getByLabel("Mật khẩu mới", { exact: true }).fill("demo-next-123");
@@ -71,7 +72,7 @@ test("mock Admin reset keeps the Admin session and current page", async ({ page 
 
 test("expired Admin refresh clears protected navigation and returns to login", async ({ page }) => {
   await signIn(page, "admin");
-  await expect(page).toHaveURL(/\/admin\/users\/new$/);
+  await expect(page).toHaveURL(/\/operations\/showtimes$/);
   await openAdminPasswordReset(page);
   await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 401);
   await respond(page, "**/api/v1/admin/users/*/password", "/admin/users/{userId}/password", "put", 401,
