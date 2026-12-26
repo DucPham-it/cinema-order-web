@@ -5,6 +5,28 @@ const movie = example("/movies", "get", 200).data.items[0];
 const cinema = example("/cinemas", "get", 200).data.items[0];
 const path = "/movies/" + movie.id;
 
+test("homepage filters movie status and genre and restores the selection on reload", async ({ page }) => {
+  const genre = example("/genres", "get", 200).data.items[0];
+  await page.goto("/");
+  const tabs = page.getByRole("navigation", { name: "Trạng thái phim" });
+  const now = tabs.getByRole("link", { name: "Phim đang chiếu" });
+  const soon = tabs.getByRole("link", { name: "Phim sắp chiếu" });
+  const genres = page.getByRole("combobox", { name: "Thể loại phim" });
+  const results = page.getByRole("region", { name: "Kết quả tìm phim" });
+  await expect(now).toHaveAttribute("aria-current", "true");
+  await genres.selectOption(genre.id);
+  await expect(page).toHaveURL(new RegExp("genreId=" + genre.id));
+  await expect(results.getByRole("link", { name: movie.title })).toBeVisible();
+  await soon.click();
+  await expect(soon).toHaveAttribute("aria-current", "true");
+  await expect(results).toHaveText("Không có phim phù hợp.");
+  await page.reload();
+  await expect(soon).toHaveAttribute("aria-current", "true");
+  await expect(genres).toHaveValue(genre.id);
+  await now.click();
+  await expect(results.getByRole("link", { name: movie.title })).toBeVisible();
+});
+
 test("suggestions support keyboard selection, dismissal and empty results", async ({ page }) => {
   await page.goto("/");
   const search = page.getByRole("searchbox");

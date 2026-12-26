@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Form, Link, useLoaderData, useNavigation, useNavigate } from "react-router";
+import { Form, Link, useLoaderData, useNavigation, useNavigate, useSubmit } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
+import { fetchAllItems } from "../../api/list-items.js";
 import { QuickBookForm } from "./quick-book.jsx";
+import popcorn from "./popcorn.png";
 
 async function read(path, { signal, params } = {}) {
   try {
@@ -14,12 +16,26 @@ async function read(path, { signal, params } = {}) {
   }
 }
 
+const movieTabs = [
+  ["now_showing", "Phim đang chiếu"],
+  ["coming_soon", "Phim sắp chiếu"],
+];
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export async function loadMovies({ request }) {
   const query = new URL(request.url).searchParams;
-  const q = (query.get("q") ?? "").trim();
-  const page = Number(query.get("page")) || 1;
-  const data = await read("/movies", { signal: request.signal, params: { q, page } });
-  return { ...data, q };
+  const q = (query.get("q") ?? "").trim().slice(0, 100);
+  const requestedPage = Number(query.get("page"));
+  const page = Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 1_000_000 ? requestedPage : 1;
+  const status = query.get("status") === "coming_soon" ? "coming_soon" : "now_showing";
+  const requestedGenre = query.get("genreId") ?? "";
+  const genreId = uuid.test(requestedGenre) ? requestedGenre : "";
+  const { signal } = request;
+  const listing = read("/movies", { signal, params: { q, page, status, genreId: genreId || undefined } });
+  const featured = q ? null : status === "now_showing" && !genreId && page === 1 ? listing
+    : read("/movies", { signal, params: { status: "now_showing", page: 1 } }).catch(() => null);
+  const [data, featuredData] = await Promise.all([listing, featured]);
+  return { ...data, q, status, genreId, featured: featuredData?.items ?? [] };
 }
 
 const filterNames = ["cinemaId", "date", "format", "fromTime", "toTime"];
@@ -143,10 +159,15 @@ function HeroCarousel({ movies }) {
   );
 }
 
-function MovieSearch({ initial }) {
+function MovieSearch({ initial, status, genreId }) {
   const [text, setText] = useState(initial);
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
+  const submit = useSubmit();
+  const genres = useQuery({
+    queryKey: ["public-genres"],
+    queryFn: ({ signal }) => fetchAllItems("/genres", { signal, skipAuth: true }),
+  });
   useEffect(() => {
     const timer = setTimeout(() => setTerm(text.trim()), 250);
     return () => clearTimeout(timer);
@@ -165,54 +186,68 @@ function MovieSearch({ initial }) {
         event.currentTarget.elements.q.focus();
       }
     }}>
-    <label htmlFor="movie-search">Tên phim</label>
-    <input id="movie-search" name="q" type="search" autoComplete="off" value={text} maxLength={100}
-      placeholder="Tìm tên phim đang chiếu..."
-      onChange={event => { setText(event.target.value); setOpen(true); }} />
-    <button type="submit">Tìm phim</button>
-    {enabled && <div className="suggestions">
-      <p role="status">{suggestions.isPending ? "Đang tìm gợi ý…" : suggestions.isError
-        ? "Chưa tải được gợi ý. Bạn vẫn có thể tìm phim." : suggestions.data.items.length ? "Gợi ý phim" : "Không có gợi ý."}</p>
-      <ul>{suggestions.data?.items.map(item => <li key={item.id}><Link to={"/movies/" + item.id}>{item.title}</Link></li>)}</ul>
-    </div>}
+    {status === "coming_soon" && <input type="hidden" name="status" value={status} />}
+    <div className="movie-search-box">
+      <input name="q" type="search" aria-label="Tên phim" autoComplete="off" value={text} maxLength={100}
+        placeholder="Tìm tên phim..." onChange={event => { setText(event.target.value); setOpen(true); }} />
+      <button type="submit" aria-label="Tìm phim"><span aria-hidden="true">⌕</span></button>
+      {enabled && <div className="suggestions">
+        <p role="status">{suggestions.isPending ? "Đang tìm gợi ý…" : suggestions.isError
+          ? "Chưa tải được gợi ý. Bạn vẫn có thể tìm phim." : suggestions.data.items.length ? "Gợi ý phim" : "Không có gợi ý."}</p>
+        <ul>{suggestions.data?.items.map(item => <li key={item.id}><Link to={"/movies/" + item.id}>{item.title}</Link></li>)}</ul>
+      </div>}
+    </div>
+    <select name="genreId" aria-label="Thể loại phim" value={genreId} disabled={genres.isPending || genres.isError}
+      onChange={event => { setOpen(false); void submit(event.currentTarget.form); }}>
+      <option value="">{genres.isPending ? "Đang tải thể loại…" : genres.isError ? "Chưa tải được thể loại" : "Tất cả thể loại"}</option>
+      {genreId && !genres.data?.some(genre => genre.id === genreId) &&
+        <option value={genreId}>Thể loại không có trong danh sách</option>}
+      {genres.data?.map(genre => <option key={genre.id} value={genre.id} data-no-translate="">{genre.name}</option>)}
+    </select>
   </Form>;
 }
 
-function resultsHref(q, page) {
-  const query = new URLSearchParams({ page });
+function resultsHref({ q, page, status, genreId }) {
+  const query = new URLSearchParams();
+  if (page > 1) query.set("page", page);
   if (q) query.set("q", q);
-  return `/?${query}`;
+  if (status === "coming_soon") query.set("status", status);
+  if (genreId) query.set("genreId", genreId);
+  return query.size ? `/?${query}` : "/";
 }
 
 export function MoviesPage() {
-  const { items, pagination, q } = useLoaderData();
+  const { items, pagination, q, status, genreId, featured } = useLoaderData();
   const navigation = useNavigation();
   const pages = Math.ceil(pagination.total / pagination.pageSize);
 
   return (
     <>
-      {!q && items.length > 0 && <HeroCarousel movies={items} />}
-      {!q && items.length > 0 && (
+      {featured.length > 0 && <HeroCarousel movies={featured} />}
+      {featured.length > 0 && (
         <div className="quickbook-wrap">
-          <QuickBookForm movies={items} />
+          <QuickBookForm movies={featured} />
         </div>
       )}
 
       <div className="container movies-section" id="movies">
         <div className="movies-section-head">
-          <span className="eyebrow">Starlight Cinema</span>
-          <h1>Phim</h1>
-          <p>Khám phá các bộ phim tại rạp, xem lịch chiếu và đặt ghế trực tuyến.</p>
+          <h1><img src={popcorn} width="56" height="56" alt="" />Phim tại rạp</h1>
+          <nav className="movie-tabs" aria-label="Trạng thái phim">
+            {movieTabs.map(([value, label]) => (
+              <Link key={value} to={resultsHref({ q, status: value, genreId })}
+                aria-current={status === value ? "true" : undefined}>{label}</Link>
+            ))}
+          </nav>
         </div>
 
-        <MovieSearch key={q} initial={q} />
+        <MovieSearch key={q} initial={q} status={status} genreId={genreId} />
 
         <section aria-label="Kết quả tìm phim" aria-busy={navigation.state !== "idle"}>
           {items.length ? (
             <ul className="movie-grid">
               {items.map(movie => (
                 <li key={movie.id}>
-                  <h2><Link data-no-translate="" to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
                   <div className="movie-poster-wrap">
                     {movie.posterUrl ? (
                       <img src={movie.posterUrl} alt="" loading="lazy" width="160" height="230" />
@@ -224,13 +259,16 @@ export function MoviesPage() {
                     {movie.ageRating && <span className="movie-badge">{movie.ageRating}</span>}
                   </div>
                   <div className="movie-card-body">
+                    <h2><Link data-no-translate="" to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
                     {(movie.durationMinutes || movie.ageRating) && (
                       <p className="movie-card-meta">
                         {[movie.durationMinutes ? `${movie.durationMinutes} phút` : null, movie.ageRating].filter(Boolean).join(" · ")}
                       </p>
                     )}
-                    <Link className="btn-primary movie-card-cta" to={`/book/${movie.id}`}>
-                      Đặt vé ngay
+                    <Link className={status === "coming_soon" ? "btn-secondary-starlight movie-card-cta" : "btn-primary movie-card-cta"}
+                      to={status === "coming_soon"
+                      ? `/movies/${movie.id}` : `/book/${movie.id}`}>
+                      {status === "coming_soon" ? "Chi tiết phim" : "Đặt vé ngay"}
                     </Link>
                   </div>
                 </li>
@@ -241,9 +279,9 @@ export function MoviesPage() {
 
         {pages > 1 && (
           <nav className="pager" aria-label="Phân trang">
-            {pagination.page > 1 && <Link to={resultsHref(q, pagination.page - 1)}>Trang trước</Link>}
+            {pagination.page > 1 && <Link to={resultsHref({ q, status, genreId, page: pagination.page - 1 })}>Trang trước</Link>}
             <span>Trang {pagination.page}/{pages}</span>
-            {pagination.page < pages && <Link to={resultsHref(q, pagination.page + 1)}>Trang sau</Link>}
+            {pagination.page < pages && <Link to={resultsHref({ q, status, genreId, page: pagination.page + 1 })}>Trang sau</Link>}
           </nav>
         )}
       </div>

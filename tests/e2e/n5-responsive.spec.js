@@ -502,10 +502,10 @@ for (const width of [360, 768, 1280]) {
     await expect(poster).toHaveAttribute("alt", "");
     const { id, title } = example("/movies", "get", 200).data.items[0];
     const link = card.getByRole("link", { name: title, exact: true });
-    // Start from the search control below the carousel and quick booking form.
-    const search = page.getByRole("button", { name: "Tìm phim", exact: true });
-    await search.evaluate(button => button.scrollIntoView({ block: "start" }));
-    await search.focus();
+    const genre = page.getByRole("combobox", { name: "Thể loại phim", exact: true });
+    await expect(genre).toBeEnabled();
+    await genre.evaluate(select => select.scrollIntoView({ block: "start" }));
+    await genre.focus();
     await checkViewport(page, link);
     const initialScroll = await page.evaluate(() => window.scrollY);
     await page.keyboard.press("Tab");

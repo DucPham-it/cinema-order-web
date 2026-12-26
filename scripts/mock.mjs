@@ -8,13 +8,19 @@ const services = { core: 4010, payment: 4011, notification: 4012 };
 const n5Fixtures = process.env.MOCK_N5_FORMS === "1" ? createN5FormFixtures() : null;
 
 // Filter only the public Catalog examples. Explicit __status always returns the original example.
-function catalogExample(url, example) {
+function catalogExample(url, example, movieDetails) {
   const path = url.pathname.slice(basePath.length);
   if (!["/movies", "/movies/suggestions", "/showtimes", "/cinemas"].includes(path)) return example;
   const result = structuredClone(example);
   const query = url.searchParams;
   const q = query.get("q")?.trim().toLocaleLowerCase("vi");
   const items = result.data.items.filter(item => {
+    if (path === "/movies") {
+      const status = query.get("status");
+      const genreId = query.get("genreId");
+      if (status && item.status !== status) return false;
+      if (genreId && (item.id !== movieDetails?.id || !movieDetails.genreIds.includes(genreId))) return false;
+    }
     if (path !== "/showtimes") return !q || item.title?.toLocaleLowerCase("vi").includes(q);
     if (["movieId", "cinemaId", "format"].some(key => query.get(key) && query.get(key) !== item[key])) return false;
     const [date, time] = new Intl.DateTimeFormat("sv-SE", {
@@ -30,10 +36,12 @@ function catalogExample(url, example) {
   return result;
 }
 
-function loadRoutes(service) {
+function loadContract(service) {
   const contract = new URL(`../contracts/openapi.${service}.json`, import.meta.url);
-  const { paths } = JSON.parse(readFileSync(contract, "utf8"));
+  return JSON.parse(readFileSync(contract, "utf8")).paths;
+}
 
+function loadRoutes(paths) {
   return Object.entries(paths).flatMap(([path, methods]) => {
     const parts = path.split("/");
     const pattern = parts.map((part) => {
@@ -53,7 +61,9 @@ function loadRoutes(service) {
 }
 
 for (const [service, port] of Object.entries(services)) {
-  const routes = loadRoutes(service);
+  const paths = loadContract(service);
+  const routes = loadRoutes(paths);
+  const movieDetails = paths["/movies/{movieId}"]?.get.responses["200"].content["application/json"].example?.data;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${port}`);
     if (req.headers.origin === allowedOrigin) {
@@ -92,7 +102,7 @@ for (const [service, port] of Object.entries(services)) {
     const cookieExample = route.responses[status].headers?.["Set-Cookie"]?.example;
     if (cookieExample) res.setHeader("Set-Cookie", cookieExample);
     const body = service === "core" && !mockStatus && req.method === "GET" && status === "200"
-      ? catalogExample(url, example) : example;
+      ? catalogExample(url, example, movieDetails) : example;
     res.writeHead(Number(status)).end(JSON.stringify(body));
   });
   server.listen(port, "127.0.0.1", () => process.stdout.write(`Mock ${service}: http://localhost:${port}${basePath}\n`));

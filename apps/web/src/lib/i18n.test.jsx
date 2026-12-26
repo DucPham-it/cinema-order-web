@@ -42,7 +42,7 @@ describe("i18n language switcher", () => {
       <div>
         <h1>Lịch chiếu</h1>
         <button aria-label="Phim trước">Đặt vé ngay</button>
-        <input placeholder="Tìm tên phim đang chiếu..." />
+        <input placeholder="Tìm tên phim..." />
         <code>Đặt vé ngay</code>
         <span data-no-translate="">Lịch chiếu</span>
       </div>,
@@ -56,7 +56,7 @@ describe("i18n language switcher", () => {
     expect(container.querySelector("h1")).toHaveTextContent("Showtimes");
     expect(container.querySelector("button")).toHaveTextContent("Book now");
     expect(container.querySelector("button")).toHaveAttribute("aria-label", "Previous movie");
-    expect(container.querySelector("input")).toHaveAttribute("placeholder", "Search now showing movies...");
+    expect(container.querySelector("input")).toHaveAttribute("placeholder", "Search by movie title...");
     expect(container.querySelector("code")).toHaveTextContent("Đặt vé ngay");
     expect(container.querySelector("[data-no-translate]")).toHaveTextContent("Lịch chiếu");
 
@@ -73,7 +73,7 @@ describe("i18n language switcher", () => {
     expect(container.querySelector("h1")).toHaveTextContent("Lịch chiếu");
     expect(container.querySelector("button")).toHaveTextContent("Đặt vé ngay");
     expect(container.querySelector("button")).toHaveAttribute("aria-label", "Phim trước");
-    expect(container.querySelector("input")).toHaveAttribute("placeholder", "Tìm tên phim đang chiếu...");
+    expect(container.querySelector("input")).toHaveAttribute("placeholder", "Tìm tên phim...");
   });
 
   it("switches header navigation via the VI/EN selector in CinemaShell", async () => {
