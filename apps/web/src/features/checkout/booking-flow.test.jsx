@@ -1012,3 +1012,120 @@ it("clears preparing payment status after booking expires", async () => {
     clock.mockRestore();
   }
 });
+
+it.each(["guest", "customer"])(
+  "refreshes %s booking when Core rejects cancellation after expiry",
+  async (actor) => {
+    const pending = dto({
+      status: "pending_payment",
+      totalVnd: 160000,
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+      tickets: [],
+    });
+
+    const expired = {
+      ...pending,
+      status: "expired",
+      expiresAt: new Date(Date.now() - 1000).toISOString(),
+    };
+
+    const rejection = {
+      response: {
+        status: 409,
+        data: {
+          error: {
+            code: "CANCELLATION_NOT_ALLOWED",
+          },
+        },
+      },
+    };
+
+    if (actor === "customer") {
+      fixture.session.user = { role: "customer" };
+
+      api.get
+        .mockResolvedValueOnce(response(pending))
+        .mockResolvedValueOnce(response(expired));
+
+      api.post.mockRejectedValueOnce(rejection);
+    } else {
+      api.post
+        .mockResolvedValueOnce(response(pending))
+        .mockRejectedValueOnce(rejection)
+        .mockResolvedValueOnce(response(expired));
+    }
+
+    const queries = actor === "customer"
+      ? show(<BookingDetailPage />, "/me/bookings/booking-1")
+      : show(<LookupPage />);
+
+    const invalidate = vi.spyOn(
+      queries,
+      "invalidateQueries",
+    );
+
+    if (actor === "guest") {
+      fireEvent.change(
+        screen.getByLabelText("Mã đặt chỗ"),
+        { target: { value: code } },
+      );
+
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Tra cứu",
+        }),
+      );
+    }
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Hủy đặt chỗ",
+      }),
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Xác nhận hủy",
+      }),
+    );
+
+    expect(
+      await screen.findByText("Đã hết hạn"),
+    ).toBeVisible();
+
+    expect(screen.queryByText("Chờ thanh toán")).toBeNull();
+    expect(screen.queryByText("Xác nhận hủy")).toBeNull();
+    expect(screen.queryByText("Hủy đặt chỗ")).toBeNull();
+    expect(screen.queryByText("Tiếp tục thanh toán")).toBeNull();
+
+    expect(
+      screen.queryByText("Đơn đặt vé không đủ điều kiện hủy."),
+    ).toBeNull();
+
+    // Chỉ gửi đúng một yêu cầu hủy.
+    const cancellations = api.post.mock.calls.filter(
+      ([path]) => path.endsWith("/cancellations"),
+    );
+
+    expect(cancellations).toHaveLength(1);
+
+    // Kiểm tra giao diện đã truy vấn lại Core.
+    if (actor === "customer") {
+      expect(api.get).toHaveBeenCalledTimes(2);
+    } else {
+      const lookups = api.post.mock.calls.filter(
+        ([path]) => path === "/bookings/lookup",
+      );
+
+      expect(lookups).toHaveLength(2);
+    }
+
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["seatmap", pending.showtimeId],
+    });
+
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["customer-bookings"],
+    });
+  },
+);

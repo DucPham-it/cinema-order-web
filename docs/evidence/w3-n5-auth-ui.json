@@ -1,0 +1,38 @@
+{
+  "auth-staff": {
+    "runId": "dfe34dfe-de3c-4708-b331-58da436cb1aa",
+    "group": "auth-staff",
+    "scope": "local disposable Compose",
+    "startedAt": "2026-12-25T00:12:16.378Z",
+    "baseSha": "7e00f0881a23a437c10d17fd70beb3f49656955f",
+    "dirty": false,
+    "health": "passed",
+    "status": "passed",
+    "stats": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "retries": 0
+    },
+    "finishedAt": "2026-12-25T00:12:32.009Z"
+  },
+  "auth-customer": {
+    "runId": "dfe34dfe-de3c-4708-b331-58da436cb1aa",
+    "group": "auth-customer",
+    "scope": "local disposable Compose",
+    "startedAt": "2026-12-25T00:12:53.876Z",
+    "baseSha": "7e00f0881a23a437c10d17fd70beb3f49656955f",
+    "dirty": false,
+    "health": "passed",
+    "status": "passed",
+    "stats": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "retries": 0
+    },
+    "finishedAt": "2026-12-25T00:13:07.900Z"
+  }
+}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBeforeUnload, useBlocker } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { NavLink, Outlet } from "react-router";
+import { Outlet } from "react-router";
 import { useSession } from "../../app/providers.jsx";
 import { api } from "../../api/client.js";
 import { requestMessage } from "../../components/form.jsx";
@@ -11,12 +11,6 @@ import "./workspace.css";
 export function Workspace() {
   const { user, version } = useSession();
   return <section className="ops" key={[user.id, user.role, user.cinemaId, version].join(":")}>
-    <nav aria-label="Nghiệp vụ rạp">
-      <NavLink to="/operations/showtimes">Suất chiếu</NavLink>
-      {user.role !== "staff" && <NavLink to="/operations/reports">Doanh thu</NavLink>}
-      {user.role !== "staff" && <NavLink to="/operations/bookings">Đơn đặt vé</NavLink>}
-      {user.role === "admin" && <NavLink to="/admin/catalog">Danh mục</NavLink>}
-    </nav>
     <Outlet />
   </section>;
 }
@@ -64,26 +58,27 @@ export function useChoices(names) {
 export function LoadState({ query }) {
   if (query.isError) return <div role="alert" className="field-error">{requestMessage(query.error)}{" "}
     <Button type="button" variant="outline" onClick={() => query.refetch()}>Thử lại</Button></div>;
-  return query.isPending ? <p role="status">Đang tải dữ liệu…</p> : null;
+  return query.isPending ? <p className="list-message" role="status">Đang tải dữ liệu…</p> : null;
 }
 
 export function Pager({ pagination: { page, pageSize, total }, onPage, disabled }) {
   const last = Math.max(1, Math.ceil(total / pageSize));
-  return <div className="ops-actions">
+  return <div className="ops-actions ops-pager" role="group" aria-label="Phân trang">
     <Button variant="outline" disabled={disabled || page <= 1} onClick={() => onPage(page - 1)}>Trước</Button>
     <span aria-live="polite">Trang {page}/{last} · {total} mục</span>
     <Button variant="outline" disabled={disabled || page >= last} onClick={() => onPage(page + 1)}>Sau</Button>
   </div>;
 }
 
-export function Results({ query, onPage, headings, renderRow, disabled, tableId }) {
+export function Results({ query, onPage, headings, renderRow, disabled, tableId, filterItem }) {
   if (query.isPending || query.isError) return <LoadState query={query} />;
-  const { items, pagination } = query.data;
+  const { items: rows, pagination } = query.data;
+  const items = filterItem ? rows.filter(filterItem) : rows;
   return <>
     {items.length ? <div id={tableId} className="ops-scroll" tabIndex={0} role="region" aria-label="Bảng kết quả">
       <table><thead><tr>{headings.map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
         <tbody>{items.map(renderRow)}</tbody></table>
-    </div> : <p role="status">Không có dữ liệu phù hợp.</p>}
+    </div> : <p className="list-message" role="status">{filterItem ? "Không tìm thấy phim trong trang này." : "Không có dữ liệu phù hợp."}</p>}
     <Pager pagination={pagination} onPage={onPage} disabled={disabled} />
   </>;
 }

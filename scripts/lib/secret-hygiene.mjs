@@ -7,6 +7,13 @@ export function bundleContainsSecret(content, knownValues = [], { checkInCodes =
 }
 
 export function hasPrivateFrontendVariable(values) {
-  const publicNames = ["VITE_API_BASE_URL", "VITE_DATA_SOURCE"];
-  return Object.keys(values).some(name => /^VITE_/i.test(name) && !publicNames.includes(name));
+  const publicNames = [
+    "VITE_API_BASE_URL",
+    "VITE_DATA_SOURCE",
+    "VITE_GOOGLE_CLIENT_ID",
+  ];
+
+  return Object.keys(values).some(
+    name => /^VITE_/i.test(name) && !publicNames.includes(name)
+  );
 }

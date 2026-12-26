@@ -6,6 +6,8 @@ const migrations = [
   "003_supabase_roles.sql",
   "004_core_auth_version.sql",
   "005_week3_contract.sql",
+  "006_google_auth.sql",
+  "007_google_login_challenges.sql",
 ];
 
 export async function migrateWeek3(client) {

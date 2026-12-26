@@ -27,8 +27,6 @@ button { background: #145787; color: white; cursor: pointer; }
 .pager { display: flex; flex-wrap: wrap; gap: 1rem; }
 .trailer { display: block; width: min(100%, 50rem); margin-top: 1rem; aspect-ratio: 16 / 9; border: 0; }
 .showtimes { padding-left: 1.25rem; }
-.site-nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.nav-links { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
 .mock-banner { padding: 0.5rem 1rem; text-align: center; background: #fff2cc; color: #594200; }
 .panel { background: white; border: 1px solid #d3dbe3; border-radius: 0.75rem; padding: clamp(1rem, 3vw, 2rem); }
 .form-panel { max-width: 32rem; margin: 0 auto; }
@@ -46,10 +44,6 @@ button:disabled { cursor: default; opacity: 0.5; }
 .seat.selected { background: #145787; color: white; font-weight: 700; box-shadow: inset 0 0 0 2px white; }
 .skip-link { position: absolute; top: -100px; left: 1rem; background: white; padding: 0.75rem; z-index: 10; }
 .skip-link:focus { top: 0; }
-@media (max-width: 480px) {
-  .site-nav, .nav-links { gap: 0 0.75rem; }
-  .site-nav a { min-height: 44px; padding-block: 0.6rem; }
-}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
 
 header :focus-visible { outline-color: #ffce73; }
@@ -60,3 +54,6 @@ header :focus-visible { outline-color: #ffce73; }
 .show-filters input, .show-filters select { display: block; min-width: 0; width: 100%; min-height: 44px; background: white; border: 1px solid var(--border); border-radius: .35rem; padding: .5rem; font-weight: 400; }
 .show-filters .reset-filters { background: white; color: var(--primary); }
 .showtimes, .suggestions, main h1 { overflow-wrap: anywhere; }
+.google-sign-in { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 20px;}
+.login-divider {display: flex; align-items: center; gap: 12px; width: 100%; font-size: 14px; opacity: 0.7;}
+.login-divider::before, .login-divider::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.3; }

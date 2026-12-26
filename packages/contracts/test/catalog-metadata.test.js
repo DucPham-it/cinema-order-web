@@ -14,7 +14,7 @@ test("N2 metadata replaces all 49 remaining operations and keeps the published e
     service === "core" && routes.some(({ method, path }) => method === "get" && path === "/movies"));
   const owners = registered ? modules : [...modules, catalog];
   const specs = buildSpecs(baselines, owners);
-  expect(inventory(baselines, owners, specs)).toMatchObject({ total: 85, metadata: 85, baseline: 0 });
+  expect(inventory(baselines, owners, specs)).toMatchObject({ total: 87, metadata: 87, baseline: 0 });
 
   for (const { method, path, body, bodyExample, responses } of catalog.routes) {
     const original = baselines.core.paths[path][method];
