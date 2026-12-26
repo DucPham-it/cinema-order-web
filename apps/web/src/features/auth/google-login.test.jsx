@@ -236,8 +236,10 @@ async function captureGoogleCallback() {
     name: "Mock Google Login",
   });
 
-  expect(googleSdk.onSuccess)
-    .toEqual(expect.any(Function));
+  await waitFor(() => {
+    expect(googleSdk.onSuccess).toEqual(expect.any(Function));
+    expect(googleSdk.onError).toEqual(expect.any(Function));
+  });
 
   // Lưu callback tại thời điểm hiện tại.
   // Không đọc lại callback mới khi thực hiện test.
