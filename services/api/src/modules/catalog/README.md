@@ -36,8 +36,8 @@ Bảng bàn giao ID (fixture cố định trong `database/seed.sql`, `md5('cinem
 
 | Đối tượng | Key fixture | UUID thật | Liên kết |
 |-----------|-------------|-----------|----------|
-| Phim 1 (Mặt Trời, có trailer) | `cinema-demo:movie:1` | `08ffbd7d-a662-457e-41ae-366c6b2dda0b` | `movie_genres` → thể loại |
-| Phim 2 (Đêm Mưa, trailer null) | `cinema-demo:movie:2` | `2f2e7bac-fcbe-f21c-4594-61d7e4450b28` | `movie_genres` → thể loại |
+| Phim 1 (Up, có trailer) | `cinema-demo:movie:1` | `08ffbd7d-a662-457e-41ae-366c6b2dda0b` | `movie_genres` → thể loại |
+| Phim 2 (Incredibles 2, có trailer) | `cinema-demo:movie:2` | `2f2e7bac-fcbe-f21c-4594-61d7e4450b28` | `movie_genres` → thể loại |
 | Phim 3–5 | `cinema-demo:movie:3…5` | `a9d88ca0-d908-e4da-3719-e030a397a812`, `ac87430d-4b5b-7fc4-a7c7-fd559dc4fab0`, `07a29ff2-092d-db74-702f-dda518e9c128` | `movie_genres` → thể loại |
 | Thể loại 1–5 | `cinema-demo:genre:1…5` | `f082664b-22ad-810e-fcc9-5945304542cf`, `31784779-39f1-0776-72b9-c43ef5d19a27`, `91f60ba4-cf08-f6ea-4f0c-5f4059467107`, `df3afb33-907f-77e9-40f5-b3c8e4192821`, `5b714e2a-549b-97fa-a8a6-eefa4f894a48` | |
 | Cụm rạp 1–5 | `cinema-demo:cinema:1…5` | `47edf11c-8622-b2ec-4eb2-09eae32c29ec`, `2218a95b-5f33-4c0d-e078-e6d7e9bafa9b`, `a8e3697a-a445-d375-400c-69018ecc340d`, `3908fd33-6665-ae95-8b76-a08cc656b531`, `6383191d-7578-e0ca-2523-39eb99a7feaa` | `auditoriums`, `combos`, `price_rules` |
@@ -45,15 +45,15 @@ Bảng bàn giao ID (fixture cố định trong `database/seed.sql`, `md5('cinem
 | Ghế 1–5 | `cinema-demo:seat:1…5` | `0458530c-c249-6175-be79-670b1d120dc0`, `d93c7229-69c8-250a-b255-b68475ea3fda`, `7146547a-bc87-436f-4b02-49f8693f9a5c`, `229db89f-6cde-e5a3-7e7d-c1fdd44b516d`, `cdf073f0-840e-7025-4b51-490ccf82a800` | Tất cả thuộc room:1; `kind` theo seed |
 | Giá 1–5 | `cinema-demo:price:1…5` | `f85a9fd2-4e7a-9df5-3ea2-e8594f55fd68`, `6eca7f72-cae0-0bea-0b01-010aad89e0ec`, `c07256da-0e05-2a48-40ea-f1450ea48cc7`, `f8d8b758-6453-cd7e-bce4-abf08cfb97c8`, `46830dca-aa12-704b-3d50-debe1a3bfde6` | `cinema_id` + `format` + `seat_kind` |
 | Combo 1–5 | `cinema-demo:combo:1…5` | `510bc688-ad8b-7ef4-efe1-4119bb1b3afb`, `406909cb-f130-3874-504a-77ddd756b991`, `6671ffb9-537a-5b91-a1eb-edcb38307238`, `b6b73e40-325b-bc08-2b13-ffa8b4970f93`, `affe540e-61ce-d4a5-1b29-aca01aabacff` | `cinema_id` |
-| Suất 1 (started, Mặt Trời) | `cinema-demo:show:1` | `d028127b-0eef-e82f-2ee6-85a392904273` | `movie_id`=movie:1, `auditorium_id`=room:1, `status`=started |
-| Suất 2 (on_sale, Đêm Mưa) | `cinema-demo:show:2` | `2601583a-cb88-a39c-1845-19545537540f` | `movie_id`=movie:2, `auditorium_id`=room:1, `status`=on_sale |
+| Suất 1 (started, Up) | `cinema-demo:show:1` | `d028127b-0eef-e82f-2ee6-85a392904273` | `movie_id`=movie:1, `auditorium_id`=room:1, `status`=started |
+| Suất 2 (on_sale, Incredibles 2) | `cinema-demo:show:2` | `2601583a-cb88-a39c-1845-19545537540f` | `movie_id`=movie:2, `auditorium_id`=room:1, `status`=on_sale |
 | Suất 3–5 (draft) | `cinema-demo:show:3…5` | `99c0924b-3c9d-ecef-9fdf-fa5062c0d0da`, `c69e8887-dbd8-566c-271d-0240b80c9838`, `2f0adad4-9924-25a5-6076-01482f64e6f3` | `movie_id`, `auditorium_id`, `status`=draft |
 
-**Lưu ý màn chi tiết phim `/movies/:id`:** `cinema-demo:movie:1` (*Mặt Trời*) có `trailerUrl` nhưng suất `show:1` đang ở trạng thái `started` (không hiển thị trên màn khách). Suất `on_sale` duy nhất là `show:2` (UUID `2601583a-cb88-a39c-1845-19545537540f`), thuộc `cinema-demo:movie:2` (*Đêm Mưa*, `trailerUrl: null`). Khi kiểm thử màn `/movies/:id` với `movie:2`, `trailerUrl` trả về `null`.
+Suất duy nhất mở bán trong seed mặc định là `show:2` của *Incredibles 2* (UUID `2601583a-cb88-a39c-1845-19545537540f`). Suất `show:1` của *Up* đã bắt đầu và không hiện cho khách đặt vé. Ba suất còn lại là suất nháp. Poster lấy từ TMDB và trailer từ YouTube, cần kết nối mạng để hiển thị.
 
 ## 3. Quy ước dữ liệu
 
-- **URL trailer:** `trailerUrl` phải khớp `^https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}$` (xem constraint bảng `movies`). Phim không có trailer trả `trailerUrl: null`. Ví dụ: `https://www.youtube.com/watch?v=DEMO_VIDEO1` (có), `null` (không).
+- **URL trailer:** `trailerUrl` phải khớp `^https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}$` (xem constraint bảng `movies`). Phim không có trailer trả `trailerUrl: null`. Ví dụ: `https://www.youtube.com/watch?v=HWEW_qTLSEE` (có), `null` (không).
 - **Giá VND:** số nguyên, không dùng float; `price_rules.amount_vnd >= 0`, cho phép giá 0; `combos.price_vnd >= 0`.
 - **Lọc suất theo VN:** `date` là `YYYY-MM-DD`, giờ `HH:mm`, quy đổi sang `+07:00` trước khi so sánh `starts_at` (xem `showtimesQuery` trong `repository.js`).
 - **Trạng thái ghế:** `available` / `held` (nếu `hold_expires_at <= now()` thì xem là `available`) / `sold`. Giá ghế lấy từ `price_rules` khớp `seat_kind`, `format`, `cinema_id`, `active = true`.
@@ -67,8 +67,8 @@ Khởi động PostgreSQL và Core theo README gốc; gọi các URL dưới đ�
 **Smoke đủ 9 API đọc:**
 
 1. `GET /api/v1/movies`
-2. `GET /api/v1/movies/suggestions?q=Mặt&pageSize=5`
-3. `GET /api/v1/movies/08ffbd7d-a662-457e-41ae-366c6b2dda0b` → *Mặt Trời*, có trailer
+2. `GET /api/v1/movies/suggestions?q=Up&pageSize=5`
+3. `GET /api/v1/movies/08ffbd7d-a662-457e-41ae-366c6b2dda0b` → *Up*, có trailer
 4. `GET /api/v1/genres`
 5. `GET /api/v1/cinemas`
 6. `GET /api/v1/cinemas/47edf11c-8622-b2ec-4eb2-09eae32c29ec/combos`
@@ -76,7 +76,7 @@ Khởi động PostgreSQL và Core theo README gốc; gọi các URL dưới đ�
 8. `GET /api/v1/showtimes/2601583a-cb88-a39c-1845-19545537540f`
 9. `GET /api/v1/showtimes/2601583a-cb88-a39c-1845-19545537540f/seats`
 
-Kiểm thêm tìm kiếm `GET /api/v1/movies?q=Mặt`, query không khớp trả items rỗng, phim không tồn tại `/movies/00000000-0000-4000-8000-000000000000` trả 404, và phim Đêm Mưa `/movies/2f2e7bac-fcbe-f21c-4594-61d7e4450b28` có `trailerUrl: null`.
+Kiểm thêm tìm kiếm `GET /api/v1/movies?q=Up`, query không khớp trả items rỗng và phim không tồn tại `/movies/00000000-0000-0000-0000-000000000000` trả 404.
 
 ### Mock OpenAPI
 
@@ -187,7 +187,7 @@ URL: `GET /api/v1/showtimes` (mặc định, không filter). W1 chốt URL/query
 - Lỗi ID sai: `GET /api/v1/movies/not-a-uuid` → `422 VALIDATION_ERROR` (`z.guid()` trong starter)
 
 **W1-N2-AC14 — payload ví dụ cho FE:**
-- Autocomplete: `GET /api/v1/movies/suggestions?q=Mặt&pageSize=5` → `{ "items": [{ "id": "08ffbd7d-...", "title": "Mặt Trời" }] }`
+- Autocomplete: `GET /api/v1/movies/suggestions?q=Up&pageSize=5` → `{ "items": [{ "id": "08ffbd7d-...", "title": "Up" }] }`
 - Filter suất: `GET /api/v1/showtimes?movieId=2f2e7bac-fcbe-f21c-4594-61d7e4450b28&date=2026-12-09&format=2D`
 - Chart cho FE: `GET /api/v1/operations/reports/sales?groupBy=day&fromDate=2026-12-01&toDate=2026-12-31` (xem `reporting/README.md`) — trả JSON `groupKey/label/totals`, FE vẽ biểu đồ doanh thu.
 
