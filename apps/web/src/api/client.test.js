@@ -13,6 +13,21 @@ it.each(passwordPaths)("INVALID_CREDENTIALS never triggers refresh or retry for 
 
 const response = (config, data = {}) => ({ status: 200, statusText: "OK", headers: {}, config, data });
 const unauthorized = config => new axios.AxiosError("Unauthorized", "ERR_BAD_REQUEST", config, null, { status: 401, data: { error: { code: "UNAUTHENTICATED" } }, config });
+
+it("keeps API and credentialed session requests relative to the configured Core base", async () => {
+  const adapter = vi.fn(async config => response(config, { data: { accessToken: "demo", user: { id: "A" } } }));
+  const { api, login } = createApiClient({ adapter });
+  await login({});
+  await api.get("/movies");
+  const [session, catalog] = adapter.mock.calls.map(([config]) => config);
+  expect(session).toMatchObject({ url: "/auth/login", withCredentials: true, allowAbsoluteUrls: false });
+  expect(catalog).toMatchObject({ url: "/movies", baseURL: session.baseURL, allowAbsoluteUrls: false });
+  const base = new URL(session.baseURL, "https://cinema.example");
+  const resolved = new URL(api.getUri({ url: "https://other.example/movies" }), base);
+  expect(resolved.origin).toBe(base.origin);
+  expect(resolved.pathname.startsWith(base.pathname.replace(/\/$/, "") + "/")).toBe(true);
+});
+
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 
 async function signedInClient(adapter) {
