@@ -5,13 +5,24 @@
 
 N5 kiểm tra trực tiếp ba tài khoản dịch vụ do N4 cung cấp để bàn giao cho N2 đối chiếu [W2-N2-AC10](../notes/task-briefs/tuan-2.md#w2-n2-ac10) và [W3-N2-AC16](../notes/task-briefs/tuan-3.md#w3-n2-ac16). **Đạt 9/9 cặp dịch vụ và schema** theo [ma trận quyền](../../database/verify-w3-roles.sql). Kết quả này cập nhật phần quyền cloud còn chờ ở các lần kiểm tra trước.
 
-Cả ba phiên đều xác minh chứng chỉ TLS của máy chủ. Trong từng phiên, `current_user` và `session_user` khớp vai trò dự kiến, `transaction_read_only` là `on`. Các truy vấn chạy trong `BEGIN READ ONLY` và kết thúc bằng `ROLLBACK`.
+Mỗi lượt kiểm tra dùng kết nối TLS có xác minh chứng chỉ máy chủ cho từng tài khoản. Sau `BEGIN READ ONLY`, N5 xác nhận `current_user` và `session_user` khớp vai trò dự kiến và `transaction_read_only` là `on`.
 
-| Dịch vụ đăng nhập | Schema Core | Schema Payment | Schema Notification | Bảng nghiệp vụ đủ quyền trong schema riêng |
-|---|---|---|---|---|
-| Core | Đọc được | 42501 | 42501 | 25/25 |
-| Payment | 42501 | Đọc được | 42501 | 3/3 |
-| Notification | 42501 | 42501 | Đọc được | 1/1 |
+**Cách xử lý lỗi trong giao dịch.** Trước mỗi phép đọc thử, kể cả khi kiểm tra bảng lịch sử migration, N5 đặt `SAVEPOINT check_select`. Sau khi ghi nhận thành công hoặc mã SQLSTATE, khối `finally` của trình kiểm tra luôn chạy `ROLLBACK TO SAVEPOINT check_select`. Nhờ đó, lỗi `42501` hoặc `42P01` ở một phép thử không làm hỏng các phép thử tiếp theo trong cùng giao dịch. Cuối mỗi lượt, N5 chạy `ROLLBACK` rồi đóng kết nối.
+
+**Kết quả để N2 đối chiếu.** Bảng CSV dưới đây ghép kết quả truy vấn quyền và đọc thử ngày 26/12/2026 theo từng cặp dịch vụ và schema. Tên dịch vụ thay cho định danh kết nối. Hai cột `usage` và `create` là quyền trên schema. Trong tổng số bảng nghiệp vụ (`tables`), `any_dml` đếm các bảng có ít nhất một trong bốn quyền bên dưới, còn `full_dml` đếm các bảng có đủ cả bốn. Cột `read_probe` ghi kết quả đọc một bảng đại diện.
+
+```csv
+service,schema,usage,create,tables,any_dml,full_dml,read_probe
+Core,Core,true,false,25,25,25,OK
+Core,Payment,false,false,3,0,0,42501
+Core,Notification,false,false,1,0,0,42501
+Payment,Core,false,false,25,0,0,42501
+Payment,Payment,true,false,3,3,3,OK
+Payment,Notification,false,false,1,0,0,42501
+Notification,Core,false,false,25,0,0,42501
+Notification,Payment,false,false,3,0,0,42501
+Notification,Notification,true,false,1,1,1,OK
+```
 
 - **Đọc thực tế.** Mỗi phiên chạy `SELECT … LIMIT 0` trên một bảng đại diện của từng schema. Ba lần đọc trong phạm vi đều thành công. Cả sáu lần đọc chéo đều bị từ chối với mã PostgreSQL `42501`. Không lấy bản ghi nghiệp vụ.
 - **Quyền theo danh mục PostgreSQL.** Dùng `has_schema_privilege` và `has_table_privilege` để xác nhận mỗi dịch vụ chỉ có `USAGE` trên schema riêng, không có `CREATE` trên cả ba schema. Đủ `SELECT`, `INSERT`, `UPDATE`, `DELETE` trên 29/29 bảng tương ứng và không có các quyền này trên bảng của hai dịch vụ còn lại. Không thử ghi dữ liệu.
