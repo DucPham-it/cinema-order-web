@@ -220,7 +220,14 @@
 }
 @media (width < 64rem) {
   .cinema-bar { flex-wrap: wrap; min-height: 3.75rem; gap: 0.35rem; padding-block: 0.35rem; }
+  .cinema-bar .cinema-brand {
+    font-size: clamp(0.875rem, 4.25vw, 1.5rem);
+    line-height: 1.1;
+    letter-spacing: 0.025em;
+    gap: 0.35rem;
+  }
   .cinema-toggle {
+    padding-inline: 0.5rem;
     display: flex;
     margin-left: auto;
     min-height: 44px;
