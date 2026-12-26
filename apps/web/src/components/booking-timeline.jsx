@@ -1,7 +1,8 @@
 const STEPS = [
   "Chọn suất chiếu",
   "Chọn ghế",
-  "Thông tin & combo",
+  "Bắp nước",
+  "Thông tin",
   "Thanh toán",
   "Vé điện tử",
 ];

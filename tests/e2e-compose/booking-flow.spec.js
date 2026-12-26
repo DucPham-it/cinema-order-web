@@ -37,6 +37,7 @@ async function holdSeat(page, showtime, seat) {
 
 async function openCheckout(page) {
   await page.getByRole("link", { name: "Tiếp tục đặt vé" }).click();
+  await page.getByRole("button", { name: "Bỏ qua bắp nước" }).click();
   await expect(page).toHaveURL(/\/checkout(?:[?#].*)?$/);
 }
 

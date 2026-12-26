@@ -66,6 +66,8 @@ beforeEach(() => {
 });
 
 function fillCheckout() {
+  const next = screen.queryByRole("button", { name: /^(Bỏ qua bắp nước|Tiếp tục)$/ });
+  if (next) fireEvent.click(next);
   fireEvent.change(screen.getByLabelText("Họ tên"), { target: { value: "Nguyễn Linh" } });
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "linh@example.test" } });
   fireEvent.change(screen.getByLabelText("Số điện thoại"), { target: { value: "0900000000" } });
@@ -75,6 +77,8 @@ function fillCheckout() {
 it("validates contact, sends hold version and Guest credential, skips payment for confirmed free checkout", async () => {
   api.post.mockResolvedValue(response(dto({ bookingCode: code, paymentRequired: false })));
   show(<CheckoutPage />);
+  expect(screen.queryByLabelText("Họ tên")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Bỏ qua bắp nước" }));
   fireEvent.click(screen.getByRole("button", { name: "Xác nhận đặt vé" }));
   expect(await screen.findByText("Nhập họ tên.")).toBeVisible();
   expect(api.post).not.toHaveBeenCalled();
@@ -99,6 +103,9 @@ it("submits a combo from the second page for the showtime's cinema", async () =>
   api.post.mockResolvedValue(response(dto()));
   show(<CheckoutPage />);
   fireEvent.change(await screen.findByRole("spinbutton", { name: /Combo 101/ }), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
+  fireEvent.click(screen.getByRole("button", { name: "Chỉnh bắp nước" }));
+  expect(screen.getByRole("spinbutton", { name: /Combo 101/ })).toHaveValue(2);
   fillCheckout();
   await waitFor(() => expect(api.post).toHaveBeenCalledWith("/bookings",
     expect.objectContaining({ combos: [{ comboId: "combo-101", quantity: 2 }] }), expect.anything()));
@@ -468,7 +475,7 @@ it.each(["expired", "rejected after expiry", "replaced", "cleared"])("handles a 
   } else {
     expect(screen.queryByText(code)).toBeNull();
     expect(fixture.booking.dispatch).not.toHaveBeenCalled();
-    if (reason === "replaced") expect(screen.getByRole("button", { name: "Xác nhận đặt vé" })).toBeEnabled();
+    if (reason === "replaced") expect(screen.getByRole("button", { name: "Bỏ qua bắp nước" })).toBeEnabled();
     else expect(screen.getByText(/Chưa có ghế đang giữ/)).toBeVisible();
   }
   expect(api.post).toHaveBeenCalledTimes(1);
