@@ -92,7 +92,14 @@ export function MoviesPage() {
 
   return (
     <>
-      <h1>Phim</h1>
+      <section className="hero-theater">
+        <span className="eyebrow">STARLIGHT CINEMA · NOW SHOWING</span>
+        <h1>Phim</h1>
+        <p>Khám phá các bộ phim đang chiếu, chọn suất chiếu phù hợp và giữ ghế ngay trực tuyến.</p>
+      </section>
+      <div className="filmstrip" aria-hidden="true">
+        {Array.from({ length: 24 }, (_, idx) => <i key={idx} />)}
+      </div>
       <MovieSearch key={q} initial={q} />
       <section aria-label="Kết quả tìm phim" aria-busy={navigation.state !== "idle"}>
         {items.length ? (

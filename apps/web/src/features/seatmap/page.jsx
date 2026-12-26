@@ -5,6 +5,7 @@ import { api } from "../../api/client.js";
 import { useBooking, useSession } from "../../app/providers.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { requestMessage } from "../../components/form.jsx";
+import { BookingTimeline } from "../../components/booking-timeline.jsx";
 
 export function SeatMapPage({ checkoutEnabled = false }) {
   const { showtimeId } = useParams();
@@ -207,7 +208,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   const canCheckout = checkoutEnabled && session.ready && !operational && !pending && !change &&
     remaining > 0 && hold.id && Number.isInteger(hold.version) && (user || hold.holdToken) &&
     selected.length > 0 && sameSeats(hold.seatIds, selected);
-  return <section className="panel"><h1>Chọn ghế</h1>
+  return <><BookingTimeline step={1} /><section className="panel"><h1>Chọn ghế</h1>
     <p>Tối đa 8 vị trí ghế mỗi lần giữ.</p>
     {!seats.length ? <p>Chưa có ghế cho suất này.</p> : <>
       <div className="screen" aria-hidden="true">MÀN HÌNH</div>
@@ -241,5 +242,5 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       </Button>
     </>}
     {!change && error && <p role="alert" className="field-error">{error}</p>}
-  </section>;
+  </section></>;
 }
