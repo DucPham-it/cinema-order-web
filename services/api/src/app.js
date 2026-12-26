@@ -42,6 +42,8 @@ import {
   createReportingRouter,
 } from "./modules/reporting/routes.js";
 
+import { createCommunityRouter } from "./modules/community/routes.js";
+
 import {
   createAuthRepository,
 } from "./modules/auth/repository.js";
@@ -258,6 +260,14 @@ export function createCoreRoutes({
 
   // Sales reporting
   apiRouter.use(createReportingRouter({ db, auth }));
+
+  // Community posts, reactions & comments (Appendix A)
+  apiRouter.use(createCommunityRouter({
+    db,
+    auth,
+    env,
+    writeLimiter: security.communityWriteLimiter,
+  }));
 
   apiRouter.use(bookingModule.router);
 

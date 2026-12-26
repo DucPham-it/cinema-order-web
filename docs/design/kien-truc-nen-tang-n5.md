@@ -270,7 +270,7 @@ flowchart TD
 > Xem tổng quan và danh sách điểm cần duyệt tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md). Phần này mô tả tích hợp vào SPA hiện tại mà **không làm xáo trộn luồng đặt vé và E2E cũ**.
 
 - **Route mới (Lazy Loading):**
-  - `/community`: Bảng tin bài viết, bộ lọc theo phim (`?movieId=...`), form đăng bài (hiện khi đã đăng nhập), thẻ bài viết với 6 cảm xúc (`like`, `love`, `haha`, `wow`, `sad`, `angry`) và khung bình luận.
+  - `/community`: Bảng tin bài viết, bộ lọc theo phim (`?movieId=...`), form đăng bài (hiện khi đã đăng nhập), thẻ bài viết với 7 cảm xúc (`like`, `love`, `haha`, `wow`, `sad`, `angry`, `dizzy` 😵‍💫) và khung bình luận.
   - `/community/:postId` (tùy chọn): Xem chi tiết một bài viết và toàn bộ bình luận khi chia sẻ trực tiếp URL.
   - Trên trang `/movies/:movieId`: Có thể gắn thêm liên kết hoặc khu vực "Thảo luận về phim này" trỏ tới `/community?movieId=...`.
 - **Quản lý State (tuân thủ Flux & TanStack Query của Mục 2.2):**

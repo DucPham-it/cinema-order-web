@@ -192,14 +192,14 @@ Seed test: 2 rạp, Admin/Customer/Staff/Manager mỗi scope, phim 3 format, 3 k
 
 ## Phụ lục A — CSDL Cộng đồng (Mở rộng, chờ duyệt)
 
-> Xem tổng quan và danh sách điểm cần duyệt tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md). Phần này **chỉ bổ sung bảng mới** trong schema `cinema_core` qua migration độc lập (dự kiến `database/006_community_posts.sql`), **không sửa đổi 26 bảng và các migration `001`–`005` gốc**.
+> Xem tổng quan và danh sách điểm cần duyệt tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md). Phần này **chỉ bổ sung bảng mới** trong schema `cinema_core` qua migration độc lập (`database/008_community_posts.sql`), **không sửa đổi 26 bảng và các migration `001`–`007` gốc**.
 
 ### A.1. Bảng mới trong schema `cinema_core`
 
 | Bảng | Cột và kiểu dữ liệu | Ràng buộc / Index |
 |---|---|---|
 | `posts` | `id uuid! DEFAULT gen_random_uuid()`; `author_id uuid!`; `movie_id uuid?`; `content text!`; `image_url text?`; `created_at timestamptz! DEFAULT now()`; `updated_at timestamptz?`; `deleted_at timestamptz?` | FK `author_id` → `cinema_core.users(id)`; FK `movie_id` → `cinema_core.movies(id)`; CHECK `char_length(btrim(content)) BETWEEN 1 AND 5000`; CHECK `image_url IS NULL OR image_url ~ '^https?://'`; partial index `(created_at DESC, id DESC) WHERE deleted_at IS NULL`; partial index `(movie_id, created_at DESC) WHERE deleted_at IS NULL AND movie_id IS NOT NULL`; partial index `(author_id, created_at DESC) WHERE deleted_at IS NULL`. |
-| `post_reactions` | `post_id uuid!`; `user_id uuid!`; `type text!`; `created_at timestamptz! DEFAULT now()`; `updated_at timestamptz!` | `PK (post_id, user_id)`; FK `post_id` → `cinema_core.posts(id)`; FK `user_id` → `cinema_core.users(id)`; CHECK `type IN ('like','love','haha','wow','sad','angry')`; index `(post_id, type)`. Mỗi người dùng chỉ giữ tối đa 1 cảm xúc trên mỗi bài viết (upsert khi đổi loại cảm xúc). |
+| `post_reactions` | `post_id uuid!`; `user_id uuid!`; `type text!`; `created_at timestamptz! DEFAULT now()`; `updated_at timestamptz!` | `PK (post_id, user_id)`; FK `post_id` → `cinema_core.posts(id)`; FK `user_id` → `cinema_core.users(id)`; CHECK `type IN ('like','love','haha','wow','sad','angry','dizzy')`; index `(post_id, type)`. Mỗi người dùng chỉ giữ tối đa 1 cảm xúc trên mỗi bài viết (upsert khi đổi loại cảm xúc). |
 | `post_comments` | `id uuid! DEFAULT gen_random_uuid()`; `post_id uuid!`; `author_id uuid!`; `parent_comment_id uuid?`; `content text!`; `created_at timestamptz! DEFAULT now()`; `updated_at timestamptz?`; `deleted_at timestamptz?` | FK `post_id` → `cinema_core.posts(id)`; FK `author_id` → `cinema_core.users(id)`; FK `parent_comment_id` → `cinema_core.post_comments(id)`; CHECK `parent_comment_id IS NULL OR parent_comment_id <> id`; CHECK `char_length(btrim(content)) BETWEEN 1 AND 2000`; partial index `(post_id, created_at ASC, id ASC) WHERE deleted_at IS NULL`; partial index `(parent_comment_id, created_at ASC) WHERE deleted_at IS NULL AND parent_comment_id IS NOT NULL`. |
 
 ### A.2. Quy tắc toàn vẹn, Transaction & Quyền DB

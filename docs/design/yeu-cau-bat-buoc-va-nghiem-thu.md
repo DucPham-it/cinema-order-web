@@ -117,7 +117,7 @@ Dùng path tương đối /api/v1. [Core](../../contracts/openapi.core.json), [P
 |---|---|---|
 | COM-01 | Guest (chưa đăng nhập) | Xem bảng tin bài viết (`/community`), lọc theo phim, xem tổng số cảm xúc và danh sách bình luận; nút đăng bài/thả cảm xúc/bình luận yêu cầu đăng nhập hoặc dẫn tới `/login`; `viewerReaction` luôn là `null`. |
 | COM-02 | User đã đăng nhập (`customer`, `staff`, `manager`, `admin`) | Đăng bài viết mới (text + tùy chọn `movieId`, `imageUrl` hợp lệ); chỉnh sửa bài viết của chính mình; xóa bài viết của chính mình (soft delete). |
-| COM-03 | User đã đăng nhập | Thả cảm xúc (`like`, `love`, `haha`, `wow`, `sad`, `angry`), đổi loại cảm xúc (upsert không tạo bản ghi trùng) và gỡ cảm xúc; số lượng cảm xúc cập nhật chính xác khi tải lại trang. |
+| COM-03 | User đã đăng nhập | Thả cảm xúc (`like`, `love`, `haha`, `wow`, `sad`, `angry`, `dizzy` 😵‍💫), đổi loại cảm xúc (upsert không tạo bản ghi trùng) và gỡ cảm xúc; số lượng cảm xúc cập nhật chính xác khi tải lại trang. |
 | COM-04 | User đã đăng nhập | Tạo bình luận trên bài viết, trả lời bình luận gốc (tối đa 1 cấp), sửa bình luận của chính mình, xóa bình luận của chính mình. |
 | COM-05 | Admin | Có quyền xóa mềm bài viết hoặc bình luận vi phạm của người dùng khác; người dùng thường hoặc Staff/Manager xóa bài người khác bị từ chối `403 FORBIDDEN`. |
 

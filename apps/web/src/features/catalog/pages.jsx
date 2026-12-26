@@ -3,6 +3,7 @@ import { Form, Link, useLoaderData, useNavigation, useNavigate } from "react-rou
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { QuickBookForm } from "./quick-book.jsx";
+import { MovieCommentsSection } from "../community/MovieCommentsSection.jsx";
 
 async function read(path, { signal, params } = {}) {
   try {
@@ -369,6 +370,7 @@ export function MoviePage() {
         <span>Trang {page}/{pages}</span>
         {page < pages && <Link to={href(page + 1)}>Trang sau</Link>}
       </nav>}
+      <MovieCommentsSection key={movie.id} movieId={movie.id} />
       <p style={{ marginTop: "1.25rem" }}>
         <a href={`/share/movies/${movie.id}`}>Trang chia sẻ phim</a>
       </p>

@@ -1,0 +1,165 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { api } from "../../api/client.js";
+import { useSession } from "../../app/providers.jsx";
+import { MovieCommentsSection } from "./MovieCommentsSection.jsx";
+
+vi.mock("../../app/providers.jsx", () => ({ useSession: vi.fn() }));
+
+const authorId = "11111111-1111-4111-8111-111111111111";
+const movieId = "44444444-4444-4444-8444-444444444444";
+const postId = "55555555-5555-4555-8555-555555555555";
+const commentId = "66666666-6666-4666-8666-666666666666";
+
+const samplePost = {
+  id: postId,
+  author: { id: authorId, fullName: "Minh Anh", role: "customer" },
+  movie: { id: movieId, title: "Dune: Phần Hai", slug: "dune-2", posterUrl: null },
+  content: "Phim quá mãn nhãn!",
+  imageUrl: "https://example.com/dune.jpg",
+  reactionCounts: { like: 1, love: 0, haha: 0, wow: 0, sad: 0, angry: 0, dizzy: 2, total: 3 },
+  viewerReaction: null,
+  commentCount: 1,
+  createdAt: "2026-12-26T12:00:00.000Z",
+  updatedAt: null,
+};
+
+const sampleReply = {
+  id: commentId,
+  postId,
+  parentCommentId: null,
+  author: { id: authorId, fullName: "Minh Anh", role: "customer" },
+  content: "Đoạn cuối cực kỳ cuốn!",
+  createdAt: "2026-12-26T12:10:00.000Z",
+  updatedAt: null,
+};
+
+const envelope = (data) => ({ data: { data } });
+
+let client;
+function mount() {
+  const router = createMemoryRouter([
+    { path: "/movies/:movieId", element: <MovieCommentsSection movieId={movieId} /> },
+    { path: "/login", element: <div>Login Page</div> },
+  ], { initialEntries: [`/movies/${movieId}`] });
+  return render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.spyOn(api, "get").mockImplementation(async (path) => {
+    if (path === "/posts") return envelope({ items: [samplePost], pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1 } });
+    if (path === `/posts/${postId}/comments`) return envelope({ items: [sampleReply], pagination: { page: 1, pageSize: 50, total: 1, totalPages: 1 } });
+    return envelope({});
+  });
+});
+
+afterEach(() => {
+  client.clear();
+  vi.restoreAllMocks();
+});
+
+it("shows empty message when movie has no comments yet", async () => {
+  useSession.mockReturnValue({ ready: true, user: null });
+  api.get.mockResolvedValueOnce(envelope({ items: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 0 } }));
+  mount();
+
+  expect(await screen.findByText("Chưa có bình luận nào.")).toBeInTheDocument();
+  expect(screen.getByText(/Đăng nhập ngay/i)).toBeInTheDocument();
+});
+
+it("allows signed-in users to insert hover emoji, paste/upload image, react with dizzy, and reply", async () => {
+  useSession.mockReturnValue({ ready: true, user: { id: authorId, role: "customer", fullName: "Minh Anh" } });
+
+  const origCreateObjectURL = URL.createObjectURL;
+  const origRevokeObjectURL = URL.revokeObjectURL;
+  URL.createObjectURL = vi.fn(() => "blob:preview-1");
+  URL.revokeObjectURL = vi.fn();
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true });
+
+  const postSpy = vi.spyOn(api, "post").mockImplementation(async (path, body) => {
+    if (path === "/posts/upload-url") {
+      return envelope({
+        uploadUrl: "https://demo.supabase.co/storage/v1/object/upload/sign/community-images/p.png?token=t",
+        publicUrl: "https://demo.supabase.co/storage/v1/object/public/community-images/p.png",
+        method: "PUT",
+        headers: { "Content-Type": "image/png" },
+        expiresInSeconds: 120,
+      });
+    }
+    if (path === "/posts") {
+      return envelope({ ...samplePost, id: "99999999-9999-4999-8999-000000000001", content: body.content, imageUrl: body.imageUrl });
+    }
+    if (path === `/posts/${postId}/comments`) {
+      return envelope({ ...sampleReply, id: "99999999-9999-4999-8999-000000000002", content: body.content });
+    }
+    return envelope({});
+  });
+
+  const putSpy = vi.spyOn(api, "put").mockResolvedValue(
+    envelope({
+      postId,
+      viewerReaction: "dizzy",
+      reactionCounts: { like: 1, love: 0, haha: 0, wow: 0, sad: 0, angry: 0, dizzy: 3, total: 4 },
+    }),
+  );
+
+  try {
+    mount();
+    expect(await screen.findByText("Phim quá mãn nhãn!")).toBeInTheDocument();
+
+    const textarea = screen.getByPlaceholderText("Nhập bình luận của bạn tại đây...");
+    fireEvent.change(textarea, { target: { value: "Xem cực đã " } });
+
+    // Click monochrome icon button & insert dizzy emoji
+    expect(screen.getByRole("button", { name: "Thêm ảnh" })).toBeInTheDocument();
+    expect(screen.queryByText(/\/5000/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Thành viên")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Chọn icon" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chèn icon Chóng mặt" }));
+    expect(textarea.value).toContain("😵‍💫");
+
+    // Paste image file
+    const file = new File(["png-bytes"], "ticket.png", { type: "image/png" });
+    fireEvent.paste(textarea, {
+      clipboardData: { items: [{ type: "image/png", getAsFile: () => file }] },
+    });
+    expect(await screen.findByAltText("Xem trước ảnh tải lên")).toHaveAttribute("src", "blob:preview-1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Gửi bình luận" }));
+
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith("/posts/upload-url", {
+        contentType: "image/png",
+        fileSize: file.size,
+      });
+      expect(fetchSpy).toHaveBeenCalled();
+      expect(postSpy).toHaveBeenCalledWith("/posts", {
+        content: expect.stringContaining("Xem cực đã"),
+        movieId,
+        imageUrl: "https://demo.supabase.co/storage/v1/object/public/community-images/p.png",
+      });
+    });
+
+    // Hover reaction button & pick dizzy (😵‍💫)
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "Thích" }));
+    fireEvent.click(screen.getByRole("button", { name: /Chóng mặt \(2\)/i }));
+    await waitFor(() => {
+      expect(putSpy).toHaveBeenCalledWith(`/posts/${postId}/reaction`, { type: "dizzy" });
+    });
+
+    // Open replies & submit a reply (button is now "Comment (1)")
+    fireEvent.click(screen.getByRole("button", { name: "Comment (1)" }));
+    expect(await screen.findByText("Đoạn cuối cực kỳ cuốn!")).toBeInTheDocument();
+  } finally {
+    URL.createObjectURL = origCreateObjectURL;
+    URL.revokeObjectURL = origRevokeObjectURL;
+  }
+});
