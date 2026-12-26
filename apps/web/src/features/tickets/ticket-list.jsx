@@ -17,7 +17,7 @@ function TicketCode({ code }) {
 
   const displayed = code.slice(0, 4) + "-" + code.slice(4);
   return <>
-    {qr && <img className="mx-auto" src={qr} width="160" height="160" alt="Mã QR soát vé" />}
+    {qr && <img className="ticket-qr" src={qr} width="160" height="160" alt="Mã QR soát vé" />}
     <p><strong>Mã vé</strong> <code>{displayed}</code></p>
     <Button type="button" variant="outline" onClick={async () => {
       try {
@@ -34,10 +34,12 @@ function TicketCode({ code }) {
 export function TicketList({ booking }) {
   if (booking.status !== "confirmed" || !booking.tickets?.length) return null;
   return <section className="my-4 space-y-3">
-    <h2 className="text-lg font-semibold">Vé điện tử</h2>
-    <ul className="grid list-none gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {booking.tickets.map(ticket => <li key={ticket.id} className="panel text-center">
-        <p className="font-semibold">Ghế {ticket.seatLabel}</p>
+    <h2>Vé điện tử</h2>
+    <ul className="ticket-card-list">
+      {booking.tickets.map(ticket => <li key={ticket.id} className="ticket-card">
+        <p className="ticket-card-brand">Starlight Cinema</p>
+        <h3>Ghế {ticket.seatLabel}</h3>
+        <div className="ticket-perforation" aria-hidden="true" />
         {ticket.status === "valid" && canonicalCode.test(ticket.qrToken ?? "")
           ? <TicketCode key={ticket.qrToken} code={ticket.qrToken} />
           : <p>{({ checked_in: "Đã soát vé", void: "Vé đã hủy" })[ticket.status] ?? "Mã vé chưa có"}</p>}

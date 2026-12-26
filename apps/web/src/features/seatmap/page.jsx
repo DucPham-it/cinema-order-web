@@ -224,7 +224,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       <div className="seat-map-scroll"><div className="seat-map" aria-label="Sơ đồ ghế"
         style={{ gridTemplateColumns: `repeat(${Math.max(...seats.map(seat => (seat.x ?? 1) + offsetX))}, minmax(44px, 1fr))` }}>
         {seats.map(seat => {
-          const seatKind = (seat.seatType ?? seat.kind ?? "").toLowerCase();
+          const seatKind = seat.seatKind ?? seat.seatType ?? seat.kind;
           const kindClass = seatKind === "vip" ? " vip" : seatKind === "couple" ? " couple" : "";
           return <Button key={seat.id} variant="outline" aria-pressed={selected.includes(seat.id)}
             style={{ gridColumn: seat.x == null ? undefined : seat.x + offsetX, gridRow: seat.y == null ? undefined : seat.y + offsetY }}
@@ -234,12 +234,12 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
           </Button>;
         })}
       </div></div>
-      <div className="seat-legend" aria-hidden="true">
-        <span><i style={{ background: "#fffaf5" }} />Thường</span>
-        <span><i style={{ background: "#f7e0aa", borderColor: "#af7c30" }} />VIP</span>
-        <span><i style={{ background: "#e9d7f2", borderColor: "#8f6ea3" }} />Đôi</span>
-        <span><i style={{ background: "#a52c20", borderColor: "#7c1f16" }} />Đang chọn</span>
-        <span><i style={{ background: "#c8c3c7", borderColor: "#9b959c" }} />Đã bán / Giữ</span>
+      <div className="seat-legend" aria-label="Chú giải ghế" role="group">
+        <span><i className="seat-swatch" aria-hidden="true" />Thường</span>
+        <span><i className="seat-swatch vip" aria-hidden="true" />VIP</span>
+        <span><i className="seat-swatch couple" aria-hidden="true" />Đôi</span>
+        <span><i className="seat-swatch selected" aria-hidden="true" />Đang chọn</span>
+        <span><i className="seat-swatch unavailable" aria-hidden="true" />Đã bán / Giữ</span>
       </div>
       <p>Đã chọn {selected.length}/8 vị trí ghế.</p>
       {hold && <p role="status">{remaining > 0 ? `Còn ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} giữ ghế` : "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại."}</p>}

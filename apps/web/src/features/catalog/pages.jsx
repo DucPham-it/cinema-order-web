@@ -91,7 +91,7 @@ function HeroCarousel({ movies }) {
                       {movie.ageRating && <span className="chip">{movie.ageRating}</span>}
                       {movie.durationMinutes && <span>{movie.durationMinutes} phút</span>}
                     </div>
-                    <h3>{movie.title}</h3>
+                    <h3 data-no-translate="">{movie.title}</h3>
                     <div className="banner-actions">
                       <Link className="btn-primary" to={`/book/${movie.id}`} tabIndex={active ? 0 : -1}>
                         Đặt vé ngay →
@@ -212,6 +212,7 @@ export function MoviesPage() {
             <ul className="movie-grid">
               {items.map(movie => (
                 <li key={movie.id}>
+                  <h2><Link data-no-translate="" to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
                   <div className="movie-poster-wrap">
                     {movie.posterUrl ? (
                       <img src={movie.posterUrl} alt="" loading="lazy" width="160" height="230" />
@@ -223,7 +224,6 @@ export function MoviesPage() {
                     {movie.ageRating && <span className="movie-badge">{movie.ageRating}</span>}
                   </div>
                   <div className="movie-card-body">
-                    <h2><Link to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
                     {(movie.durationMinutes || movie.ageRating) && (
                       <p className="movie-card-meta">
                         {[movie.durationMinutes ? `${movie.durationMinutes} phút` : null, movie.ageRating].filter(Boolean).join(" · ")}

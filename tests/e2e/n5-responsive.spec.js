@@ -11,7 +11,10 @@ for (const width of [360, 768, 1280]) {
   test("N5 mock catalog, login and SeatMap at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/");
-    await checkViewport(page, page.getByRole("main").getByRole("link", { name: "Mặt Trời" }));
+    await checkViewport(page, page.getByRole("heading", { name: "NOW SHOWING", exact: true }));
+    const movie = page.getByRole("region", { name: "Kết quả tìm phim" }).getByRole("link", { name: "Mặt Trời" });
+    await movie.scrollIntoViewIfNeeded();
+    await checkViewport(page, movie);
     await page.goto("/login");
     await checkViewport(page, page.getByLabel("Email", { exact: true }));
     await checkViewport(page, page.getByRole("button", { name: "Đăng nhập", exact: true }));
@@ -305,11 +308,12 @@ for (const width of [360, 768, 1280]) {
     await expect(poster).toHaveAttribute("alt", "");
     const { id, title } = example("/movies", "get", 200).data.items[0];
     const link = card.getByRole("link", { name: title, exact: true });
-    // The title should be reachable without scrolling past a full-height poster.
+    // Start from the search control below the carousel and quick booking form.
+    const search = page.getByRole("button", { name: "Tìm phim", exact: true });
+    await search.evaluate(button => button.scrollIntoView({ block: "start" }));
+    await search.focus();
     await checkViewport(page, link);
     const initialScroll = await page.evaluate(() => window.scrollY);
-    // Focusing the link directly would bypass tabindex.
-    await page.getByRole("button", { name: "Tìm phim", exact: true }).focus();
     await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
     await checkViewport(page, link);
