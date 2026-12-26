@@ -88,3 +88,24 @@ test("allows the public seat WebSocket endpoint and rejects embedded credentials
     assert.equal(hasPrivateFrontendVariable({ VITE_SEAT_WS_URL }), true);
   }
 });
+test("allows public Google client ID but rejects Google secrets", () => {
+  assert.equal(
+    hasPrivateFrontendVariable({
+      VITE_GOOGLE_CLIENT_ID: "example.apps.googleusercontent.com",
+    }),
+    false,
+  );
+
+  for (const key of [
+    "VITE_GOOGLE_CLIENT_SECRET",
+    "VITE_GOOGLE_ACCESS_TOKEN",
+    "VITE_GOOGLE_REFRESH_TOKEN",
+    "VITE_GOOGLE_ID_TOKEN",
+    "VITE_GOOGLE_PRIVATE_KEY",
+  ]) {
+    assert.equal(
+      hasPrivateFrontendVariable({ [key]: "fixture" }),
+      true,
+    );
+  }
+});

@@ -17,6 +17,7 @@ import {
   acceptedSchema,
   verifiedSchema,
   resetPasswordResponseSchema,
+  googleLoginSchema,
 } from "../../../../../packages/contracts/schemas/auth.js";
 
 import {
@@ -55,6 +56,7 @@ export function createAuthService({
   repository,
   issueAccessToken,
   emailActions,
+  verifyGoogleToken=null,
 }) {
   // The caller has just inserted the user or holds its row lock.
   async function queueActionEmail(trx, user, purpose) {
@@ -112,6 +114,71 @@ export function createAuthService({
     });
   }
 
+  async function createGoogleLoginSession(trx, user) {
+    if (user.role !== "customer") {
+      throw new AppError(
+        403,
+        "FORBIDDEN",
+        "Google login is only available for customers",
+      );
+    }
+
+    return createLoginSession(trx, user);
+  }
+  async function createLoginSession(trx, user) {
+    if (
+      user.disabled_at != null ||
+      (
+        user.role === "customer" &&
+        user.email_verified_at == null
+      )
+    ) {
+      throw new AppError(
+        403,
+        "ACCOUNT_NOT_ACTIVE",
+        "Account is inactive or locked",
+      );
+    }
+
+    const response = loginResponseSchema.safeParse({
+      accessToken: await issueAccessToken(user),
+      expiresIn: 900,
+      user: toUserDto(user),
+    });
+
+    if (!response.success) {
+      throw new Error("Invalid login response");
+    }
+
+    const now = await repository.currentTime(trx);
+
+    const expiresAt = new Date(
+      now.getTime() + FAMILY_TTL_MS,
+    );
+
+    const refreshToken = randomBytes(32)
+      .toString("base64url");
+
+    const tokenHash = createHash("sha256")
+      .update(refreshToken, "utf8")
+      .digest("hex");
+
+    await repository.insertRefreshSession(trx, {
+      id: randomUUID(),
+      user_id: user.id,
+      family_id: randomUUID(),
+      token_hash: tokenHash,
+      expires_at: expiresAt,
+      used_at: null,
+      revoked_at: null,
+    });
+
+    return {
+      data: response.data,
+      refreshToken,
+      expiresAt,
+    };
+  }
   return {
     async login(rawInput) {
       const input = loginSchema.parse(rawInput);
@@ -119,9 +186,15 @@ export function createAuthService({
 
       const fallbackHash = await dummyPasswordHash();
 
-      const snapshot = await repository.findUserByEmail(input.email);
+      const snapshot = await repository.findUserByEmail(
+        input.email,
+      );
 
-      await checkPassword(input.password, snapshot?.password_hash ?? fallbackHash);
+      await checkPassword(
+        input.password,
+        snapshot?.password_hash ?? fallbackHash,
+      );
+
       if (!snapshot) {
         throw invalidCredentials();
       }
@@ -132,8 +205,6 @@ export function createAuthService({
           snapshot.id,
         );
 
-        // Verification happened before the lock.
-        // Recheck its snapshot before creating any session.
         if (
           !user ||
           user.email !== input.email ||
@@ -143,60 +214,179 @@ export function createAuthService({
           throw invalidCredentials();
         }
 
-        if (
-          user.disabled_at != null ||
-          (
-            user.role === "customer" &&
-            user.email_verified_at == null
-          )
-        ) {
-          throw new AppError(
-            403,
-            "ACCOUNT_NOT_ACTIVE",
-            "Account is inactive or locked",
+        return createLoginSession(trx, user);
+      });
+    },
+
+    async createGoogleChallenge() {
+      if (!verifyGoogleToken) {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "Google login is not enabled",
+        );
+      }
+
+      const challengeToken = randomBytes(32)
+        .toString("base64url");
+
+      const nonce = hashGoogleChallenge(challengeToken);
+
+      await repository.transaction(async (trx) => {
+        await repository.deleteExpiredGoogleChallenges(trx);
+
+        await repository.insertGoogleChallenge(
+          trx,
+          nonce,
+        );
+      });
+
+      return {
+        data: {
+          nonce,
+          expiresIn: 300,
+        },
+        challengeToken,
+      };
+    },
+
+    async loginWithGoogle(rawInput, challengeToken) {
+      const input = googleLoginSchema.parse(rawInput);
+
+      if (!verifyGoogleToken) {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "Google login is not enabled",
+        );
+      }
+
+      if (
+        typeof challengeToken !== "string" ||
+        !/^[A-Za-z0-9_-]{43}$/.test(challengeToken)
+      ) {
+        throw invalidGoogleChallenge();
+      }
+      // Xác thực ID token bên ngoài transaction.
+      const identity = await verifyGoogleToken(
+        input.credential,
+      );
+
+      const expectedNonce =
+        hashGoogleChallenge(challengeToken);
+
+      if (identity.nonce !== expectedNonce) {
+        throw invalidGoogleChallenge();
+      }
+
+      const consumed = await repository.transaction(
+        async (trx) =>
+          repository.consumeGoogleChallenge(
+            trx,
+            expectedNonce,
+          ),
+      );
+
+      if (consumed !== 1) {
+        throw invalidGoogleChallenge();
+      }
+      // Trường hợp tài khoản Google đã tồn tại.
+      const existingSession = await repository.transaction(
+        async (trx) => {
+          const user = await repository.lockUserByGoogleSub(
+            trx,
+            identity.googleSub,
           );
-        }
 
-        const response = loginResponseSchema.safeParse({
-          accessToken: await issueAccessToken(user),
-          expiresIn: 900,
-          user: toUserDto(user),
-        });
+          if (!user) return null;
 
-        if (!response.success) {
-          throw new Error("Invalid login response");
+          return createGoogleLoginSession(trx, user);
+        },
+      );
+
+      if (existingSession) {
+        return existingSession;
+      }
+
+      // Tạo mật khẩu ngẫu nhiên cho tài khoản mới.
+      // Không lưu mật khẩu gốc và không gửi cho người dùng.
+      const passwordHash = await hashPassword(
+        randomBytes(32).toString("hex"),
+      );
+
+      return repository.transaction(async (trx) => {
+
+        // Kiểm tra lại sau khi hash mật khẩu,
+        // đề phòng request khác đã tạo tài khoản.
+        let user = await repository.lockUserByGoogleSub(
+          trx,
+          identity.googleSub,
+        );
+
+        if (user) {
+          return createGoogleLoginSession(trx, user);
         }
 
         const now = await repository.currentTime(trx);
 
-        const expiresAt = new Date(
-          now.getTime() + FAMILY_TTL_MS,
+        const created = await repository.insertGoogleCustomer(
+          trx,
+          {
+            email: identity.email,
+            google_sub: identity.googleSub,
+            full_name: identity.fullName,
+            password_hash: passwordHash,
+            role: "customer",
+            cinema_id: null,
+            email_verified_at: now,
+            disabled_at: null,
+            auth_version: 1,
+          },
         );
 
-        const refreshToken = randomBytes(32)
-          .toString("base64url");
+        if (created) {
+          user = await repository.lockUserById(
+            trx,
+            created.id,
+          );
+        } else {
+          // Request đồng thời có thể đã tạo user.
+          user = await repository.lockUserByGoogleSub(
+            trx,
+            identity.googleSub,
+          );
+        }
 
-        const tokenHash = createHash("sha256")
-          .update(refreshToken, "utf8")
-          .digest("hex");
+        if (!user) {
+          const existingUser =
+            await repository.lockUserByEmail(
+              trx,
+              identity.email,
+            );
 
-        await repository.insertRefreshSession(trx, {
-          id: randomUUID(),
-          user_id: user.id,
-          family_id: randomUUID(),
-          token_hash: tokenHash,
-          expires_at: expiresAt,
-          used_at: null,
-          revoked_at: null,
-        });
+          if (existingUser) {
+            if (
+              existingUser.role !== "customer" ||
+              existingUser.disabled_at != null
+            ) {
+              throw new AppError(
+                403,
+                "FORBIDDEN",
+                "Google login is not available for this account",
+              );
+            }
 
-        // Internal result.
-        // The route sends ONLY data in the JSON response.
-        return {
-          data: response.data,
-          refreshToken,
-          expiresAt,
-        };
+            throw new AppError(
+              409,
+              "EMAIL_ALREADY_EXISTS",
+              "Email already belongs to an existing account",
+            );
+          }
+
+          throw new Error("Failed to create Google customer");
+        }
+
+        return createGoogleLoginSession(trx, user);
       });
     },
 
@@ -418,3 +608,15 @@ export function createAuthService({
     },
   };
 }
+function hashGoogleChallenge(token) {
+  return createHash("sha256")
+    .update(token, "utf8")
+    .digest("hex");
+}
+
+const invalidGoogleChallenge = () =>
+  new AppError(
+    401,
+    "GOOGLE_CHALLENGE_INVALID",
+    "Invalid or expired Google login challenge",
+  );

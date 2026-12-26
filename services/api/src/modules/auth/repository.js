@@ -9,6 +9,7 @@ const USER_COLUMNS = [
   "email_verified_at",
   "disabled_at",
   "auth_version",
+  "google_sub",
 ];
 
 export function createAuthRepository(db) {
@@ -164,6 +165,53 @@ export function createAuthRepository(db) {
 
     insertOutboxEvent(trx, event) {
       return table("outbox_events", trx).insert(event);
+    },
+
+    lockUserByGoogleSub(trx, googleSub) {
+      return table("users", trx)
+        .where({ google_sub: googleSub })
+        .forUpdate()
+        .first(...USER_COLUMNS);
+    },
+
+    async insertGoogleCustomer(trx, user) {
+      const [created] = await table("users", trx)
+        .insert(user)
+        .onConflict()
+        .ignore()
+        .returning("id");
+
+      return created;
+    },
+    deleteExpiredGoogleChallenges(trx) {
+      return table("google_login_challenges", trx)
+        .where(
+          "expires_at",
+          "<=",
+          trx.raw("clock_timestamp()"),
+        )
+        .del();
+    },
+
+    insertGoogleChallenge(trx, nonce) {
+      return table("google_login_challenges", trx)
+        .insert({
+          nonce_hash: nonce,
+          expires_at: trx.raw(
+            "clock_timestamp() + interval '5 minutes'",
+          ),
+        });
+    },
+
+    consumeGoogleChallenge(trx, nonce) {
+      return table("google_login_challenges", trx)
+        .where({ nonce_hash: nonce })
+        .where(
+          "expires_at",
+          ">",
+          trx.raw("clock_timestamp()"),
+        )
+        .del();
     },
   };
 }

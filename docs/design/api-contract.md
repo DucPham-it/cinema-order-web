@@ -297,6 +297,8 @@ Cả ba dịch vụ dùng chung cấu trúc phản hồi JSON trong `packages/se
 |---|---|---|---|
 | **Access Token** | `Authorization: Bearer <jwt>` | Khách hàng đã đăng nhập, Nhân viên, Quản lý, Admin | JWT HS256, hạn 15 phút, chỉ lưu trong bộ nhớ (memory) của client, không lưu `localStorage`. |
 | **Refresh Cookie** | `Cookie: refresh_token=<string>` | `/auth/refresh`, `/auth/logout` | Chuỗi ngẫu nhiên 32 byte băm SHA-256 lưu DB, thuộc tính `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`. Yêu cầu kiểm tra header `Origin`. Family hạn tuyệt đối 7 ngày, xoay vòng không gia hạn, thu hồi cả family nếu reuse. |
+| **Google Challenge Cookie** | `Cookie: __Host-google_login_challenge=<token>` | `/auth/google` | Challenge token ngẫu nhiên 32 byte dạng base64url; lưu SHA-256 hash trong DB; TTL 5 phút; consume một lần. HttpOnly; Secure; SameSite=Strict; Path=/; Origin bắt buộc. |
+| **Google ID Token** | `credential` trong Request Body | `/auth/google` | JWT do Google phát hành. Core xác minh chữ ký, issuer, audience, expiration, email_verified, sub và nonce. Không thay thế User Access JWT. |
 | **Guest Session** | `X-Guest-Session: <uuid>` | `POST /showtimes/{id}/holds` | Bắt buộc với Guest khi tạo hold, UUID ngẫu nhiên theo tab; không thay thế credential holdToken. Dùng để chống giữ ghế ảo và gắn định danh actor cho phiên giữ. |
 | **Guest Hold Token** | `X-Hold-Token: <token>` | `DELETE/PATCH /holds/{id}`, `POST /bookings` | Token bảo mật 43 ký tự sinh bằng HMAC-SHA256 theo phiên bản khóa tại Core, cấp cho Guest khi giữ ghế. Bắt buộc gửi kèm để chứng minh quyền sở hữu phiên giữ khi đổi/nhả ghế hoặc tạo đơn. |
 | **Guest Booking Code** | `X-Booking-Code: <token>` | `POST .../payments`, `POST .../payments/{paymentId}/simulations`, `POST .../cancellations`; tra cứu qua body `POST /bookings/lookup` | Mã đặt chỗ bí mật sinh bằng HMAC-SHA256 cấp cho Guest sau khi tạo đơn. Bắt buộc gửi qua header khi thao tác thanh toán/hủy hoặc gửi qua body khi tra cứu. |
@@ -309,6 +311,11 @@ Cả ba dịch vụ dùng chung cấu trúc phản hồi JSON trong `packages/se
 **Quy tắc áp dụng:**
 
 - JWT người dùng: ký HS256, kiểm chữ ký/algorithm whitelist, iss/aud/exp/auth_version; role, rạp, trạng thái tài khoản hiện hành được kiểm tại Core. FE chỉ lưu access token trong memory; refresh/logout qua same-origin, Origin đúng WEB_ORIGIN. Logout thu hồi refresh family nhưng access JWT cũ có thể còn hiệu lực đến exp (tối đa 15 phút).
+- Google Sign-In chỉ hỗ trợ Customer. Xác minh Google ID Token bằng GOOGLE_CLIENT_ID và Origin khớp WEB_ORIGIN.
+- Sử dụng google_sub làm định danh Google; không tự động liên kết tài khoản theo email trùng.
+- Challenge có TTL 5 phút, được consume nguyên tử một lần trong PostgreSQL để chống replay.
+- Google Login dùng chung Access JWT, Refresh Token rotation, auth_version và session revocation với login mật khẩu.
+- Không lưu hoặc log Google ID Token và challenge token thô.
 - Các API nội bộ yêu cầu Service JWT. Core, Payment và Notification dùng chung giá trị `iss` theo `SERVICE_TOKEN_ISSUER` (mặc định `cinema-services`). Trình duyệt chỉ gọi Core.
 - Bên nhận xác định dịch vụ gọi theo endpoint, dùng khóa công khai đã cấu hình của dịch vụ đó để xác minh chữ ký và so sánh `X-API-Key` theo thời gian cố định. Bên nhận kiểm tra `iss`, `aud`, `scope`, `iat` và `exp`. Hai dịch vụ ký token là Core và Payment, mỗi dịch vụ giữ một cặp khóa riêng.
 - Với webhook, Core kiểm tra thêm chữ ký HMAC trên timestamp và các byte gốc của HTTP body. Timestamp được phép lệch tối đa 300 giây.
@@ -773,6 +780,202 @@ Set-Cookie: refresh_token=mock_refresh_token; Path=/api/v1/auth; Max-Age=604800;
 - **HTTP `422`**: Dữ liệu không hợp lệ
 - **HTTP `429`**: Quá nhiều yêu cầu
 - **HTTP `500`**: Lỗi hệ thống
+
+---
+
+
+### POST `/api/v1/auth/google/challenge`
+
+* **Chức năng:** Cấp nonce challenge cho Google Sign-In.
+* **Dịch vụ tiếp nhận:** Core Service.
+* **Quyền hạn truy cập:** Public.
+* **Xác thực thực tế:** Origin bắt buộc khớp WEB_ORIGIN.
+
+**Tham số Headers / Query / Path:**
+
+| Tên tham số | Vị trí | Kiểu | Bắt buộc | Mô tả & Ràng buộc |
+|---|---|---|---|---|
+| Origin | header | string | Có | Khớp WEB_ORIGIN |
+
+**Request Body:** Không yêu cầu dữ liệu nghiệp vụ.
+
+**Quy tắc xử lý nghiệp vụ:**
+
+- Kiểm tra Origin và rate limiting.
+- Sinh challenge token ngẫu nhiên 32 byte dạng base64url.
+- Tính SHA-256 từ challenge token để tạo nonce.
+- Lưu nonce_hash và expires_at trong PostgreSQL.
+- Challenge có TTL 300 giây.
+- Dọn các challenge hết hạn.
+- Thiết lập challenge cookie HttpOnly, Secure, SameSite=Strict.
+- Không trả challenge token thô trong response JSON.
+- Challenge chỉ được consume thành công một lần.
+
+**HTTP 200 — data**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc |
+|---|---|---|---|
+| nonce | string | Có | SHA-256 dạng 64 ký tự hex |
+| expiresIn | integer | Có | 300 giây |
+
+**Response header:**
+
+```http
+Set-Cookie: __Host-google_login_challenge=<token>; Path=/; Max-Age=300; HttpOnly; Secure; SameSite=Strict
+```
+
+**Response Body:**
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "OK",
+  "data": {
+    "nonce": "<sha256-hex>",
+    "expiresIn": 300
+  }
+}
+```
+
+**Phản hồi (Responses):**
+
+- **HTTP `200`**: Success
+- **HTTP `400`**: JSON không hợp lệ
+- **HTTP `403`**: Không có quyền thực hiện thao tác
+- **HTTP `413`**: Nội dung gửi quá lớn
+- **HTTP `429`**: Quá nhiều yêu cầu
+- **HTTP `500`**: Lỗi hệ thống
+
+---
+
+
+### POST `/api/v1/auth/google`
+
+* **Chức năng:** Đăng ký hoặc đăng nhập Customer bằng Google.
+* **Dịch vụ tiếp nhận:** Core Service.
+* **Quyền hạn truy cập:** Public.
+* **Xác thực thực tế:** Google ID Token, challenge cookie và Origin hợp lệ.
+
+**Tham số Headers / Query / Path:**
+
+| Tên tham số | Vị trí | Kiểu | Bắt buộc | Mô tả & Ràng buộc |
+|---|---|---|---|---|
+| Origin | header | string | Có | Khớp WEB_ORIGIN |
+| __Host-google_login_challenge | cookie | string | Có | Challenge token hợp lệ |
+
+**Request Body (application/json):**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc |
+|---|---|---|---|
+| credential | string | Có | Google ID Token, tối đa 8192 ký tự |
+
+```json
+{
+  "credential": "<google-id-token>"
+}
+```
+
+**Quy tắc xử lý nghiệp vụ:**
+
+1. Kiểm tra Origin và login rate limiter.
+2. Validate request body.
+3. Xác minh Google ID Token bằng google-auth-library.
+4. Kiểm tra chữ ký, issuer, audience và expiration.
+5. Kiểm tra sub, email, email_verified và nonce.
+6. Chỉ chấp nhận Gmail hoặc Google Workspace mà Google có thẩm quyền xác minh.
+7. Tính SHA-256 từ challenge cookie và đối chiếu nonce.
+8. Consume challenge hợp lệ trong PostgreSQL.
+9. Tìm Customer theo google_sub.
+10. Nếu chưa tồn tại và email chưa được sử dụng, tạo Customer mới.
+11. Kiểm tra trạng thái tài khoản.
+12. Cấp Access JWT và tạo refresh session.
+
+**Customer mới:**
+
+- Role mặc định customer.
+- Lưu google_sub từ claim sub.
+- Email được chuẩn hóa.
+- Thiết lập email_verified_at sau xác minh Google.
+- Tạo password_hash bcrypt từ mật khẩu ngẫu nhiên.
+- Không gửi lại email xác thực.
+- Không trả mật khẩu ngẫu nhiên cho người dùng.
+
+**Customer đã tồn tại:**
+
+- Định danh bằng google_sub.
+- Không tạo trùng tài khoản.
+- Không ghi đè thông tin tài khoản theo email.
+- Tạo phiên mới nếu tài khoản active.
+
+**Bảo mật và xử lý xung đột:**
+
+- Không tự động liên kết Google với tài khoản cũ theo email trùng.
+- Xung đột email Customer trả HTTP 409.
+- Staff, Manager và Admin không được đăng nhập Google.
+- Tài khoản disabled bị từ chối.
+- Challenge thiếu, hết hạn, không khớp hoặc đã consume bị từ chối.
+- Challenge đã consume không được khôi phục khi bước login tiếp theo thất bại.
+- UNIQUE constraint và transaction bảo vệ khỏi concurrent registration.
+- Không lưu Google ID Token, Google Access Token hoặc Google Refresh Token trong DB.
+- Không ghi credential hoặc challenge token vào log.
+
+**HTTP 200 — data**
+
+| Trường dữ liệu | Kiểu | Bắt buộc | Ràng buộc |
+|---|---|---|---|
+| accessToken | string | Có | Access JWT của Core |
+| expiresIn | integer | Có | 900 giây |
+| user | [User](#schema-user) | Có | User DTO dùng chung |
+
+**Response header:**
+
+```http
+Set-Cookie: refresh_token=<token>; Path=/api/v1/auth; Max-Age=604800; HttpOnly; Secure; SameSite=Strict
+```
+
+**Response Body:**
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "OK",
+  "data": {
+    "accessToken": "<access-token>",
+    "expiresIn": 900,
+    "user": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "fullName": "Nguyen Linh",
+      "email": "linh@example.test",
+      "phone": null,
+      "role": "customer",
+      "cinemaId": null,
+      "emailVerified": true,
+      "disabled": false
+    }
+  }
+}
+```
+
+**Phản hồi (Responses):**
+
+- **HTTP `200`**: Success
+- **HTTP `400`**: JSON không hợp lệ
+- **HTTP `401`**: Invalid Google credential
+- **HTTP `403`**: FORBIDDEN or ACCOUNT_NOT_ACTIVE
+- **HTTP `409`**: Email already belongs to an existing account
+- **HTTP `413`**: Nội dung gửi quá lớn
+- **HTTP `422`**: Dữ liệu không hợp lệ
+- **HTTP `429`**: Quá nhiều yêu cầu
+- **HTTP `500`**: Lỗi hệ thống
+
+**Quản lý phiên:**
+
+- Dùng chung Access JWT và refresh_sessions với login mật khẩu.
+- Giữ nguyên Refresh Token rotation và reuse detection.
+- Giữ nguyên Logout và session revocation.
+- Access JWT và Refresh Token của Google không thay thế token của Core.
 
 ---
 
