@@ -210,6 +210,7 @@ button:disabled { cursor: default; opacity: 0.5; transform: none; }
   gap: 1.25rem;
 }
 .movie-grid li {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -239,6 +240,7 @@ button:disabled { cursor: default; opacity: 0.5; transform: none; }
   margin: 0.25rem 0 0;
   line-height: 1.08;
 }
+.movie-grid h2 a::after { content: ""; position: absolute; inset: 0; }
 .movie-grid h2 a { color: var(--navy); }
 .movie-grid h2 a:hover { color: var(--red); }
 
@@ -315,7 +317,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.4rem;
 }
 .timeline-step {
@@ -537,4 +539,75 @@ header :focus-visible { outline-color: var(--gold); }
   .booking-timeline ol { gap: 0.2rem; }
   .timeline-dot { width: 28px; height: 28px; font-size: 0.78rem; }
   .timeline-label { font-size: 0.72rem; }
+}
+
+.film-detail { display:flex; align-items:flex-start; gap:clamp(1rem,4vw,3.5rem); margin-block:2rem; }
+.film-cover { width:32%; max-width:21rem; border-radius:1rem; box-shadow:var(--shadow); }
+.film-copy { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.65; }
+.film-copy h1 { margin-top:0; line-height:1.12; }
+.film-copy h2 { font-size:1.15rem; text-transform:uppercase; margin:1.4rem 0 .4rem; }
+.film-copy dl div { display:grid; grid-template-columns:6.5rem 1fr; margin-block:.35rem; }
+.film-copy dt { font-weight:700; }
+.film-tags { display:flex; gap:.5rem; flex-wrap:wrap; }
+.film-tags span { border:1px solid var(--line); border-radius:.45rem; padding:.2rem .6rem; font-weight:700; }
+.film-tags span:first-child { color:var(--navy); background:var(--gold); }
+.film-copy button { margin-top:1rem; }
+.snack-choice { display:flex; gap:.8rem; align-items:center; border-bottom:1px solid var(--line); padding-bottom:1rem; }
+.snack-choice img { width:clamp(4rem,15vw,6.5rem); border-radius:.7rem; }
+.snack-choice span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.snack-choice strong,.snack-choice small { display:block; margin-bottom:.3rem; }
+.snack-choice input[type=number] { width:4.4rem; padding:.5rem; }
+@media (max-width: 640px) {
+  .film-detail { flex-direction:column; }
+  .film-cover { width:62%; align-self:center; }
+  .film-copy { width:100%; }
+  .snack-choice { gap:.5rem; }
+}
+
+.quick-book, .schedule-card {
+  display: block;
+  min-width: 0;
+  margin-block: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: clamp(.8rem, 2vw, 1.4rem);
+  background: var(--white);
+  overflow-wrap: anywhere;
+}
+.quick-book h2, .quick-book .show-filters { margin: 0; }
+.quick-book .show-filters { margin-top: .65rem; }
+.venue-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+.venue-grid a { margin: 0; text-decoration: none; }
+.schedule-card span { display: block; margin-top: .35rem; color: var(--muted-ink); font-size: .92rem; }
+.schedule-card[open], .venue-grid a:hover { border-color: var(--red); }
+section[aria-label="Lịch chiếu"] summary { cursor: pointer; padding-block: .4rem; }
+.schedule-days, .slot-row, .schedule-film { display: flex; gap: .65rem; align-items: center; }
+.schedule-film img { border-radius: .5rem; width: min(26%, 6rem); aspect-ratio: 2 / 3; object-fit: cover; }
+.schedule-days { overflow-x: auto; padding: .35rem; margin-block: 1rem; }
+.schedule-days button, .slot-row a {
+  flex: 0 0 auto;
+  padding: .65rem 1rem;
+  border-radius: .65rem;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  text-decoration: none;
+  text-align: center;
+}
+.schedule-days button { flex-grow: 1; display: grid; font-size: .9rem; }
+.schedule-days strong { font-size: 1.1rem; }
+.schedule-days button[aria-pressed="true"], .slot-row a:hover, .slot-row a:focus-visible {
+  color: white;
+  background: var(--red-hover);
+}
+.slot-row { flex-wrap: wrap; margin-top: .75rem; }
+.slot-row a { font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 38rem) {
+  .hero-theater .eyebrow, .hero-theater p, .filmstrip { display: none; }
+  .hero-theater { padding: .6rem 1rem; margin-bottom: 1rem; }
+  .hero-theater h1 { margin: 0; }
+  .search { padding: .65rem; gap: .5rem; }
+  .search input { flex-basis: 7rem; }
+  .quick-book .show-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quick-book label:nth-child(-n+2), .quick-book button { grid-column: 1 / -1; }
 }

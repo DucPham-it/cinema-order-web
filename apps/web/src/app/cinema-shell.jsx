@@ -119,6 +119,7 @@ function Navigation({ session, hasRoute, workspace, links }) {
         onClick={() => setOpenedAt(open ? null : key)}><Icon path={open ? "M5 5l14 14 M19 5L5 19" : "M3 6h18 M3 12h18 M3 18h18"} />Menu</button>
       <nav id="cinema-links" aria-label="Điều hướng chính" className={open ? "is-open" : ""}>
         {links.length > 0 && <div className="mobile-work"><WorkLinks links={links} /></div>}
+        <NavLink to="/cinemas">Rạp chiếu</NavLink>
         {hasRoute("lookup") && <NavLink to="/lookup">Tra cứu đặt chỗ</NavLink>}
         {ready && role === "customer" && hasRoute("me/bookings") && <NavLink to="/me/bookings">Vé của tôi</NavLink>}
         {!ready ? <span role="status">Đang kiểm tra phiên…</span> : user ? <>

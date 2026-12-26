@@ -42,7 +42,10 @@ export const router = createBrowserRouter([{
   HydrateFallback: () => <main className="container" aria-busy="true">Đang tải phim…</main>,
   children: [
     { index: true, lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovies, Component: module.MoviesPage }; } },
-    { path: "movies/:movieId", lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },
+    { path: "cinemas", lazy: async () => ({ Component: (await import("../features/catalog/schedule.jsx")).CinemasPage }) },
+    { path: "movies/:movieId",
+      shouldRevalidate: ({ currentParams, nextParams }) => currentParams.movieId !== nextParams.movieId,
+      lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },
     { path: "login", lazy: auth("LoginPage") },
     { path: "register", lazy: auth("RegisterPage") },
     { path: "verify-email", lazy: auth("VerifyPage") },

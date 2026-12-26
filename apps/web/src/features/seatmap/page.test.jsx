@@ -101,6 +101,7 @@ it("keeps both holds when returning from B to A and checks out with A's updated 
     expect.objectContaining({ headers: { "X-Hold-Token": "token-" + showtimeId } }));
   await checkout();
   expect(JSON.parse(screen.getByTestId("handoff").textContent).hold.version).toBe(2);
+  await click("Bỏ qua bắp nước");
   await user.type(screen.getByLabelText("Họ tên"), "Linh");
   await user.type(screen.getByLabelText("Email"), "linh@example.test");
   await user.type(screen.getByLabelText("Số điện thoại"), "0900000000");

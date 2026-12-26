@@ -20,6 +20,7 @@ test("shared router offers checkout only with the N4 route manifest and a confir
   await checkout.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/checkout$/);
+  await page.getByRole("button", { name: "Bỏ qua bắp nước" }).click();
   await expect(page.getByRole("heading", { name: "Thông tin đặt vé" })).toBeVisible();
   await expect(page.getByLabel("Họ tên")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

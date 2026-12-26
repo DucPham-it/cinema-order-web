@@ -70,6 +70,16 @@ Mã thoát 1 báo cấu hình chưa đạt. Lệnh chỉ in tên trường hoặ
 <a id="demo-compose"></a>
 ## Chuẩn bị demo Compose riêng
 
+| Môi trường | DB và quyền | Mục đích |
+|---|---|---|
+| Phát triển | `cinema_local` ở cổng 15432 | Chạy `docker compose -f docker-compose.yml up -d db` và xem [bảng lệnh module](../../README.md#đối-chiếu-lệnh-db-cũ-trong-tài-liệu-module) |
+| Sandbox | `cinema_w2_test`, các service dùng chung superuser `cinema_test` | Kiểm tra khởi động, seed và giao diện ở 4182. Không dùng làm minh chứng tách quyền |
+| Demo local đề xuất | `cinema_demo`, chỉ khởi tạo bằng `demo_owner`. Core, Payment, Notification lần lượt dùng `cinema_core_app`, `cinema_payment_app`, `cinema_notification_app` | Dùng runner demo của N2 qua công cụ N5, SPA 4181. Xác nhận lại với N2 trước khi chốt bản trình diễn |
+| Cloud | Supabase với ba URI runtime riêng, tài khoản quản trị chỉ cho thao tác DB | N5 kiểm tra từng profile trên môi trường thật và đối chiếu quyền với N2. Kết quả local không thay thế bước này |
+
+Không dùng chung mật khẩu giữa ba vai trò runtime hoặc với owner. Khi bàn giao cho N2 chỉ gửi SHA, số migration và ma trận quyền đã ẩn thông tin kết nối. Nếu một tài khoản truy cập được schema khác hoặc đọc được bảng migration, dừng nghiệm thu phân quyền.
+
+
 Từ gốc dự án, chạy `node scripts/demo-compose.mjs check`. Lệnh lấy cấu trúc full stack của Compose test, tạo cấu hình demo trong bộ nhớ và gọi `docker compose config --quiet`. Project `cinema-demo` có PostgreSQL 17 tmpfs riêng, DB `cinema_demo`, không mở cổng DB. Ba dịch vụ dùng ba tài khoản riêng. Chỉ SPA ở `http://localhost:4181` và Mailpit ở `http://localhost:8027` mở trên loopback. Core và Notification dùng chung mạng loopback. SPA đợi cả ba dịch vụ healthy. Công cụ kiểm tra đúng bảy service, hai mạng riêng của project, cổng loopback và tmpfs của DB. Chỉ web và Mailpit được nối thêm mạng `local`. Không gắn volume từ máy chủ.
 
 - Compose chạy [migrate-demo.mjs](../../database/migrate-demo.mjs) trước [seed-demo.mjs](../../database/seed-demo.mjs) và dừng khi migration lỗi. Hai runner chỉ chấp nhận PostgreSQL 17 local dành riêng cho `cinema_demo` và `demo_owner` với `NODE_ENV=development`. Compose cấp ba mật khẩu runtime riêng và truyền `CORE_CREDENTIAL_KEY`, `TICKET_SECRET` và `DEMO_SEED_PASSWORD` vào bước seed. Migration bật LOGIN cho ba role dịch vụ. Seed dùng thứ tự module chung của W3.
