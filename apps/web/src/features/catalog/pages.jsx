@@ -106,8 +106,8 @@ export function MoviesPage() {
           <ul className="movie-grid">
             {items.map((movie) => (
               <li key={movie.id}>
-                {movie.posterUrl && <img src={movie.posterUrl} alt="" loading="lazy" width="160" height="230" />}
                 <h2><Link to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
+                {movie.posterUrl && <img src={movie.posterUrl} alt="" loading="lazy" width="160" height="230" />}
               </li>
             ))}
           </ul>

@@ -18,6 +18,7 @@
   --ink: #24213d;
   --muted-ink: #6b6472;
   --line: #ded1c5;
+  --control-border: #88786d;
   --white: #fffaf5;
   --green: #267655;
   --shadow: 0 10px 32px #21215614;
@@ -46,6 +47,7 @@
   --ink: #f4eff9;
   --muted-ink: #bdb8cc;
   --line: #484559;
+  --control-border: #a49cb6;
   --blue: #b5c9f5;
   --green: #8dd4ad;
   --shadow: 0 8px 28px #09081255;
@@ -60,7 +62,6 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
 body {
   margin: 0;
   background: var(--cream);
@@ -96,7 +97,7 @@ button, input, select, textarea {
 }
 input, select, textarea {
   padding: 0.55rem 0.8rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   background: var(--white);
   color: var(--ink);
 }
@@ -105,7 +106,6 @@ input, select, textarea {
 :root[data-theme="dark"] textarea {
   background: #1d1c2c;
   color: var(--ink);
-  border-color: var(--line);
 }
 
 button {
@@ -125,7 +125,7 @@ button:disabled { cursor: default; opacity: 0.5; transform: none; }
   position: relative;
   overflow: hidden;
   border-radius: 0.9rem;
-  padding: clamp(1.75rem, 4vw, 3rem) clamp(1.25rem, 3.5vw, 2.5rem);
+  padding: clamp(1rem, 2.5vw, 2rem) clamp(1.25rem, 3.5vw, 2.5rem);
   margin-bottom: 1.5rem;
   background: radial-gradient(ellipse at 50% 25%, #fff8da 0%, #f5d89e 42%, #c99d5e 100%);
   border: 1px solid var(--line);
@@ -234,6 +234,7 @@ button:disabled { cursor: default; opacity: 0.5; transform: none; }
   background: var(--muted);
 }
 .movie-grid h2 {
+  overflow-wrap: anywhere;
   font-size: 1.4rem;
   margin: 0.25rem 0 0;
   line-height: 1.08;
@@ -294,7 +295,7 @@ button:disabled { cursor: default; opacity: 0.5; transform: none; }
   width: 100%;
   min-height: 44px;
   padding: 0.55rem 0.75rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 0.4rem;
   background: var(--white);
   color: var(--ink);
@@ -496,7 +497,7 @@ header :focus-visible { outline-color: var(--gold); }
   width: 100%;
   min-height: 44px;
   background: var(--white);
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 0.4rem;
   padding: 0.5rem;
   font-weight: 400;
