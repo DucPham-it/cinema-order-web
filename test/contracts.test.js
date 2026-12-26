@@ -279,8 +279,8 @@ test("preview detects drift and missing files for all services without touching 
   const names = services.map(service => "openapi." + service + ".json");
   const published = () => names.map(name => readFileSync(join(project, "contracts", name), "utf8"));
   const original = published();
-  const { total } = JSON.parse(readFileSync("docs/evidence/w2-n5-registry.json", "utf8"));
-  assert.ok((await run()).includes(`Catalog preview: ${total}/${total} operations`));
+  const { total } = inventory(baselines, modules, baselines);
+  assert.ok((await run()).includes(`Catalog preview: ${total}/${total} operations with metadata`));
   assert.match(await run("--check"), /3 specs match/);
   for (const name of names) {
     const path = join(project, previewDirectory, name);

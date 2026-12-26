@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { Router } from "express";
 import knex from "knex";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { createApp } from "../../../packages/server/http.js";
 import {
@@ -58,6 +58,7 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
   let app;
   let auth;
   let bookingModuleInstance;
+  const publishSeatUpdate = vi.fn();
   let paymentStub;
   let cinemaA;
   let cinemaB;
@@ -280,6 +281,7 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
       env,
       paymentClient: paymentStub,
       simulationEnabled: true,
+      publishSeatUpdate,
     });
     apiRouter.use(bookingModuleInstance.router);
     apiRouter.use(createOperationsRouter({ db, auth, credentials }));
@@ -496,8 +498,10 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
       occurredAt: new Date().toISOString(),
     };
 
+    publishSeatUpdate.mockClear();
     const confirmed = await bookingModuleInstance.handlePaymentEvent(validEvent);
     expect(confirmed).toEqual({ status: 200, processed: true, outcome: "confirmed" });
+    expect(publishSeatUpdate).toHaveBeenCalledExactlyOnceWith(showtime.id);
 
     const afterConfirm = await snapshotBefore();
     expect(afterConfirm.booking.status).toBe("confirmed");
@@ -535,6 +539,7 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
     };
     const dupNewId = await bookingModuleInstance.handlePaymentEvent(dupNewIdEvent);
     expect(dupNewId).toEqual({ status: 200, duplicate: true });
+    expect(publishSeatUpdate).toHaveBeenCalledTimes(1);
 
     // Replaying that SAME new eventId across a fresh/restarted module instance (durable in Postgres):
     // identical payload -> 200 no-op; mutated payload -> 409 IDEMPOTENCY_MISMATCH
@@ -605,6 +610,7 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
     );
 
     // Verified payment.failed webhook
+    publishSeatUpdate.mockClear();
     const failRes = await bookingModuleInstance.handlePaymentEvent({
       eventId: randomUUID(),
       type: "payment.failed",
@@ -616,6 +622,7 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
       occurredAt: new Date().toISOString(),
     });
     expect(failRes.outcome).toBe("payment_failed");
+    expect(publishSeatUpdate).toHaveBeenCalledExactlyOnceWith(showtime.id);
 
     expect((await core("bookings").where({ id: failedBookingId }).first()).status).toBe(
       "payment_failed",
@@ -1054,7 +1061,9 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
       currency: "VND",
       occurredAt: new Date().toISOString(),
     };
+    publishSeatUpdate.mockClear();
     expect((await bookingModuleInstance.handlePaymentEvent(refundOkEvent)).outcome).toBe("refunded");
+    expect(publishSeatUpdate).toHaveBeenCalledExactlyOnceWith(showtime.id);
 
     const okBookingRow = await core("bookings").where({ id: bOk.bookingId }).first();
     expect(okBookingRow.status).toBe("cancelled");
@@ -1074,6 +1083,7 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
       .expect(201);
 
     // Duplicate refund.succeeded (same eventId AND new eventId same identity) -> 200 no-op, NEVER releases A5 a second time!
+    publishSeatUpdate.mockClear();
     expect(await bookingModuleInstance.handlePaymentEvent(refundOkEvent)).toEqual({
       status: 200,
       duplicate: true,
@@ -1086,6 +1096,7 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
       status: 200,
       duplicate: true,
     });
+    expect(publishSeatUpdate).not.toHaveBeenCalled();
 
     // Replaying that SAME duplicate refund eventId across a fresh/restarted module instance (durable in Postgres):
     const restartedModuleForRefund = createBookingModule({

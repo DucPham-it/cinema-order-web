@@ -3,6 +3,15 @@ import { AppError } from "../../../../../packages/server/http.js";
 
 const id = (value) => (typeof value === "string" && value.length > 0 ? value : randomUUID());
 
+function moneyRow(row, field) {
+  if (!row) return row;
+  const value = Number(row[field]);
+  if (!Number.isSafeInteger(value)) {
+    throw new AppError(500, "INTERNAL_ERROR", "Giá trị tiền vượt giới hạn API");
+  }
+  return { ...row, [field]: value };
+}
+
 export function createCatalogRepository(db) {
   const from = (table) => db.withSchema("cinema_core").from(table);
   const movieColumns = () => [
@@ -218,6 +227,7 @@ async function writeCatalog(operation) {
         .orderBy(["stock.row_label", "stock.segment_no", "stock.seat_number"])
         .select({
           id: "stock.seat_id", kind: "stock.seat_kind", x: "stock.x", y: "stock.y", priceVnd: "price.amount_vnd",
+          rowLabel: "stock.row_label", seatNumber: "stock.seat_number", segmentNo: "stock.segment_no",
           label: db.raw("concat(??, ??)", ["stock.row_label", "stock.seat_number"]),
           status: db.raw("case when ?? = ? and ?? <= now() then ? else ?? end",
             ["stock.status", "held", "stock.hold_expires_at", "available", "stock.status"]),
@@ -443,12 +453,14 @@ async function writeCatalog(operation) {
       if (format) query.where("format", format);
       if (seatKind) query.where("seat_kind", seatKind);
       if (active !== undefined) query.where("active", active);
-      return paginate(query, ["id", "cinema_id as cinemaId", "format", "seat_kind as seatKind", "amount_vnd as amountVnd", "active"], ["format", "seat_kind", "id"], page, pageSize);
+      const result = await paginate(query, ["id", "cinema_id as cinemaId", "format", "seat_kind as seatKind", "amount_vnd as amountVnd", "active"], ["format", "seat_kind", "id"], page, pageSize);
+      return { ...result, items: result.items.map(row => moneyRow(row, "amountVnd")) };
     },
     async getPriceRuleAdmin(priceRuleId) {
-      return from("price_rules").where({ id: priceRuleId }).first([
+      const row = await from("price_rules").where({ id: priceRuleId }).first([
         "id", "cinema_id as cinemaId", "format", "seat_kind as seatKind", "amount_vnd as amountVnd", "active",
       ]);
+      return moneyRow(row, "amountVnd");
     },
     async createPriceRule({ cinemaId, format, seatKind, amountVnd, active }) {
       const insertId = id();
@@ -465,10 +477,12 @@ async function writeCatalog(operation) {
       let query = from("combos");
       if (cinemaId) query.where("cinema_id", cinemaId);
       if (active !== undefined) query.where("active", active);
-      return paginate(query, ["id", "cinema_id as cinemaId", "name", "price_vnd as priceVnd", "active"], ["name", "id"], page, pageSize);
+      const result = await paginate(query, ["id", "cinema_id as cinemaId", "name", "price_vnd as priceVnd", "active"], ["name", "id"], page, pageSize);
+      return { ...result, items: result.items.map(row => moneyRow(row, "priceVnd")) };
     },
     async getComboAdmin(comboId) {
-      return from("combos").where({ id: comboId }).first(["id", "cinema_id as cinemaId", "name", "price_vnd as priceVnd", "active"]);
+      const row = await from("combos").where({ id: comboId }).first(["id", "cinema_id as cinemaId", "name", "price_vnd as priceVnd", "active"]);
+      return moneyRow(row, "priceVnd");
     },
     async createCombo({ cinemaId, name, priceVnd, active }) {
       return writeCatalog(async () => {

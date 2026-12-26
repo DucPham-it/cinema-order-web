@@ -10,6 +10,8 @@ import { createPaymentClient } from "../services/api/src/modules/booking/payment
 import { readMailConfig } from "../services/notification/src/modules/jobs/mail.js";
 import { readWebhookConfig } from "../services/payment/src/modules/webhooks/config.js";
 import { hasPrivateFrontendVariable } from "./lib/secret-hygiene.mjs";
+import { parseSeatWebSocketUrl } from "../apps/web/src/features/seatmap/seat-websocket-url.js";
+import { readSeatWebSocketConfig } from "../services/api/src/modules/realtime/seat-websocket.js";
 
 const profiles = ["core", "payment", "notification", "web"];
 const placeholder = /^(?:change[-_ ]?me|replace[-_ ]?(?:me|with)|your[-_]|example[-_]|placeholder|local-test-only|<|\$\{)/i;
@@ -70,6 +72,8 @@ export function checkCloud(profile, env, webConfig) {
   if (profile === "web") {
     if (env.VITE_DATA_SOURCE && env.VITE_DATA_SOURCE !== "api") issues.add("VITE_DATA_SOURCE");
     if (env.VITE_API_BASE_URL && env.VITE_API_BASE_URL !== "/api/v1") issues.add("VITE_API_BASE_URL");
+    const seatWsUrl = parseSeatWebSocketUrl(env.VITE_SEAT_WS_URL, { secure: true });
+    if (env.VITE_SEAT_WS_URL && (!seatWsUrl || !publicHost(seatWsUrl.hostname))) issues.add("VITE_SEAT_WS_URL");
     check("Vercel API and share rewrites", () => {
       const config = webConfig ?? JSON.parse(readFileSync(new URL("../apps/web/vercel.json", import.meta.url), "utf8"));
       const origins = new Set();
@@ -90,6 +94,7 @@ export function checkCloud(profile, env, webConfig) {
         origins.add(url.origin);
       }
       if (origins.size !== 1) throw new Error();
+      if (seatWsUrl && !origins.has(seatWsUrl.origin.replace(/^wss:/, "https:"))) issues.add("VITE_SEAT_WS_URL");
     });
     return [...issues];
   }
@@ -120,6 +125,7 @@ export function checkCloud(profile, env, webConfig) {
       issues.add(urlKey);
   });
   if (profile === "core") {
+    check("SEAT_WS_ENABLED or SEAT_WS_MAX_CONNECTIONS", () => readSeatWebSocketConfig(env, env.WEB_ORIGIN));
     endpoint("WEB_ORIGIN", [""]);
     endpoint("PAYMENT_BASE_URL", ["", "/api/v1"]);
     endpoint("NOTIFICATION_BASE_URL", ["/api/v1"]);

@@ -81,7 +81,7 @@ export function catalogPreview(catalog, registered = modules, source = baselines
   checkAuthOwner(source, registered, key);
   const specs = buildSpecs(source, owners);
   const report = inventory(source, owners, specs, snapshot.operations);
-  if (report.total !== snapshot.total || report.metadata !== report.total || report.baseline !== 0)
+  if (report.total === 0 || report.total !== snapshot.total || report.metadata !== report.total || report.baseline !== 0)
     throw new Error("Incomplete Catalog preview");
   // A candidate can also be tested against an equivalent, already registered owner.
   const reviewed = pending.length ? registered.filter(owner => owner !== overlap[0]) : registered;

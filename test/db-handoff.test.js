@@ -6,6 +6,22 @@ import { join, relative, isAbsolute } from "node:path";
 import { composeEnv } from "../scripts/lib/test-env.mjs";
 import { createPrivateKey, createPublicKey } from "node:crypto";
 import { validateCoreSecrets } from "../services/api/src/modules/credentials/crypto.js";
+import { demoDatabaseUrl, demoRolePasswords } from "../database/demo-database.mjs";
+
+test("demo runners accept only the dedicated local owner and distinct runtime credentials", () => {
+  const env = { NODE_ENV: "development", DATABASE_URL: "postgresql://demo_owner:fixture@db/cinema_demo" };
+  assert.equal(demoDatabaseUrl(env).pathname, "/cinema_demo");
+  for (const target of ["", "postgresql://demo_owner:fixture@db/cinema_w2_test",
+    "postgresql://demo_owner:fixture@host.invalid/cinema_demo",
+    "postgresql://demo_owner:fixture@db/cinema_demo?host=host.invalid",
+    "postgresql://cinema_core_app:fixture@db/cinema_demo"]) {
+    assert.throws(() => demoDatabaseUrl({ ...env, DATABASE_URL: target }), /isolated local cinema_demo/);
+  }
+  assert.throws(() => demoDatabaseUrl({ ...env, NODE_ENV: "test" }), /isolated local cinema_demo/);
+  const passwords = { CORE_DB_PASSWORD: "core-fixture", PAYMENT_DB_PASSWORD: "payment-fixture", NOTIFICATION_DB_PASSWORD: "notification-fixture" };
+  assert.equal(demoRolePasswords(passwords).length, 3);
+  assert.throws(() => demoRolePasswords({ ...passwords, PAYMENT_DB_PASSWORD: passwords.CORE_DB_PASSWORD }), /distinct/);
+});
 
 test("test credentials are independent, ephemeral and use a matching service key pair", () => {
   const env = composeEnv();
