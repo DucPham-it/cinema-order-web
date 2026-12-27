@@ -7,10 +7,8 @@ async function paidGuestOrder(page) {
   expect(Boolean(showtime && seat)).toBe(true);
   await page.goto("/showtimes/" + encodeURIComponent(showtime) + "/seats");
   await page.getByRole("button", { name: seat, exact: true }).click();
-  await page.getByRole("button", { name: "Giữ ghế" }).click();
-  await page.getByRole("link", { name: "Tiếp tục đặt vé" }).click();
-  await page.getByRole("button", { name: "Bỏ qua bắp nước" }).click();
-  await page.getByLabel("Họ tên").fill("Guest AC06");
+  await page.getByRole("button", { name: "Tiếp tục →" }).click();
+  await page.getByLabel("Họ và tên").fill("Guest AC06");
   await page.getByLabel("Email").fill("ac06@example.test");
   await page.getByLabel("Số điện thoại").fill("0900000000");
   const created = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/v1/bookings"));
@@ -46,7 +44,7 @@ test("AC06 Admin rechecks a paid cancellation after HTTP 202 without resubmittin
   await page.getByLabel("Email", { exact: true }).fill("admin@cinema.example");
   await page.getByLabel("Mật khẩu", { exact: true }).fill(process.env.W3_SEED_PASSWORD);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Menu tài khoản" })).toBeVisible();
   await page.goto("/operations/bookings");
   const row = page.getByRole("row").filter({ hasText: id });
   await row.getByRole("button", { name: "Xem đơn " + id }).click();

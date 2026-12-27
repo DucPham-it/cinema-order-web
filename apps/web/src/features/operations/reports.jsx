@@ -1,12 +1,15 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { salesReportQuerySchema } from "../../../../../packages/contracts/schemas/operations.js";
+import { formField } from "../../lib/form-schema.js";
 import { Component, lazy, Suspense } from "react";
 import { Button } from "../../components/ui/button.jsx";
 import { useSession } from "../../app/providers.jsx";
-import { LoadState, localDate, money, Results, useChoices, useFilteredList } from "./shared.jsx";
+import { LoadState, localDate, money, Results, useChoices, useFilteredList, WorkspaceHeading } from "./shared.jsx";
 
 const groups = { day: "Ngày", cinema: "Rạp", movie: "Phim" };
 const percent = n => n.toLocaleString("vi-VN", { style: "percent", maximumFractionDigits: 1 });
@@ -20,13 +23,14 @@ class ChartBoundary extends Component {
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
     const { Chart, failed } = this.state;
+    const { t } = this.props;
     return <div style={{ minHeight: 275 }}>
       {failed ? <>
-        <p role="status">Không tải được biểu đồ. Xem số liệu trong bảng bên dưới.</p>
+        <p role="status">{t("Không tải được biểu đồ. Xem số liệu trong bảng bên dưới.")}</p>
         <Button type="button" onClick={() => this.setState({ failed: false, Chart: loadChart() })}>
-          Thử lại biểu đồ
+          {t("Thử lại biểu đồ")}
         </Button>
-      </> : <Suspense fallback={<p role="status">Đang tải biểu đồ…</p>}>
+      </> : <Suspense fallback={<p role="status">{t("Đang tải biểu đồ…")}</p>}>
         <Chart items={this.props.items} />
       </Suspense>}
     </div>;
@@ -34,25 +38,28 @@ class ChartBoundary extends Component {
 }
 
 function Metrics({ totals }) {
-  const values = [
-    ["Doanh thu ròng", money(totals.netRevenueVnd)], ["Tiền vé", money(totals.ticketRevenueVnd)],
-    ["Combo", money(totals.comboRevenueVnd)], ["Tỷ lệ lấp đầy", percent(totals.occupancyRate)],
-    ["Vé phát hành", totals.issuedTicketCount], ["Vé đã hủy", totals.cancelledTicketCount],
-    ["Ghế đã bán / sức chứa", totals.soldSeatCount + " / " + totals.capacity],
-  ];
-  return <div className="ops-grid report-metrics">{values.map(([label, value]) =>
-    <div className="metric" key={label}>{label}<strong>{value}</strong></div>)}</div>;
+  const { t } = useLanguage();
+  return <div className="ops-grid report-metrics">
+    <div className="metric">{t("Doanh thu ròng")}<strong>{money(totals.netRevenueVnd)}</strong>
+      <dl className="report-breakdown"><dt>{t("Vé")}</dt><dd>{money(totals.ticketRevenueVnd)}</dd>
+        <dt>{t("Combo")}</dt><dd>{money(totals.comboRevenueVnd)}</dd></dl>
+    </div>
+    <div className="metric">{t("Vé phát hành")}<strong>{totals.issuedTicketCount}</strong></div>
+    <div className="metric">{t("Vé còn hiệu lực")}<strong>{totals.activeTicketCount ?? totals.issuedTicketCount - totals.cancelledTicketCount}</strong></div>
+    <div className="metric">{t("Tỷ lệ lấp đầy")}<strong>{percent(totals.occupancyRate)}</strong></div>
+  </div>;
 }
 
-const date = z.iso.date("Chọn ngày hợp lệ.").refine(value => !value.startsWith("0000"), "Chọn năm hợp lệ.");
-const optionalId = z.union([z.literal(""), z.guid()], "Mã không hợp lệ.");
+const date = formField(salesReportQuerySchema.shape.fromDate, issue => issue.code === "custom"
+  ? "Chọn năm hợp lệ." : "Chọn ngày hợp lệ.");
+const optionalId = field => z.union([z.literal(""), field.unwrap()], "Mã không hợp lệ.");
 const reportSchema = z.object({
-  fromDate: date, toDate: date, groupBy: z.enum(["day", "cinema", "movie"], "Chọn nhóm."),
-  movieId: optionalId, cinemaId: optionalId.optional(),
-}).refine(({ fromDate, toDate }) => {
-  const days = (Date.parse(toDate) - Date.parse(fromDate)) / 86400000;
-  return days >= 0 && days < 366;
-}, { path: ["toDate"], message: "Chọn khoảng ngày hợp lệ, tối đa 366 ngày." });
+  fromDate: date, toDate: date, groupBy: formField(salesReportQuerySchema.shape.groupBy.removeDefault(), "Chọn nhóm."),
+  movieId: optionalId(salesReportQuerySchema.shape.movieId),
+  cinemaId: optionalId(salesReportQuerySchema.shape.cinemaId).optional(),
+}).refine(({ fromDate, toDate, groupBy, movieId, cinemaId }) => salesReportQuerySchema.safeParse({
+  fromDate, toDate, groupBy, movieId: movieId || undefined, cinemaId: cinemaId || undefined,
+}).success, { path: ["toDate"], message: "Chọn khoảng ngày hợp lệ, tối đa 366 ngày." });
 
 // Public catalog excludes archived films. Core scopes movie groups to the Manager's cinema.
 function useReportMovies(user, version, fromDate, toDate) {
@@ -77,6 +84,7 @@ function useReportMovies(user, version, fromDate, toDate) {
 }
 
 export function SalesReport() {
+  const { t } = useLanguage();
   const { user, version } = useSession();
   const admin = user.role === "admin";
   const today = localDate();
@@ -102,40 +110,47 @@ export function SalesReport() {
   const changed = !matches(params(values));
   const visible = !changed && !Object.keys(errors).length && !query.isFetching;
   const report = visible && query.isSuccess && query.data;
-  const cinema = !admin ? "Rạp được phân công" : !filters.cinemaId ? "Tất cả rạp"
+  const cinema = !admin ? t("Rạp được phân công") : !filters.cinemaId ? t("Tất cả rạp")
     : choices.lists.cinemas.find(c => c.id === filters.cinemaId)?.name ?? filters.cinemaId;
-  const movie = !filters.movieId ? "Tất cả phim"
+  const movie = !filters.movieId ? t("Tất cả phim")
     : movies.find(m => m.id === filters.movieId)?.title ?? filters.movieId;
+  const scope = admin && !filters.cinemaId ? t("Toàn hệ thống") : cinema;
+  const group = t(groups[filters.groupBy]).toLowerCase();
   return <>
-    <h1>Doanh thu {admin ? "hệ thống" : "rạp được phân công"}</h1>
-    <form noValidate onSubmit={handleSubmit(values => apply(params(values)))} className="ops-grid report-filters" aria-label="Bộ lọc doanh thu">
-      <label>Từ ngày<input type="date" {...field("fromDate", dateOptions)} required /></label>
-      <label>Đến ngày<input type="date" {...field("toDate", dateOptions)} required /></label>
-      {admin && <label>Rạp<select {...field("cinemaId")}><option value="">Tất cả rạp</option>
-        {choices.lists.cinemas.map(c => <option value={c.id} key={c.id}>{c.name}</option>)}</select></label>}
-      <label>Phim<select {...field("movieId")} disabled={!admin && history.isPending}><option value="">Tất cả phim</option>
-        {movies.map(m => <option value={m.id} key={m.id}>{m.title}</option>)}</select></label>
-      <label>Nhóm theo<select {...field("groupBy")}>{Object.entries(groups).map(([key, label]) =>
-        <option key={key} value={key}>{label}</option>)}</select></label>
-      <Button disabled={query.isFetching}>Xem báo cáo</Button>
+    <WorkspaceHeading title={t("Báo cáo doanh thu")} description={t("Doanh thu ròng · {scope}", { scope })} />
+    <form noValidate onSubmit={handleSubmit(values => apply(params(values)))} className={`ops-grid report-filters${admin ? " report-filters-admin" : ""}`} aria-label={t("Bộ lọc doanh thu")}>
+      <label>{t("Từ ngày")}<input type="date" {...field("fromDate", dateOptions)} required /></label>
+      <label>{t("Đến ngày")}<input type="date" {...field("toDate", dateOptions)} required /></label>
+      <label>{t("Phim")}<select {...field("movieId")} disabled={!admin && history.isPending}><option value="">{t("Tất cả phim")}</option>
+        {movies.map(m => <option value={m.id} key={m.id} data-no-translate="">{m.title}</option>)}</select></label>
+      <label>{t("Nhóm theo")}<select {...field("groupBy")}>{Object.entries(groups).map(([key, label]) =>
+        <option key={key} value={key}>{t(label)}</option>)}</select></label>
+      {admin && <label>{t("Rạp")}<select {...field("cinemaId")}><option value="">{t("Tất cả rạp")}</option>
+        {choices.lists.cinemas.map(c => <option value={c.id} key={c.id} data-no-translate="">{c.name}</option>)}</select></label>}
+      <Button disabled={query.isFetching}>{t("Xem báo cáo")}</Button>
     </form>
-    {Object.entries(errors).map(([key, error]) => <p key={key} id={"report-error-" + key} role="alert" className="field-error">{error.message}</p>)}
-    {changed && <p role="status">Chọn Xem báo cáo để áp dụng bộ lọc.</p>}
-    {query.isFetching && <p role="status">Đang tải báo cáo…</p>}
-    {!admin && history.isFetching && <p role="status">Đang tải phim trong kỳ báo cáo…</p>}
+    {Object.entries(errors).map(([key, error]) => <p key={key} id={"report-error-" + key} role="alert" className="field-error">{t(error.message)}</p>)}
+    {changed && <p role="status">{t("Chọn Xem báo cáo để áp dụng bộ lọc.")}</p>}
+    {query.isFetching && <p role="status">{t("Đang tải báo cáo…")}</p>}
+    {!admin && history.isFetching && <p role="status">{t("Đang tải phim trong kỳ báo cáo…")}</p>}
     {!admin && history.isError && <LoadState query={history} />}
     {choices.failed && <LoadState query={choices.failed} />}
     {report && <>
-      <h2 className="report-period">Tổng kỳ {filters.fromDate} – {filters.toDate} · theo {groups[filters.groupBy].toLowerCase()} · {cinema} · {movie}</h2>
       <Metrics totals={report.totals} />
       {report.items.length > 0 && <figure className="panel report-chart" aria-labelledby="report-caption">
-        <figcaption id="report-caption">Doanh thu ròng (₫) theo {groups[filters.groupBy].toLowerCase()} · trang {page}</figcaption>
-        <a className="report-table-link" href="#report-table">Xem số liệu trong bảng</a>
-        <ChartBoundary items={report.items} />
+        <figcaption id="report-caption">{t("Doanh thu theo {group} · {scope}", { group, scope })}</figcaption>
+        <ChartBoundary t={t} items={report.items} />
+        <a className="report-table-link" href="#report-table">{t("Xem số liệu trong bảng")}</a>
       </figure>}
     </>}
-    {visible && <Results tableId="report-table" query={query} onPage={setPage} headings={[groups[filters.groupBy], "Doanh thu ròng", "Vé hiệu lực", "Lấp đầy"]}
-      renderRow={r => <tr key={r.groupKey}><td>{r.label}</td><td>{money(r.netRevenueVnd)}</td>
-        <td>{r.activeTicketCount}</td><td>{percent(r.occupancyRate)}</td></tr>} />}
+    {visible && <div className="panel ops-list-panel">
+      {report && <h2 className="report-period">{t("Tổng kỳ {from} – {to} · theo {group} · {cinema} · {movie}", {
+        from: filters.fromDate, to: filters.toDate, group, cinema, movie,
+      })}</h2>}
+      <Results tableId="report-table" query={query} onPage={setPage} headings={[groups[filters.groupBy], "Doanh thu ròng", "Vé hiệu lực", "Lấp đầy"]}
+      renderRow={r => <tr key={r.groupKey}><td data-no-translate="">{r.label}</td><td>{money(r.netRevenueVnd)}</td>
+        <td>{r.activeTicketCount}</td><td>{percent(r.occupancyRate)}</td></tr>} />
+      {report && <p className="report-period">{t("Vé đã hủy ")}{report.totals.cancelledTicketCount}{t(" · Ghế đã bán / sức chứa ")}{report.totals.soldSeatCount} / {report.totals.capacity}</p>}
+    </div>}
   </>;
 }

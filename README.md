@@ -279,7 +279,7 @@ Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã
 
 ### 3. Vercel
 
-- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Hai rewrite trong [vercel.json](apps/web/vercel.json) hiện trỏ đến `cinema-core.onrender.com`. Đối chiếu cả API và share với origin Render Core được cấp trước khi deploy. Giữ fallback SPA ở cuối.
+- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Trong **Build and Deployment**, bật **Include source files outside of the Root Directory in the Build Step** để Vite đọc schema từ `packages/contracts/schemas`. Hai rewrite trong [vercel.json](apps/web/vercel.json) hiện trỏ đến `cinema-core.onrender.com`. Đối chiếu cả API và share với origin Render Core được cấp trước khi deploy. Giữ fallback SPA ở cuối.
 - Khi bật Google Sign-In, cấu hình cùng Web Client ID cho `GOOGLE_CLIENT_ID` trên Core và `VITE_GOOGLE_CLIENT_ID` trên Vercel. Kiểm tra bằng profile `google` trong [runbook N5](docs/runbooks/n5-cloud-readiness.md), sau đó kiểm tra đăng nhập trên origin HTTPS đã đăng ký. Không đưa client secret vào SPA.
 - Frontend mặc định gọi `/api/v1` cùng origin. Giữ rewrite cho `/api/v1` và `/share` trước fallback `/index.html`. Khi Vercel cấp URL production khác URL dự kiến, cập nhật `WEB_ORIGIN` trên Render rồi deploy lại Core.
 - Thử URL frontend `/api/v1/movies`, điều hướng vào phim rồi reload URL chi tiết, mở trang chia sẻ và kiểm tra dữ liệu. Biến DB, JWT và khóa liên dịch vụ chỉ đặt ở backend. Với bản demo Vercel, để trống `VITE_API_BASE_URL` hoặc dùng `/api/v1`. Đặt hai rewrite API và share trỏ cùng Core trước quy tắc trả về SPA. Xem [kiểm tra trước triển khai](docs/runbooks/n5-cloud-readiness.md).

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { respond } from "./helpers.js";
+import { openStaffCreation, respond, signIn } from "./helpers.js";
 
 test("mock Catalog empty state", async ({ page }) => {
   await respond(page, "**/api/v1/movies?*", "/movies", "get", 200, body => { body.data.items = []; body.data.pagination.total = 0; return body; });
@@ -19,17 +19,16 @@ for (const state of ["empty", "error"]) test(`mock SeatMap ${state} state`, asyn
 });
 
 for (const state of ["empty", "error"]) test(`mock Admin cinema query ${state} state`, async ({ page }) => {
-  await respond(page, "**/api/v1/auth/login", "/auth/login", "post", 200, body => { body.data.user.role = "admin"; return body; });
   await respond(page, "**/api/v1/cinemas?*", "/cinemas", "get", state === "empty" ? 200 : 500, body => {
     if (state === "empty") body.data.items = [];
     return body;
   });
-  await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill("admin@example.test");
-  await page.getByLabel("Mật khẩu", { exact: true }).fill("demo-pass-123");
-  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  if (state === "empty") await expect(page.getByText("Chưa có rạp để phân công nhân viên.")).toBeVisible();
-  else await expect(page.getByRole("alert")).toBeVisible();
+  await signIn(page, "admin");
+  await openStaffCreation(page);
+  await expect(page).toHaveURL(/\/admin\/users\/new$/);
+  const main = page.getByRole("main");
+  if (state === "empty") await expect(main.getByText("Chưa có rạp để phân công nhân viên.")).toBeVisible();
+  else await expect(main.getByRole("alert")).toContainText("Chưa kết nối được dịch vụ.");
 });
 
 for (const width of [360, 768, 1280]) test("public Auth forms focus the first error at " + width, async ({ page }) => {

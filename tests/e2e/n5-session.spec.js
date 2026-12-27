@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { example, respond, signIn } from "./helpers.js";
+import { example, openAccountMenu, respond, signIn } from "./helpers.js";
 
 test("Customer stays signed out after reloading and can retry logout from the UI", async ({ page, context }) => {
   const logoutEndpoint = "**/api/v1/auth/logout";
@@ -13,7 +13,7 @@ test("Customer stays signed out after reloading and can retry logout from the UI
   await respond(page, "**/api/v1/me", "/me", "get", 200);
   await page.route(logoutEndpoint, route => route.abort("internetdisconnected"), { times: 1 });
   await signIn(page, "customer");
-  const logout = page.getByRole("button", { name: "Đăng xuất", exact: true });
+  const logout = (await openAccountMenu(page)).getByRole("button", { name: "Đăng xuất", exact: true });
   await expect(logout).toBeVisible();
   await context.addCookies([{
     name: "refresh_token", value: "active-session", domain: new URL(page.url()).hostname,
@@ -26,13 +26,13 @@ test("Customer stays signed out after reloading and can retry logout from the UI
   await logout.click();
   expect((await failed).failure()?.errorText).toContain("ERR_INTERNET_DISCONNECTED");
   await expect(page.getByRole("alert")).toContainText("chưa xác nhận đăng xuất");
-  await expect(page.getByRole("link", { name: "Hồ sơ" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Menu tài khoản" })).toHaveCount(0);
 
   const refreshesBeforeReload = refreshRequests;
   await page.reload();
   const retry = page.getByRole("button", { name: "Thử lại đăng xuất" });
   await expect(retry).toBeVisible();
-  await expect(page.getByRole("link", { name: "Hồ sơ" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Menu tài khoản" })).toHaveCount(0);
   expect(refreshRequests).toBe(refreshesBeforeReload);
 
   await page.route(logoutEndpoint, route => route.fulfill({
@@ -80,7 +80,7 @@ test("Customer can retry logout after reload when localStorage writes run out of
   }]);
 
   const failed = page.waitForEvent("requestfailed", { predicate: request => request.url().endsWith("/auth/logout") });
-  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await (await openAccountMenu(page)).getByRole("button", { name: "Đăng xuất", exact: true }).click();
   expect((await failed).failure()?.errorText).toContain("ERR_INTERNET_DISCONNECTED");
   const retry = page.getByRole("button", { name: "Thử lại đăng xuất" });
   await expect(retry).toBeVisible();
@@ -94,7 +94,7 @@ test("Customer can retry logout after reload when localStorage writes run out of
   await page.reload();
   await expect(retry).toBeVisible();
   await expect(page.getByRole("link", { name: "Đăng nhập", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Hồ sơ" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Menu tài khoản" })).toHaveCount(0);
   expect(refreshRequests).toBe(refreshesBeforeReload);
   expect(await readIntent()).toBe(pending);
 
@@ -116,7 +116,7 @@ test("Customer can retry logout after reload when localStorage writes run out of
 test("Pending logout is shared across tabs and an unauthenticated retry completes it", async ({ page, context, browser, baseURL }) => {
   await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 401);
   await signIn(page, "customer");
-  const logout = page.getByRole("button", { name: "Đăng xuất", exact: true });
+  const logout = (await openAccountMenu(page)).getByRole("button", { name: "Đăng xuất", exact: true });
   await expect(logout).toBeVisible();
   await context.addCookies([{
     name: "refresh_token", value: "active-session", domain: new URL(page.url()).hostname,
@@ -127,7 +127,7 @@ test("Pending logout is shared across tabs and an unauthenticated retry complete
   await respond(otherTab, "**/api/v1/auth/refresh", "/auth/refresh", "post", 200);
   await respond(otherTab, "**/api/v1/me", "/me", "get", 200);
   await otherTab.goto("/login");
-  await expect(otherTab.getByRole("link", { name: "Hồ sơ" })).toBeVisible();
+  await expect(otherTab.getByRole("button", { name: "Menu tài khoản" })).toBeVisible();
 
   const logoutEndpoint = "**/api/v1/auth/logout";
   await page.route(logoutEndpoint, route => route.abort("internetdisconnected"), { times: 1 });
@@ -136,7 +136,7 @@ test("Pending logout is shared across tabs and an unauthenticated retry complete
   const otherRetry = otherTab.getByRole("button", { name: "Thử lại đăng xuất" });
   await expect(retry).toBeVisible();
   await expect(otherRetry).toBeVisible();
-  await expect(otherTab.getByRole("link", { name: "Hồ sơ" })).toHaveCount(0);
+  await expect(otherTab.getByRole("button", { name: "Menu tài khoản" })).toHaveCount(0);
 
   const reopened = await browser.newContext({ baseURL, storageState: await context.storageState() });
   try {
@@ -149,7 +149,7 @@ test("Pending logout is shared across tabs and an unauthenticated retry complete
     await respond(reopenedTab, "**/api/v1/me", "/me", "get", 200);
     await reopenedTab.goto("/login");
     await expect(reopenedTab.getByRole("button", { name: "Thử lại đăng xuất" })).toBeVisible();
-    await expect(reopenedTab.getByRole("link", { name: "Hồ sơ" })).toHaveCount(0);
+    await expect(reopenedTab.getByRole("button", { name: "Menu tài khoản" })).toHaveCount(0);
     expect(refreshRequests).toBe(0);
   } finally {
     await reopened.close();
@@ -171,7 +171,7 @@ test("Pending logout is shared across tabs and an unauthenticated retry complete
   await expect(retry).toHaveCount(0);
   await expect(otherRetry).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "chưa xác nhận đăng xuất" })).toHaveCount(0);
-  await expect(otherTab.getByRole("link", { name: "Hồ sơ" })).toHaveCount(0);
+  await expect(otherTab.getByRole("button", { name: "Menu tài khoản" })).toHaveCount(0);
 });
 
 test("Customer remains signed in when two tabs refresh together", async ({ page, context }) => {
@@ -221,11 +221,10 @@ test("Customer remains signed in when two tabs refresh together", async ({ page,
   }]);
   await Promise.all(tabs.map(tab => tab.reload()));
   const signedIn = await Promise.all(tabs.map(async tab => {
-    const nav = tab.getByRole("navigation", { name: "Điều hướng chính" });
-    const profile = nav.getByRole("link", { name: "Hồ sơ" });
-    const login = nav.getByRole("link", { name: "Đăng nhập", exact: true });
-    await expect(profile.or(login)).toBeVisible();
-    return profile.isVisible();
+    const account = tab.getByRole("button", { name: "Menu tài khoản" });
+    const login = tab.getByRole("banner").getByRole("link", { name: "Đăng nhập", exact: true });
+    await expect(account.or(login)).toBeVisible();
+    return account.isVisible();
   }));
   expect({ signedIn, revoked }).toEqual({ signedIn: [true, true], revoked: false });
 });
@@ -245,7 +244,8 @@ test("mock shared cookie from tab B cannot replay tab A's password change", asyn
     await tab.getByLabel("Email", { exact: true }).fill(account + "@example.test");
     await tab.getByLabel("Mật khẩu", { exact: true }).fill("demo-pass-123");
     await tab.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-    await tab.getByRole("link", { name: "Đổi mật khẩu" }).click();
+    await tab.waitForURL(url => url.pathname !== "/login");
+    await (await openAccountMenu(tab)).getByRole("link", { name: "Đổi mật khẩu" }).click();
     await expect(tab.getByLabel("Mật khẩu hiện tại")).toBeVisible();
   }
 
@@ -277,7 +277,7 @@ test("mock shared cookie from tab B cannot replay tab A's password change", asyn
   await expect(page).toHaveURL(/\/login$/);
   expect(checks).toEqual(["Bearer token-B"]);
   expect(writes).toEqual(["Bearer token-A"]);
-  await expect(page.getByRole("link", { name: "Hồ sơ" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Menu tài khoản" })).toHaveCount(0);
   await expect(other.getByLabel("Mật khẩu hiện tại")).toBeVisible();
   expect(await context.cookies()).toContainEqual(expect.objectContaining({ name: "refresh_token", value: "B" }));
 });
@@ -301,8 +301,8 @@ for (const mode of ["normal", "blocked storage", "stale fallback cookie"]) {
         name: "Thử lại đăng xuất",
       });
 
-      const profile = other.getByRole("link", {
-        name: "Hồ sơ",
+      const accountMenu = other.getByRole("button", {
+        name: "Menu tài khoản",
       });
 
       const idB = "00000000-0000-4000-8000-000000000002";
@@ -455,12 +455,14 @@ for (const mode of ["normal", "blocked storage", "stale fallback cookie"]) {
           exact: true,
         }).click();
 
-        await expect(logout(tab)).toBeVisible();
+        await tab.waitForURL(url => url.pathname !== "/login");
+        await expect(tab.getByRole("button", { name: "Menu tài khoản" })).toBeVisible();
       }
 
       // Tab A logs in and fails to log out.
       await enter(page, "A");
 
+      await openAccountMenu(page);
       await logout(page).click();
 
       await expect(retry).toBeVisible();
@@ -480,12 +482,13 @@ for (const mode of ["normal", "blocked storage", "stale fallback cookie"]) {
       // Tab B restores account A.
       await other.goto("/login");
 
-      await expect(profile).toBeVisible();
+      await expect(accountMenu).toBeVisible();
 
       expect(identities.at(-1)).toBe("Bearer token-A");
 
       // Tab B logs out and signs in as account B.
       const signedOut = other.waitForResponse(r => r.url().endsWith("/auth/logout"));
+      await openAccountMenu(other);
       await logout(other).click();
       expect((await signedOut).status()).toBe(200);
 
@@ -532,7 +535,7 @@ for (const mode of ["normal", "blocked storage", "stale fallback cookie"]) {
       // Account B must remain authenticated after reload.
       await other.reload();
 
-      await expect(profile).toBeVisible();
+      await expect(accountMenu).toBeVisible();
 
       expect(identities.at(-1)).toBe("Bearer token-B");
     }

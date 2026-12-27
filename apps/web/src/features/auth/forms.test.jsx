@@ -2,15 +2,19 @@ import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router";
+import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from "react-router";
 import { AppProviders, useSession } from "../../app/providers.jsx";
 import { StaffCreatePage, StaffPasswordPage } from "../admin/pages.jsx";
-import { PasswordPage, ProfilePage, ResetPasswordPage } from "./pages.jsx";
-import { CheckInPage } from "../operations/check-in.jsx";
+import { LoginPage, PasswordPage, ProfilePage, ResetPasswordPage } from "./pages.jsx";
+import { checkInAction, CheckInPage } from "../operations/check-in.jsx";
 import { api, restoreSession } from "../../api/client.js";
 import { password } from "./validation.js";
 
 function mount(element) { return render(<MemoryRouter><AppProviders>{element}</AppProviders></MemoryRouter>); }
+function mountCheckIn() {
+  const router = createMemoryRouter([{ path: "/", Component: CheckInPage, action: checkInAction }]);
+  return render(<AppProviders><RouterProvider router={router} /></AppProviders>);
+}
 // PostgreSQL md5('cinema-demo:cinema:1')::uuid and md5('cinema-demo:user:3')::uuid.
 const cinemaId = "47edf11c-8622-b2ec-4eb2-09eae32c29ec";
 const staffId = "74ee9029-f5c3-84f1-213f-c09add4bf262";
@@ -25,6 +29,24 @@ const messages = {
 };
 
 describe("N5 mock forms", () => {
+  it("reveals and hides the login password without submitting or clearing it", async () => {
+    const post = vi.spyOn(api, "post");
+    const user = userEvent.setup();
+    mount(<LoginPage />);
+    const input = screen.getByLabelText(/^Mật khẩu$/);
+    const show = screen.getByRole("button", { name: "Hiện mật khẩu" });
+    await waitFor(() => expect(show).toBeEnabled());
+    expect(input).toHaveAttribute("type", "password");
+    await user.type(input, "example-password");
+    await user.click(show);
+    expect(input).toHaveAttribute("type", "text");
+    expect(input).toHaveValue("example-password");
+    await user.click(screen.getByRole("button", { name: "Ẩn mật khẩu" }));
+    expect(input).toHaveAttribute("type", "password");
+    expect(input).toHaveValue("example-password");
+    expect(post.mock.calls.some(([path]) => path === "/auth/login")).toBe(false);
+  });
+
   it("validates password in UTF-8 bytes", () => {
     expect(password.safeParse("é".repeat(36)).success).toBe(true);
     expect(password.safeParse("é".repeat(37)).success).toBe(false);
@@ -41,13 +63,13 @@ describe("N5 mock forms", () => {
     }
     mount(<ProfileNavigation />);
     const user = userEvent.setup();
-    const name = await screen.findByLabelText("Họ tên");
+    const name = await screen.findByLabelText("Họ và tên");
     await user.clear(name); await user.type(name, "Tên mới");
-    await user.click(screen.getByRole("button", { name: "Xác nhận" }));
+    await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     await screen.findByRole("status");
     await user.click(screen.getByRole("button", { name: "Rời hồ sơ" }));
     await user.click(screen.getByRole("button", { name: "Quay lại hồ sơ" }));
-    expect(await screen.findByLabelText("Họ tên")).toHaveValue("Tên mới");
+    expect(await screen.findByLabelText("Họ và tên")).toHaveValue("Tên mới");
     expect(get).toHaveBeenCalledTimes(1);
   });
 
@@ -241,7 +263,7 @@ describe("N5 mock forms", () => {
     ["uppercase", "K7M9Q3XA"], ["lowercase", "k7m9q3xa"], ["dash", "k7m9-q3xa"], ["spaces", " k7m9 - q3xa "],
   ])("check-in accepts %s and sends only qrToken", async (_, raw) => {
     const post = vi.spyOn(api, "post").mockResolvedValue({ data: { data: { seatLabel: "A1" } } });
-    mount(<CheckInPage />);
+    mountCheckIn();
     const user = userEvent.setup();
     await user.click(screen.getByLabelText("Mã vé"));
     await user.paste(raw);
@@ -252,13 +274,23 @@ describe("N5 mock forms", () => {
     expect(path).toBe("/ticket-check-ins");
     expect(Object.keys(body)).toEqual(["qrToken"]);
     expect(body.qrToken === raw).toBe(true);
+    expect(post.mock.calls[0][2].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("rejects an invalid check-in action submission before calling the API", async () => {
+    const post = vi.spyOn(api, "post");
+    const request = new Request("http://localhost/operations/check-in", {
+      method: "POST", body: new URLSearchParams({ qrToken: "INVALID0" }),
+    });
+    expect(await checkInAction({ request })).toEqual({ error: messages[422] });
+    expect(post).not.toHaveBeenCalled();
   });
 
   it("check-in clears the previous ticket immediately and rejects an invalid replacement locally", async () => {
     const post = vi.spyOn(api, "post")
       .mockResolvedValueOnce({ data: { data: { seatLabel: "A1" } } })
       .mockResolvedValueOnce({ data: { data: { seatLabel: "B2" } } });
-    mount(<CheckInPage />);
+    mountCheckIn();
     const user = userEvent.setup();
     const input = screen.getByLabelText("Mã vé");
     const check = screen.getByRole("button", { name: "Kiểm tra vé" });
@@ -281,7 +313,7 @@ describe("N5 mock forms", () => {
 
   it("check-in clears a server error when the staff member edits the code", async () => {
     vi.spyOn(api, "post").mockRejectedValue(failure(409));
-    mount(<CheckInPage />);
+    mountCheckIn();
     const user = userEvent.setup();
     const input = screen.getByLabelText("Mã vé");
     await user.type(input, "K7M9-Q3XA");
@@ -299,7 +331,7 @@ describe("N5 mock forms", () => {
     [404, "TICKET_ALREADY_USED", messages[404]],
   ])("check-in scopes HTTP %s / %s to the correct message", async (status, code, message) => {
     const post = vi.spyOn(api, "post").mockRejectedValue(failure(status, code));
-    mount(<CheckInPage />);
+    mountCheckIn();
     const user = userEvent.setup();
     const input = screen.getByLabelText("Mã vé");
     await user.type(input, "K7M9-Q3XA{Enter}");
@@ -311,7 +343,7 @@ describe("N5 mock forms", () => {
 
   it.each([404, 409, 422, 429])("check-in renders HTTP %s and allows retry", async status => {
     vi.spyOn(api, "post").mockRejectedValue(failure(status));
-    mount(<CheckInPage />);
+    mountCheckIn();
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Mã vé"), "K7M9-Q3XA");
     await user.click(screen.getByRole("button", { name: "Kiểm tra vé" }));
@@ -324,7 +356,7 @@ describe("N5 mock forms", () => {
   it("invalid ticket input is rejected without sending; pending check-in disables submission", async () => {
     let resolve;
     const post = vi.spyOn(api, "post").mockImplementation(() => new Promise(done => { resolve = done; }));
-    mount(<CheckInPage />);
+    mountCheckIn();
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Mã vé"), "INVALID0");
     await user.click(screen.getByRole("button", { name: "Kiểm tra vé" }));
