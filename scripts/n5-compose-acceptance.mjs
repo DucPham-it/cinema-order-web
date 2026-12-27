@@ -123,6 +123,17 @@ export async function checkFieldError(control, message, timeout = 5000) {
   await expect(control.page().getByText(message, { exact: true })).toBeVisible({ timeout });
 }
 
+export async function checkSubmitFocus(page, button) {
+  // Newer login forms expose a password toggle between the field and submit.
+  const toggle = page.getByRole("button", { name: "Hiện mật khẩu", exact: true });
+  if (button === "Đăng nhập" && await toggle.count()) {
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Tab");
+  }
+  await expect(page.getByRole("button", { name: button, exact: true })).toBeFocused();
+}
+
 async function checkForm(page, fields, button, axe) {
   for (const width of widths) {
     stage = "keyboard " + width + "px " + button;
@@ -143,7 +154,7 @@ async function checkForm(page, fields, button, axe) {
       await page.keyboard.press("Tab");
     }
     stage = keyboard + " submit";
-    await expect(page.getByRole("button", { name: button, exact: true })).toBeFocused();
+    await checkSubmitFocus(page, button);
     await page.keyboard.press("Enter");
     await expect(controls[0]).toBeFocused();
     for (const [index, control] of controls.entries()) {
@@ -180,7 +191,7 @@ export function handleCheckIn(route, raw, attempt) {
 
 async function checkErrors(page) {
   const input = page.getByLabel("Mã vé", { exact: true });
-  const submit = page.getByRole("button", { name: "Kiểm tra vé" });
+  const submit = page.getByRole("button", { name: "Kiểm tra vé", exact: true });
   const alert = page.getByRole("alert");
   let attempts = 0;
   page.on("request", request => { if (request.url() === endpoint) attempts++; });
@@ -233,6 +244,35 @@ export async function loginStaff(page, password) {
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
 }
 
+// The original header signs out directly to login. The account menu returns home.
+async function prepareLogout(page) {
+  const header = page.getByRole("banner");
+  const menu = header.getByRole("button", { name: "Menu tài khoản", exact: true });
+  const hasMenu = await menu.count() > 0;
+  if (hasMenu) {
+    if (await menu.getAttribute("aria-expanded") !== "true") await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+  }
+  const scope = hasMenu ? header.locator("#cinema-account-links") : header;
+  const button = scope.getByRole("button", { name: "Đăng xuất", exact: true });
+  await expect(button).toBeVisible();
+  return { button, destination: hasMenu ? origin + "/" : origin + "/login" };
+}
+
+export async function logoutStaff(page) {
+  stage = "logout control";
+  const { button, destination } = await prepareLogout(page);
+  stage = "logout";
+  const [logout] = await Promise.all([
+    page.waitForResponse(r => r.url() === origin + "/api/v1/auth/logout" && r.request().method() === "POST"),
+    button.click(),
+  ]);
+  expectStatus(logout.status(), 200, stage);
+  assert.equal(await logout.finished(), null);
+  stage = "logout redirect";
+  await page.waitForURL(destination);
+}
+
 async function run() {
   assert.match(project, /^n5-accept-[0-9]+-[0-9]+$/);
   assert.ok(!process.env.DEBUG && !process.env.PWDEBUG, "Disable debug logging before using the sandbox");
@@ -269,18 +309,10 @@ async function run() {
     ], "Đăng nhập", axe);
     stage = "Staff login";
     await loginStaff(page, password);
-    await expect(page.getByRole("heading", { name: "Soát vé" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Soát vé", exact: true })).toBeVisible();
     await checkForm(page, [["Mã vé", "Mã cần ít nhất 8 ký tự."]], "Kiểm tra vé", axe);
     await checkErrors(page);
-    stage = "logout";
-    const [logout] = await Promise.all([
-      page.waitForResponse(r => r.url() === origin + "/api/v1/auth/logout" && r.request().method() === "POST"),
-      page.getByRole("button", { name: "Đăng xuất" }).click(),
-    ]);
-    expectStatus(logout.status(), 200, stage);
-    assert.equal(await logout.finished(), null);
-    stage = "logout redirect";
-    await page.waitForURL(origin + "/login");
+    await logoutStaff(page);
     stage = "cookie removal";
     assert.ok(!(await page.context().cookies()).some(c => c.name === "refresh_token"));
     stage = "protected URL after logout";

@@ -39,8 +39,7 @@
   padding: 0.35rem 0.2rem;
   color: #fff4df;
 }
-.cinema-bar .cinema-brand::after {
-  content: "✦";
+.cinema-bar .cinema-brand .logo-spark {
   position: absolute;
   top: 0;
   left: 0;
@@ -64,7 +63,7 @@
   to { offset-distance: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cinema-bar .cinema-brand::after { animation: none; display: none; }
+  .cinema-bar .cinema-brand .logo-spark { animation: none; display: none; }
 }
 .cinema-bar .cinema-brand:hover { color: var(--gold, #efb63f); text-decoration: none; }
 
@@ -509,7 +508,7 @@
   .cinema-brand .logo-wordmark { font-size: clamp(1rem, 3.6vw, 1.5rem); letter-spacing: -0.025em; }
   .cinema-brand .logo-sub { font-size: clamp(0.4rem, 1.3vw, 0.55rem); color: inherit; }
   .cinema-brand .logo-reel, .cinema-brand .logo-reel::after { background: currentColor; }
-  .cinema-bar .cinema-brand::after { width: 11px; height: 11px; font-size: 11px; }
+  .cinema-bar .cinema-brand .logo-spark { width: 11px; height: 11px; font-size: 11px; }
   .appearance-controls { margin: 0; gap: 0.4rem; }
   .language-select { min-width: 50px; padding-inline: 0.35rem; }
   .theme-toggle-btn { min-width: 42px; padding: 0; font-size: 1.3rem; }

@@ -129,12 +129,13 @@ function Navigation({ session, hasRoute, links, operator, workspace, adminWorksp
   }
   return <header ref={header} className={adminWorkspace ? "cinema-header admin-workspace-header" : "cinema-header"} onKeyDown={handleKey}>
     <div className="cinema-bar">
-      <Link className="cinema-brand" to={operator ? "/operations/showtimes" : "/"} aria-label="Starlight Cinema">
+      <Link className="cinema-brand" to={operator ? "/operations/showtimes" : "/"}>
         <span className="logo-wordmark">
           <span className="logo-reel" aria-hidden="true" />
           STARLIGHT
         </span>
         <small className="logo-sub">MOVIES UNDER THE STARS</small>
+        <span className="logo-spark" aria-hidden="true">✦</span>
       </Link>
       <div className="appearance-controls">
         <select

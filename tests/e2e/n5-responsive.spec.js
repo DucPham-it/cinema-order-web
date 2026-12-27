@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { example, openAccountMenu, openAdminPasswordReset, respond, signIn } from "./helpers.js";
 
+const brandName = "STARLIGHT MOVIES UNDER THE STARS";
+
 async function checkViewport(page, control) {
   await expect(control).toBeVisible();
   await expect(control).toBeInViewport({ ratio: 1 });
@@ -11,6 +13,9 @@ for (const width of [360, 768, 1280]) {
   test("N5 mock catalog, login and SeatMap at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/");
+    const brand = page.getByRole("banner").locator(".cinema-brand");
+    await expect(brand).toHaveAccessibleName(brandName);
+    await expect(brand.getByText("✦", { exact: true })).toHaveAttribute("aria-hidden", "true");
     const movie = page.getByRole("main").getByRole("link", { name: "Mặt Trời" });
     await checkViewport(page, movie);
     await page.goto("/login");
@@ -39,7 +44,7 @@ for (const width of [360, 768, 1280]) {
     ]) {
       const operational = link === "Soát vé";
       if (operational && width < 1024) await page.getByRole("button", { name: "Menu", exact: true }).press("Enter");
-      if (operational && width >= 1024) await page.getByRole("link", { name: "Starlight Cinema" }).click();
+      if (operational && width >= 1024) await page.getByRole("link", { name: brandName, exact: true }).click();
       const scope = operational ? page : await openAccountMenu(page);
       const target = scope.getByRole("link", { name: link, exact: true });
       await target.scrollIntoViewIfNeeded();
@@ -370,7 +375,7 @@ test("desktop guest header separates centered navigation and right-aligned actio
   const nav = header.getByRole("navigation", { name: "Điều hướng chính" });
   await expect(nav.getByRole("link")).toHaveText(["Trang chủ", "Lịch chiếu", "Rạp chiếu", "Đặt vé", "Tra cứu vé"]);
   const controls = [
-    header.getByRole("link", { name: "Starlight Cinema" }),
+    header.getByRole("link", { name: brandName, exact: true }),
     nav.getByRole("link", { name: "Trang chủ", exact: true }),
     nav.getByRole("link", { name: "Tra cứu vé", exact: true }),
     header.getByRole("combobox", { name: "Ngôn ngữ" }),

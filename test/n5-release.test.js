@@ -132,6 +132,8 @@ test("preview builds before serving the same isolated output with mock settings"
   assert.equal(stages.length, 2);
   assert.match(stages[0], /run build -- --outDir test-results\/n5-preview$/);
   assert.match(stages[1], /run preview -- --outDir test-results\/n5-preview .*--strictPort/);
+  assert.equal(web.url, preview.use.baseURL);
+  assert.ok(stages[1].endsWith(`--port ${new URL(web.url).port} --strictPort`));
   assert.equal(web.env.CORE_DEV_ORIGIN, new URL(mock.url).origin);
   assert.equal(web.env.VITE_API_BASE_URL, "/api/v1");
   assert.equal(web.env.VITE_DATA_SOURCE, "mock");
