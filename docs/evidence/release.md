@@ -1,5 +1,49 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-catalog-ui-93"></a>
+## N5 · Catalog và giao diện tích hợp ngày 27/12/2026
+
+N5 kiểm tra local trên `fc4e7da` ghép [#93](https://github.com/DucPham-it/cinema-order-web/pull/93) tại `97ecd10`, cây Git trước khi bổ sung tài liệu, runner và regression test là `4bd6f01402186aad3d75863fb8b8490c2bd6d7ab`. Bản ghép gồm #88 tại `6413d11`, #89 và #92. Chưa có CI riêng cho bản ghép. [Sơ đồ route và state](../design/kien-truc-nen-tang-n5.md) ghi phạm vi N5 và các màn N4 bàn giao.
+
+### API thật trên Docker Compose
+
+Chạy nguyên khối [N5 Compose acceptance](../../tests/e2e/README.md#n5-compose-acceptance) từ thư mục gốc trong Bash. Bật `N5_SANDBOX_DB=1` cho migration/seed và `N5_CATALOG_UI=1` cho [kịch bản Catalog](../../scripts/n5-catalog-ui.mjs), cùng các cờ live, browser, contract và axe trong khối lệnh. Windows cần Docker Desktop, Git Bash và `N5_BASH` trỏ đến bash.exe để chạy hai test shell. Lượt kiểm tra local dùng Node 24.21.0, Chromium và axe-core 4.14.1.
+
+Hai bộ `test/n5-sandbox.test.js`, `test/n5-compose-acceptance.test.js` đạt 41/41 lần đầu và 44/44 sau khi thêm ba regression test về chọn phản hồi báo cáo, outline và biểu đồ. Các số đếm UI sau đây thuộc lượt chạy riêng của runner. Có 8 migration, 7 người dùng, 5 phim. Swagger Core khớp 83 cặp method/path, gồm `POST /auth/google` từng thiếu ở lượt trước. Chưa so khớp toàn bộ schema phản hồi. Runner đạt 6 ca bàn phím, axe, đăng xuất, 5 phản hồi 422 với body đã đổi và 1 phản hồi 429 nguyên trạng từ Core.
+
+N5 dùng Playwright kiểm tra giao diện với Core local, không giả lập phản hồi. Mỗi hàng dưới đây chạy ở 360, 768 và 1280 px. Mở trực tiếp, tải lại, kiểm tra URL, GET 200, vùng main, phần tử nhận Tab đầu giao với viewport và có `:focus-visible` với outline CSS khác màu trong suốt, độ rộng dương, tràn ngang toàn trang và axe với nhóm quy tắc A/AA của WCAG 2.0 và 2.1.
+
+| Phiên | Trang | Mẫu sau reload |
+|---|---|---|
+| Khách | Trang chủ, chi tiết phim đầu tiên từ API | 6/6 |
+| Admin | Danh mục rạp, người dùng, lịch vận hành, báo cáo ngày | 12/12 |
+| Manager | Lịch vận hành, báo cáo ngày | 6/6 |
+| Admin | Form tạo Staff/Manager | 3/3 |
+
+- Cả 27 mẫu không tràn ngang và không có vi phạm axe trong phạm vi quét. Mở và tải lại `/share/movies/:movieId` ở ba kích thước, HTML trả về 200 và chứa tên phim từ Core. Đây là kiểm tra theo mẫu, chưa đủ kết luận WCAG AA toàn ứng dụng.
+- AC05/09. Trên `/admin/users/new`, đối chiếu ID và tên rạp với `GET /cinemas`, chọn lần lượt Staff và Manager cùng rạp hợp lệ. Lượt đăng nhập bổ sung gặp 429 sau nhiều lần đăng nhập. Kiểm tra lại trên project Compose mới với cùng cấu hình. Không gửi lệnh tạo tài khoản. Cần đối chiếu E2E tạo và đăng nhập do N1 bàn giao.
+- AC07. Tại `/operations/reports`, lần lượt nhóm ngày, rạp và phim cho Admin và Manager. 18/18 tổ hợp có SVG biểu đồ hiển thị sau khi cuộn với ít nhất 50% diện tích giao viewport. Nhãn hàng trong bảng và các chỉ số tổng hợp khớp Core (doanh thu ròng, vé, combo, số vé phát hành, hiệu lực, tỷ lệ lấp đầy, ghế bán/sức chứa). Mỗi nhóm có một hàng trong seed. Runner chỉ nhận GET của bảng với đúng `groupBy`, `page=1` và `pageSize=12`. Không suy ra chiều cao từng cột biểu đồ từ số liệu API. Manager còn gọi cùng endpoint với `groupBy=movie&pageSize=100` để nạp lựa chọn phim. Lượt thăm dò chỉ lọc theo đường dẫn chưa xác nhận được bảng Manager ở 768 px, lượt cuối tách theo nhóm và phân trang.
+- Các project tạm được dọn sau khi kiểm tra quyền sở hữu. Kết quả này chỉ bổ sung minh chứng giao diện N5, chưa thay thế năm luồng nghiệp vụ do N1, N2 và N4 bàn giao.
+
+### Kiểm thử local và kích thước bản build
+
+- Node 24.21.0, `node --test test/n5-*.test.js test/contracts.test.js` đạt 154/159 sau khi bổ sung regression test. Năm ca cần trình duyệt được bỏ qua ở lượt offline và đều đạt trong bộ Compose 44/44. Vitest trên cinema-shell, forms và operations/workspace đạt 70/70.
+- `npx playwright test --config playwright.n5-preview.config.js --retries=0 --workers=2` đạt 132/132 trên bản build với API giả lập. Lượt dev server với `npx playwright test --retries=0 --workers=2` đạt 176/176. Không gộp số ca này với API thật.
+- `npm --prefix apps/web run build -- --manifest` thành công. Theo manifest và gzip mặc định của Node, JS entry 514.168 byte, gzip 167.136 byte. Vite cảnh báo vượt 500 kB trước gzip. Không dùng kích thước một file để kết luận ngân sách tải trang.
+- Router tách trang Catalog (31.696 byte), Admin Catalog (10.967 byte) và SalesReport (7.776 byte). SalesReport tải riêng SalesChart (429.663 byte, gzip 123.932 byte). Đối chiếu Resource Timing sau reload thấy chunk biểu đồ trên báo cáo có dữ liệu và không có trên các mẫu khác. Giữ ranh giới lazy hiện tại, chuyển N1 đo initial transfer và Lighthouse trên SHA cuối.
+
+### CI của các nhánh nguồn
+
+| PR và SHA | CI, audit và artifact | Coverage dòng API | Playwright mock |
+|---|---|---|---|
+| [#89](https://github.com/DucPham-it/cinema-order-web/pull/89) · `7fadc7f` | [verify](https://github.com/DucPham-it/cinema-order-web/actions/runs/52029902824) · [audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52029902824/job/160873579926) | [2.393/2.688 · 89,02%](https://github.com/DucPham-it/cinema-order-web/actions/runs/52029902824/artifacts/17943697520) | [144 đạt ngay, 2 đạt sau retry](https://github.com/DucPham-it/cinema-order-web/actions/runs/52029902824/artifacts/17943688842) |
+| [#92](https://github.com/DucPham-it/cinema-order-web/pull/92) · `199c18b` | Chỉ hai check Vercel trên nhánh đích `fix/ui` | Không có artifact riêng | Không có run Actions riêng |
+| [#93](https://github.com/DucPham-it/cinema-order-web/pull/93) · `97ecd10` | [verify](https://github.com/DucPham-it/cinema-order-web/actions/runs/52051758399) · [audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52051758399/job/160944215841) | [2.398/2.693 · 89,04%](https://github.com/DucPham-it/cinema-order-web/actions/runs/52051758399/artifacts/17953030610) | [176 đạt ngay, 0 flaky](https://github.com/DucPham-it/cinema-order-web/actions/runs/52051758399/artifacts/17952960789) |
+
+Hai run có audit backend và frontend đều ghi nhận 0 lỗ hổng, coverage vượt 60%. Hai ca retry của #89 thuộc `n5-catalog.spec.js` (lọc, giờ địa phương, kết quả rỗng ở 360 và 768 px). Đọc `coverage-summary.json` và `e2e.json` theo từng SHA. Không cộng số liệu giữa các PR.
+
+AC01/21/24 còn chờ review, xác nhận trên SHA phát hành, báo cáo E2E của owner, bàn giao hiệu năng N1/N2 và URL cloud. N2 có sửa phản hồi Showtimes tại `645bc65`, ngoài bản ghép này. Chờ tích hợp và đối chiếu hợp đồng trước khi chốt Registry Catalog.
+
 ## N5 · Kiểm tra local sau review [#89](https://github.com/DucPham-it/cinema-order-web/pull/89) ngày 27/12/2026
 
 Trên bản ghép local của `b65900d` với main `bfa4874`, N5 chạy hai project Docker Desktop riêng. Lượt cuối dùng Edge và axe-core 4.14.1. Kết quả này chưa xác nhận CI của bản ghép hay môi trường cloud.

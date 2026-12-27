@@ -92,6 +92,8 @@ Archive only the scanned `summary.json` from the current run. Individual checks 
 <a id="n5-compose-acceptance"></a>
 ## N5 Compose acceptance
 
+On Windows use Docker Desktop with Linux containers and Git Bash. Set `export N5_BASH="$(cygpath -w "$(command -v bash)")"` before starting. If `python3` points to WindowsApps and `python --version` reports Python 3, define `python3() { python -X utf8 "$@"; }` in the same shell. The block converts NODE_PATH for Windows Node. Keep the default local Docker context.
+
 Copy the entire subshell including both parentheses for automatic cleanup on success or failure. Run in a fresh Bash shell with Node 22, Python 3 and Docker Compose v2+. Start in the repository root with ports 4182 and 8028 free. This check uses a disposable sandbox and consumes the Staff check-in failure limit. Never point it at a shared project. Use a new project per run. Keep the four owner suites separate.
 
 ```bash
@@ -112,6 +114,10 @@ cleanup() {
 trap cleanup EXIT
 npm install --prefix "$tools" --ignore-scripts --no-audit axe-core@4.14.1
 export NODE_PATH="$tools/node_modules" N5_AXE=1 N5_SANDBOX_LIVE=1 N5_SANDBOX_BROWSER=1 N5_SANDBOX_CONTRACT=1
+if [[ -n "${MSYSTEM:-}" ]] && command -v cygpath >/dev/null; then
+  export NODE_PATH="$(cygpath -w "$tools/node_modules")"
+fi
+export N5_SANDBOX_DB=1 N5_CATALOG_UI=1
 export N5_ACCEPTANCE_PROJECT="n5-accept-$(date +%s)-$$"
 export COMPOSE_PROJECT_NAME="$N5_ACCEPTANCE_PROJECT"
 endpoint=$(node scripts/n5-compose-acceptance.mjs --endpoint)
@@ -126,6 +132,10 @@ python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js tes
 python3 scripts/check-artifacts.py --run node scripts/n5-compose-acceptance.mjs
 )
 ```
+
+The local block enables the database migration and seed check with `N5_SANDBOX_DB=1`. The original two suites contained 41 cases with this flag. Three regression tests bring the current total to 44. Missing N5_BASH on Windows skips two shell tests. Check the skip count as well as the exit code.
+
+`N5_CATALOG_UI=1` runs [Catalog UI](../../scripts/n5-catalog-ui.mjs) inside the guarded Compose runner, before the Staff checks. It requires axe, opens separate Guest, Admin and Manager sessions, and checks 27 reloads, 18 report views and three SSR widths. No user creation or booking actions are submitted. These counts are separate from Node test counts. The default CI job uses the existing Staff runner without this optional local Catalog pass. For a repeat run, start a fresh disposable project to avoid consuming the login limit of an earlier run.
 
 The project name must match the project used by the session tests. The guard accepts only a local Unix socket or Windows named pipe. It resolves the endpoint once and pins it through cleanup. Before startup it checks for existing containers, volumes and networks. Before browser tests it checks the IPv4 web port, all services, container IDs, names, project/service labels and volume/network ownership. The Staff login requires the exact local login URL. Axe reports PASSED only after the enabled checks finish. Without N5_AXE=1 it reports SKIPPED. If ownership cannot be verified again before cleanup, it stops without removing the stack. Inspect the project manually before retrying. Use LF line endings when copying the Bash block. The scanner checks both output streams before printing the test logs. The Admin, Manager and Staff sessions use separate browser contexts to verify login, cookie rotation, logout and refresh rejection. With `N5_SANDBOX_CONTRACT=1`, the runner compares every HTTP method and path in the live Core specification against the registry. Missing or extra operations fail the job. This check also runs before and after the restart in the sandbox job. It does not compare response schemas.
 

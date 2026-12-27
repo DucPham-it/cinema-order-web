@@ -153,6 +153,35 @@ test("W3-N5 traceability separates AC, pull requests and test results", () => {
   }
 });
 
+test("Catalog evidence links the integration run to its source PRs in the correct columns", () => {
+  const read = file => readFileSync(new URL("../docs/" + file, import.meta.url), "utf8");
+  const anchor = "n5-catalog-ui-93";
+  const release = read("evidence/release.md");
+  assert.equal(release.split('id="' + anchor + '"').length, 2);
+  const section = release.split('id="' + anchor + '"')[1].split(/\n## /)[1];
+  for (const text of ["N5_SANDBOX_DB=1", "N5_CATALOG_UI=1", "scripts/n5-catalog-ui.mjs",
+    "pageSize=12", "pageSize=100", "44/44"]) assert.ok(section.includes(text), text);
+
+  const evidence = read("notes/ac-evidence.md").split(/\r?\n/);
+  const trace = read("notes/requirement-traceability.md").split(/\r?\n/);
+  const sources = [[89, "7fadc7f"], [92, "199c18b"], [93, "97ecd10"]];
+  function check(row, column, expected) {
+    const cells = row.split("|");
+    for (const [pr, sha] of expected) {
+      assert.ok(cells[column].includes("/pull/" + pr + ")"), "Missing source PR " + pr);
+      assert.ok(cells[column].includes(sha), "Missing source SHA " + sha);
+    }
+    assert.ok(cells[column + 1].includes("../evidence/release.md#" + anchor));
+  }
+  check(trace.find(row => row.startsWith("| [W3-N5]")), 5, sources);
+  for (const number of ["01", "02", "03", "05", "07", "09", "12", "13", "15", "16", "18", "19", "20", "21", "24", "25"]) {
+    const rows = evidence.filter(row => row.startsWith("| [W3-N5-AC" + number + "]"));
+    assert.equal(rows.length, 1);
+    check(rows[0], 4, ["01", "18", "24"].includes(number) ? sources : [sources[2]]);
+    if (!["18", "19"].includes(number)) assert.ok(rows[0].split("|")[4].includes("fc4e7da"));
+  }
+});
+
 test("preview builds before serving the same isolated output with mock settings", async () => {
   const { default: preview } = await import("../playwright.n5-preview.config.js");
   const [mock, web] = preview.webServer;

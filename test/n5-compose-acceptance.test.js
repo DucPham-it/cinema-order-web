@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "yaml";
+import { focusIndicator, matchesRead, visibleChart } from "../scripts/n5-catalog-ui.mjs";
 import { chromium } from "@playwright/test";
 import { localEndpoint, loginStaff, checkSubmitFocus, logoutStaff, axeStatus, checkResources, expectStatus, failureSummary, checkFieldError, handleCheckIn, validRetryAfter } from "../scripts/n5-compose-acceptance.mjs";
 
@@ -193,6 +194,52 @@ test("logout selects the exact header action and requires the matching redirect"
   }
 });
 
+test("Catalog reads only the first report table page for the selected grouping", () => {
+  const path = "/operations/reports/sales";
+  const base = "http://localhost:4182/api/v1" + path;
+  const match = (query, method = "GET", url = base) => matchesRead({
+    url: () => url + "?" + query, request: () => ({ method: () => method }),
+  }, path, "movie");
+  const query = "groupBy=movie&pageSize=12&page=1";
+  assert.ok(match(query));
+  for (const wrong of ["groupBy=movie&pageSize=100&page=1", "groupBy=cinema&pageSize=12&page=1",
+    "groupBy=movie&pageSize=12&page=2", "groupBy=movie&page=1", query + "&pageSize=100"]) {
+    assert.equal(match(wrong), false);
+  }
+  assert.equal(match(query, "POST"), false);
+  assert.equal(match(query, "GET", base + "/other"), false);
+  assert.equal(match(query, "GET", base.replace("4182", "4183")), false);
+});
+
+test("first Tab requires an outline on the focused control", {
+  skip: process.env.N5_SANDBOX_LIVE !== "1",
+}, async t => {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  for (const outline of ["none", "2px solid transparent", "2px solid gold"]) {
+    await page.setContent(`<style>button:focus-visible{outline:${outline}}</style><button>Go</button>`);
+    if (outline.endsWith("gold")) await focusIndicator(page);
+    else await assert.rejects(focusIndicator(page), /visible CSS outline/);
+  }
+});
+
+test("a report chart must be visible after scrolling, not just attached", {
+  skip: process.env.N5_SANDBOX_LIVE !== "1",
+}, async t => {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<div class="report-chart" style="margin-top:2000px">' +
+    '<svg width="200" height="100" class="recharts-surface"></svg></div>');
+  await visibleChart(page);
+  assert.ok(await page.evaluate(() => scrollY > 0));
+  await page.locator("svg").evaluate(el => { el.style.opacity = "0"; });
+  await assert.rejects(visibleChart(page), { code: "ERR_ASSERTION" });
+  await page.locator("svg").evaluate(el => { el.style.display = "none"; });
+  await assert.rejects(visibleChart(page, 250), /toBeVisible/);
+});
+
 test("axe cannot be reported as passed when disabled", () => {
   assert.match(axeStatus(true), /PASSED/);
   assert.match(axeStatus(false), /SKIPPED/);
@@ -273,6 +320,7 @@ test("CI uses the README isolation guard before claiming the project and scans b
   const readme = readFileSync("tests/e2e/README.md", "utf8").replaceAll("\r\n", "\n");
   const guard = readme.split('export COMPOSE_PROJECT_NAME=')[1].split("\nstarted=1")[0];
   assert.match(readme, /export .*N5_SANDBOX_CONTRACT=1/);
+  assert.ok(readme.includes("export N5_SANDBOX_DB=1 N5_CATALOG_UI=1"));
   assert.ok(guard.includes("node scripts/n5-compose-acceptance.mjs --preflight"));
   assert.match(start, /DOCKER_HOST=.*DOCKER_CONTEXT=.*GITHUB_ENV/);
   assert.ok(start.replace(/^printf .*GITHUB_ENV.*\n/m, "").includes('export COMPOSE_PROJECT_NAME=' + guard + '\necho "owned=true" >> "$GITHUB_OUTPUT"\n'));
