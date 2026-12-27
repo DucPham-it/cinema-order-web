@@ -75,7 +75,10 @@ export function createShowtimesService(repository) {
         } catch (error) {
           throwShowtimeConflict(error);
         }
-        return { id, movieId, cinemaId: auditorium.cinemaId, auditoriumId, startsAt: start, endsAt, format, status: "draft" };
+        return {
+          id, movieId, cinemaId: auditorium.cinemaId, auditoriumId, auditoriumName: auditorium.auditoriumName,
+          startsAt: start, endsAt, format, status: "draft",
+        };
       });
     },
 
@@ -109,7 +112,10 @@ export function createShowtimesService(repository) {
         } catch (error) {
           throwShowtimeConflict(error);
         }
-        return { id: showtimeId, movieId, cinemaId: auditorium.cinemaId, auditoriumId, startsAt: start, endsAt, format, status: "draft" };
+        return {
+          id: showtimeId, movieId, cinemaId: auditorium.cinemaId, auditoriumId, auditoriumName: auditorium.auditoriumName,
+          startsAt: start, endsAt, format, status: "draft",
+        };
       });
     },
 
@@ -128,7 +134,7 @@ export function createShowtimesService(repository) {
 
     async changeStatus(showtimeId, status, actor) {
       return withScopedShowtime(showtimeId, actor, async (showtime, repository, auditorium) => {
-        const result = { ...showtime, cinemaId: auditorium.cinemaId, status };
+        const result = { ...showtime, cinemaId: auditorium.cinemaId, auditoriumName: auditorium.auditoriumName, status };
         if (status === showtime.status) return result;
 
         const allowed = ALLOWED_TRANSITIONS[showtime.status] || [];
