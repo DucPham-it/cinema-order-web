@@ -57,7 +57,32 @@ function BookingReference({ code, canCopy }) {
     <div className={canCopy ? "booking-reference booking-reference-copy" : "booking-reference"}>
       {canCopy && <span>{t("Mã đặt chỗ")}</span>}
       <code className="select-all" data-no-translate="" aria-label={t("Mã dùng để tra cứu đặt chỗ")}>{code}</code>
-      {canCopy && <Button type="button" variant="outline" onClick={copyCode}>{t("Sao chép mã đặt chỗ")}</Button>}
+      {canCopy && (
+        <Button
+          type="button"
+          variant="outline"
+          className="booking-copy-button"
+          onClick={copyCode}
+          aria-label={t("Sao chép mã đặt chỗ")}
+          title={t("Sao chép mã đặt chỗ")}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="8" y="8" width="12" height="12" rx="2" />
+            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+          </svg>
+        </Button>
+)}
     </div>
     {feedback && <p role="status">{t(feedback)}</p>}
   </>;

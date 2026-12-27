@@ -1692,3 +1692,35 @@ section[aria-label="Lịch chiếu"] summary { cursor: pointer; padding-block: .
     );
   }
 }
+.booking-reference-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.booking-reference-copy code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.booking-reference-copy .booking-copy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--navy);
+  border-radius: 0.35rem;
+}
+
+.booking-reference-copy .booking-copy-button:hover {
+  background: var(--muted);
+  color: var(--red);
+  border-color: var(--red);
+}
