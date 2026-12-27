@@ -72,20 +72,35 @@ export async function requestImageUploadUrl({ contentType, fileSize }) {
   return data.data;
 }
 
-export async function uploadPostImage(file) {
+const IMAGE_UPLOAD_TIMEOUT_MS = 30_000;
+
+export async function uploadPostImage(file, { timeoutMs = IMAGE_UPLOAD_TIMEOUT_MS } = {}) {
   const signed = await requestImageUploadUrl({
     contentType: file.type,
     fileSize: file.size,
   });
 
-  const response = await fetch(signed.uploadUrl, {
-    method: signed.method || "PUT",
-    headers: {
-      "Content-Type": file.type,
-      ...(signed.headers ?? {}),
-    },
-    body: file,
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response;
+  try {
+    response = await fetch(signed.uploadUrl, {
+      method: signed.method || "PUT",
+      headers: {
+        "Content-Type": file.type,
+        ...(signed.headers ?? {}),
+      },
+      body: file,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err?.name === "AbortError" || err?.name === "TimeoutError") {
+      throw new Error("Tải hình ảnh quá thời gian cho phép. Vui lòng thử lại.");
+    }
+    throw new Error("Tải hình ảnh lên kho lưu trữ thất bại");
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!response.ok) {
     throw new Error("Tải hình ảnh lên kho lưu trữ thất bại");

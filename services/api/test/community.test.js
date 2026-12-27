@@ -158,21 +158,40 @@ function createInMemoryCommunityRepo() {
       return buildReactionCounts(pId);
     },
     async listComments(pId, { page, pageSize }) {
-      const list = Array.from(comments.values())
-        .filter((c) => c.postId === pId && !c.deletedAt)
+      const allForPost = Array.from(comments.values()).filter((c) => c.postId === pId);
+      const hasActiveReply = (rootId) =>
+        allForPost.some((c) => c.parentCommentId === rootId && !c.deletedAt);
+      const visibleRoots = allForPost
+        .filter((c) => c.parentCommentId === null && (!c.deletedAt || hasActiveReply(c.id)))
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-      const slice = list.slice((page - 1) * pageSize, page * pageSize);
-      return {
-        items: slice.map((c) => ({
+      const rootSlice = visibleRoots.slice((page - 1) * pageSize, page * pageSize);
+      const rootIdSet = new Set(rootSlice.map((c) => c.id));
+      const replies = allForPost
+        .filter((c) => c.parentCommentId && rootIdSet.has(c.parentCommentId) && !c.deletedAt)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+      const format = (c) => {
+        const isDeleted = Boolean(c.deletedAt);
+        return {
           id: c.id,
           postId: c.postId,
           parentCommentId: c.parentCommentId,
-          author: profiles.get(c.authorId),
-          content: c.content,
+          author: isDeleted ? null : profiles.get(c.authorId),
+          content: isDeleted ? null : c.content,
+          isDeleted,
           createdAt: c.createdAt,
-          updatedAt: c.updatedAt,
-        })),
-        pagination: { page, pageSize, total: list.length, totalPages: Math.ceil(list.length / pageSize) },
+          updatedAt: isDeleted ? null : c.updatedAt,
+        };
+      };
+
+      return {
+        items: [...rootSlice.map(format), ...replies.map(format)],
+        pagination: {
+          page,
+          pageSize,
+          total: visibleRoots.length,
+          totalPages: Math.ceil(visibleRoots.length / pageSize),
+        },
       };
     },
     async findCommentMeta(id) {
@@ -221,11 +240,7 @@ function createInMemoryCommunityRepo() {
     async softDeleteComment(id) {
       const row = comments.get(id);
       if (!row || row.deletedAt) return false;
-      const now = new Date().toISOString();
-      row.deletedAt = now;
-      for (const child of comments.values()) {
-        if (child.parentCommentId === id && !child.deletedAt) child.deletedAt = now;
-      }
+      row.deletedAt = new Date().toISOString();
       return true;
     },
   };
@@ -478,18 +493,40 @@ describe("Community HTTP API", () => {
       .expect(200);
     expect(edited.body.data.content).toBe("Đoạn cuối gây bất ngờ thật sự!");
 
-    // List comments
-    const list = await api.get(`/api/v1/posts/${postId}/comments`).expect(200);
+    // List comments (root-based pagination attaches reply to root's page)
+    const list = await api.get(`/api/v1/posts/${postId}/comments?page=1&pageSize=1`).expect(200);
+    expect(list.body.data.pagination).toEqual({ page: 1, pageSize: 1, total: 1, totalPages: 1 });
     expect(list.body.data.items).toHaveLength(2);
 
-    // Delete root comment by admin cascades soft-delete to direct replies
+    // Delete root comment by admin preserves active reply under a deleted-parent placeholder
     await api
       .delete(`/api/v1/comments/${commentId}`)
       .set("x-test-user", "admin")
       .expect(200);
 
     const afterDelete = await api.get(`/api/v1/posts/${postId}/comments`).expect(200);
-    expect(afterDelete.body.data.items).toHaveLength(0);
+    expect(afterDelete.body.data.items).toHaveLength(2);
+    expect(afterDelete.body.data.items[0]).toMatchObject({
+      id: commentId,
+      isDeleted: true,
+      author: null,
+      content: null,
+    });
+    expect(afterDelete.body.data.items[1]).toMatchObject({
+      id: replyId,
+      parentCommentId: commentId,
+      isDeleted: false,
+      content: "Chuẩn luôn bạn ơi!",
+    });
+
+    // Deleting the remaining reply removes the deleted-parent placeholder as well
+    await api
+      .delete(`/api/v1/comments/${replyId}`)
+      .set("x-test-user", "author")
+      .expect(200);
+
+    const afterReplyDelete = await api.get(`/api/v1/posts/${postId}/comments`).expect(200);
+    expect(afterReplyDelete.body.data.items).toHaveLength(0);
   });
 });
 
@@ -578,7 +615,6 @@ describe("Community Repository (Knex builder wiring)", () => {
 
     const deleted = await repo.softDeleteComment(commentId);
     expect(deleted).toBe(true);
-    expect(db.transaction).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -655,8 +691,9 @@ describe("Community Signed Image Upload (Option A)", () => {
     expect(res.body.error.code).toBe("STORAGE_NOT_CONFIGURED");
   });
 
-  test("supports local dev signed upload fallback and serves the uploaded image", async () => {
+  test("supports local dev signed upload fallback, enforces magic bytes, declared size, single-use token, URL allowlist, and timeout", async () => {
     const dir = mkdtempSync(join(tmpdir(), "community-upload-test-"));
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
     try {
       const uploadService = createCommunityUploadService({
         env: { NODE_ENV: "development", JWT_ACCESS_SECRET: "a".repeat(32) },
@@ -665,7 +702,9 @@ describe("Community Signed Image Upload (Option A)", () => {
       const auth = createFakeAuth((req) => (req.get("x-test-user") ? users.author : null));
       const router = createCommunityRouter({
         auth,
-        service: createCommunityService(createInMemoryCommunityRepo()),
+        service: createCommunityService(createInMemoryCommunityRepo(), {
+          assertAllowedImageUrl: uploadService.assertAllowedImageUrl,
+        }),
         uploadService,
       });
       const api = request(createApp({ apiRouter: router, serviceName: "upload-dev-test", logLevel: "silent" }));
@@ -673,21 +712,78 @@ describe("Community Signed Image Upload (Option A)", () => {
       const signed = await api
         .post("/api/v1/posts/upload-url")
         .set("x-test-user", "author")
-        .send({ contentType: "image/png", fileSize: 4 })
+        .send({ contentType: "image/png", fileSize: pngBytes.length })
         .expect(201);
 
       const uploadPath = new URL(signed.body.data.uploadUrl).pathname + new URL(signed.body.data.uploadUrl).search;
       const publicPath = new URL(signed.body.data.publicUrl).pathname;
 
+      // Reject spoofed content (HTML bytes with image/png header)
       await api
         .put(uploadPath)
         .set("Content-Type", "image/png")
-        .send(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+        .send(Buffer.from("<html>bad</html>"))
+        .expect(422);
+
+      // Reject actual file larger than declared fileSize
+      await api
+        .put(uploadPath)
+        .set("Content-Type", "image/png")
+        .send(Buffer.concat([pngBytes, Buffer.from([0x01, 0x02])]))
+        .expect(422);
+
+      // Valid PNG upload succeeds
+      await api
+        .put(uploadPath)
+        .set("Content-Type", "image/png")
+        .send(pngBytes)
         .expect(200);
+
+      // Single-use token replay rejected with 409
+      const replay = await api
+        .put(uploadPath)
+        .set("Content-Type", "image/png")
+        .send(pngBytes)
+        .expect(409);
+      expect(replay.body.error.code).toBe("UPLOAD_TOKEN_USED");
 
       const fetched = await api.get(publicPath).expect(200);
       expect(fetched.headers["content-type"]).toContain("image/png");
-      expect(Buffer.from(fetched.body)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+      expect(Buffer.from(fetched.body)).toEqual(pngBytes);
+
+      // Post with allowed local upload URL succeeds; untrusted external URL rejected 422
+      await api
+        .post("/api/v1/posts")
+        .set("x-test-user", "author")
+        .send({ content: "Ảnh hợp lệ", imageUrl: signed.body.data.publicUrl })
+        .expect(201);
+
+      const badOrigin = await api
+        .post("/api/v1/posts")
+        .set("x-test-user", "author")
+        .send({ content: "Ảnh nguồn lạ", imageUrl: "https://evil.example/tracker.png" })
+        .expect(422);
+      expect(badOrigin.body.error.code).toBe("INVALID_IMAGE_URL");
+
+      // Storage sign timeout returns 504 STORAGE_UPLOAD_TIMEOUT
+      const timeoutError = Object.assign(new Error("Timed out"), { name: "TimeoutError" });
+      const slowService = createCommunityUploadService({
+        env: {
+          NODE_ENV: "production",
+          SUPABASE_URL: "https://demo.supabase.co",
+          SUPABASE_SERVICE_ROLE_KEY: "service-role-fixture",
+        },
+        fetchImpl: vi.fn().mockRejectedValue(timeoutError),
+        timeoutMs: 500,
+      });
+      await expect(
+        slowService.createSignedUpload({
+          actorId: authorId,
+          contentType: "image/png",
+          fileSize: 1024,
+          baseUrl: "http://localhost:3000",
+        }),
+      ).rejects.toMatchObject({ status: 504, code: "STORAGE_UPLOAD_TIMEOUT" });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

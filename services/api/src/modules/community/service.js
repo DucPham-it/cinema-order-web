@@ -6,7 +6,7 @@ const notFound = (message = "Không tìm thấy tài nguyên") =>
 const forbidden = (message = "Bạn không có quyền thực hiện thao tác này") =>
   new AppError(403, "FORBIDDEN", message);
 
-export function createCommunityService(repository) {
+export function createCommunityService(repository, { assertAllowedImageUrl } = {}) {
   return {
     async listPosts(query, viewer = null) {
       return repository.listPosts({
@@ -22,6 +22,9 @@ export function createCommunityService(repository) {
     },
 
     async createPost(input, actor) {
+      if (input.imageUrl != null && assertAllowedImageUrl) {
+        assertAllowedImageUrl(input.imageUrl);
+      }
       if (input.movieId) {
         const exists = await repository.movieExists(input.movieId);
         if (!exists) throw notFound("Không tìm thấy phim được gắn thẻ");
@@ -42,6 +45,9 @@ export function createCommunityService(repository) {
         throw forbidden("Chỉ tác giả mới có thể chỉnh sửa bài viết");
       }
 
+      if (input.imageUrl != null && assertAllowedImageUrl) {
+        assertAllowedImageUrl(input.imageUrl);
+      }
       if (input.movieId) {
         const exists = await repository.movieExists(input.movieId);
         if (!exists) throw notFound("Không tìm thấy phim được gắn thẻ");

@@ -9,6 +9,7 @@ import {
   updateComment,
 } from "../community-api.js";
 import { formatCommunityTime, ROLE_LABELS } from "../reactions.js";
+import { DeleteConfirmDialog } from "./DeleteConfirmDialog.jsx";
 
 function EditIcon() {
   return (
@@ -41,11 +42,33 @@ function CommentItem({
   isMutating,
 }) {
   const [editing, setEditing] = useState(false);
-  const [editText, setEditText] = useState(comment.content);
+  const [editText, setEditText] = useState(comment.content ?? "");
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState("");
 
-  const isOwner = currentUser?.id === comment.author.id;
+  if (comment.isDeleted) {
+    return (
+      <li className="community-comment-item community-comment-item-deleted">
+        <p className="community-comment-deleted">Bình luận này đã bị xóa.</p>
+        {replies.length > 0 && (
+          <ul className="community-comment-replies">
+            {replies.map((reply) => (
+              <CommentItem
+                key={reply.id}
+                comment={reply}
+                currentUser={currentUser}
+                onEdit={onEdit}
+                onDelete={onDelete}
+                isMutating={isMutating}
+              />
+            ))}
+          </ul>
+        )}
+      </li>
+    );
+  }
+
+  const isOwner = currentUser?.id === comment.author?.id;
   const canDelete = isOwner || currentUser?.role === "admin";
   const canReply = Boolean(currentUser) && !comment.parentCommentId;
 
@@ -182,12 +205,14 @@ function CommentItem({
 
 export function CommentSection({ postId, currentUser }) {
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
   const [newComment, setNewComment] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
 
   const commentsQuery = useQuery({
-    queryKey: ["community", "comments", postId, { page: 1 }],
-    queryFn: () => listComments(postId, { page: 1, pageSize: 50 }),
+    queryKey: ["community", "comments", postId, { page, pageSize: 20 }],
+    queryFn: () => listComments(postId, { page, pageSize: 20 }),
   });
 
   function invalidateAll() {
@@ -233,6 +258,7 @@ export function CommentSection({ postId, currentUser }) {
   const { roots, repliesByParent } = useMemo(() => {
     const items = commentsQuery.data?.items ?? [];
     const rootList = [];
+    const rootIds = new Set();
     const replyMap = new Map();
     for (const item of items) {
       if (item.parentCommentId) {
@@ -241,10 +267,27 @@ export function CommentSection({ postId, currentUser }) {
         replyMap.set(item.parentCommentId, list);
       } else {
         rootList.push(item);
+        rootIds.add(item.id);
+      }
+    }
+    for (const parentId of replyMap.keys()) {
+      if (!rootIds.has(parentId)) {
+        rootList.push({
+          id: parentId,
+          postId,
+          parentCommentId: null,
+          author: null,
+          content: null,
+          isDeleted: true,
+          createdAt: null,
+          updatedAt: null,
+        });
       }
     }
     return { roots: rootList, repliesByParent: replyMap };
-  }, [commentsQuery.data]);
+  }, [commentsQuery.data, postId]);
+
+  const pagination = commentsQuery.data?.pagination ?? { page: 1, totalPages: 1, total: 0 };
 
   const isMutating =
     createMutation.isPending || editMutation.isPending || deleteMutation.isPending;
@@ -291,25 +334,66 @@ export function CommentSection({ postId, currentUser }) {
           Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ ý kiến!
         </p>
       ) : (
-        <ul className="community-comment-list">
-          {roots.map((comment) => (
-            <CommentItem
-              key={comment.id}
-              comment={comment}
-              replies={repliesByParent.get(comment.id) ?? []}
-              currentUser={currentUser}
-              isMutating={isMutating}
-              onReply={(parentCommentId, content) =>
-                createMutation.mutateAsync({ content, parentCommentId })
-              }
-              onEdit={(commentId, content) =>
-                editMutation.mutateAsync({ commentId, content })
-              }
-              onDelete={(commentId) => deleteMutation.mutateAsync(commentId)}
-            />
-          ))}
-        </ul>
+        <>
+          <ul className="community-comment-list">
+            {roots.map((comment) => (
+              <CommentItem
+                key={comment.id}
+                comment={comment}
+                replies={repliesByParent.get(comment.id) ?? []}
+                currentUser={currentUser}
+                isMutating={isMutating}
+                onReply={(parentCommentId, content) =>
+                  createMutation.mutateAsync({ content, parentCommentId })
+                }
+                onEdit={(commentId, content) =>
+                  editMutation.mutateAsync({ commentId, content })
+                }
+                onDelete={(commentId) => setPendingDeleteId(commentId)}
+              />
+            ))}
+          </ul>
+
+          {pagination.totalPages > 1 && (
+            <nav className="community-comment-pagination" aria-label="Phân trang phản hồi">
+              <Button
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Trang trước
+              </Button>
+              <span className="community-timestamp">
+                Trang {pagination.page} / {pagination.totalPages}
+              </span>
+              <Button
+                variant="outline"
+                disabled={page >= pagination.totalPages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Trang sau
+              </Button>
+            </nav>
+          )}
+        </>
       )}
+
+      <DeleteConfirmDialog
+        open={Boolean(pendingDeleteId)}
+        title="Xác nhận xóa phản hồi"
+        message="Bạn có chắc chắn muốn xóa bình luận này không? Nếu có phản hồi bên dưới, các phản hồi đó vẫn sẽ được giữ lại."
+        isPending={deleteMutation.isPending}
+        onCancel={() => setPendingDeleteId(null)}
+        onConfirm={async () => {
+          const targetId = pendingDeleteId;
+          if (!targetId) return;
+          try {
+            await deleteMutation.mutateAsync(targetId);
+          } finally {
+            setPendingDeleteId(null);
+          }
+        }}
+      />
     </div>
   );
 }

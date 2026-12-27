@@ -230,7 +230,7 @@ test("Catalog preview covers both registries and requires the complete Google pa
   const login = auth.routes.find(route => route.path === "/auth/login");
   const original = inventory(source, owners, source);
   const run = snapshot => catalogPreview(catalog, owners, source, snapshot).report;
-  assert.equal(run(original).metadata, 85);
+  assert.equal(run(original).metadata, original.total);
 
   // Reuse login fixtures without importing N1's pending schemas.
   for (const path of google) {
@@ -240,7 +240,7 @@ test("Catalog preview covers both registries and requires the complete Google pa
     auth.routes.push({ ...login, path, operation: { ...login.operation, operationId } });
   }
   const extended = inventory(source, owners, source);
-  assert.equal(run(extended).metadata, 87);
+  assert.equal(run(extended).metadata, extended.total);
   assert.throws(() => run(original), /Incomplete Catalog preview/);
   const challenge = auth.routes.pop();
   assert.throws(() => run(extended), /Google OAuth/);

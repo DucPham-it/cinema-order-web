@@ -66,6 +66,9 @@ export function ReactionBar({
         className={`community-reaction-trigger-wrap${dockOpen ? " is-open" : ""}`}
         onMouseEnter={openDock}
         onMouseLeave={scheduleCloseDock}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setDockOpen(false);
+        }}
       >
         <button
           type="button"

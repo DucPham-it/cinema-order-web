@@ -766,3 +766,71 @@
     border-radius: 1rem;
   }
 }
+
+.community-comment-deleted {
+  margin: 0;
+  font-style: italic;
+  color: var(--muted-ink);
+  font-size: 0.9rem;
+}
+
+.community-comment-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.community-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.community-dialog {
+  width: min(100%, 26rem);
+  padding: 1.25rem;
+  border-radius: 0.85rem;
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.25);
+  display: grid;
+  gap: 0.85rem;
+}
+
+.community-dialog-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.community-dialog-message {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: var(--muted-ink);
+}
+
+.community-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.25rem;
+}
+
+.community-dialog-confirm-btn {
+  background: var(--red, #c83535);
+  color: #fff;
+}
+
+.community-dialog-confirm-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--red, #c83535) 88%, #000);
+}

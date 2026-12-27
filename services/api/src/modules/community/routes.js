@@ -18,12 +18,23 @@ import {
 
 const passthrough = (_req, _res, next) => next();
 
+export const communityPaths = [
+  "/posts/upload-url",
+  "/posts",
+  "/posts/{postId}",
+  "/posts/{postId}/reaction",
+  "/posts/{postId}/comments",
+  "/comments/{commentId}",
+];
+
 export function createCommunityRouter({
   db,
   auth,
   env = process.env,
-  service = createCommunityService(createCommunityRepository(db)),
   uploadService = createCommunityUploadService({ env }),
+  service = createCommunityService(createCommunityRepository(db), {
+    assertAllowedImageUrl: uploadService.assertAllowedImageUrl,
+  }),
   writeLimiter = passthrough,
 }) {
   const router = Router();

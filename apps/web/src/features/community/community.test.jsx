@@ -163,3 +163,159 @@ it("allows signed-in users to insert hover emoji, paste/upload image, react with
     URL.revokeObjectURL = origRevokeObjectURL;
   }
 });
+
+it("scopes viewerReaction cache updates strictly to the current user", async () => {
+  const otherUserId = "22222222-2222-4222-8222-222222222222";
+  useSession.mockReturnValue({ ready: true, user: { id: authorId, role: "customer", fullName: "Minh Anh" } });
+
+  // Pre-seed cache entries for another user and a guest viewer
+  const guestKey = ["community", "posts", { page: 1, movieId, viewerId: null }];
+  const otherKey = ["community", "posts", { page: 1, movieId, viewerId: otherUserId }];
+  const seedData = { items: [samplePost], pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1 } };
+  client.setQueryData(guestKey, seedData);
+  client.setQueryData(otherKey, seedData);
+
+  let reacted = false;
+  api.get.mockImplementation(async (path) => {
+    if (path === "/posts") {
+      return envelope({
+        items: [reacted ? { ...samplePost, viewerReaction: "love" } : samplePost],
+        pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
+      });
+    }
+    return envelope({});
+  });
+
+  vi.spyOn(api, "put").mockImplementation(async () => {
+    reacted = true;
+    return envelope({
+      postId,
+      viewerReaction: "love",
+      reactionCounts: { like: 1, love: 1, haha: 0, wow: 0, sad: 0, angry: 0, dizzy: 2, total: 4 },
+    });
+  });
+
+  mount();
+  expect(await screen.findByText("Phim quá mãn nhãn!")).toBeInTheDocument();
+
+  fireEvent.mouseEnter(screen.getByRole("button", { name: "Thích" }));
+  fireEvent.click(screen.getByRole("button", { name: /Yêu thích \(0\)/i }));
+
+  await waitFor(() => {
+    const authorCache = client.getQueryData(["community", "posts", { page: 1, movieId, viewerId: authorId }]);
+    expect(authorCache?.items?.[0]?.viewerReaction).toBe("love");
+  });
+
+  // Guest and other user caches must NOT inherit author's viewerReaction
+  expect(client.getQueryData(guestKey)?.items?.[0]?.viewerReaction).toBeNull();
+  expect(client.getQueryData(otherKey)?.items?.[0]?.viewerReaction).toBeNull();
+});
+
+it("renders deleted parent placeholder while preserving replies and supports comment pagination & keyboard a11y", async () => {
+  useSession.mockReturnValue({ ready: true, user: { id: authorId, role: "customer", fullName: "Minh Anh" } });
+
+  const deletedParent = {
+    id: commentId,
+    postId,
+    parentCommentId: null,
+    author: null,
+    content: null,
+    isDeleted: true,
+    createdAt: "2026-12-26T12:10:00.000Z",
+    updatedAt: null,
+  };
+  const activeReply = {
+    id: "77777777-7777-4777-8777-777777777777",
+    postId,
+    parentCommentId: commentId,
+    author: { id: authorId, fullName: "Minh Anh", role: "customer" },
+    content: "Phản hồi vẫn hiển thị khi cha bị xóa!",
+    isDeleted: false,
+    createdAt: "2026-12-26T12:12:00.000Z",
+    updatedAt: null,
+  };
+  const page2Comment = {
+    id: "88888888-8888-4888-8888-888888888888",
+    postId,
+    parentCommentId: null,
+    author: { id: authorId, fullName: "Minh Anh", role: "customer" },
+    content: "Bình luận ở trang 2",
+    isDeleted: false,
+    createdAt: "2026-12-26T12:20:00.000Z",
+    updatedAt: null,
+  };
+
+  api.get.mockImplementation(async (path, config) => {
+    if (path === "/posts") {
+      return envelope({ items: [samplePost], pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1 } });
+    }
+    if (path === `/posts/${postId}/comments`) {
+      if (config?.params?.page === 2) {
+        return envelope({ items: [page2Comment], pagination: { page: 2, pageSize: 20, total: 21, totalPages: 2 } });
+      }
+      return envelope({
+        items: [deletedParent, activeReply],
+        pagination: { page: 1, pageSize: 20, total: 21, totalPages: 2 },
+      });
+    }
+    return envelope({});
+  });
+
+  mount();
+  expect(await screen.findByText("Phim quá mãn nhãn!")).toBeInTheDocument();
+
+  // Keyboard Escape closes emoji picker tray
+  const iconButton = screen.getByRole("button", { name: "Chọn icon" });
+  fireEvent.click(iconButton);
+  expect(iconButton).toHaveAttribute("aria-expanded", "true");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(iconButton).toHaveAttribute("aria-expanded", "false");
+
+  // Open comments -> deleted parent placeholder + preserved reply + pagination controls
+  fireEvent.click(screen.getByRole("button", { name: "Comment (1)" }));
+  expect(await screen.findByText("Bình luận này đã bị xóa.")).toBeInTheDocument();
+  expect(screen.getByText("Phản hồi vẫn hiển thị khi cha bị xóa!")).toBeInTheDocument();
+
+  const paginationNav = screen.getByRole("navigation", { name: "Phân trang phản hồi" });
+  expect(paginationNav).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+  expect(await screen.findByText("Bình luận ở trang 2")).toBeInTheDocument();
+});
+
+it("shows a delete confirmation dialog with Hủy and Xóa buttons before deleting a comment or reply", async () => {
+  useSession.mockReturnValue({ ready: true, user: { id: authorId, role: "customer", fullName: "Minh Anh" } });
+  const deleteSpy = vi.spyOn(api, "delete").mockResolvedValue(envelope({ deleted: true }));
+
+  mount();
+  expect(await screen.findByText("Phim quá mãn nhãn!")).toBeInTheDocument();
+
+  // Clicking delete icon opens the confirmation dialog instead of deleting immediately
+  fireEvent.click(screen.getByRole("button", { name: "Xóa" }));
+  const dialog = screen.getByRole("alertdialog");
+  expect(dialog).toBeInTheDocument();
+  expect(deleteSpy).not.toHaveBeenCalled();
+
+  // Clicking "Hủy" closes the dialog without deleting
+  fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(deleteSpy).not.toHaveBeenCalled();
+
+  // Open again and press Escape to cancel
+  fireEvent.click(screen.getByRole("button", { name: "Xóa" }));
+  expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(deleteSpy).not.toHaveBeenCalled();
+
+  // Open again and click "Xóa" in dialog to confirm deletion
+  fireEvent.click(screen.getByRole("button", { name: "Xóa" }));
+  const confirmDialog = screen.getByRole("alertdialog");
+  fireEvent.click(confirmDialog.querySelector(".community-dialog-confirm-btn"));
+
+  await waitFor(() => {
+    expect(deleteSpy).toHaveBeenCalledWith(`/posts/${postId}`);
+  });
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+});

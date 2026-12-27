@@ -65,24 +65,36 @@ export function MovieCommentsSection({ movieId }) {
   const reactionMutation = useMutation({
     mutationFn: ({ postId, type }) =>
       type ? setPostReaction(postId, type) : removePostReaction(postId),
-    onSuccess: (result) => {
+    onSuccess: (result, variables) => {
       setActionError("");
-      queryClient.setQueriesData({ queryKey: ["community", "posts"] }, (old) => {
-        if (!old?.items) return old;
-        return {
-          ...old,
-          items: old.items.map((item) =>
-            item.id === result.postId
-              ? {
-                  ...item,
-                  viewerReaction: result.viewerReaction,
-                  reactionCounts: result.reactionCounts,
-                }
-              : item,
-          ),
-        };
+      const actorId = variables?.actorId ?? null;
+      if (actorId) {
+        queryClient.setQueriesData(
+          {
+            queryKey: ["community", "posts"],
+            predicate: (query) => query.queryKey[2]?.viewerId === actorId,
+          },
+          (old) => {
+            if (!old?.items) return old;
+            return {
+              ...old,
+              items: old.items.map((item) =>
+                item.id === result.postId
+                  ? {
+                      ...item,
+                      viewerReaction: result.viewerReaction,
+                      reactionCounts: result.reactionCounts,
+                    }
+                  : item,
+              ),
+            };
+          },
+        );
+      }
+      queryClient.invalidateQueries({
+        queryKey: ["community", "posts"],
+        predicate: (query) => query.queryKey[2]?.viewerId === actorId,
       });
-      queryClient.invalidateQueries({ queryKey: ["community", "posts"] });
     },
     onError: (err) => {
       setActionError(err?.response?.data?.message ?? "Không thể cập nhật cảm xúc.");
@@ -142,8 +154,12 @@ export function MovieCommentsSection({ movieId }) {
               currentUser={user}
               onUpdatePost={(postId, payload) => updateMutation.mutateAsync({ postId, payload })}
               onDeletePost={(postId) => deleteMutation.mutateAsync(postId)}
-              onSelectReaction={(postId, type) => reactionMutation.mutate({ postId, type })}
-              onRemoveReaction={(postId) => reactionMutation.mutate({ postId, type: null })}
+              onSelectReaction={(postId, type) =>
+                reactionMutation.mutate({ postId, type, actorId: user?.id ?? null })
+              }
+              onRemoveReaction={(postId) =>
+                reactionMutation.mutate({ postId, type: null, actorId: user?.id ?? null })
+              }
               isReactionPending={reactionMutation.isPending}
               isUpdating={updateMutation.isPending}
               isDeleting={deleteMutation.isPending}

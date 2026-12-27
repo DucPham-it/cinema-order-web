@@ -42,7 +42,7 @@ import {
   createReportingRouter,
 } from "./modules/reporting/routes.js";
 
-import { createCommunityRouter } from "./modules/community/routes.js";
+import { communityPaths, createCommunityRouter } from "./modules/community/routes.js";
 
 import {
   createAuthRepository,
@@ -91,6 +91,7 @@ const implementedPaths = [
   ...bookingPaths,
   ...operationsPaths,
   ...reportingPaths,
+  ...communityPaths,
 ];
 
 const authPaths = [

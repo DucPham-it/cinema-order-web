@@ -7,6 +7,7 @@ import {
   ROLE_LABELS,
 } from "../reactions.js";
 import { CommentSection } from "./CommentSection.jsx";
+import { DeleteConfirmDialog } from "./DeleteConfirmDialog.jsx";
 import { ReactionBar } from "./ReactionBar.jsx";
 
 function EditIcon() {
@@ -45,6 +46,7 @@ export function PostCard({
   const [editing, setEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
   const [editError, setEditError] = useState("");
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const isOwner = currentUser?.id === post.author.id;
   const canDelete = isOwner || currentUser?.role === "admin";
@@ -113,7 +115,7 @@ export function PostCard({
                 aria-label="Xóa"
                 title="Xóa"
                 disabled={isDeleting}
-                onClick={() => onDeletePost(post.id)}
+                onClick={() => setConfirmDeleteOpen(true)}
               >
                 <TrashIcon />
               </button>
@@ -194,6 +196,21 @@ export function PostCard({
       {repliesOpen && (
         <CommentSection postId={post.id} currentUser={currentUser} />
       )}
+
+      <DeleteConfirmDialog
+        open={confirmDeleteOpen}
+        title="Xác nhận xóa bình luận"
+        message="Bạn có chắc chắn muốn xóa bình luận này không? Hành động này không thể hoàn tác."
+        isPending={isDeleting}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={async () => {
+          try {
+            await onDeletePost(post.id);
+          } finally {
+            setConfirmDeleteOpen(false);
+          }
+        }}
+      />
     </article>
   );
 }

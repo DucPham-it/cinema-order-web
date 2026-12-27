@@ -39,14 +39,16 @@ function toMovie(row) {
 }
 
 function toComment(row) {
+  const isDeleted = Boolean(row.deleted_at);
   return {
     id: row.id,
     postId: row.post_id,
     parentCommentId: row.parent_comment_id ?? null,
-    author: toAuthor(row),
-    content: row.content,
+    author: isDeleted ? null : toAuthor(row),
+    content: isDeleted ? null : row.content,
+    isDeleted,
     createdAt: toIso(row.created_at),
-    updatedAt: toIso(row.updated_at),
+    updatedAt: isDeleted ? null : toIso(row.updated_at),
   };
 }
 
@@ -290,12 +292,22 @@ export function createCommunityRepository(db) {
     },
 
     async listComments(postId, { page, pageSize }) {
-      const [countRow, rows] = await Promise.all([
+      const visibleRootFilter = function () {
+        this.whereNull("c.deleted_at").orWhereExists(function () {
+          this.select(1)
+            .from(`${SCHEMA}.post_comments as r`)
+            .whereRaw("r.parent_comment_id = c.id")
+            .whereNull("r.deleted_at");
+        });
+      };
+
+      const [countRow, rootRows] = await Promise.all([
         db
           .withSchema(SCHEMA)
-          .from("post_comments")
-          .where({ post_id: postId })
-          .whereNull("deleted_at")
+          .from("post_comments as c")
+          .where("c.post_id", postId)
+          .whereNull("c.parent_comment_id")
+          .where(visibleRootFilter)
           .count("* as total")
           .first(),
         db
@@ -303,7 +315,8 @@ export function createCommunityRepository(db) {
           .from("post_comments as c")
           .join("users as u", "u.id", "c.author_id")
           .where("c.post_id", postId)
-          .whereNull("c.deleted_at")
+          .whereNull("c.parent_comment_id")
+          .where(visibleRootFilter)
           .select(
             "c.id",
             "c.post_id",
@@ -312,6 +325,7 @@ export function createCommunityRepository(db) {
             "c.content",
             "c.created_at",
             "c.updated_at",
+            "c.deleted_at",
             "u.full_name as author_full_name",
             "u.role as author_role",
           )
@@ -323,9 +337,36 @@ export function createCommunityRepository(db) {
           .offset((page - 1) * pageSize),
       ]);
 
+      const rootIds = rootRows.map((row) => row.id);
+      const replyRows = rootIds.length
+        ? await db
+            .withSchema(SCHEMA)
+            .from("post_comments as c")
+            .join("users as u", "u.id", "c.author_id")
+            .where("c.post_id", postId)
+            .whereIn("c.parent_comment_id", rootIds)
+            .whereNull("c.deleted_at")
+            .select(
+              "c.id",
+              "c.post_id",
+              "c.parent_comment_id",
+              "c.author_id",
+              "c.content",
+              "c.created_at",
+              "c.updated_at",
+              "c.deleted_at",
+              "u.full_name as author_full_name",
+              "u.role as author_role",
+            )
+            .orderBy([
+              { column: "c.created_at", order: "asc" },
+              { column: "c.id", order: "asc" },
+            ])
+        : [];
+
       const total = Number(countRow?.total ?? 0);
       return {
-        items: rows.map(toComment),
+        items: [...rootRows.map(toComment), ...replyRows.map(toComment)],
         pagination: {
           page,
           pageSize,
@@ -400,26 +441,14 @@ export function createCommunityRepository(db) {
     },
 
     async softDeleteComment(commentId) {
-      return db.transaction(async (trx) => {
-        const now = trx.fn.now();
-        const updated = await trx
-          .withSchema(SCHEMA)
-          .from("post_comments")
-          .where({ id: commentId })
-          .whereNull("deleted_at")
-          .update({ deleted_at: now });
+      const updated = await db
+        .withSchema(SCHEMA)
+        .from("post_comments")
+        .where({ id: commentId })
+        .whereNull("deleted_at")
+        .update({ deleted_at: db.fn.now() });
 
-        if (!updated) return false;
-
-        await trx
-          .withSchema(SCHEMA)
-          .from("post_comments")
-          .where({ parent_comment_id: commentId })
-          .whereNull("deleted_at")
-          .update({ deleted_at: now });
-
-        return true;
-      });
+      return updated > 0;
     },
   };
 }

@@ -86,8 +86,15 @@ export function PostComposer({ movieId, onSubmit, isSubmitting, errorMessage }) 
         setIconTrayOpen(false);
       }
     }
+    function handleEscape(event) {
+      if (event.key === "Escape") setIconTrayOpen(false);
+    }
     document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, [iconTrayOpen]);
 
   const contentReg = register("content");
