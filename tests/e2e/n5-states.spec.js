@@ -16,6 +16,30 @@ test("SeatMap reports HTTP 400 without displaying the raw HTML response", async 
   await expect(page.locator("body")).not.toContainText("private proxy details");
 });
 
+for (const [status, vi, en] of [
+  [413, "Dữ liệu gửi lên quá lớn.", "The request is too large."],
+  [415, "Định dạng dữ liệu không được hỗ trợ.", "Unsupported data format."],
+  [451, "Không thể xử lý yêu cầu.", "Could not process the request."],
+]) test(`registration reports HTTP ${status} in VI and EN without exposing proxy HTML`, async ({ page }) => {
+  let requests = 0;
+  await page.route("**/api/v1/auth/register", route => {
+    requests++;
+    return route.fulfill({ status, contentType: "text/html", body: "<p>private proxy details</p>" });
+  });
+  await page.goto("/register");
+  await page.getByLabel("Họ tên", { exact: true }).fill("Demo N5");
+  await page.getByLabel("Email", { exact: true }).fill("n5@example.test");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("Demo-N5-2026!");
+  await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(vi);
+  await expect(page.locator("body")).not.toContainText("private proxy details");
+  await page.locator(".language-select").selectOption("en");
+  await expect(alert).toContainText(en);
+  await expect(page.locator("body")).not.toContainText("private proxy details");
+  expect(requests).toBe(1);
+});
+
 for (const state of ["empty", "error"]) test(`mock SeatMap ${state} state`, async ({ page }) => {
   const path = "/showtimes/{showtimeId}/seats";
   await respond(page, "**/api/v1/showtimes/*/seats", path, "get", state === "empty" ? 200 : 500, body => {

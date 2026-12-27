@@ -34,10 +34,25 @@ export function Field({ name, label, register, errors, type = "text", options, s
 }
 
 export function requestMessage(error) {
-  const status = error.response?.status;
+  const response = error?.response;
+  if (!response) return "Chưa kết nối được dịch vụ. Vui lòng thử lại.";
+
+  const { status } = response;
   if (status >= 500 && status < 600) return "Máy chủ gặp lỗi. Vui lòng thử lại sau.";
-  const code = error.response?.data?.error?.code;
+  if (status === 413) return "Dữ liệu gửi lên quá lớn. Vui lòng giảm dung lượng và thử lại.";
+  if (status === 415) return "Định dạng dữ liệu không được hỗ trợ. Vui lòng kiểm tra lại.";
+
+  const code = response.data?.error?.code;
   if (code === "INVALID_CREDENTIALS") return "Thông tin đăng nhập hoặc mật khẩu hiện tại không đúng.";
   if (code === "ACCOUNT_NOT_ACTIVE") return "Tài khoản chưa xác minh email hoặc đã bị khóa. Vui lòng kiểm tra email hoặc liên hệ quản trị viên.";
-  return ({ 400: "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thông tin.", 401: "Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.", 403: "Bạn không có quyền thực hiện thao tác này.", 404: "Không tìm thấy dữ liệu hoặc vé không hợp lệ.", 409: "Dữ liệu đã thay đổi hoặc thao tác bị trùng. Vui lòng kiểm tra lại.", 422: "Dữ liệu không hợp lệ. Vui lòng kiểm tra các trường.", 429: "Bạn thao tác quá nhiều. Vui lòng thử lại sau." })[status] ?? "Chưa kết nối được dịch vụ. Vui lòng thử lại.";
+  switch (status) {
+    case 400: return "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thông tin.";
+    case 401: return "Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.";
+    case 403: return "Bạn không có quyền thực hiện thao tác này.";
+    case 404: return "Không tìm thấy dữ liệu hoặc vé không hợp lệ.";
+    case 409: return "Dữ liệu đã thay đổi hoặc thao tác bị trùng. Vui lòng kiểm tra lại.";
+    case 422: return "Dữ liệu không hợp lệ. Vui lòng kiểm tra các trường.";
+    case 429: return "Bạn thao tác quá nhiều. Vui lòng thử lại sau.";
+    default: return "Không thể xử lý yêu cầu. Vui lòng thử lại sau.";
+  }
 }

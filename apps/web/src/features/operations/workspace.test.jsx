@@ -99,6 +99,9 @@ it("sales displays server totals and keeps manager requests scoped by Core", asy
 
 it.each([
   [400, "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thông tin.", "Invalid request. Please check the information and try again."],
+  [413, "Dữ liệu gửi lên quá lớn. Vui lòng giảm dung lượng và thử lại.", "The request is too large. Reduce its size and try again."],
+  [415, "Định dạng dữ liệu không được hỗ trợ. Vui lòng kiểm tra lại.", "Unsupported data format. Please check the format and try again."],
+  [418, "Không thể xử lý yêu cầu. Vui lòng thử lại sau.", "Could not process the request. Please try again later."],
   [500, "Máy chủ gặp lỗi. Vui lòng thử lại sau.", "The server encountered an error. Please try again later."],
   [503, "Máy chủ gặp lỗi. Vui lòng thử lại sau.", "The server encountered an error. Please try again later."],
   [409, "Dữ liệu đã thay đổi hoặc thao tác bị trùng. Vui lòng kiểm tra lại.", "The data changed or the action was already taken. Check again."],
