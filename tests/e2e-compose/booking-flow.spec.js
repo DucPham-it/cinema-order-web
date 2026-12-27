@@ -62,7 +62,7 @@ async function loginCustomer(page, email = customerEmail) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Menu tài khoản" })).toBeVisible();
 }
 
 async function requestCancellation(page) {

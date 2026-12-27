@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from "react-router";
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client.js";
+import { BookPage } from "./book-page.jsx";
 import { QuickBookForm } from "./quick-book.jsx";
 import { Schedule } from "./schedule.jsx";
 import { showtimeDateKey } from "./showtime-date.js";
@@ -133,5 +134,35 @@ describe("public booking catalog", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(get.mock.calls.map(([path]) => path).filter(path => path === failedPath)).toHaveLength(2);
     expect(get.mock.calls.map(([path]) => path).filter(path => path !== failedPath)).toHaveLength(2);
+  });
+
+  it.each([
+    [404, "Không tìm thấy phim đã chọn."],
+    [500, "Không tải được dữ liệu đặt vé."],
+  ])("reports a %s deep-link lookup failure and retries the movie request", async (status, message) => {
+    const moviePath = "/movies/" + movie.id;
+    const detail = vi.fn()
+      .mockRejectedValueOnce({ response: { status } })
+      .mockResolvedValue({ data: { data: { ...movie, status: "now_showing" } } });
+    const get = vi.spyOn(api, "get").mockImplementation(async (path, options) => {
+      if (path === moviePath) return detail();
+      return pageResponse(path === "/movies" ? movies : [], options.params);
+    });
+    const user = userEvent.setup();
+    render(withQueries(<MemoryRouter initialEntries={["/book/" + movie.id]}>
+      <Routes><Route path="/book/:movieId" element={<BookPage />} /></Routes>
+    </MemoryRouter>));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByLabelText("Phim")).toHaveValue("");
+    expect(screen.getByRole("button", { name: /Chọn ghế/ })).toBeDisabled();
+    expect(get.mock.calls.map(([path]) => path)).toEqual(["/movies", moviePath]);
+
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+    await screen.findByRole("option", { name: movie.title });
+    expect(screen.getByLabelText("Phim")).toHaveValue(movie.id);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(detail).toHaveBeenCalledTimes(2);
+    expect(get.mock.calls.filter(([path]) => path === "/movies")).toHaveLength(1);
   });
 });

@@ -124,6 +124,15 @@ test("cinema first narrows the schedule and opens seats", async ({ page }) => {
 test("quick booking clears dependent choices and opens seats", async ({ page }) => {
   await page.goto("/");
   const bar = page.getByRole("form", { name: "Đặt vé nhanh" });
+  const catalog = page.getByRole("heading", { name: "Phim tại rạp", exact: true });
+  const featured = page.getByRole("heading", { name: "NOW SHOWING", exact: true });
+  const lookup = page.getByRole("heading", { name: "Tra cứu vé đã đặt", exact: true });
+  const [featuredBox, barBox, catalogBox, lookupBox] = await Promise.all(
+    [featured, bar, catalog, lookup].map(element => element.boundingBox()),
+  );
+  expect(featuredBox.y + featuredBox.height).toBeLessThan(barBox.y);
+  expect(barBox.y + barBox.height).toBeLessThan(catalogBox.y);
+  expect(catalogBox.y + catalogBox.height).toBeLessThan(lookupBox.y);
   const submit = bar.getByRole("button", { name: /Chọn ghế/ });
   await expect(submit).toBeDisabled();
   await bar.getByLabel("Phim").selectOption(movie.id);

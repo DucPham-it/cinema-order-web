@@ -316,6 +316,7 @@ export const translations = {
   "Bạn không có quyền truy cập màn hình này.": "You do not have permission to access this screen.",
   "Thử lại": "Retry",
   "Không tải được dữ liệu đặt vé.": "Could not load booking data.",
+  "Không tìm thấy phim đã chọn.": "The selected movie could not be found.",
   "Rạp chiếu": "Cinemas",
   "Hiện mật khẩu": "Show password",
   "Ẩn mật khẩu": "Hide password",

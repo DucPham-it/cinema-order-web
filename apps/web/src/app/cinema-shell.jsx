@@ -189,7 +189,6 @@ function Navigation({ session, hasRoute, links, operator, workspace, adminWorksp
           <NavLink to="/book">{t("Đặt vé")}</NavLink>
         </>}
         {!operator && hasRoute("lookup") && <NavLink to="/lookup">{t("Tra cứu vé")}</NavLink>}
-        {ready && user && !operator && <div className="nav-account-shortcuts"><AccountLinks signOut={session.signOut} /></div>}
       </nav>
       {!ready ? <span className="cinema-session-status" role="status">{t("Đang kiểm tra phiên…")}</span> :
         !user && <div id="cinema-auth-links" className={open ? "nav-auth-links is-open" : "nav-auth-links"}>

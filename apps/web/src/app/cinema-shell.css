@@ -251,7 +251,6 @@
 .cinema-avatar.has-avatar::before, .cinema-avatar.has-avatar::after { display: none; }
 .cinema-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cinema-account-name, .cinema-account-chevron { display: none; }
-.nav-account-shortcuts { display: contents; }
 .cinema-account-links {
   position: absolute;
   z-index: 1;
@@ -317,7 +316,6 @@
 }
 
 @media (width >= 84rem) {
-  .nav-account-shortcuts { display: none; }
   .cinema-account-toggle {
     display: flex;
     align-items: center;
@@ -576,7 +574,10 @@
     width: calc(100% - 1rem);
     column-gap: 0.35rem;
   }
-  .cinema-bar:has(.cinema-account) .logo-wordmark { font-size: 0.9rem; }
+  .cinema-bar:has(.cinema-account) .logo-wordmark {
+    font-size: 0.8rem;
+    gap: 0.25rem;
+  }
   .cinema-bar:has(.cinema-account) .language-select { width: 46px; min-width: 0; }
   .cinema-bar:has(.cinema-account) .theme-toggle-btn { min-width: 36px; }
   .cinema-avatar { width: 32px; height: 32px; }

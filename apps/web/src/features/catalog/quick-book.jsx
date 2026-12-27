@@ -33,14 +33,15 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
 
   const moviesQuery = useQuickBookPages("/movies", { status: "now_showing" }, true);
   const listedMovies = moviesQuery.data?.pages.flatMap(page => page.items) ?? emptyItems;
+  const listedInitial = listedMovies.some(movie => movie.id === initialMovieId);
+  const needsInitialMovie = Boolean(initialMovieId) && selectedMovieId === null && moviesQuery.isSuccess && !listedInitial;
   const initialMovie = useQuery({
     queryKey: ["quickbook-movie", initialMovieId],
-    enabled: !!initialMovieId && moviesQuery.isSuccess && !listedMovies.some(movie => movie.id === initialMovieId),
+    enabled: needsInitialMovie,
     queryFn: async ({ signal }) => (await api.get("/movies/" + encodeURIComponent(initialMovieId), {
       signal, skipAuth: true, timeout: 20_000,
     })).data.data,
   });
-  const listedInitial = listedMovies.some(movie => movie.id === initialMovieId);
   const extraMovie = !listedInitial && initialMovie.data?.status === "now_showing" ? initialMovie.data : null;
   const movieOptions = extraMovie ? [...listedMovies, extraMovie] : listedMovies;
   const movieId = selectedMovieId ?? (listedInitial || extraMovie ? initialMovieId : centered && !initialMovieId ? listedMovies[0]?.id ?? "" : "");
@@ -57,10 +58,12 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
   const allShowtimes = useMemo(() => showtimesQuery.data?.pages.flatMap(page => page.items) ?? emptyItems, [showtimesQuery.data]);
   const failedQueries = [
     moviesQuery,
+    ...(needsInitialMovie ? [initialMovie] : []),
     ...(movieId ? [cinemasQuery, showtimesQuery] : []),
   ].filter(query => query.isError);
   const hasError = failedQueries.length > 0;
-  const loadingMovies = moviesQuery.isPending;
+  const initialMovieMissing = needsInitialMovie && initialMovie.error?.response?.status === 404;
+  const loadingMovies = moviesQuery.isPending || (needsInitialMovie && initialMovie.isPending);
   const loadingAvailability = Boolean(movieId) && (cinemasQuery.isPending || showtimesQuery.isPending);
 
   const availableCinemas = useMemo(() => {
@@ -104,14 +107,13 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
     >
       <div className="quick-heading">
         <h2>{centered ? t("Chọn phim và suất chiếu") : t("Đặt vé nhanh")}</h2>
-        {!centered && <p>{t("Chọn suất chiếu của bạn")}</p>}
       </div>
 
       <label className="field">
         Phim
         <select
           value={movieId}
-          disabled={loadingMovies || (!listedMovies.length && moviesQuery.isError)}
+          disabled={moviesQuery.isPending || (!listedMovies.length && moviesQuery.isError)}
           onChange={event => {
             setMovieId(event.target.value);
             setCinemaId("");
@@ -188,7 +190,9 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
       </div>}
       {failedQueries.length ? (
         <div className="quick-availability">
-          <p className="field-error" role="alert">{t("Không tải được dữ liệu đặt vé.")}</p>
+          <p className="field-error" role="alert">
+            {initialMovieMissing ? t("Không tìm thấy phim đã chọn.") : t("Không tải được dữ liệu đặt vé.")}
+          </p>
           <button type="button" disabled={failedQueries.some(query => query.isFetching)}
             onClick={() => { for (const query of failedQueries) void query.refetch(); }}>
             {t("Thử lại")}

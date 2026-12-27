@@ -236,6 +236,7 @@ export function MoviesPage() {
             <ul className="movie-grid">
               {items.map(movie => (
                 <li key={movie.id}>
+                  <h2><Link data-no-translate="" to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
                   <div className="movie-poster-wrap">
                     {movie.posterUrl ? (
                       <img src={movie.posterUrl} alt="" loading="lazy" width="160" height="230" />
@@ -247,7 +248,6 @@ export function MoviesPage() {
                     {movie.ageRating && <span className="movie-badge" data-no-translate="">{movie.ageRating}</span>}
                   </div>
                   <div className="movie-card-body">
-                    <h2><Link data-no-translate="" to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
                     {(movie.durationMinutes || movie.ageRating) && (
                       <p className="movie-card-meta">
                         {movie.durationMinutes ? `${movie.durationMinutes} phút` : null}

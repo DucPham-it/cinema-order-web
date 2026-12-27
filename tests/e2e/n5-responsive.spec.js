@@ -12,7 +12,6 @@ for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/");
     const movie = page.getByRole("main").getByRole("link", { name: "Mặt Trời" });
-    await movie.evaluate(link => link.scrollIntoView({ block: "center" }));
     await checkViewport(page, movie);
     await page.goto("/login");
     await checkViewport(page, page.getByLabel("Email", { exact: true }));
@@ -67,12 +66,16 @@ test("keyboard skip link moves focus past navigation into the login form", async
 
 test("compact header keeps the brand and Menu on one row with fallback fonts", async ({ page }) => {
   await page.route("https://fonts.googleapis.com/**", route => route.abort());
+  await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 401);
   await page.goto("/login");
   await checkCompactHeader(page);
 });
 
 test("compact header fits wide fallback fonts without condensed system fonts", async ({ page }) => {
+  await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 200);
+  await respond(page, "**/api/v1/me", "/me", "get", 200);
   await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Menu tài khoản" })).toBeVisible();
   await page.addStyleTag({ content: ".cinema-brand :is(.logo-wordmark, .logo-sub) { font-family: Arial, sans-serif; }" });
   await checkCompactHeader(page);
 });
@@ -86,7 +89,9 @@ async function checkCompactHeader(page) {
   for (const width of [320, 360, 390, 768]) {
     await page.setViewportSize({ width, height: 640 });
     const bounds = [];
-    for (const control of [brand, language, theme, menu]) {
+    const avatar = page.getByRole("button", { name: "Menu tài khoản" });
+    const controls = [brand, language, theme, ...(await avatar.isVisible() ? [avatar] : []), menu];
+    for (const control of controls) {
       await checkViewport(page, control);
       bounds.push(await control.boundingBox());
     }
@@ -243,10 +248,14 @@ test("mobile avatar opens the account menu independently of navigation", async (
   expect(avatarBox.x + avatarBox.width).toBeLessThanOrEqual(menuBox.x);
   expect(avatarBox.y).toBe(menuBox.y);
   await menu.press("Enter");
+  const navigation = page.getByRole("navigation", { name: "Điều hướng chính" });
+  await expect(navigation.getByRole("link", { name: /^(Hồ sơ|Đổi mật khẩu|Vé của tôi)$/ })).toHaveCount(0);
+  await expect(navigation.getByRole("button", { name: "Đăng xuất", exact: true })).toHaveCount(0);
   await avatar.press("Enter");
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(avatar).toHaveAttribute("aria-expanded", "true");
   await expect(accountLinks.getByRole("link")).toHaveText(["Hồ sơ", "Vé của tôi", "Đổi mật khẩu"]);
+  await expect(accountLinks.getByRole("button", { name: "Đăng xuất", exact: true })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(accountLinks.getByRole("link", { name: "Hồ sơ" })).toBeFocused();
   await page.keyboard.press("Escape");
@@ -254,7 +263,7 @@ test("mobile avatar opens the account menu independently of navigation", async (
   await expect(accountLinks).toBeHidden();
   await avatar.press("Enter");
   await accountLinks.getByRole("link", { name: "Vé của tôi" }).click();
-  await expect(page).toHaveURL(/\/me\/bookings$/);
+  await page.waitForURL("**/me/bookings");
   await expect(page.getByRole("heading", { name: "Vé của tôi", exact: true })).toBeVisible();
   await expect(accountLinks).toBeHidden();
 });
@@ -596,6 +605,9 @@ for (const width of [360, 768, 1280]) {
     await expect(poster).toHaveAttribute("alt", "");
     const { id, title } = example("/movies", "get", 200).data.items[0];
     const link = card.getByRole("link", { name: title, exact: true });
+    await checkViewport(page, link);
+    const initialScroll = await page.evaluate(() => window.scrollY);
+    expect(initialScroll).toBe(0);
     // The title is the first keyboard stop after the catalog filters.
     const genre = page.getByRole("combobox", { name: "Thể loại phim" });
     await expect(genre).toBeEnabled();
@@ -603,6 +615,7 @@ for (const width of [360, 768, 1280]) {
     await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
     await checkViewport(page, link);
+    expect(await page.evaluate(() => window.scrollY)).toBe(initialScroll);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/movies/" + id);
     await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
