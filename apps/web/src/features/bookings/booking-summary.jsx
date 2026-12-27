@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLanguage } from "../../lib/i18n.js";
+import { localizeComboName, useLanguage } from "../../lib/i18n.js";
 import { Button } from "../../components/ui/button.jsx";
 import { cinemaDateTime, showtimeTimeLabel } from "../catalog/showtime-date.js";
 import { formatVnd } from "../../lib/format.js";
@@ -98,7 +98,7 @@ export function BookingSummary({ booking, showStatus = true, showtimeInfo, copyB
     <section>
       <h4>{t("Combo bắp nước")}</h4>
       {combos.length ? combos.map(combo => <div className="booking-price-line" key={combo.comboId}>
-        <div><strong data-no-translate="">{combo.name}</strong><small>{combo.quantity}{t(" × ")}{displayPrice(combo.unitPriceVnd)}</small></div>
+        <div><strong data-no-translate="">{localizeComboName(combo.name, t)}</strong><small>{combo.quantity}{t(" × ")}{displayPrice(combo.unitPriceVnd)}</small></div>
         <strong>{displayPrice(combo.quantity * combo.unitPriceVnd)}</strong>
       </div>) : <p className="booking-muted">{t("Không chọn combo.")}</p>}
       <BookingPair label={t("Tiền combo")}>{displayPrice(booking.comboSubtotalVnd)}</BookingPair>

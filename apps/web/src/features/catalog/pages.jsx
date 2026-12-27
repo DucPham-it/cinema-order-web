@@ -1,5 +1,5 @@
 import { MovieCommentsSection } from "../community/MovieCommentsSection.jsx";
-import { useLanguage } from "../../lib/i18n.js";
+import { catalogLabel, useLanguage } from "../../lib/i18n.js";
 import { Schedule } from "./schedule.jsx";
 import details from "./cinestar-details.json";
 import { BookingTimeline } from "../../components/booking-timeline.jsx";
@@ -68,9 +68,9 @@ function HeroCarousel({ movies }) {
   return (
     <>
       <div className="now-showing-title">
-        <h2 aria-label={t("Phim đang chiếu").toUpperCase()}><span lang="en">NOW SHOWING</span></h2>
+        <h2>{t("Phim đang chiếu").toUpperCase()}</h2>
       </div>
-      <section className="hero-carousel" aria-roledescription="carousel" aria-label={t("Phim nổi bật đang chiếu")}
+      <section className="hero-carousel" aria-roledescription={t("Băng chuyền")} aria-label={t("Phim nổi bật đang chiếu")}
         onFocus={() => setFocusWithin(true)}
         onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false);
@@ -224,7 +224,7 @@ function MovieSearch({ initial, status, genreId }) {
       <option value="">{genres.isPending ? t("Đang tải thể loại…") : genres.isError ? t("Chưa tải được thể loại") : t("Tất cả thể loại")}</option>
       {genreId && !genres.data?.some(genre => genre.id === genreId) &&
         <option value={genreId}>{t("Thể loại không có trong danh sách")}</option>}
-      {genres.data?.map(genre => <option key={genre.id} value={genre.id} data-no-translate="">{genre.name}</option>)}
+      {genres.data?.map(genre => <option key={genre.id} value={genre.id}>{t(catalogLabel(genre.name))}</option>)}
     </select>
   </Form>;
 }
@@ -357,7 +357,7 @@ function MoviePoster({ title, url }) {
 }
 
 export function MoviePage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { movie } = useLoaderData();
   const info = details[movie.id] ?? {};
   const posterUrl = movie.posterUrl?.trim();
@@ -369,8 +369,9 @@ export function MoviePage() {
     enabled: shouldLoadGenres,
   });
   const missing = t("Chưa có thông tin");
-  const apiGenres = genres.data?.filter(genre => genreIds?.includes(genre.id)).map(genre => genre.name).join(", ");
-  const genre = genreIds === null ? info.genres
+  const genreName = name => t(catalogLabel(name));
+  const apiGenres = genres.data?.filter(genre => genreIds?.includes(genre.id)).map(genre => genreName(genre.name)).join(", ");
+  const genre = genreIds === null ? info.genres?.split(",").map(name => genreName(name.trim())).join(", ")
     : apiGenres || (shouldLoadGenres && genres.isPending ? t("Đang tải thể loại…") : missing);
   const facts = [
     ["Thể loại", genre], ["Đạo diễn", info.director], ["Diễn viên", info.actors],
@@ -386,7 +387,7 @@ export function MoviePage() {
         <MoviePoster key={JSON.stringify([movie.id, posterUrl])} title={movie.title} url={posterUrl} />
         <div className="film-copy">
           <h1 data-no-translate="">{movie.title}</h1>
-          <p className="film-tags">{[info.format, movie.ageRating, movie.durationMinutes && t("{minutes} phút", { minutes: movie.durationMinutes }), info.country, info.language]
+          <p className="film-tags">{[info.format, movie.ageRating, movie.durationMinutes && t("{minutes} phút", { minutes: movie.durationMinutes }), genreName(info.country), genreName(info.language)]
             .filter(Boolean).map(tag => <span key={tag}>{tag}</span>)}</p>
           <h2>{t("Mô tả")}</h2>
           <dl>{facts.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd data-no-translate="">{value || missing}</dd></div>)}</dl>
@@ -396,9 +397,9 @@ export function MoviePage() {
       </article>
       <BookingTimeline />
       <h2>{t("Suất chiếu mở bán")}</h2>
-      <Schedule key={movie.id} movieId={movie.id} />
-      <MovieCommentsSection key={movie.id} movieId={movie.id} />
-      <a href={`/share/movies/${movie.id}`}>{t("Trang chia sẻ phim")}</a>
+      <Schedule key={`schedule-${movie.id}`} movieId={movie.id} />
+      <MovieCommentsSection key={`comments-${movie.id}`} movieId={movie.id} />
+      <a href={`/share/movies/${movie.id}${language === "en" ? "?lang=en" : ""}`}>{t("Trang chia sẻ phim")}</a>
     </>
   );
 }

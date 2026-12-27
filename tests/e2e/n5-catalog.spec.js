@@ -59,7 +59,7 @@ test("Now Showing pauses for keyboard focus, resumes on exit and books the visib
   await page.goto("/");
   const heading = page.getByRole("heading", { name: "PHIM ĐANG CHIẾU", exact: true });
   await expect(heading).toBeVisible();
-  await expect(heading).toHaveText("NOW SHOWING");
+  await expect(heading).toHaveText("PHIM ĐANG CHIẾU");
   const carousel = page.getByRole("region", { name: "Phim nổi bật đang chiếu" });
   await expect(carousel.getByRole("button", { name: movie.title, exact: true })).toHaveAttribute("aria-pressed", "true");
   const book = carousel.locator(".film-frame.active a").first();
@@ -282,11 +282,17 @@ for (const width of [360, 768, 1280]) {
     };
     await page.goto("/");
     const language = page.getByRole("combobox", { name: "Ngôn ngữ" });
+    const featuredHeading = page.locator(".now-showing-title h2");
+    await expect(featuredHeading).toHaveText("PHIM ĐANG CHIẾU");
     await expect(page.getByText("Trang 1/2", { exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Thể loại phim" }).getByRole("option", { name: "Phiêu lưu", exact: true })).toBeAttached();
     await language.focus();
     await language.selectOption("en");
     await expect(page.getByRole("combobox", { name: "Language" })).toBeFocused();
+    await expect(page).toHaveTitle("Starlight Cinema | Movies and showtimes");
+    await expect(page.getByRole("combobox", { name: "Movie genre" }).getByRole("option", { name: "Adventure", exact: true })).toBeAttached();
     await expect(page.getByRole("heading", { name: "NOW SHOWING", exact: true })).toBeVisible();
+    await expect(featuredHeading).toHaveText("NOW SHOWING");
     const banner = page.locator(".film-frame.active");
     const card = page.locator(".movie-grid li").filter({ hasText: movie.title }).first();
     const checkDuration = async (expected, previous) => {
@@ -303,6 +309,8 @@ for (const width of [360, 768, 1280]) {
     await fits();
 
     await page.getByRole("combobox", { name: "Language" }).selectOption("vi");
+    await expect(page).toHaveTitle("Starlight Cinema | Phim và lịch chiếu");
+    await expect(featuredHeading).toHaveText("PHIM ĐANG CHIẾU");
     await checkDuration("123 phút", "123 min");
     await expect(page.getByText("Trang 1/2", { exact: true })).toBeVisible();
     await language.selectOption("en");

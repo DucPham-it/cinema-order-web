@@ -63,8 +63,10 @@ it("uses the poster URL and localizes the poster alt with the movie title", asyn
   expect(poster).toHaveAttribute("src", movie.posterUrl);
   await user.selectOptions(language, "en");
   expect(await screen.findByRole("img", { name: `Poster for ${movie.title}` })).toBe(poster);
+  expect(screen.getByRole("link", { name: "Movie share page" })).toHaveAttribute("href", `/share/movies/${movie.id}?lang=en`);
   await user.selectOptions(language, "vi");
   expect(await screen.findByRole("img", { name: `Poster phim ${movie.title}` })).toBe(poster);
+  expect(screen.getByRole("link", { name: "Trang chia sẻ phim" })).toHaveAttribute("href", `/share/movies/${movie.id}`);
 });
 
 it.each([null, "", "   "])("keeps the poster area when the URL is %j", async posterUrl => {
@@ -112,11 +114,23 @@ it("retries with the new poster URL when the same movie is revalidated", async (
 it("uses Cinestar genres when the API omits genreIds and skips the genre lookup", async () => {
   const { get } = renderMovie({ ...movie, id: knownId });
   const content = within(await screen.findByRole("article"));
-  const { genres, director, actors, release, country, language, format } = details[knownId];
-  for (const value of [genres, director, actors, release.split("-").reverse().join("/"), country, language, format]) {
+  const { genres, director, actors, release, format } = details[knownId];
+  for (const value of [genres, director, actors, release.split("-").reverse().join("/"), "Nhật Bản", "Lồng tiếng", format]) {
     expect(content.getByText(value, { exact: true })).toBeVisible();
   }
   expect(get.mock.calls.some(([path]) => path === "/genres")).toBe(false);
+});
+
+it("localizes known genres and presentation details without changing the movie title or synopsis", async () => {
+  const user = userEvent.setup();
+  renderMovie({ ...movie, id: knownId });
+  const content = within(await screen.findByRole("article"));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Ngôn ngữ" }), "en");
+  expect(content.getByText("Animation", { exact: true })).toBeVisible();
+  expect(content.getByText("Japan", { exact: true })).toBeVisible();
+  expect(content.getByText("Dubbed", { exact: true })).toBeVisible();
+  expect(content.getByRole("heading", { name: movie.title })).toBeVisible();
+  expect(content.getByText(movie.synopsis)).toBeVisible();
 });
 
 it("uses API genres even when Cinestar has genres for the same movie", async () => {

@@ -1,3 +1,5 @@
+import { cinemaTimeZone } from "../../lib/format.js";
+
 export const REACTIONS = [
   { type: "like", emoji: "👍", label: "Thích" },
   { type: "love", emoji: "❤️", label: "Yêu thích" },
@@ -19,19 +21,20 @@ export const ROLE_LABELS = {
   customer: "Thành viên",
 };
 
-const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh",
+const dateOptions = {
+  timeZone: cinemaTimeZone,
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
-});
+};
+const dateFormatters = Object.fromEntries(["vi-VN", "en-GB"].map(locale => [locale, new Intl.DateTimeFormat(locale, dateOptions)]));
 
-export function formatCommunityTime(iso) {
+export function formatCommunityTime(iso, locale = "vi-VN") {
   if (!iso) return "";
   try {
-    return dateFormatter.format(new Date(iso));
+    return dateFormatters[locale].format(new Date(iso));
   } catch {
     return iso;
   }

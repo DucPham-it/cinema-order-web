@@ -406,7 +406,7 @@ function GoogleAuthSection({ mode, session, otherBusy, google }) {
   if (!google.googleEnabled || session.user) return null;
 
   const isRegister = mode === "register";
-  const retryLabel = isRegister ? "Thử lại đăng ký Google" : "Thử lại Google Login";
+  const retryLabel = isRegister ? "Thử lại đăng ký Google" : "Thử lại đăng nhập Google";
   const busyLabel = isRegister ? "Đang xác thực tài khoản Google…" : "Đang đăng nhập Google…";
   const preparingLabel = isRegister ? "Đang chuẩn bị đăng ký Google…" : "Đang chuẩn bị đăng nhập Google…";
 

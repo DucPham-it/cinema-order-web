@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../../components/ui/button.jsx";
+import { useLanguage } from "../../../lib/i18n.js";
 import {
   formatCommunityTime,
   getInitials,
@@ -42,6 +43,7 @@ export function PostCard({
   isUpdating,
   isDeleting,
 }) {
+  const { t, locale } = useLanguage();
   const [repliesOpen, setRepliesOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
@@ -69,7 +71,7 @@ export function PostCard({
   }
 
   return (
-    <article className="community-card" aria-label={`Bình luận của ${post.author.fullName}`}>
+    <article className="community-card" aria-label={t("Bình luận của {name}", { name: post.author.fullName })}>
       <header className="community-post-header">
         <div className="community-author">
           <span className="community-avatar" aria-hidden="true">
@@ -80,13 +82,13 @@ export function PostCard({
               <span>{post.author.fullName}</span>
               {showRoleBadge && (
                 <span className="community-role-badge">
-                  {ROLE_LABELS[post.author.role] ?? post.author.role}
+                  {t(ROLE_LABELS[post.author.role] ?? post.author.role)}
                 </span>
               )}
             </div>
             <div className="community-timestamp">
-              {formatCommunityTime(post.createdAt)}
-              {post.updatedAt ? " · đã chỉnh sửa" : ""}
+              {formatCommunityTime(post.createdAt, locale)}
+              {post.updatedAt ? t(" · đã chỉnh sửa") : ""}
             </div>
           </div>
         </div>
@@ -97,8 +99,8 @@ export function PostCard({
               <button
                 type="button"
                 className="community-icon-action-btn"
-                aria-label="Sửa"
-                title="Sửa"
+                aria-label={t("Sửa")}
+                title={t("Sửa")}
                 onClick={() => {
                   setEditContent(post.content);
                   setEditError("");
@@ -112,8 +114,8 @@ export function PostCard({
               <button
                 type="button"
                 className="community-icon-action-btn community-btn-danger"
-                aria-label="Xóa"
-                title="Xóa"
+                aria-label={t("Xóa")}
+                title={t("Xóa")}
                 disabled={isDeleting}
                 onClick={() => setConfirmDeleteOpen(true)}
               >
@@ -127,7 +129,7 @@ export function PostCard({
       {editing ? (
         <form className="community-form" onSubmit={handleSaveEdit}>
           <div className="community-field">
-            <label htmlFor={`edit-content-${post.id}`}>Chỉnh sửa bình luận</label>
+            <label htmlFor={`edit-content-${post.id}`}>{t("Chỉnh sửa bình luận")}</label>
             <textarea
               id={`edit-content-${post.id}`}
               value={editContent}
@@ -135,17 +137,17 @@ export function PostCard({
               onChange={(e) => setEditContent(e.target.value)}
             />
           </div>
-          {editError && <p className="community-error" role="alert">{editError}</p>}
+          {editError && <p className="community-error" role="alert">{t(editError)}</p>}
           <div className="community-form-actions">
             <button
               type="button"
               className="community-btn-ghost"
               onClick={() => setEditing(false)}
             >
-              Hủy
+              {t("Hủy")}
             </button>
             <Button type="submit" disabled={isUpdating}>
-              {isUpdating ? "Đang lưu…" : "Lưu thay đổi"}
+              {t(isUpdating ? "Đang lưu…" : "Lưu thay đổi")}
             </Button>
           </div>
         </form>
@@ -156,7 +158,7 @@ export function PostCard({
             <img
               className="community-post-image"
               src={post.imageUrl}
-              alt={`Hình ảnh bình luận của ${post.author.fullName}`}
+              alt={t("Hình ảnh bình luận của {name}", { name: post.author.fullName })}
               loading="lazy"
             />
           )}
@@ -189,7 +191,7 @@ export function PostCard({
           aria-expanded={repliesOpen}
           onClick={() => setRepliesOpen((prev) => !prev)}
         >
-          {post.commentCount > 0 ? `Comment (${post.commentCount})` : "Comment"}
+          {post.commentCount > 0 ? t("Phản hồi ({count})", { count: post.commentCount }) : t("Phản hồi")}
         </button>
       </div>
 

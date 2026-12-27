@@ -1,4 +1,4 @@
-import { useLanguage } from "../../lib/i18n.js";
+import { scheduleMovieLabel, useLanguage } from "../../lib/i18n.js";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useForm } from "react-hook-form";
@@ -84,7 +84,7 @@ function useReportMovies(user, version, fromDate, toDate) {
 }
 
 export function SalesReport() {
-  const { t, locale } = useLanguage();
+  const { t, locale, language } = useLanguage();
   const { user, version } = useSession();
   const admin = user.role === "admin";
   const today = localDate();
@@ -115,16 +115,17 @@ export function SalesReport() {
   const movie = !filters.movieId ? t("Tất cả phim")
     : movies.find(m => m.id === filters.movieId)?.title ?? filters.movieId;
   const scope = admin && !filters.cinemaId ? t("Toàn hệ thống") : cinema;
-  const group = t(groups[filters.groupBy]).toLowerCase();
+  const groupLabel = key => key === "movie" ? scheduleMovieLabel[language] : t(groups[key]);
+  const group = groupLabel(filters.groupBy).toLowerCase();
   return <>
     <WorkspaceHeading title={t("Báo cáo doanh thu")} description={t("Doanh thu ròng · {scope}", { scope })} />
     <form noValidate onSubmit={handleSubmit(values => apply(params(values)))} className={`ops-grid report-filters${admin ? " report-filters-admin" : ""}`} aria-label={t("Bộ lọc doanh thu")}>
       <label>{t("Từ ngày")}<input type="date" {...field("fromDate", dateOptions)} required /></label>
       <label>{t("Đến ngày")}<input type="date" {...field("toDate", dateOptions)} required /></label>
-      <label>{t("Phim")}<select {...field("movieId")} disabled={!admin && history.isPending}><option value="">{t("Tất cả phim")}</option>
+      <label>{scheduleMovieLabel[language]}<select {...field("movieId")} disabled={!admin && history.isPending}><option value="">{t("Tất cả phim")}</option>
         {movies.map(m => <option value={m.id} key={m.id} data-no-translate="">{m.title}</option>)}</select></label>
-      <label>{t("Nhóm theo")}<select {...field("groupBy")}>{Object.entries(groups).map(([key, label]) =>
-        <option key={key} value={key}>{t(label)}</option>)}</select></label>
+      <label>{t("Nhóm theo")}<select {...field("groupBy")}>{Object.keys(groups).map(key =>
+        <option key={key} value={key}>{groupLabel(key)}</option>)}</select></label>
       {admin && <label>{t("Rạp")}<select {...field("cinemaId")}><option value="">{t("Tất cả rạp")}</option>
         {choices.lists.cinemas.map(c => <option value={c.id} key={c.id} data-no-translate="">{c.name}</option>)}</select></label>}
       <Button disabled={query.isFetching}>{t("Xem báo cáo")}</Button>
@@ -147,7 +148,7 @@ export function SalesReport() {
       {report && <h2 className="report-period">{t("Tổng kỳ {from} – {to} · theo {group} · {cinema} · {movie}", {
         from: filters.fromDate, to: filters.toDate, group, cinema, movie,
       })}</h2>}
-      <Results tableId="report-table" query={query} onPage={setPage} headings={[groups[filters.groupBy], "Doanh thu ròng", "Vé hiệu lực", "Lấp đầy"]}
+      <Results tableId="report-table" query={query} onPage={setPage} headings={[groupLabel(filters.groupBy), "Doanh thu ròng", "Vé hiệu lực", "Lấp đầy"]}
       renderRow={r => <tr key={r.groupKey}><td data-no-translate="">{r.label}</td><td>{money(r.netRevenueVnd)}</td>
         <td>{r.activeTicketCount}</td><td>{percent(r.occupancyRate, locale)}</td></tr>} />
       {report && <p className="report-period">{t("Vé đã hủy ")}{report.totals.cancelledTicketCount}{t(" · Ghế đã bán / sức chứa ")}{report.totals.soldSeatCount} / {report.totals.capacity}</p>}

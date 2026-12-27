@@ -3,7 +3,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "../../../components/ui/button.jsx";
-import { uploadPostImage } from "../community-api.js";
+import { useLanguage } from "../../../lib/i18n.js";
+import { communityMessage, uploadPostImage } from "../community-api.js";
 
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -17,7 +18,7 @@ const COMPOSER_ICONS = [
   { emoji: "😡", label: "Phẫn nộ" },
   { emoji: "😵‍💫", label: "Chóng mặt" },
   { emoji: "🎬", label: "Phim" },
-  { emoji: "🍿", label: "Bắp nước" },
+  { emoji: "🍿", label: "Bắp rang" },
   { emoji: "🔥", label: "Cháy" },
   { emoji: "⭐", label: "Tuyệt vời" },
 ];
@@ -52,6 +53,7 @@ function SmileIcon() {
 }
 
 export function PostComposer({ movieId, onSubmit, isSubmitting, errorMessage }) {
+  const { t } = useLanguage();
   const [selectedFile, setSelectedFile] = useState(null);
   const [filePreviewUrl, setFilePreviewUrl] = useState("");
   const [uploadError, setUploadError] = useState("");
@@ -173,11 +175,7 @@ export function PostComposer({ movieId, onSubmit, isSubmitting, errorMessage }) 
       try {
         finalImageUrl = await uploadPostImage(selectedFile);
       } catch (err) {
-        setUploadError(
-          err?.response?.data?.message ||
-            err?.message ||
-            "Không thể tải ảnh lên. Vui lòng thử lại.",
-        );
+        setUploadError(communityMessage(err, "Không thể tải ảnh lên. Vui lòng thử lại."));
         return;
       } finally {
         setUploadingImage(false);
@@ -199,11 +197,11 @@ export function PostComposer({ movieId, onSubmit, isSubmitting, errorMessage }) 
     <form className="movie-comment-composer" onSubmit={handleSubmit(handleFormSubmit)} noValidate>
       <div className="movie-comment-input-box">
         <label htmlFor="movie-comment-content" className="sr-only">
-          Nhập bình luận của bạn tại đây
+          {t("Nhập bình luận của bạn tại đây")}
         </label>
         <textarea
           id="movie-comment-content"
-          placeholder="Nhập bình luận của bạn tại đây..."
+          placeholder={t("Nhập bình luận của bạn tại đây…")}
           maxLength={5000}
           onPaste={handlePaste}
           {...contentReg}
@@ -215,13 +213,13 @@ export function PostComposer({ movieId, onSubmit, isSubmitting, errorMessage }) 
 
         {selectedFile && filePreviewUrl && (
           <div className="community-image-preview">
-            <img src={filePreviewUrl} alt="Xem trước ảnh tải lên" />
+            <img src={filePreviewUrl} alt={t("Xem trước ảnh tải lên")} />
             <button
               type="button"
               className="community-preview-remove"
               onClick={clearAttachedFile}
             >
-              Gỡ ảnh
+              {t("Gỡ ảnh")}
             </button>
           </div>
         )}
@@ -239,13 +237,13 @@ export function PostComposer({ movieId, onSubmit, isSubmitting, errorMessage }) 
             <button
               type="button"
               className="movie-tool-btn"
-              aria-label="Thêm ảnh"
-              title="Thêm ảnh (hoặc nhấn Ctrl+V để dán ảnh)"
+              aria-label={t("Thêm ảnh")}
+              title={t("Thêm ảnh (hoặc nhấn Ctrl+V để dán ảnh)")}
               disabled={busy}
               onClick={() => fileInputRef.current?.click()}
             >
               <span aria-hidden="true">+</span>
-              <span>Thêm ảnh</span>
+              <span>{t("Thêm ảnh")}</span>
             </button>
           </div>
 
@@ -254,9 +252,9 @@ export function PostComposer({ movieId, onSubmit, isSubmitting, errorMessage }) 
               <button
                 type="button"
                 className="movie-icon-only-btn"
-                aria-label="Chọn icon"
+                aria-label={t("Chọn biểu tượng cảm xúc")}
                 aria-expanded={iconTrayOpen}
-                title="Chèn icon"
+                title={t("Chèn biểu tượng cảm xúc")}
                 disabled={busy}
                 onClick={() => setIconTrayOpen((prev) => !prev)}
               >
@@ -264,14 +262,14 @@ export function PostComposer({ movieId, onSubmit, isSubmitting, errorMessage }) 
               </button>
 
               {iconTrayOpen && (
-                <div className="movie-icon-tray is-open" role="group" aria-label="Chọn icon để chèn">
+                <div className="movie-icon-tray is-open" role="group" aria-label={t("Chọn biểu tượng cảm xúc để chèn")}>
                   {COMPOSER_ICONS.map(({ emoji, label }) => (
                     <button
                       key={label}
                       type="button"
                       className="community-dock-item"
-                      aria-label={`Chèn icon ${label}`}
-                      title={label}
+                      aria-label={t("Chèn biểu tượng {label}", { label: t(label) })}
+                      title={t(label)}
                       onClick={() => insertEmoji(emoji)}
                     >
                       <span aria-hidden="true">{emoji}</span>
@@ -282,17 +280,17 @@ export function PostComposer({ movieId, onSubmit, isSubmitting, errorMessage }) 
             </div>
 
             <Button type="submit" disabled={busy}>
-              {uploadingImage ? "Đang tải ảnh…" : isSubmitting ? "Đang gửi…" : "Gửi bình luận"}
+              {t(uploadingImage ? "Đang tải ảnh…" : isSubmitting ? "Đang gửi…" : "Gửi bình luận")}
             </Button>
           </div>
         </div>
       </div>
 
       {errors.content && (
-        <p className="community-error" role="alert">{errors.content.message}</p>
+        <p className="community-error" role="alert">{t(errors.content.message)}</p>
       )}
       {(uploadError || errorMessage) && (
-        <p className="community-error" role="alert">{uploadError || errorMessage}</p>
+        <p className="community-error" role="alert">{t(uploadError || errorMessage)}</p>
       )}
     </form>
   );

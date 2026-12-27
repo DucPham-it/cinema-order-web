@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 it.each([
-  ["login", LoginPage, "Preparing Google sign-in…", "Retry Google Login", "Signing in with Google…", "Đang đăng nhập Google…"],
+  ["login", LoginPage, "Preparing Google sign-in…", "Retry Google sign-in", "Signing in with Google…", "Đang đăng nhập Google…"],
   ["registration", RegisterPage, "Preparing Google sign-up…", "Retry Google sign-up", "Verifying Google account…", "Đang xác thực tài khoản Google…"],
 ])("updates Google UI without restarting the challenge in %s", async (_mode, Page, preparing, retry, busy, busyVi) => {
   vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "test-only");
@@ -74,7 +74,7 @@ it.each([
 });
 
 it.each([
-  ["login", LoginPage, "Thử lại Google Login", "Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại."],
+  ["login", LoginPage, "Thử lại đăng nhập Google", "Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại."],
   ["registration", RegisterPage, "Thử lại đăng ký Google", "Phiên đăng ký Google đã hết hạn. Vui lòng thử lại."],
 ])("retries only on demand after SDK failure or expiry and ignores callbacks after unmount in %s", async (_mode, Page, retry, expired) => {
   vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "test-only");

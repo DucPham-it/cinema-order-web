@@ -1,4 +1,4 @@
-import { useLanguage } from "../../lib/i18n.js";
+import { localizeComboName, useLanguage } from "../../lib/i18n.js";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { onlineManager, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -144,7 +144,7 @@ function Details({ id, admin, panel, busy, setBusy, list }) {
       <Button type="button" variant="outline" disabled={busy} onClick={() => panel.change(null)}>{t("Đóng")}</Button>
       <Button type="button" disabled={busy || !online || query.isFetching} onClick={reload}>{t("Kiểm tra lại trạng thái")}</Button>
     </div>
-    {denied && <p role="alert">{denied}{t(" Kiểm tra lại trạng thái để xác minh quyền Admin.")}</p>}
+    {denied && <p role="alert">{t(denied)}{t(" Kiểm tra lại trạng thái để xác minh quyền quản trị viên.")}</p>}
     {notice && <p role={notice.error ? "alert" : "status"}>{t(notice.text)}</p>}
     {((notice?.pending && !settled) || (verified && order.status === "cancellation_pending")) &&
       <p className="pending-notice">{t("Chọn “Kiểm tra lại trạng thái” để cập nhật đơn. Cần xác minh riêng kết quả hoàn tiền với bộ phận phụ trách.")}</p>}
@@ -158,10 +158,10 @@ function Details({ id, admin, panel, busy, setBusy, list }) {
           <p className="metric">{t("Tổng tiền")}<strong>{money(order.totalVnd)}</strong></p>
           <p className="metric">{t("Giờ chiếu (UTC+7)")}<strong>{localTime(order.showtime.startsAt, locale)}</strong></p>
         </div>
-        <p>{t("Suất chiếu ")}{order.showtime.format} · {order.showtimeId}</p>
+        <p>{t("Suất chiếu {format}", { format: order.showtime.format })} · {order.showtimeId}</p>
         <p>{t("Ghế ")}{order.seats.map(s => s.seatLabel).join(", ")} · {money(order.ticketSubtotalVnd)}</p>
-        <p>Combo · {money(order.comboSubtotalVnd)}</p>
-        <ul>{order.combos.map(c => <li key={c.comboId} data-no-translate="">{c.name}{t(" × ")}{c.quantity}</li>)}</ul>
+        <p>{t("Combo")} · {money(order.comboSubtotalVnd)}</p>
+        <ul>{order.combos.map(c => <li key={c.comboId} data-no-translate="">{localizeComboName(c.name, t)}{t(" × ")}{c.quantity}</li>)}</ul>
         <ul>{order.tickets.map(ticket => <li key={ticket.id}>{t("Vé ")}{ticket.seatLabel} · {t(ticketStates[ticket.status])}</li>)}</ul>
         {order.cancelledAt && <p>{t("Hủy lúc ")}{localTime(order.cancelledAt, locale)}</p>}
         {canCancel && <form noValidate onSubmit={handleSubmit(cancel)} onChange={panel.markDirty}>

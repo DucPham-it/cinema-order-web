@@ -307,7 +307,7 @@ it.each([401, 403])("requires the same Admin after %i, even after reopening", as
   await start();
   api.post.mockRejectedValue({ response: { status } });
   await submit();
-  await screen.findByText(/xác minh quyền Admin/);
+  await screen.findByText(/xác minh quyền quản trị viên/);
   expect(screen.queryByLabelText("Lý do hủy")).toBeNull();
   await click("Đóng");
   await click("Xem đơn b1");

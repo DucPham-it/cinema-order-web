@@ -227,6 +227,8 @@ test("checkout renders Cinestar combo images and keeps quantities, prices and pa
     await page.setViewportSize({ width, height: 900 });
     for (const language of ["vi", "en"]) {
       await page.locator(".language-select").selectOption(language);
+      await expect(selected.locator(".checkout-combo-copy .booking-muted")).toHaveText(language === "en"
+        ? "1 cheese popcorn, 1 22 oz Coke, and 1 Thai snack" : combos[0].description);
       for (const theme of ["light", "dark"]) {
         const toggle = page.locator(".theme-toggle-btn");
         const dark = String(theme === "dark");
