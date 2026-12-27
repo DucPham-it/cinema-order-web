@@ -137,5 +137,6 @@ test("preview builds before serving the same isolated output with mock settings"
   assert.equal(web.env.CORE_DEV_ORIGIN, new URL(mock.url).origin);
   assert.equal(web.env.VITE_API_BASE_URL, "/api/v1");
   assert.equal(web.env.VITE_DATA_SOURCE, "mock");
+  assert.equal(web.env.VITE_GOOGLE_CLIENT_ID, "");
   assert.equal(web.env.NODE_ENV, "production");
 });

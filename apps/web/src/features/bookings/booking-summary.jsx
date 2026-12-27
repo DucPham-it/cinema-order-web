@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { useLanguage } from "../../lib/i18n.js";
+import { Button } from "../../components/ui/button.jsx";
 import { cinemaDateTime, showtimeTimeLabel } from "../catalog/showtime-date.js";
 import { formatVnd } from "../../lib/format.js";
 export { formatVnd };
@@ -38,7 +40,30 @@ export function SeatPriceLines({ seats }) {
   </div>);
 }
 
-export function BookingSummary({ booking, showStatus = true, showtimeInfo }) {
+function BookingReference({ code, canCopy }) {
+  const { t } = useLanguage();
+  const [feedback, setFeedback] = useState("");
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setFeedback("Đã sao chép mã đặt chỗ.");
+    } catch {
+      setFeedback("Hãy chọn và sao chép mã đặt chỗ ở trên.");
+    }
+  }
+
+  return <>
+    <div className={canCopy ? "booking-reference booking-reference-copy" : "booking-reference"}>
+      {canCopy && <span>{t("Mã đặt chỗ")}</span>}
+      <code className="select-all" data-no-translate="" aria-label={t("Mã dùng để tra cứu đặt chỗ")}>{code}</code>
+      {canCopy && <Button type="button" variant="outline" onClick={copyCode}>{t("Sao chép mã đặt chỗ")}</Button>}
+    </div>
+    {feedback && <p role="status">{t(feedback)}</p>}
+  </>;
+}
+
+export function BookingSummary({ booking, showStatus = true, showtimeInfo, copyBookingCode = false }) {
   const { t } = useLanguage();
   const detail = booking.showtime ? { ...showtimeInfo?.detail, ...booking.showtime } : showtimeInfo?.detail;
   const cinemaName = booking.showtime?.cinemaName ?? showtimeInfo?.cinemaName;
@@ -47,9 +72,7 @@ export function BookingSummary({ booking, showStatus = true, showtimeInfo }) {
   return <div className="booking-review">
     <div className="booking-review-top">
       <div>
-        {booking.bookingCode && <div className="booking-reference">
-          <code className="select-all" aria-label={t("Mã dùng để tra cứu đặt chỗ")}>{booking.bookingCode}</code>
-        </div>}
+        {booking.bookingCode && <BookingReference key={booking.bookingCode} code={booking.bookingCode} canCopy={copyBookingCode} />}
         <h3>{movieTitle ? <span data-no-translate="">{movieTitle}</span> : t("Đơn đặt vé")}</h3>
       </div>
       {showStatus && booking.status && <span className={`booking-status booking-status-${booking.status}`}>

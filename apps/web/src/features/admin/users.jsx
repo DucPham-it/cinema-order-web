@@ -69,7 +69,7 @@ function UserEditor({ action, panel, cinemas, busy, save, stale }) {
 
   return <section className="panel" {...panel.panelProps} aria-label={t("Chỉnh sửa tài khoản")}>
     <h2>{reset ? t("Đặt lại mật khẩu") : t("Quyền truy cập")} · <span data-no-translate="">{row.fullName}</span></h2>
-    <p><span data-no-translate="">{row.email}</span> · {roles[row.role]}</p>
+    <p><span data-no-translate="">{row.email}</span> · {t(roles[row.role])}</p>
     <form onSubmit={form.handleSubmit(submit, invalid)} onChange={panel.markDirty}
       aria-describedby={error && !reset ? errorId : undefined}>
       {stale && <p role="alert">{t("Dữ liệu tài khoản đã thay đổi hoặc không tải được. Đóng và chọn lại tài khoản.")}</p>}
@@ -167,7 +167,7 @@ export function AdminUsers() {
       <form className="ops-grid ops-inline-filters" onSubmit={filter} aria-label={t("Bộ lọc người dùng")}>
         <label><span className="sr-only">{t("Vai trò")}</span><select name="role" disabled={busy}>
           <option value="">{t("Tất cả vai trò")}</option>
-          {Object.entries(roles).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+          {Object.entries(roles).map(([value, name]) => <option key={value} value={value}>{t(name)}</option>)}
         </select></label>
         <label><span className="sr-only">{t("Rạp")}</span><select name="cinemaId" disabled={busy || choices.pending}>
           <option value="">{t("Tất cả rạp")}</option>
@@ -176,12 +176,12 @@ export function AdminUsers() {
         <Button disabled={blocked} type="submit" aria-label={t("Lọc tài khoản")}>{t("Lọc")}</Button>
       </form>
       {choices.failed && <LoadState query={choices.failed} />}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{t(notice)}</p>}
       {action && <UserEditor key={action.row.id + ":" + action.reset} action={action} panel={panel} cinemas={cinemas} busy={busy} save={save} stale={stale} />}
       <Results query={query} disabled={blocked} onPage={page => {
         if (panel.change(null)) { setNotice(""); setPage(page); }
       }} headings={["Họ tên", "Email", "Vai trò", "Rạp", "Trạng thái", "Thao tác"]} renderRow={row =>
-        <tr key={row.id}><td data-no-translate="">{row.fullName}</td><td data-no-translate="">{row.email}</td><td>{roles[row.role]}</td>
+        <tr key={row.id}><td data-no-translate="">{row.fullName}</td><td data-no-translate="">{row.email}</td><td>{t(roles[row.role])}</td>
           <td>{row.cinemaId ? (cinemaNames.has(row.cinemaId)
             ? <span data-no-translate="">{cinemaNames.get(row.cinemaId)}</span>
             : t("Chưa có tên rạp")) : "—"}</td>

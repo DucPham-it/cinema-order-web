@@ -9,6 +9,15 @@ async function checkViewport(page, control) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
+// Catalog acceptance allows vertical scrolling. Keyboard focus must bring the
+// complete link into view without a sticky header or another control covering it.
+async function checkReachableMovieLink(page, link) {
+  await checkViewport(page, link);
+  expect(await link.evaluate(el => Array.from(el.getClientRects()).every(rect =>
+    el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
+  ))).toBe(true);
+}
+
 for (const width of [360, 768, 1280]) {
   test("N5 mock catalog, login and SeatMap at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
@@ -16,8 +25,10 @@ for (const width of [360, 768, 1280]) {
     const brand = page.getByRole("banner").locator(".cinema-brand");
     await expect(brand).toHaveAccessibleName(brandName);
     await expect(brand.getByText("✦", { exact: true })).toHaveAttribute("aria-hidden", "true");
-    const movie = page.getByRole("main").getByRole("link", { name: "Mặt Trời" });
-    await checkViewport(page, movie);
+    const movie = page.getByRole("region", { name: "Kết quả tìm phim" }).getByRole("link", { name: "Mặt Trời", exact: true });
+    await expect(movie).toHaveAccessibleName("Mặt Trời");
+    await movie.scrollIntoViewIfNeeded();
+    await checkReachableMovieLink(page, movie);
     await page.goto("/login");
     await checkViewport(page, page.getByLabel("Email", { exact: true }));
     await checkViewport(page, page.getByRole("button", { name: "Đăng nhập", exact: true }));
@@ -414,7 +425,7 @@ for (const role of ["customer", "admin", "manager", "staff"]) {
       await checkViewport(page, page.getByRole("button", { name: "Lưu thay đổi" }));
     }
     if (role === "admin") {
-      await expect(page.getByText(/Ảnh tạm thời sẽ mất khi tải lại trang/)).toBeVisible();
+      await expect(page.getByText(/Ảnh tạm thời sẽ mất khi tải lại trang/)).toHaveCount(0);
       await respond(page, "**/api/v1/me", "/me", "put", 200, body => {
         body.data.role = role;
         return body;
@@ -686,16 +697,10 @@ for (const width of [360, 560, 561, 699, 700, 768, 1280]) {
     await expect(genre).toBeEnabled();
     for (const height of [850, 960, 961]) {
       await page.setViewportSize({ width, height });
-      await checkViewport(page, link);
-      // A wrapped link has a separate hit target on each line.
-      expect(await link.evaluate(el => Array.from(el.getClientRects()).every(rect =>
-        el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
-      ))).toBe(true);
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
       await genre.focus();
       await page.keyboard.press("Tab");
       await expect(link).toBeFocused();
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      await checkReachableMovieLink(page, link);
     }
   });
 }
@@ -748,17 +753,16 @@ for (const width of [360, 768, 1280]) {
     await expect(poster).toHaveAttribute("alt", "");
     const { id, title } = example("/movies", "get", 200).data.items[0];
     const link = card.getByRole("link", { name: title, exact: true });
-    await checkViewport(page, link);
-    const initialScroll = await page.evaluate(() => window.scrollY);
-    expect(initialScroll).toBe(0);
+    await expect(link).toHaveAccessibleName(title);
+    await expect(card.getByRole("img")).toHaveCount(0);
     // The title is the first keyboard stop after the catalog filters.
     const genre = page.getByRole("combobox", { name: "Thể loại phim" });
     await expect(genre).toBeEnabled();
     await genre.focus();
     await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
-    await checkViewport(page, link);
-    expect(await page.evaluate(() => window.scrollY)).toBe(initialScroll);
+    await expect(page.locator(":focus-visible")).toContainText(title);
+    await checkReachableMovieLink(page, link);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/movies/" + id);
     await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();

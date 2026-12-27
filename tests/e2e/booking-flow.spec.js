@@ -237,10 +237,10 @@ test("payment review keeps the prototype controls usable in the real shell", asy
 });
 
 for (const width of [360, 768, 1280]) {
-  test(`Guest selects a combo, pays and copies a ticket at ${width}px`, async ({ page }, testInfo) => {
+  test(`Guest pays, copies the booking code, looks it up and copies a ticket at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
-      value: { writeText: value => { window.copiedTicket = value; return Promise.resolve(); } },
+      value: { writeText: value => { window.copiedCode = value; return Promise.resolve(); } },
     }));
     await installBookingFixture(page);
     await selectSeat(page);
@@ -264,14 +264,24 @@ for (const width of [360, 768, 1280]) {
     await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Đặt vé thành công" })).toBeVisible();
     await expectTicketQr(page, booking.tickets[0].qrToken);
+    // The lookup response omits the credential. The receipt must recover the
+    // original code issued at booking creation after a reload.
+    await page.reload();
+    const orderHeader = page.locator(".booking-review-top");
+    await expect(orderHeader.getByText("Đã xác nhận", { exact: true })).toBeVisible();
+    await expect(orderHeader.getByLabel("Mã dùng để tra cứu đặt chỗ")).toHaveText(code);
+    await orderHeader.getByRole("button", { name: "Sao chép mã đặt chỗ" }).click();
+    await expect(orderHeader.getByRole("status")).toHaveText("Đã sao chép mã đặt chỗ.");
+    const copiedBookingCode = await page.evaluate(() => window.copiedCode);
+    expect(copiedBookingCode).toBe(code);
     await checkScreen(page, testInfo, "payment-confirmed");
 
-    await page.getByRole("link", { name: "Tra cứu", exact: true }).click();
-    await page.getByLabel("Mã đặt chỗ").fill(code);
+    await page.locator(".booking-receipt-actions").getByRole("link", { name: "Tra cứu đặt chỗ" }).click();
+    await page.getByLabel("Mã đặt chỗ").fill(copiedBookingCode);
     await page.getByRole("button", { name: "Tra cứu" }).click();
     await expectTicketText(page, booking.tickets[0].qrToken);
     await page.getByRole("button", { name: "Sao chép mã vé" }).click();
-    await expectTicketCopy(() => page.evaluate(() => window.copiedTicket), booking.tickets[0].qrToken);
+    await expectTicketCopy(() => page.evaluate(() => window.copiedCode), booking.tickets[0].qrToken);
     await checkScreen(page, testInfo, "guest-ticket");
   });
 
@@ -306,6 +316,7 @@ for (const width of [360, 768, 1280]) {
     await page.getByRole("button", { name: "Tiếp tục thanh toán →" }).click();
     await expect(page.getByText("Đã xác nhận", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Thanh toán thành công" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sao chép mã đặt chỗ" })).toHaveCount(0);
     await page.getByRole("link", { name: "Lịch sử" }).click();
     const order = page.getByRole("link", { name: "Xem chi tiết" });
     await expect(order).toBeVisible();

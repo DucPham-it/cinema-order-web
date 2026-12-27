@@ -151,7 +151,7 @@ function CheckoutResult({ booking, showtimeId, entry }) {
       ? <BookingDetails booking={current} code={current.bookingCode} onCancelled={setResolved} showtimeInfo={showtimeInfo} inCheckout />
       : <section className="panel booking-receipt">
         {failed && <h2 className="payment-summary-heading">{t("Tổng kết đơn hàng")}</h2>}
-        <BookingSummary booking={current} showtimeInfo={showtimeInfo} />
+        <BookingSummary booking={current} showtimeInfo={showtimeInfo} copyBookingCode={confirmed} />
         {confirmed && <p className="booking-confirmation">{t("Đơn đã xác nhận. Bạn có thể xem vé điện tử bên dưới.")}</p>}
         {failed && <p className="payment-notice payment-notice-error" role="status">
           {t("Thanh toán không thành công.")}

@@ -512,3 +512,23 @@ for (const width of [360, 768, 1280, 640]) {
     await expect(add).toBeFocused();
   });
 }
+
+test("switching report language formats occupancy and chart labels without translating API data", async ({ page }) => {
+  await restore(page, "admin");
+  await respond(page, "**/api/v1/operations/reports/sales?*", "/operations/reports/sales", "get", 200, body => {
+    body.data.items = [{ groupKey: "1", label: "Ngày mẫu", netRevenueVnd: 20000, activeTicketCount: 1, occupancyRate: 0.125 }];
+    body.data.totals.occupancyRate = 0.125;
+    return body;
+  });
+  await page.goto("/operations/reports");
+  const metrics = page.locator(".report-metrics");
+  const row = page.getByRole("row").filter({ hasText: "Ngày mẫu" });
+  await expect(metrics).toContainText("12,5%");
+  await expect(row).toContainText("12,5%");
+  await page.getByRole("combobox", { name: "Ngôn ngữ" }).selectOption("en");
+  await expect(metrics).toContainText("12.5%");
+  await expect(row).toContainText("12.5%");
+  await expect(page.locator(".report-chart svg").first()).toContainText(/20[kK]/);
+  await page.locator(".report-chart .recharts-bar-rectangle").first().hover();
+  await expect(page.locator(".recharts-tooltip-wrapper")).toContainText("Net revenue");
+});
