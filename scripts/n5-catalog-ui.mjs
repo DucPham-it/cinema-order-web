@@ -31,18 +31,64 @@ export async function focusIndicator(page) {
   const outlined = await focus.evaluate(el => {
     const style = getComputedStyle(el);
     return el.matches(":focus-visible") && !["none", "hidden"].includes(style.outlineStyle) &&
-      parseFloat(style.outlineWidth) > 0 && style.opacity !== "0" &&
+      parseFloat(style.outlineWidth) > 0 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
       !/^(transparent|rgba\(.*?, 0\))$/.test(style.outlineColor);
   });
   assert.ok(outlined, "First Tab needs a visible CSS outline");
 }
 
-export async function visibleChart(page, timeout = 5000) {
+export async function visibleChart(page, items, timeout = 5000) {
   const chart = page.locator(".report-chart svg.recharts-surface").first();
   await expect(chart).toBeVisible({ timeout });
   await chart.scrollIntoViewIfNeeded({ timeout });
   await expect(chart).toBeInViewport({ ratio: 0.5, timeout });
   assert.ok(await chart.evaluate(el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true })));
+  // Recharts omits both the bar and its LabelList entry at zero. Verify the category axis instead.
+  const categories = items.map(({ label }) => /^\d{4}-\d{2}-\d{2}$/.test(label)
+    ? label.slice(8) + "/" + label.slice(5, 7)
+    : label.length > 14 ? label.slice(0, 13) + "…" : label);
+  const expected = items.filter(row => row.netRevenueVnd !== 0).length;
+  await expect.poll(() => chart.evaluate(svg => {
+    const painted = el => {
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 && style.fill !== "none" && style.fillOpacity !== "0" &&
+        !/^(transparent|rgba\(.*?, 0\))$/.test(style.fill) &&
+        el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    };
+    const bars = svg.querySelectorAll(".recharts-bar-rectangle :is(path, rect)");
+    const ticks = svg.querySelectorAll(".recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value");
+    return { bars: [...bars].filter(painted).length,
+      categories: [...ticks].filter(painted).map(el => el.textContent.trim()) };
+  }), { timeout, message: "Expected rendered sales data" }).toMatchObject(
+    expected ? { bars: expected } : { bars: 0, categories });
+}
+
+export async function reportRows(page, data, timeout = 5000) {
+  const t = data.totals;
+  await expect(page.locator("p.report-period")).toHaveText(
+    "Vé đã hủy " + t.cancelledTicketCount + " · Ghế đã bán / sức chứa " + t.soldSeatCount + " / " + t.capacity,
+    { timeout });
+  const rows = page.locator("#report-table tbody tr");
+  await expect(rows).toHaveCount(data.items.length, { timeout });
+  for (const [index, item] of data.items.entries()) {
+    await expect(rows.nth(index).locator("td")).toHaveText([
+      item.label, money.format(item.netRevenueVnd), String(item.activeTicketCount), percent.format(item.occupancyRate),
+    ], { timeout });
+  }
+}
+
+export async function sharePage(page, response, path, title) {
+  assert.equal(response.status(), 200);
+  assert.equal(response.url(), origin + "/share" + path);
+  assert.match(response.headers()["content-type"] ?? "", /^text\/html(?:;|$)/i);
+  // Parse the original response before hydration, decoding HTML entities exactly once.
+  const fields = await page.evaluate(html => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return ["title", "main h1", 'meta[property="og:title"]'].map(selector =>
+      [...doc.querySelectorAll(selector)].map(el => el.tagName === "META" ? el.content : el.textContent));
+  }, await response.text());
+  assert.deepEqual(fields, [[title], [title], [title]]);
 }
 
 async function report(page, data) {
@@ -55,9 +101,8 @@ async function report(page, data) {
   await expect(page.locator(".report-breakdown dd")).toHaveText([
     money.format(t.ticketRevenueVnd), money.format(t.comboRevenueVnd),
   ]);
-  await expect(page.locator("p.report-period")).toContainText(t.soldSeatCount + " / " + t.capacity);
-  await expect(page.locator("#report-table tbody tr td:first-child")).toHaveText(data.items.map(row => row.label));
-  await visibleChart(page);
+  await reportRows(page, data);
+  await visibleChart(page, data.items);
 }
 
 async function sample(page, path, api, axe) {
@@ -136,9 +181,7 @@ export async function checkCatalog(browser, password, axe, setStage) {
           await visit("movie", path);
           stage("SSR");
           for (const action of [() => page.goto("/share" + path), () => page.reload()]) {
-            const response = await action();
-            assert.equal(response.status(), 200);
-            assert.ok((await response.text()).includes(movie.title));
+            await sharePage(page, await action(), path, movie.title);
           }
           shares++;
           continue;

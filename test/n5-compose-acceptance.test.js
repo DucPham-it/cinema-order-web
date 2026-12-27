@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "yaml";
-import { focusIndicator, matchesRead, visibleChart } from "../scripts/n5-catalog-ui.mjs";
+import { focusIndicator, matchesRead, reportRows, sharePage, visibleChart } from "../scripts/n5-catalog-ui.mjs";
 import { chromium } from "@playwright/test";
 import { localEndpoint, loginStaff, checkSubmitFocus, logoutStaff, axeStatus, checkResources, expectStatus, failureSummary, checkFieldError, handleCheckIn, validRetryAfter } from "../scripts/n5-compose-acceptance.mjs";
 
@@ -222,22 +222,95 @@ test("first Tab requires an outline on the focused control", {
     if (outline.endsWith("gold")) await focusIndicator(page);
     else await assert.rejects(focusIndicator(page), /visible CSS outline/);
   }
+  await page.setContent('<div style="opacity:0"><button style="outline:2px solid blue">Go</button></div>');
+  await assert.rejects(focusIndicator(page), /visible CSS outline/);
 });
 
-test("a report chart must be visible after scrolling, not just attached", {
-  skip: process.env.N5_SANDBOX_LIVE !== "1",
-}, async t => {
+async function catalogPage(t) {
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
   t.after(() => browser.close());
-  const page = await browser.newPage();
-  await page.setContent('<div class="report-chart" style="margin-top:2000px">' +
-    '<svg width="200" height="100" class="recharts-surface"></svg></div>');
-  await visibleChart(page);
+  return browser.newPage();
+}
+
+const liveCatalog = { skip: process.env.N5_SANDBOX_LIVE !== "1" };
+const reportData = {
+  totals: { cancelledTicketCount: 0, soldSeatCount: 1, capacity: 2 },
+  items: [
+    { label: "A", netRevenueVnd: 100000, activeTicketCount: 1, occupancyRate: 0.5 },
+    { label: "B", netRevenueVnd: 0, activeTicketCount: 0, occupancyRate: 0 },
+  ],
+};
+
+async function reportPage(t) {
+  const page = await catalogPage(t);
+  await page.setContent(`
+    <p class="report-period">Vé đã hủy 0 · Ghế đã bán / sức chứa 1 / 2</p>
+    <table id="report-table"><tbody>
+      <tr><td>A</td><td>100.000 ₫</td><td>1</td><td>50%</td></tr>
+      <tr><td>B</td><td>0 ₫</td><td>0</td><td>0%</td></tr>
+    </tbody></table>`);
+  await reportRows(page, reportData);
+  return page;
+}
+
+test("Catalog checks every sales cell even when the labels match", liveCatalog, async t => {
+  const page = await reportPage(t);
+  for (const [field, value] of [["netRevenueVnd", 999], ["activeTicketCount", 8], ["occupancyRate", 0.1]]) {
+    const changed = structuredClone(reportData);
+    changed.items[1][field] = value;
+    await assert.rejects(reportRows(page, changed, 250), /toHaveText/);
+  }
+  await page.locator("tr").last().evaluate(row => row.remove());
+  await assert.rejects(reportRows(page, reportData, 250), /toHaveCount/);
+});
+
+test("Catalog requires exact sold seats, capacity and cancellations", liveCatalog, async t => {
+  const page = await reportPage(t);
+  for (const text of ["Vé đã hủy 0 · Ghế đã bán / sức chứa 11 / 20", "Vé đã hủy 1 · Ghế đã bán / sức chứa 1 / 2"]) {
+    await page.locator("p").evaluate((p, value) => { p.textContent = value; }, text);
+    await assert.rejects(reportRows(page, reportData, 250), /toHaveText/);
+  }
+});
+
+test("Catalog share requires server-rendered title, heading and Open Graph", liveCatalog, async t => {
+  const page = await catalogPage(t);
+  const title = 'A & B <C> "D"';
+  const encoded = "A &amp; B &lt;C&gt; &quot;D&quot;";
+  const html = `<title>${encoded}</title><meta property="og:title" content="${encoded}"><main><h1>${encoded}</h1></main>`;
+  const check = body => sharePage(page, {
+    url: () => "http://localhost:4182/share/movies/1", status: () => 200,
+    headers: () => ({ "content-type": "text/html; charset=utf-8" }), text: async () => body,
+  }, "/movies/1", title);
+  await check(html);
+  for (const bad of [html.replace("og:title", "og:description"), html.replace("h1", "div"),
+    html.replace(encoded, "wrong"), "<p>" + title + "</p>"]) {
+    await assert.rejects(check(bad), { code: "ERR_ASSERTION" });
+  }
+});
+
+test("Catalog requires visible chart data and allows a zero series with matching axis ticks", liveCatalog, async t => {
+  const page = await catalogPage(t);
+  const { items } = reportData;
+  const draw = body => page.setContent('<div class="report-chart" style="margin-top:2000px">' +
+    '<svg width="200" height="100" class="recharts-surface">' + body + '</svg></div>');
+  const bar = '<g class="recharts-bar-rectangle"><rect width="50" height="80"/></g>';
+  await draw(bar);
+  await visibleChart(page, items);
   assert.ok(await page.evaluate(() => scrollY > 0));
   await page.locator("svg").evaluate(el => { el.style.opacity = "0"; });
-  await assert.rejects(visibleChart(page), { code: "ERR_ASSERTION" });
+  await assert.rejects(visibleChart(page, items), { code: "ERR_ASSERTION" });
   await page.locator("svg").evaluate(el => { el.style.display = "none"; });
-  await assert.rejects(visibleChart(page, 250), /toBeVisible/);
+  await assert.rejects(visibleChart(page, items, 250), /toBeVisible/);
+  for (const body of ["", bar.replace("80", "0"), bar.replace("<rect", '<rect fill="none"'), bar + bar]) {
+    await draw(body);
+    await assert.rejects(visibleChart(page, items, 250), /Expected rendered sales data/);
+  }
+  await draw("");
+  await assert.rejects(visibleChart(page, [items[1]], 250), /Expected rendered sales data/);
+  await draw('<g class="recharts-xAxis-tick-labels"><text class="recharts-cartesian-axis-tick-value" x="10" y="20">B</text></g>');
+  await assert.rejects(visibleChart(page, [{ ...items[1], label: "C" }], 250), /Expected rendered sales data/);
+  await visibleChart(page, [items[1]]);
+  await assert.rejects(visibleChart(page, items, 250), /Expected rendered sales data/);
 });
 
 test("axe cannot be reported as passed when disabled", () => {

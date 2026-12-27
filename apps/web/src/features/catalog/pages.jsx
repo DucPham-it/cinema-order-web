@@ -250,7 +250,7 @@ export function MoviesPage() {
                   <div className="movie-card-body">
                     {(movie.durationMinutes || movie.ageRating) && (
                       <p className="movie-card-meta">
-                        {movie.durationMinutes ? `${movie.durationMinutes} phút` : null}
+                        {movie.durationMinutes ? t("{minutes} phút", { minutes: movie.durationMinutes }) : null}
                         {movie.durationMinutes && movie.ageRating ? " · " : null}
                         {movie.ageRating && <span data-no-translate="">{movie.ageRating}</span>}
                       </p>
@@ -270,7 +270,7 @@ export function MoviesPage() {
         {pages > 1 && (
           <nav className="pager" aria-label={t("Phân trang")}>
             {pagination.page > 1 && <Link to={resultsHref({ q, status, genreId, page: pagination.page - 1 })}>{t("Trang trước")}</Link>}
-            <span>Trang {pagination.page}/{pages}</span>
+            <span>{t("Trang {page}/{last}", { page: pagination.page, last: pages })}</span>
             {pagination.page < pages && <Link to={resultsHref({ q, status, genreId, page: pagination.page + 1 })}>{t("Trang sau")}</Link>}
           </nav>
         )}

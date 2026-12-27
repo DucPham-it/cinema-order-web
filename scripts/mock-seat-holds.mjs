@@ -21,7 +21,7 @@ export function createMockSeatHolds(paths) {
   const holds = new Map();
   const requests = new Map();
 
-  return async (req, res, path) => {
+  async function handle(req, res, path) {
     const create = req.method === "POST" && /^\/showtimes\/([^/]+)\/holds\/?$/.exec(path);
     const update = req.method === "PATCH" && /^\/holds\/([^/]+)\/?$/.exec(path);
     if (!create && !update) return false;
@@ -77,5 +77,6 @@ export function createMockSeatHolds(paths) {
     const data = { ...current, seatIds: input.seatIds, version: current.version + 1 };
     record.data = { ...data, holdToken };
     return send(200, { success: true, statusCode: 200, message: "OK", data });
-  };
+  }
+  return { handle, getHold: id => holds.get(id)?.data };
 }
