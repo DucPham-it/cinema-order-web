@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "yaml";
 import { chromium } from "@playwright/test";
-import { localEndpoint, loginStaff, axeStatus, checkResources, expectStatus, failureSummary, checkFieldError, handleCheckIn, validRetryAfter } from "../scripts/n5-compose-acceptance.mjs";
+import { localEndpoint, loginStaff, checkSubmitFocus, logoutStaff, axeStatus, checkResources, expectStatus, failureSummary, checkFieldError, handleCheckIn, validRetryAfter } from "../scripts/n5-compose-acceptance.mjs";
 
 const raw = " k7m9 - q3xa ";
 function submit(attempt, body, method = "POST") {
@@ -142,6 +142,57 @@ test("Staff login stops before filling credentials or submitting after a redirec
   }
 });
 
+test("keyboard login supports direct submit and the password visibility toggle", {
+  skip: process.env.N5_SANDBOX_LIVE !== "1",
+}, async t => {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  for (const toggle of ["", '<button type="button">Hiện mật khẩu</button>']) {
+    await page.setContent('<form><input type="password">' + toggle + '<button>Đăng nhập</button></form>');
+    await page.locator("input").focus();
+    await page.keyboard.press("Tab");
+    await checkSubmitFocus(page, "Đăng nhập");
+    assert.ok(await page.locator("button:not([type])").evaluate(el => el === document.activeElement));
+  }
+});
+
+test("logout selects the exact header action and requires the matching redirect", {
+  skip: process.env.N5_SANDBOX_LIVE !== "1",
+}, async t => {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const origin = "http://localhost:4182";
+  let posts = 0;
+  await page.route("**/*", route => {
+    const request = route.request();
+    if (request.url() === origin + "/api/v1/auth/logout" && request.method() === "POST") {
+      posts++;
+      return route.fulfill({ status: 200, json: {} });
+    }
+    if (request.url() === origin + "/operations/check-in") {
+      return route.fulfill({ contentType: "text/html", body: "<!doctype html><body></body>" });
+    }
+    return route.abort();
+  });
+  for (const mode of ["direct", "closed", "open"]) {
+    await page.goto(origin + "/operations/check-in");
+    const target = mode === "direct" ? "/login" : "/";
+    const before = posts;
+    const action = `<button onclick="fetch('/api/v1/auth/logout',{method:'POST'}).then(() =>
+      history.pushState(null, '', '${target}'))">Đăng xuất</button>`;
+    const menu = '<button aria-expanded="' + (mode === "open") + '" ' +
+      `onclick="this.ariaExpanded=String(!this.nextElementSibling.toggleAttribute('hidden'))">Menu tài khoản</button>` +
+      '<div id="cinema-account-links"' + (mode === "closed" ? " hidden" : "") + '>' + action + '</div>';
+    await page.setContent('<header><button>Thử lại đăng xuất</button>' +
+      (mode === "direct" ? action : menu) + '</header><main><button>Đăng xuất</button></main>');
+    await logoutStaff(page);
+    assert.equal(posts, before + 1);
+    assert.equal(page.url(), origin + target);
+  }
+});
+
 test("axe cannot be reported as passed when disabled", () => {
   assert.match(axeStatus(true), /PASSED/);
   assert.match(axeStatus(false), /SKIPPED/);
@@ -215,11 +266,13 @@ for (const ending of ["LF", "CRLF"]) test(ending + " README subshell cleans up o
 test("CI uses the README isolation guard before claiming the project and scans both live steps", () => {
   const job = parse(readFileSync(".github/workflows/verify.yml", "utf8")).jobs["compose-acceptance"];
   assert.equal(job.env.N5_SANDBOX_BROWSER, "1");
+  assert.equal(job.env.N5_SANDBOX_CONTRACT, "1");
   assert.equal(job.env.N5_SANDBOX_LIVE, "1");
   assert.equal(job.env.COMPOSE_PROJECT_NAME, job.env.N5_ACCEPTANCE_PROJECT);
   const start = job.steps.find(step => step.id === "start").run;
   const readme = readFileSync("tests/e2e/README.md", "utf8").replaceAll("\r\n", "\n");
   const guard = readme.split('export COMPOSE_PROJECT_NAME=')[1].split("\nstarted=1")[0];
+  assert.match(readme, /export .*N5_SANDBOX_CONTRACT=1/);
   assert.ok(guard.includes("node scripts/n5-compose-acceptance.mjs --preflight"));
   assert.match(start, /DOCKER_HOST=.*DOCKER_CONTEXT=.*GITHUB_ENV/);
   assert.ok(start.replace(/^printf .*GITHUB_ENV.*\n/m, "").includes('export COMPOSE_PROJECT_NAME=' + guard + '\necho "owned=true" >> "$GITHUB_OUTPUT"\n'));

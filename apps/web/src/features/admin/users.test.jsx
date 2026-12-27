@@ -7,8 +7,10 @@ import { useSession } from "../../app/providers.jsx";
 import { AdminUsers } from "./users.jsx";
 
 vi.mock("../../app/providers.jsx", () => ({ useSession: vi.fn() }));
-const staff = { id: "s1", fullName: "Nhân viên A", email: "a@example.test", role: "staff", cinemaId: "c1", disabled: false };
-const cinemas = ["c1", "c2"].map(id => ({ id, name: "Rạp " + id, status: "active" }));
+const cinemaA = "00000000-0000-4000-8000-000000000001";
+const cinemaB = "00000000-0000-4000-8000-000000000002";
+const staff = { id: "s1", fullName: "Nhân viên A", email: "a@example.test", role: "staff", cinemaId: cinemaA, disabled: false };
+const cinemas = [cinemaA, cinemaB].map(id => ({ id, name: "Rạp " + id, status: "active" }));
 const response = data => ({ data: { data } });
 const click = async name => fireEvent.click(await screen.findByRole("button", { name }));
 const select = (name, value) => fireEvent.change(screen.getByRole("combobox", { name }), { target: { value } });
@@ -39,11 +41,11 @@ it("paginates server results and restarts at page one when filtering by role and
   await click("Sau");
   await screen.findByText("Trang 2/2 · 13 mục");
   select("Vai trò", "staff");
-  select("Rạp", "c1");
+  select("Rạp", cinemaA);
   await click("Lọc tài khoản");
   await screen.findByText("Trang 1/2 · 13 mục");
   expect(api.get).toHaveBeenLastCalledWith("/admin/users", expect.objectContaining({
-    params: { page: 1, pageSize: 12, role: "staff", cinemaId: "c1" },
+    params: { page: 1, pageSize: 12, role: "staff", cinemaId: cinemaA },
   }));
 });
 
@@ -51,7 +53,7 @@ it("confirms access changes and refreshes the directory after locking and unlock
   mount();
   await click("Sửa quyền");
   select("Vai trò mới", "manager");
-  select("Rạp phân công", "c2");
+  select("Rạp phân công", cinemaB);
   select("Trạng thái tài khoản", "locked");
   window.confirm.mockReturnValueOnce(false);
   await click("Lưu quyền");
@@ -59,7 +61,7 @@ it("confirms access changes and refreshes the directory after locking and unlock
   await click("Lưu quyền");
   await screen.findByRole("cell", { name: "Đã khóa" });
   expect(api.put).toHaveBeenCalledWith("/admin/users/s1/access",
-    { role: "manager", cinemaId: "c2", disabled: true }, { skipRefresh: true });
+    { role: "manager", cinemaId: cinemaB, disabled: true }, { skipRefresh: true });
   await click("Sửa quyền");
   select("Trạng thái tài khoản", "active");
   await click("Lưu quyền");
@@ -98,14 +100,17 @@ it.each(["staff", "manager"])("resets a selected %s without typing an ID or repl
   const input = screen.getByLabelText("Mật khẩu mới");
   fireEvent.change(input, { target: { value: "bad" } });
   await click("Đặt lại mật khẩu");
-  await screen.findByRole("alert");
+  const error = await screen.findByRole("alert");
+  expect(error).toHaveTextContent("Mật khẩu cần ít nhất 8 ký tự.");
+  expect(input).toHaveAccessibleDescription(error.textContent);
+  expect(input).toHaveAttribute("aria-invalid", "true");
   expect(api.put).not.toHaveBeenCalled();
   const pending = Promise.withResolvers();
   api.put.mockReturnValueOnce(pending.promise);
   fireEvent.change(input, { target: { value: "demo-new-pass" } });
   fireEvent.submit(input.form);
   fireEvent.submit(input.form);
-  expect(api.put).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
   expect(api.put).toHaveBeenCalledWith("/admin/users/s1/password", { newPassword: "demo-new-pass" }, { skipRefresh: true });
   await act(async () => pending.resolve(response({ updated: true })));
   await screen.findByText("Đã đặt lại mật khẩu nhân viên.");
@@ -130,7 +135,7 @@ it("prevents an old editor from overwriting an assignment refreshed in the backg
   mount();
   await click("Sửa quyền");
   select("Trạng thái tài khoản", "locked");
-  row = { ...row, cinemaId: "c2" };
+  row = { ...row, cinemaId: cinemaB };
   await act(async () => client.invalidateQueries());
   expect(await screen.findByRole("alert")).toHaveTextContent("chọn lại tài khoản");
   expect(screen.getByRole("button", { name: "Lưu quyền" })).toBeDisabled();

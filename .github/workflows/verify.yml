@@ -156,6 +156,7 @@ jobs:
       N5_ACCEPTANCE_PROJECT: n5-accept-${{ github.run_id }}-${{ github.run_attempt }}
       N5_SANDBOX_LIVE: '1'
       N5_SANDBOX_BROWSER: '1'
+      N5_SANDBOX_CONTRACT: '1'
       COMPOSE_PROJECT_NAME: n5-accept-${{ github.run_id }}-${{ github.run_attempt }}
       N5_AXE: '1'
     steps:
@@ -216,6 +217,7 @@ jobs:
       COMPOSE_PROJECT_NAME: n5-smoke-${{ github.run_id }}-${{ github.run_attempt }}
       N5_SANDBOX_LIVE: '1'
       N5_SANDBOX_DB: '1'
+      N5_SANDBOX_CONTRACT: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -213,7 +213,7 @@ async function writeCatalog(operation) {
       return paginate(showtimesQuery(filters), showtimeColumns, ["s.starts_at", "s.id"], filters.page, filters.pageSize);
     },
     showtimeById(id) {
-      return showtimesQuery().where("s.id", id).first(showtimeColumns);
+      return showtimesQuery().where("s.id", id).first({ ...showtimeColumns, auditoriumName: "a.name" });
     },
     async showtimeSeats(showtime) {
       const rows = await from("showtime_seats as stock")

@@ -1,17 +1,33 @@
-import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
+import { useId } from "react";
+import { BarChart, Bar, CartesianGrid, LabelList, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 import { money } from "./shared.jsx";
 
-const compact = n => n.toLocaleString("vi-VN", { notation: "compact" });
+const compact = n => Number(n).toLocaleString("vi-VN", { notation: "compact", maximumFractionDigits: 2 });
+const shortLabel = text => /^\d{4}-\d{2}-\d{2}$/.test(text)
+  ? text.slice(8) + "/" + text.slice(5, 7)
+  : text.length > 14 ? text.slice(0, 13) + "…" : text;
 
 export default function SalesChart({ items }) {
-  return (
+  const gradient = useId();
+  return <div className="report-chart-scroll">
+    <div style={{ minWidth: items.length * 78 }}>
     <ResponsiveContainer width="100%" height={275} minWidth={0}>
-      <BarChart data={items} margin={{ top: 16, right: 10, bottom: 8 }}>
-        <XAxis dataKey="label" tickFormatter={text => text.length > 12 ? text.slice(0, 11) + "…" : text} />
-        <YAxis width={68} tickFormatter={compact} />
-        <Tooltip formatter={money} />
-        <Bar dataKey="netRevenueVnd" name="Doanh thu ròng" fill="#145787" radius={[4,4,0,0]} isAnimationActive={false} />
+      <BarChart data={items} margin={{ top: 23, right: 8, left: 8, bottom: 8 }}>
+        <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--chart-red, #a52c20)" />
+          <stop offset="100%" stopColor="var(--chart-light, #c66b4c)" />
+        </linearGradient></defs>
+        <CartesianGrid vertical={false} stroke="var(--line)" />
+        <XAxis dataKey="label" tickFormatter={shortLabel} tickLine={false} axisLine={false}
+          tick={{ fill: "var(--muted-ink)", fontSize: 13 }} />
+        <YAxis hide />
+        <Tooltip formatter={money} contentStyle={{ background: "var(--white)", color: "var(--ink)", borderColor: "var(--line)" }} />
+        <Bar dataKey="netRevenueVnd" name="Doanh thu ròng" fill={`url(#${gradient})`}
+          radius={[5, 5, 0, 0]} maxBarSize={54} isAnimationActive={false}>
+          <LabelList dataKey="netRevenueVnd" position="top" formatter={compact} fill="var(--navy)" fontSize={13} />
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
-  );
+    </div>
+  </div>;
 }

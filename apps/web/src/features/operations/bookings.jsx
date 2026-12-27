@@ -1,13 +1,16 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { onlineManager, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { adminCancelBookingBodySchema, operationsBookingsQuerySchema } from "../../../../../packages/contracts/schemas/booking-tickets.js";
+import { formField } from "../../lib/form-schema.js";
 import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { LoadState, Results, localTime, money, useChoices, useFilteredList, useList, usePanel } from "./shared.jsx";
+import { LoadState, Results, localTime, money, useChoices, useFilteredList, useList, usePanel, WorkspaceHeading } from "./shared.jsx";
 
 const path = "/operations/bookings";
 const states = {
@@ -15,8 +18,9 @@ const states = {
   payment_failed: "Thanh toán lỗi", cancellation_pending: "Đã yêu cầu hủy", cancelled: "Đã hủy",
 };
 const ticketStates = { valid: "Còn hiệu lực", checked_in: "Đã soát", void: "Vô hiệu" };
-const schema = z.object({
-  reason: z.string().trim().min(1, "Nhập lý do hủy.").max(500, "Lý do tối đa 500 ký tự."),
+const schema = adminCancelBookingBodySchema.extend({
+  reason: z.string().trim().pipe(formField(adminCancelBookingBodySchema.shape.reason, issue => issue.code === "too_small"
+    ? "Nhập lý do hủy." : "Lý do tối đa 500 ký tự.")),
 });
 const unknown = "Chưa rõ kết quả. Kiểm tra lại trạng thái đơn trước khi thao tác tiếp.";
 
@@ -25,6 +29,7 @@ const isOnline = () => onlineManager.isOnline();
 const cancellable = ["pending_payment", "confirmed"];
 
 function Details({ id, admin, panel, busy, setBusy, list }) {
+  const { t, locale } = useLanguage();
   const { user, version } = useSession();
   const client = useQueryClient();
   const online = useSyncExternalStore(watchNetwork, isOnline);
@@ -74,7 +79,7 @@ function Details({ id, admin, panel, busy, setBusy, list }) {
     cancellable.includes(order.status) && !notice?.locked && !denied;
 
   async function cancel(body) {
-    if (lock.current || !active.current || !isOnline() || !canCancel || !window.confirm("Xác nhận yêu cầu hủy đơn " + id + "?")) return;
+    if (lock.current || !active.current || !isOnline() || !canCancel || !window.confirm(t("Xác nhận yêu cầu hủy đơn {id}?", { id }))) return;
     lock.current = true;
     setBusy(true);
     setNotice(null);
@@ -131,45 +136,45 @@ function Details({ id, admin, panel, busy, setBusy, list }) {
     }
   }
 
-  return <section {...panel.panelProps} className="panel" aria-label="Chi tiết đơn"
+  return <section {...panel.panelProps} className="panel" aria-label={t("Chi tiết đơn")}
     onKeyDown={e => { if (e.key === "Escape") panel.change(null); }}>
-    <h2>Chi tiết đơn</h2>
+    <h2>{t("Chi tiết đơn")}</h2>
     <p>{id}</p>
     <div className="ops-actions">
-      <Button type="button" variant="outline" disabled={busy} onClick={() => panel.change(null)}>Đóng</Button>
-      <Button type="button" disabled={busy || !online || query.isFetching} onClick={reload}>Kiểm tra lại trạng thái</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => panel.change(null)}>{t("Đóng")}</Button>
+      <Button type="button" disabled={busy || !online || query.isFetching} onClick={reload}>{t("Kiểm tra lại trạng thái")}</Button>
     </div>
-    {denied && <p role="alert">{denied} Kiểm tra lại trạng thái để xác minh quyền Admin.</p>}
-    {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+    {denied && <p role="alert">{denied}{t(" Kiểm tra lại trạng thái để xác minh quyền Admin.")}</p>}
+    {notice && <p role={notice.error ? "alert" : "status"}>{t(notice.text)}</p>}
     {((notice?.pending && !settled) || (verified && order.status === "cancellation_pending")) &&
-      <p className="pending-notice">Chọn “Kiểm tra lại trạng thái” để cập nhật đơn. Cần xác minh riêng kết quả hoàn tiền với bộ phận phụ trách.</p>}
-    {mismatch && listReady && <p role="alert">Trạng thái đơn chưa đồng bộ. Hãy kiểm tra lại.</p>}
-    {!online || query.isPaused ? <p role="status">Đang ngoại tuyến. Cần kết nối để xác minh đơn.</p>
-      : query.isFetching ? <p role="status">Đang tải chi tiết…</p>
-      : query.isError ? <p role="alert">{requestMessage(query.error)}</p>
-      : !verified ? <p role="alert">Không thể xác minh đơn.</p> : <>
+      <p className="pending-notice">{t("Chọn “Kiểm tra lại trạng thái” để cập nhật đơn. Cần xác minh riêng kết quả hoàn tiền với bộ phận phụ trách.")}</p>}
+    {mismatch && listReady && <p role="alert">{t("Trạng thái đơn chưa đồng bộ. Hãy kiểm tra lại.")}</p>}
+    {!online || query.isPaused ? <p role="status">{t("Đang ngoại tuyến. Cần kết nối để xác minh đơn.")}</p>
+      : query.isFetching ? <p role="status">{t("Đang tải chi tiết…")}</p>
+      : query.isError ? <p role="alert">{t(requestMessage(query.error))}</p>
+      : !verified ? <p role="alert">{t("Không thể xác minh đơn.")}</p> : <>
         <div className="ops-grid">
-          <p className="metric">Trạng thái<strong>{states[order.status]}</strong></p>
-          <p className="metric">Tổng tiền<strong>{money(order.totalVnd)}</strong></p>
-          <p className="metric">Giờ chiếu (UTC+7)<strong>{localTime(order.showtime.startsAt)}</strong></p>
+          <p className="metric">{t("Trạng thái")}<strong>{t(states[order.status])}</strong></p>
+          <p className="metric">{t("Tổng tiền")}<strong>{money(order.totalVnd)}</strong></p>
+          <p className="metric">{t("Giờ chiếu (UTC+7)")}<strong>{localTime(order.showtime.startsAt, locale)}</strong></p>
         </div>
-        <p>Suất chiếu {order.showtime.format} · {order.showtimeId}</p>
-        <p>Ghế {order.seats.map(s => s.seatLabel).join(", ")} · {money(order.ticketSubtotalVnd)}</p>
+        <p>{t("Suất chiếu ")}{order.showtime.format} · {order.showtimeId}</p>
+        <p>{t("Ghế ")}{order.seats.map(s => s.seatLabel).join(", ")} · {money(order.ticketSubtotalVnd)}</p>
         <p>Combo · {money(order.comboSubtotalVnd)}</p>
-        <ul>{order.combos.map(c => <li key={c.comboId}>{c.name} × {c.quantity}</li>)}</ul>
-        <ul>{order.tickets.map(t => <li key={t.id}>Vé {t.seatLabel} · {ticketStates[t.status]}</li>)}</ul>
-        {order.cancelledAt && <p>Hủy lúc {localTime(order.cancelledAt)}</p>}
+        <ul>{order.combos.map(c => <li key={c.comboId} data-no-translate="">{c.name}{t(" × ")}{c.quantity}</li>)}</ul>
+        <ul>{order.tickets.map(ticket => <li key={ticket.id}>{t("Vé ")}{ticket.seatLabel} · {t(ticketStates[ticket.status])}</li>)}</ul>
+        {order.cancelledAt && <p>{t("Hủy lúc ")}{localTime(order.cancelledAt, locale)}</p>}
         {canCancel && <form noValidate onSubmit={handleSubmit(cancel)} onChange={panel.markDirty}>
           <div className="ops-grid">
-            <label>Lý do hủy
+            <label>{t("Lý do hủy")}
               <textarea {...register("reason")} rows={3} readOnly={busy} required autoComplete="off"
                 aria-invalid={!!errors.reason} aria-describedby="reason-note" />
             </label>
           </div>
           <p id="reason-note" role={errors.reason ? "alert" : undefined}>
-            {errors.reason?.message ?? "Tối đa 500 ký tự. Không nhập mã vé hoặc thông tin thanh toán."}
+            {errors.reason?.message ?? t("Tối đa 500 ký tự. Không nhập mã vé hoặc thông tin thanh toán.")}
           </p>
-          <Button type="submit" className="danger" disabled={busy}>{busy ? "Đang gửi…" : "Yêu cầu hủy đơn"}</Button>
+          <Button type="submit" className="danger" disabled={busy}>{busy ? t("Đang gửi…") : t("Yêu cầu hủy đơn")}</Button>
         </form>}
       </>}
   </section>;
@@ -182,6 +187,7 @@ export function OperationsBookings() {
 }
 
 function BookingList({ admin }) {
+  const { t, locale } = useLanguage();
   const [busy, setBusy] = useState(false);
   const panel = usePanel(busy);
   const choices = useChoices(admin ? ["cinemas"] : []);
@@ -200,32 +206,35 @@ function BookingList({ admin }) {
     list.apply(Object.fromEntries(Object.entries(values).filter(([, value]) => value)));
   }
   return <>
-    <h1 {...panel.headingProps}>Đơn đặt vé</h1>
-    {choices.failed && <LoadState query={choices.failed} />}
-    <form aria-label="Bộ lọc đơn đặt vé" className="ops-grid" onSubmit={handleSubmit(apply)} noValidate>
-      {admin && <label>Rạp<select {...register("cinemaId")} disabled={busy || choices.pending}>
-        <option value="">Tất cả rạp</option>
-        {choices.lists.cinemas.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select></label>}
-      <label>Trạng thái đơn<select {...register("status")} disabled={busy}>
-        <option value="">Tất cả trạng thái</option>
-        {Object.entries(states).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></label>
-      <label>Mã suất chiếu<input placeholder="UUID" disabled={busy} aria-invalid={!!errors.showtimeId}
-        aria-describedby={errors.showtimeId ? "show-error" : undefined}
-        {...register("showtimeId", { setValueAs: v => v.trim(), validate: v => !v || z.guid().safeParse(v).success })} /></label>
-      <Button type="submit" disabled={busy || list.query.isFetching}>Lọc đơn</Button>
-      {errors.showtimeId && <p role="alert" id="show-error">Mã suất chiếu phải là UUID.</p>}
-    </form>
-    {panel.action && <Details key={panel.action} id={panel.action} admin={admin} panel={panel}
-      busy={busy} setBusy={setBusy} list={list.query} />}
-    {list.query.isFetching && !list.query.isPending && <p role="status">Đang cập nhật danh sách…</p>}
-    <Results query={list.query} headings={["ID đơn", "Ngày tạo", "Trạng thái", "Tổng tiền", "Thao tác"]}
-      disabled={busy || list.query.isFetching} onPage={page => { if (panel.change(null)) list.setPage(page); }}
-      renderRow={item => <tr key={item.id}>
-        <td>{item.id}</td><td>{localTime(item.createdAt)}</td><td><span className="state-chip" data-state={item.status}>{states[item.status] ?? "Chưa rõ"}</span></td><td>{money(item.totalVnd)}</td>
-        <td><Button disabled={busy || list.query.isFetching || item.id === panel.action} aria-label={"Xem đơn " + item.id}
-          onClick={e => panel.change(item.id, e.currentTarget)}>Xem</Button></td>
-      </tr>} />
+    <WorkspaceHeading headingProps={panel.headingProps} title={t("Đơn đặt vé")}
+      description={t("Theo dõi đơn, tình trạng thanh toán và hoàn tiền.")} />
+    <section className="panel ops-list-panel">
+      {choices.failed && <LoadState query={choices.failed} />}
+      <form aria-label={t("Bộ lọc đơn đặt vé")} className="ops-grid ops-inline-filters" onSubmit={handleSubmit(apply)} noValidate>
+        {admin && <label>{t("Rạp")}<select {...register("cinemaId")} disabled={busy || choices.pending}>
+          <option value="">{t("Tất cả rạp")}</option>
+          {choices.lists.cinemas.map(c => <option key={c.id} value={c.id} data-no-translate="">{c.name}</option>)}
+        </select></label>}
+        <label>{t("Trạng thái đơn")}<select {...register("status")} disabled={busy}>
+          <option value="">{t("Tất cả trạng thái")}</option>
+          {Object.entries(states).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+        </select></label>
+        <label>{t("Mã suất chiếu")}<input placeholder="UUID" disabled={busy} aria-invalid={!!errors.showtimeId}
+          aria-describedby={errors.showtimeId ? "show-error" : undefined}
+          {...register("showtimeId", { setValueAs: v => v.trim(), validate: v => !v || operationsBookingsQuerySchema.shape.showtimeId.safeParse(v).success })} /></label>
+        <Button type="submit" disabled={busy || list.query.isFetching}>{t("Lọc đơn")}</Button>
+        {errors.showtimeId && <p role="alert" id="show-error">{t("Mã suất chiếu phải là UUID.")}</p>}
+      </form>
+      {panel.action && <Details key={panel.action} id={panel.action} admin={admin} panel={panel}
+        busy={busy} setBusy={setBusy} list={list.query} />}
+      {list.query.isFetching && !list.query.isPending && <p role="status">{t("Đang cập nhật danh sách…")}</p>}
+      <Results query={list.query} headings={["ID đơn", "Ngày tạo", "Trạng thái", "Tổng tiền", "Thao tác"]}
+        disabled={busy || list.query.isFetching} onPage={page => { if (panel.change(null)) list.setPage(page); }}
+        renderRow={item => <tr key={item.id}>
+          <td>{item.id}</td><td>{localTime(item.createdAt, locale)}</td><td><span className="state-chip" data-state={item.status}>{t(states[item.status] ?? "Chưa rõ")}</span></td><td>{money(item.totalVnd)}</td>
+          <td><Button variant="outline" disabled={busy || list.query.isFetching || item.id === panel.action} aria-label={t("Xem đơn {id}", { id: item.id })}
+            onClick={e => panel.change(item.id, e.currentTarget)}>{t("Xem")}</Button></td>
+        </tr>} />
+    </section>
   </>;
 }
