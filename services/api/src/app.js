@@ -1,3 +1,4 @@
+import { communityPaths, createCommunityRouter } from "./modules/community/routes.js";
 import { readFileSync } from "node:fs";
 import { Router } from "express";
 import swaggerUi from "swagger-ui-express";
@@ -41,8 +42,6 @@ import {
   reportingPaths,
   createReportingRouter,
 } from "./modules/reporting/routes.js";
-
-import { communityPaths, createCommunityRouter } from "./modules/community/routes.js";
 
 import {
   createAuthRepository,
@@ -103,7 +102,7 @@ const authPaths = [
   "/auth/login",
   "/auth/refresh",
   "/auth/logout",
-  "/auth/logout",
+  "/auth/google",
   "/auth/google/challenge",
 ];
 
@@ -262,12 +261,8 @@ export function createCoreRoutes({
   // Sales reporting
   apiRouter.use(createReportingRouter({ db, auth }));
 
-  // Community posts, reactions & comments (Appendix A)
   apiRouter.use(createCommunityRouter({
-    db,
-    auth,
-    env,
-    writeLimiter: security.communityWriteLimiter,
+    db, auth, env, writeLimiter: security.communityWriteLimiter,
   }));
 
   apiRouter.use(bookingModule.router);

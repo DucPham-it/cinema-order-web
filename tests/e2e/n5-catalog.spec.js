@@ -5,6 +5,47 @@ const movie = example("/movies", "get", 200).data.items[0];
 const cinema = example("/cinemas", "get", 200).data.items[0];
 const path = "/movies/" + movie.id;
 
+test("Now Showing rotates through featured movies and supports manual navigation", async ({ page }) => {
+  const second = { ...movie, id: "00000000-0000-4000-8000-000000000015", title: "Phim chiếu tiếp theo" };
+  await page.route("**/api/v1/movies?*", route => {
+    const body = example("/movies", "get", 200);
+    body.data.items = [movie, second];
+    body.data.pagination.total = 2;
+    return route.fulfill({ json: body });
+  });
+  await page.clock.install();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "NOW SHOWING", exact: true })).toBeVisible();
+  const carousel = page.getByRole("region", { name: "Phim nổi bật đang chiếu" });
+  await expect(carousel.getByRole("button", { name: movie.title, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.clock.runFor(5500);
+  await expect(carousel.getByRole("button", { name: second.title, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await carousel.getByRole("button", { name: "Phim trước" }).click();
+  await expect(carousel.getByRole("button", { name: movie.title, exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("homepage filters movie status and genre and restores the selection on reload", async ({ page }) => {
+  const genre = example("/genres", "get", 200).data.items[0];
+  await page.goto("/");
+  const tabs = page.getByRole("navigation", { name: "Trạng thái phim" });
+  const now = tabs.getByRole("link", { name: "Phim đang chiếu" });
+  const soon = tabs.getByRole("link", { name: "Phim sắp chiếu" });
+  const genres = page.getByRole("combobox", { name: "Thể loại phim" });
+  const results = page.getByRole("region", { name: "Kết quả tìm phim" });
+  await expect(now).toHaveAttribute("aria-current", "true");
+  await genres.selectOption(genre.id);
+  await expect(page).toHaveURL(new RegExp("genreId=" + genre.id));
+  await expect(results.getByRole("link", { name: movie.title })).toBeVisible();
+  await soon.click();
+  await expect(soon).toHaveAttribute("aria-current", "true");
+  await expect(results).toHaveText("Không có phim phù hợp.");
+  await page.reload();
+  await expect(soon).toHaveAttribute("aria-current", "true");
+  await expect(genres).toHaveValue(genre.id);
+  await now.click();
+  await expect(results.getByRole("link", { name: movie.title })).toBeVisible();
+});
+
 test("suggestions support keyboard selection, dismissal and empty results", async ({ page }) => {
   await page.goto("/");
   const search = page.getByRole("searchbox");
@@ -36,6 +77,7 @@ for (const width of [360, 768, 1280]) test("mock filters, local time and empty r
   await page.getByLabel("Tìm rạp").clear();
   await page.getByText(/Bộ lọc giờ/).click();
   await page.getByLabel("Từ giờ").fill("19:00");
+  await expect.poll(() => new URL(page.url()).searchParams.get("fromTime")).toBe("19:00");
   await page.getByLabel("Đến giờ").fill("18:00");
   await expect(page.getByText("Giờ kết thúc phải sau giờ bắt đầu.")).toBeVisible();
   await page.getByLabel("Đến giờ").fill("20:00");
@@ -68,6 +110,7 @@ test("groups every page and keeps the selected date on reload", async ({ page })
 test("cinema first narrows the schedule and opens seats", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Rạp chiếu" }).first().click();
+  await expect(page).toHaveURL(/\/cinema$/);
   await page.getByLabel("Tìm rạp").fill("quan 1");
   await page.getByRole("link", { name: /Cinema Quận 1/ }).click();
   await expect(page).toHaveURL(new RegExp(cinema.id));
@@ -80,20 +123,78 @@ test("cinema first narrows the schedule and opens seats", async ({ page }) => {
 
 test("quick booking clears dependent choices and opens seats", async ({ page }) => {
   await page.goto("/");
-  const bar = page.getByRole("region", { name: "Đặt vé nhanh" });
-  const submit = bar.getByRole("button");
+  const bar = page.getByRole("form", { name: "Đặt vé nhanh" });
+  const catalog = page.getByRole("heading", { name: "Phim tại rạp", exact: true });
+  const featured = page.getByRole("heading", { name: "NOW SHOWING", exact: true });
+  const lookup = page.getByRole("heading", { name: "Tra cứu vé đã đặt", exact: true });
+  const [featuredBox, barBox, catalogBox, lookupBox] = await Promise.all(
+    [featured, bar, catalog, lookup].map(element => element.boundingBox()),
+  );
+  expect(featuredBox.y + featuredBox.height).toBeLessThan(barBox.y);
+  expect(barBox.y + barBox.height).toBeLessThan(catalogBox.y);
+  expect(catalogBox.y + catalogBox.height).toBeLessThan(lookupBox.y);
+  const submit = bar.getByRole("button", { name: /Chọn ghế/ });
   await expect(submit).toBeDisabled();
   await bar.getByLabel("Phim").selectOption(movie.id);
   await bar.getByLabel("Rạp").selectOption(cinema.id);
-  await bar.getByLabel("Ngày").selectOption({ index: 1 });
-  await bar.getByLabel("Giờ").selectOption({ index: 1 });
+  await bar.getByLabel("Ngày chiếu").selectOption({ index: 1 });
+  await bar.getByLabel("Giờ chiếu").selectOption({ index: 1 });
   await expect(submit).toBeEnabled();
-  await bar.getByLabel("Ngày").selectOption("");
+  await bar.getByLabel("Ngày chiếu").selectOption("");
   await expect(submit).toBeDisabled();
-  await bar.getByLabel("Ngày").selectOption({ index: 1 });
-  await bar.getByLabel("Giờ").selectOption({ index: 1 });
+  await bar.getByLabel("Ngày chiếu").selectOption({ index: 1 });
+  await bar.getByLabel("Giờ chiếu").selectOption({ index: 1 });
   await submit.click();
   await expect(page).toHaveURL(/\/seats$/);
+});
+
+test("public schedule requests one server-filtered page at a time", async ({ page }) => {
+  const requests = [];
+  await page.route("**/api/v1/showtimes?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    requests.push(Object.fromEntries(params));
+    const body = example("/showtimes", "get", 200);
+    const pageNumber = Number(params.get("page"));
+    body.data.pagination = { page: pageNumber, pageSize: 20, total: params.has("format") ? 1 : 21 };
+    return route.fulfill({ json: body });
+  });
+  await page.goto("/schedule");
+  await expect(page.getByRole("heading", { name: "Lịch chiếu", exact: true })).toBeVisible();
+  expect(requests).toEqual([{ page: "1", pageSize: "20" }]);
+  await page.getByRole("button", { name: "Trang sau" }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await page.getByLabel("Định dạng").selectOption("2D");
+  await expect(page).toHaveURL(/format=2D$/);
+  expect(requests).toEqual([
+    { page: "1", pageSize: "20" },
+    { page: "2", pageSize: "20" },
+    { format: "2D", page: "1", pageSize: "20" },
+  ]);
+  await expect(page.getByRole("navigation", { name: "Phân trang" })).toHaveCount(0);
+});
+
+test("catalog and schedule relabel their controls when switching between VI and EN", async ({ page }) => {
+  const durationMinutes = 118;
+  await page.route("**/api/v1/movies?*", route => {
+    const body = example("/movies", "get", 200);
+    body.data.items = [{ ...movie, durationMinutes }];
+    body.data.pagination = { page: 1, pageSize: 1, total: 2 };
+    return route.fulfill({ json: body });
+  });
+  await page.goto("/");
+  const movieMeta = page.locator(".movie-grid .movie-card-meta").first();
+  const pager = page.locator("nav.pager");
+  await expect(movieMeta).toContainText(`${durationMinutes} phút`);
+  await expect(pager).toContainText("Trang 1/2");
+  await page.getByRole("combobox", { name: "Ngôn ngữ" }).selectOption("en");
+  await expect(movieMeta).toContainText(`${durationMinutes} min`);
+  await expect(pager).toContainText("Page 1/2");
+  await page.goto("/schedule");
+  await expect(page.getByRole("combobox", { name: "Movie", exact: true })).toBeVisible();
+  await expect(page.locator("nav.pager")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Language" }).selectOption("vi");
+  await expect(page.getByRole("combobox", { name: "Phim", exact: true })).toBeVisible();
+  await expect(page.locator("nav.pager")).toHaveCount(0);
 });
 
 test("cinema directory hides venues without a showtime", async ({ page }) => {

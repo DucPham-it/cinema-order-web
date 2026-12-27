@@ -1,20 +1,30 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createN5FormFixtures } from "./mock-n5-forms.mjs";
+import { createMockSeatHolds } from "./mock-seat-holds.mjs";
+import { createMockBookingPayments } from "./mock-booking-payments.mjs";
 
 const basePath = "/api/v1";
 const allowedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
-const services = { core: 4010, payment: 4011, notification: 4012 };
+const corePort = Number(process.env.MOCK_CORE_PORT ?? 4010);
+const services = { core: corePort, payment: corePort + 1, notification: corePort + 2 };
 const n5Fixtures = process.env.MOCK_N5_FORMS === "1" ? createN5FormFixtures() : null;
 
-// Filter only the public Catalog examples. Explicit __status always returns the original example.
-function catalogExample(url, example) {
+// Apply list filters to the matching examples. Explicit __status returns the original example.
+function listExample(url, example, movieDetails) {
   const path = url.pathname.slice(basePath.length);
-  if (!["/movies", "/movies/suggestions", "/showtimes", "/cinemas"].includes(path)) return example;
+  if (!["/movies", "/movies/suggestions", "/showtimes", "/cinemas", "/me/bookings"].includes(path)) return example;
   const result = structuredClone(example);
   const query = url.searchParams;
   const q = query.get("q")?.trim().toLocaleLowerCase("vi");
   const items = result.data.items.filter(item => {
+    if (path === "/me/bookings") return !query.get("status") || item.status === query.get("status");
+    if (path === "/movies") {
+      const status = query.get("status");
+      const genreId = query.get("genreId");
+      if (status && item.status !== status) return false;
+      if (genreId && (item.id !== movieDetails?.id || !movieDetails.genreIds.includes(genreId))) return false;
+    }
     if (path !== "/showtimes") return !q || item.title?.toLocaleLowerCase("vi").includes(q);
     if (["movieId", "cinemaId", "format"].some(key => query.get(key) && query.get(key) !== item[key])) return false;
     const [date, time] = new Intl.DateTimeFormat("sv-SE", {
@@ -30,10 +40,12 @@ function catalogExample(url, example) {
   return result;
 }
 
-function loadRoutes(service) {
+function loadContract(service) {
   const contract = new URL(`../contracts/openapi.${service}.json`, import.meta.url);
-  const { paths } = JSON.parse(readFileSync(contract, "utf8"));
+  return JSON.parse(readFileSync(contract, "utf8")).paths;
+}
 
+function loadRoutes(paths) {
   return Object.entries(paths).flatMap(([path, methods]) => {
     const parts = path.split("/");
     const pattern = parts.map((part) => {
@@ -53,7 +65,11 @@ function loadRoutes(service) {
 }
 
 for (const [service, port] of Object.entries(services)) {
-  const routes = loadRoutes(service);
+  const paths = loadContract(service);
+  const routes = loadRoutes(paths);
+  const seatHolds = service === "core" ? createMockSeatHolds(paths) : null;
+  const bookingPayments = seatHolds ? createMockBookingPayments(paths, seatHolds.getHold) : null;
+  const movieDetails = paths["/movies/{movieId}"]?.get.responses["200"].content["application/json"].example?.data;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${port}`);
     if (req.headers.origin === allowedOrigin) {
@@ -75,6 +91,9 @@ for (const [service, port] of Object.entries(services)) {
       try { if (await n5Fixtures(req, res, url.pathname.slice(basePath.length))) return; }
       catch { res.writeHead(500, { "Content-Type": "application/json" }).end(JSON.stringify({ success: false, statusCode: 500, message: "Mock fixture failed" })); return; }
     }
+    const path = url.pathname.slice(basePath.length);
+    if (seatHolds && !mockStatus && await seatHolds.handle(req, res, path)) return;
+    if (bookingPayments && !mockStatus && await bookingPayments(req, res, path)) return;
     req.resume();
     const defaultStatus = route && Object.keys(route.responses).find((code) => code.startsWith("2"));
     const status = defaultStatus && route.responses[mockStatus] ? mockStatus : defaultStatus;
@@ -92,7 +111,7 @@ for (const [service, port] of Object.entries(services)) {
     const cookieExample = route.responses[status].headers?.["Set-Cookie"]?.example;
     if (cookieExample) res.setHeader("Set-Cookie", cookieExample);
     const body = service === "core" && !mockStatus && req.method === "GET" && status === "200"
-      ? catalogExample(url, example) : example;
+      ? listExample(url, example, movieDetails) : example;
     res.writeHead(Number(status)).end(JSON.stringify(body));
   });
   server.listen(port, "127.0.0.1", () => process.stdout.write(`Mock ${service}: http://localhost:${port}${basePath}\n`));

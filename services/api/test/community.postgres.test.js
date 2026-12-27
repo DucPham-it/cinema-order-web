@@ -243,6 +243,11 @@ describePg("Community PostgreSQL integration", () => {
       .set("x-test-user", "author")
       .expect(200);
 
+    // Simulate deletion after service validation but before the repository insert.
+    await expect(createCommunityRepository(db).createComment({
+      postId, authorId: otherUser.id, parentCommentId: r1.body.data.id, content: "Late reply",
+    })).resolves.toBeNull();
+
     const afterParentDelete = await api.get(`/api/v1/posts/${postId}/comments?page=1&pageSize=1`).expect(200);
     expect(afterParentDelete.body.data.items).toHaveLength(2);
     expect(afterParentDelete.body.data.items[0]).toMatchObject({

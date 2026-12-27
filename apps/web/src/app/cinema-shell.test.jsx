@@ -77,6 +77,7 @@ describe("CinemaShell logout redirect", () => {
 
     expect(await screen.findByText("Nội dung hồ sơ")).toBeVisible();
 
+    await userEvent.click(screen.getByRole("button", { name: "Menu tài khoản" }));
     await userEvent.click(screen.getByRole("button", { name: "Đăng xuất" }));
 
     await waitFor(() => {
@@ -121,6 +122,7 @@ describe("CinemaShell logout redirect", () => {
 
     expect(await screen.findByText("Nội dung lịch chiếu")).toBeVisible();
 
+    await userEvent.click(screen.getByRole("button", { name: "Menu tài khoản" }));
     await userEvent.click(screen.getByRole("button", { name: "Đăng xuất" }));
 
     await waitFor(() => {

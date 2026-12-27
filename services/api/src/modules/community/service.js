@@ -125,12 +125,14 @@ export function createCommunityService(repository, { assertAllowedImageUrl } = {
         }
       }
 
-      return repository.createComment({
+      const comment = await repository.createComment({
         postId,
         authorId: actor.id,
         parentCommentId: input.parentCommentId ?? null,
         content: input.content,
       });
+      if (!comment) throw notFound("Bài viết hoặc bình luận cha đã bị xóa");
+      return comment;
     },
 
     async updateComment(commentId, input, actor) {

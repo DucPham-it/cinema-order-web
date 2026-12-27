@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
@@ -37,7 +38,8 @@ function cancellationBlock(booking, now) {
     : "Chỉ được hủy khi còn ít nhất 120 phút trước giờ chiếu.";
 }
 
-export function BookingDetails({ booking, code, onCancelled }) {
+export function BookingDetails({ booking, code, onCancelled, inCheckout = false, showtimeInfo }) {
+  const { t } = useLanguage();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -154,7 +156,7 @@ export function BookingDetails({ booking, code, onCancelled }) {
 
   if (
     booking.status === "pending_payment" &&
-    booking.totalVnd > 0 &&
+    (inCheckout || booking.totalVnd > 0) &&
     !confirming &&
     !busy
   ) {
@@ -167,6 +169,8 @@ export function BookingDetails({ booking, code, onCancelled }) {
         }}
         showtimeId={booking.showtimeId}
         now={now}
+        inCheckout={inCheckout}
+        showtimeInfo={showtimeInfo}
         onResolved={onCancelled}
         onCancel={() => {
           setError("");
@@ -179,24 +183,25 @@ export function BookingDetails({ booking, code, onCancelled }) {
   return <section className="panel space-y-3">
     <BookingSummary
       booking={booking}
+      showtimeInfo={showtimeInfo}
       showStatus={!expiredPending}
     />
     <TicketList booking={booking} />
     {cancelReason && (
       <p role="status" className="field-error">
-        {cancelReason}
+        {t(cancelReason)}
       </p>
     )}
     {booking.status === "cancellation_pending" && <BookingStatusCheck booking={booking} code={code}
       showtimeId={booking.showtimeId} onResolved={onCancelled} />}
-    {canRequest && !confirming && <Button type="button" variant="outline" onClick={() => setConfirming(true)}>Hủy đặt chỗ</Button>}
+    {canRequest && !confirming && <Button type="button" variant="outline" onClick={() => setConfirming(true)}>{t("Hủy đặt chỗ")}</Button>}
     {canRequest && confirming && <div className="space-y-2">
-      <p>Bạn muốn gửi yêu cầu hủy đặt chỗ này?</p>
+      <p>{t("Bạn muốn gửi yêu cầu hủy đặt chỗ này?")}</p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={busy} onClick={requestCancellation}>{busy ? "Đang xử lý…" : "Xác nhận hủy"}</Button>
-        <Button type="button" disabled={busy} variant="outline" onClick={() => setConfirming(false)}>Quay lại</Button>
+        <Button type="button" disabled={busy} onClick={requestCancellation}>{busy ? t("Đang xử lý…") : t("Xác nhận hủy")}</Button>
+        <Button type="button" disabled={busy} variant="outline" onClick={() => setConfirming(false)}>{t("Quay lại")}</Button>
       </div>
     </div>}
-    {error && <p role="alert" className="field-error">{error}</p>}
+    {error && <p role="alert" className="field-error">{t(error)}</p>}
   </section>;
 }

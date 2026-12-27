@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { simulatePayment } from "./mock-payment.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
@@ -7,27 +8,17 @@ async function paidGuestOrder(page) {
   expect(Boolean(showtime && seat)).toBe(true);
   await page.goto("/showtimes/" + encodeURIComponent(showtime) + "/seats");
   await page.getByRole("button", { name: seat, exact: true }).click();
-  await page.getByRole("button", { name: "Giữ ghế" }).click();
-  await page.getByRole("link", { name: "Tiếp tục đặt vé" }).click();
-  await page.getByRole("button", { name: "Bỏ qua bắp nước" }).click();
-  await page.getByLabel("Họ tên").fill("Guest AC06");
+  await page.getByRole("button", { name: "Tiếp tục →" }).click();
+  await page.getByLabel("Họ và tên").fill("Guest AC06");
   await page.getByLabel("Email").fill("ac06@example.test");
   await page.getByLabel("Số điện thoại").fill("0900000000");
   const created = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/v1/bookings"));
-  await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
+  await page.getByRole("button", { name: "Tiếp tục thanh toán →" }).click();
   const response = await created;
   expect(response.status()).toBe(201);
   const { data } = await response.json();
   expect(data.paymentRequired).toBe(true);
-  await page.getByRole("button", { name: "Tạo giao dịch" }).click();
-  const simulate = page.getByRole("button", { name: "Mô phỏng thành công" });
-  const check = page.getByRole("button", { name: "Kiểm tra giao dịch" });
-  await expect.poll(async () => {
-    if (await simulate.isVisible()) return true;
-    if (await check.isVisible() && await check.isEnabled()) await check.click();
-    return false;
-  }, { timeout: 15000, intervals: [1000, 2000, 3000] }).toBe(true);
-  await simulate.click();
+  await simulatePayment(page);
   await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toBeVisible({ timeout: 25000 });
   return data.id;
 }

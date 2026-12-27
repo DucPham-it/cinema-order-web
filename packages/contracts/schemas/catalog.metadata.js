@@ -26,6 +26,7 @@ const showtime = z.strictObject({
   status: operationsShowtimeFilters.shape.status.unwrap(),
 });
 const operationsShowtime = showtime.extend({ auditoriumName: z.string().min(1).max(500) });
+const publicShowtimeDetail = showtime.extend({ auditoriumName: z.string().min(1).max(500).optional() });
 const showtimeSeat = z.strictObject({
   id: uuid, label: z.string().min(1).max(500),
   ...seatBody.pick({ rowLabel: true, seatNumber: true, segmentNo: true, kind: true, x: true, y: true }).shape,
@@ -82,7 +83,7 @@ export function catalogModule(baseline) {
       route("get", "/cinemas", paginated(cinema.omit({ status: true })), { query: page }),
       route("get", "/cinemas/{cinemaId}/combos", paginated(combo.omit({ cinemaId: true, active: true })), { param: "cinemaId", query: page }),
       route("get", "/showtimes", paginated(showtime), { query: showtimeFilters }),
-      route("get", "/showtimes/{showtimeId}", showtime, byShowtime),
+      route("get", "/showtimes/{showtimeId}", publicShowtimeDetail, byShowtime),
       route("get", "/showtimes/{showtimeId}/seats", z.strictObject({ showtimeId: uuid, seats: z.array(showtimeSeat) }), byShowtime),
       route("get", "/operations/showtimes", paginated(operationsShowtime), {
         query: operationsShowtimeFilters,

@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
   const target = CORE_DEV_ORIGIN || "http://localhost:3000";
   return {
     plugins: [react(), tailwindcss()],
-    resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+    resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) }, dedupe: ["zod"] },
     server: {
       port: 5173,
       strictPort: true,

@@ -24,6 +24,7 @@ export async function signIn(page, role) {
   await page.getByLabel("Email", { exact: true }).fill(`${role}@example.test`);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("demo-pass-123");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await page.waitForURL(url => url.pathname !== "/login");
 }
 
 export async function openAccountMenu(page) {
@@ -36,4 +37,11 @@ export async function openAdminPasswordReset(page) {
   if (await mobileMenu.isVisible()) await mobileMenu.press("Enter");
   await page.getByRole("link", { name: "Người dùng", exact: true }).press("Enter");
   await page.getByRole("link", { name: "Đặt mật khẩu theo ID", exact: true }).press("Enter");
+}
+
+export async function openStaffCreation(page) {
+  const mobileMenu = page.getByRole("button", { name: "Menu", exact: true });
+  if (await mobileMenu.isVisible()) await mobileMenu.press("Space");
+  await page.getByRole("link", { name: "Người dùng", exact: true }).press("Enter");
+  await page.getByRole("link", { name: "Tạo nhân viên", exact: true }).press("Enter");
 }

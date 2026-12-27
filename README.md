@@ -154,7 +154,7 @@ $env:VITE_DATA_SOURCE = 'mock'
 npm --prefix apps/web run dev
 ```
 
-Tài khoản fixture: `admin@example.test`, `staff@example.test`, `manager@example.test`, `customer@example.test`; mật khẩu demo công khai `demo-pass-123`. Dùng Admin tạo Staff/Manager rồi đăng xuất và đăng nhập trực tiếp; restart mock xóa mọi thay đổi. Fixture này không JWT/DB/email/bcrypt, không chứng minh phân quyền thật. Mock mặc định (không `MOCK_N5_FORMS`) vẫn trả example OpenAPI tĩnh; `__status` chọn response lỗi. Không nhập thông tin thật vào mock.
+Tài khoản fixture: `admin@example.test`, `staff@example.test`, `manager@example.test`, `customer@example.test`; mật khẩu demo công khai `demo-pass-123`. Dùng Admin tạo Staff/Manager rồi đăng xuất và đăng nhập trực tiếp. Mock giữ ghế, đặt vé và thanh toán trong RAM. Đơn mới chờ thanh toán đến khi nhận kết quả mô phỏng hoặc hết hạn giữ ghế. Khởi động lại mock sẽ xóa dữ liệu trong RAM. Các response mẫu OpenAPI vẫn có thể chọn bằng `__status`. Fixture không kiểm chứng phân quyền production. Không nhập thông tin thật vào mock.
 
 Routes N5: `/login`, `/register`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password`, `/profile`, `/account/password`, `/admin/users/new`, `/admin/users/password`, `/operations/check-in`, `/showtimes/:showtimeId/seats`. Checkout/Payment/Bookings/Tickets chờ exports N4. Booking Context lưu hold đã được response xác nhận trong RAM (`id`, `showtimeId`, `seatIds`, `version`, `expiresAt`, `holdToken` nếu có); PATCH giữ token cũ khi response không cấp lại. Không lưu access/hold token trong localStorage.
 
@@ -279,7 +279,7 @@ Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã
 
 ### 3. Vercel
 
-- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Hai rewrite trong [vercel.json](apps/web/vercel.json) hiện trỏ đến `cinema-core.onrender.com`. Đối chiếu cả API và share với origin Render Core được cấp trước khi deploy. Giữ fallback SPA ở cuối.
+- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Trong **Build and Deployment**, bật **Include source files outside of the Root Directory in the Build Step** để Vite đọc schema từ `packages/contracts/schemas`. Hai rewrite trong [vercel.json](apps/web/vercel.json) hiện trỏ đến `cinema-core.onrender.com`. Đối chiếu cả API và share với origin Render Core được cấp trước khi deploy. Giữ fallback SPA ở cuối.
 - Khi bật Google Sign-In, cấu hình cùng Web Client ID cho `GOOGLE_CLIENT_ID` trên Core và `VITE_GOOGLE_CLIENT_ID` trên Vercel. Kiểm tra bằng profile `google` trong [runbook N5](docs/runbooks/n5-cloud-readiness.md), sau đó kiểm tra đăng nhập trên origin HTTPS đã đăng ký. Không đưa client secret vào SPA.
 - Frontend mặc định gọi `/api/v1` cùng origin. Giữ rewrite cho `/api/v1` và `/share` trước fallback `/index.html`. Khi Vercel cấp URL production khác URL dự kiến, cập nhật `WEB_ORIGIN` trên Render rồi deploy lại Core.
 - Thử URL frontend `/api/v1/movies`, điều hướng vào phim rồi reload URL chi tiết, mở trang chia sẻ và kiểm tra dữ liệu. Biến DB, JWT và khóa liên dịch vụ chỉ đặt ở backend. Với bản demo Vercel, để trống `VITE_API_BASE_URL` hoặc dùng `/api/v1`. Đặt hai rewrite API và share trỏ cùng Core trước quy tắc trả về SPA. Xem [kiểm tra trước triển khai](docs/runbooks/n5-cloud-readiness.md).

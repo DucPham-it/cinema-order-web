@@ -396,7 +396,7 @@ function paymentOutbox(bookingId) {
 
   test("customer history reports overdue pending bookings as expired before opening details", async () => {
     const token = customerTokens[0];
-    const history = () => api.get("/api/v1/me/bookings").set("Authorization", `Bearer ${token}`).expect(200);
+    const history = (query = {}) => api.get("/api/v1/me/bookings").query(query).set("Authorization", `Bearer ${token}`).expect(200);
     const reserve = async seat => {
       const { body: { data: hold } } = await createHold(seat.id, { token }).expect(201);
       const { body: { data: booking } } = await createBooking(hold, { token }).expect(201);
@@ -405,7 +405,10 @@ function paymentOutbox(bookingId) {
     const freeId = await reserve(fixtures.seats[1]);
     const paidId = await reserve(fixtures.seats[0]);
     const before = await history();
-    expect(before.body.data.items).toContainEqual(expect.objectContaining({ id: paidId, status: "pending_payment" }));
+    expect(before.body.data.items).toContainEqual(expect.objectContaining({
+      id: paidId, status: "pending_payment", startsAt: new Date(showtime.starts_at).toISOString(),
+      cinemaName: fixtures.cinema.name, seatLabels: ["A1"],
+    }));
 
     await table("bookings").whereIn("id", [paidId, freeId]).update({ expires_at: db.fn.now() });
     const after = await history();
@@ -413,8 +416,45 @@ function paymentOutbox(bookingId) {
       expect.objectContaining({ id: paidId, status: "expired" }),
       expect.objectContaining({ id: freeId, status: "confirmed" }),
     ]));
+    const filtered = await history({ status: "expired", pageSize: 1 });
+    expect(filtered.body.data.pagination.total).toBe(1);
+    expect(filtered.body.data.items).toEqual([expect.objectContaining({ id: paidId, status: "expired" })]);
     const detail = await api.get(`/api/v1/bookings/${paidId}`).set("Authorization", `Bearer ${token}`).expect(200);
     expect(detail.body.data.status).toBe("expired");
+  });
+
+  test("booking creation, history and ticket details retain the booked showtime after catalog edits", async () => {
+    const token = customerTokens[0];
+    const { body: { data: hold } } = await createHold(fixtures.seats[1].id, { token }).expect(201);
+    const { body: { data: booking } } = await createBooking(hold, { token }).expect(201);
+    const snapshot = {
+      movieTitle: fixtures.movie.title,
+      cinemaName: fixtures.cinema.name,
+      startsAt: new Date(showtime.starts_at).toISOString(),
+    };
+    expect(booking.showtime).toMatchObject({ ...snapshot, auditoriumName: fixtures.auditorium.name });
+    try {
+      await db.transaction(async trx => {
+        await table("movies", trx).where({ id: fixtures.movie.id }).update({ title: "Edited title" });
+        await table("cinemas", trx).where({ id: fixtures.cinema.id }).update({ name: "Edited cinema" });
+        await table("auditoriums", trx).where({ id: fixtures.auditorium.id }).update({ name: "Edited auditorium" });
+        await table("showtimes", trx).where({ id: showtime.id }).update({
+          starts_at: trx.raw("starts_at + interval '1 day'"),
+          ends_at: trx.raw("ends_at + interval '1 day'"),
+        });
+      });
+      const history = await api.get("/api/v1/me/bookings").set("Authorization", `Bearer ${token}`).expect(200);
+      expect(history.body.data.items).toContainEqual(expect.objectContaining({ id: booking.id, ...snapshot }));
+      const detail = await api.get(`/api/v1/bookings/${booking.id}`).set("Authorization", `Bearer ${token}`).expect(200);
+      expect(detail.body.data.showtime).toMatchObject({ ...snapshot, auditoriumName: fixtures.auditorium.name });
+      expect(detail.body.data.tickets).toHaveLength(1);
+    } finally {
+      await db.transaction(async trx => {
+        await table("movies", trx).where({ id: fixtures.movie.id }).update({ title: fixtures.movie.title });
+        await table("cinemas", trx).where({ id: fixtures.cinema.id }).update({ name: fixtures.cinema.name });
+        await table("auditoriums", trx).where({ id: fixtures.auditorium.id }).update({ name: fixtures.auditorium.name });
+      });
+    }
   });
 
   test.each(["admin", "manager"])(

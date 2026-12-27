@@ -1,11 +1,17 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
+import { auditoriumBody, cinemaBody, comboBody, genreBody, movieBody, priceRuleBody, seatBody } from "../../../../../packages/contracts/schemas/catalog.js";
+import { formField } from "../../lib/form-schema.js";
+import { invalidatePublicCatalog } from "../catalog/invalidate.js";
 import { api } from "../../api/client.js";
+import { fetchAllItems } from "../../api/list-items.js";
+import { useSession } from "../../app/providers.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { LoadState, operationMessage, usePanel, money, Results, useChoices, useList } from "../operations/shared.jsx";
+import { LoadState, operationMessage, usePanel, money, Results, useChoices, useList, WorkspaceHeading } from "../operations/shared.jsx";
 
 const name = ["name", "Tên"];
 const status = ["status", "Trạng thái", { active: "Hoạt động", inactive: "Tạm dừng" }];
@@ -25,7 +31,7 @@ const catalogs = {
   genres: { title: "Thể loại", fields: [name] },
   movies: { title: "Phim", refs: ["genres"], fields: [
     ["title", "Tên phim"], ["slug", "Đường dẫn ngắn"], ["durationMinutes", "Thời lượng (phút)", "number", 1],
-    ["ageRating", "Phân loại tuổi"], ["releaseDate", "Khởi chiếu", "date"], ["status", "Trạng thái", movieStatus],
+    ["ageRating", "Phân loại tuổi"], ["releaseDate", "Ngày khởi chiếu", "date"], ["status", "Trạng thái", movieStatus],
     ["posterUrl", "URL poster (tùy chọn)", "url"], ["trailerUrl", "URL YouTube (tùy chọn)", "url"],
     ["genreIds", "Thể loại (chọn nhiều)", "genres"], ["synopsis", "Tóm tắt", "textarea"],
   ] },
@@ -42,37 +48,99 @@ function label(item, lists) {
   return [cinemaName, item.title ?? item.name ?? (item.format + " · " + kinds[item.seatKind])].filter(Boolean).join(" · ");
 }
 
-function details(item) {
-  if (item.durationMinutes) return item.durationMinutes + " phút · " + movieStatus[item.status];
-  if (item.kind) return kinds[item.kind] + (item.isActive ? "" : " · Ngừng sử dụng");
-  if (item.active !== undefined) return money(item.amountVnd ?? item.priceVnd) + (item.active ? "" : " · Tạm dừng");
-  return [item.address, item.cinemaId && "Mã phòng " + item.id, status[2][item.status]].filter(Boolean).join(" · ");
+function catalogValue(item, [key, , type], lists, t) {
+  const value = item[key];
+  if (type === "boolean") return <span className="state-chip" data-state={value ? "active" : "inactive"}>
+    {t(value ? "Hoạt động" : "Ngừng hoạt động")}
+  </span>;
+  if (key === "status") return <span className="state-chip" data-state={value}>{t(type[value] ?? "—")}</span>;
+  if (key.endsWith("Vnd")) return money(value);
+  if (type === "genres") return <span data-no-translate="">{value?.map(id => lists.genres.find(genre => genre.id === id)?.name)
+    .filter(Boolean).join(", ") || "—"}</span>;
+  if (Array.isArray(lists[type])) {
+    const entry = lists[type].find(row => row.id === value);
+    return entry ? <span data-no-translate="">{label(entry, lists)}</span> : "—";
+  }
+  if (typeof value === "string" && typeof type !== "object") return <span data-no-translate="">{value}</span>;
+  return (typeof type === "object" ? t(type[value]) : value) ?? "—";
 }
 
-function fieldSchema([key, , type, min = 0]) {
+function SeatLayoutPreview({ auditoriumId, onRoom, lists, disabled }) {
+  const { t } = useLanguage();
+  const { user, version } = useSession();
+  const query = useQuery({
+    queryKey: ["cinema-ops", user.id, version, "/admin/seats", "layout", auditoriumId],
+    enabled: !!auditoriumId,
+    retry: false,
+    queryFn: ({ signal }) => fetchAllItems("/admin/seats", { signal, params: { auditoriumId } }),
+  });
+  const seats = query.data ?? [];
+  const columns = [...new Set(seats.map(seat => seat.x))].sort((a, b) => a - b);
+  const rows = [...new Set(seats.map(seat => seat.y))].sort((a, b) => a - b);
+  const columnPositions = new Map(columns.map((column, index) => [column, index + 1]));
+  const rowPositions = new Map(rows.map((row, index) => [row, index + 1]));
+
+  return <section className="panel ops-list-panel">
+    <div className="catalog-admin-heading">
+      <h2>{t("Sơ đồ phòng chiếu")}</h2>
+      <label className="field">{t("Phòng chiếu")}
+        <select disabled={disabled} value={auditoriumId} onChange={event => onRoom(event.target.value)}>
+          <option value="">{t("Chọn phòng")}</option>
+          {lists.auditoriums.map(room => <option key={room.id} value={room.id} data-no-translate="">{label(room, lists)}</option>)}
+        </select>
+      </label>
+    </div>
+    {auditoriumId && <LoadState query={query} />}
+    {query.isSuccess && (seats.length ? <>
+      <div className="screen">{t("MÀN HÌNH")}</div>
+      <div className="seat-map-scroll" tabIndex={0} role="region" aria-label={t("Sơ đồ ghế")}>
+        <ul className="seat-map catalog-seat-map" style={{ gridTemplateColumns: `repeat(${columns.length}, 2.5rem)` }}>
+          {seats.map(seat => <li key={seat.id} className={`seat ${seat.isActive ? seat.kind : "inactive"}`}
+            style={{ gridColumn: columnPositions.get(seat.x), gridRow: rowPositions.get(seat.y) }}>
+            {seat.rowLabel}{seat.seatNumber}
+          </li>)}
+        </ul>
+      </div>
+      <div className="seat-legend" aria-label={t("Chú giải ghế")}>
+        <span><i className="seat-swatch" aria-hidden="true" />{t("Thường")}</span>
+        <span><i className="seat-swatch vip" aria-hidden="true" />VIP</span>
+        <span><i className="seat-swatch couple" aria-hidden="true" />{t("Đôi")}</span>
+        <span><i className="seat-swatch unavailable" aria-hidden="true" />{t("Ngừng sử dụng")}</span>
+      </div>
+    </> : <p className="list-message">{t("Phòng chưa có ghế.")}</p>)}
+  </section>;
+}
+
+const catalogBodies = {
+  cinemas: cinemaBody, auditoriums: auditoriumBody, seats: seatBody, genres: genreBody,
+  movies: movieBody, "price-rules": priceRuleBody, combos: comboBody,
+};
+
+function fieldSchema([key, , type], body) {
+  const contract = body.shape[key];
   const invalid = "Kiểm tra giá trị.";
-  if (type === "boolean") return z.enum(["true", "false"], invalid).transform(value => value === "true");
-  if (type === "genres") return z.array(z.guid(invalid));
-  if (typeof type === "object") return z.enum(Object.keys(type), invalid);
+  if (type === "boolean") return z.enum(["true", "false"], invalid).transform(value => value === "true")
+    .pipe(formField(contract, invalid));
+  if (type === "genres" || typeof type === "object") return formField(contract, invalid);
   if (type === "number") {
-    const max = key.endsWith("Vnd") ? Number.MAX_SAFE_INTEGER : 2147483647;
-    return z.number(invalid).int(invalid).min(min, invalid).max(max, "Giá trị quá lớn.");
+    return z.number(invalid).pipe(formField(contract, issue => issue.code === "too_big" ? "Giá trị quá lớn." : invalid));
   }
-  if (key.endsWith("Id")) return z.guid("Chọn một mục.");
-  if (type === "date") return z.iso.date("Chọn ngày hợp lệ.");
-  if (type === "textarea") return z.string().trim().max(10000, invalid);
+  if (key.endsWith("Id")) return formField(contract, "Chọn một mục.");
+  if (type === "date") return formField(contract, "Chọn ngày hợp lệ.");
+  if (type === "textarea") return z.string().trim().pipe(formField(contract, invalid));
   if (type === "url") {
-    const url = key === "trailerUrl"
-      ? z.string().regex(/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/, "Dùng URL https://www.youtube.com/watch?v= và mã video 11 ký tự.")
-      : z.url("Nhập URL hợp lệ.");
-    return z.string().trim().transform(value => value || null).pipe(url.nullable());
+    const message = key === "trailerUrl"
+      ? "Dùng URL https://www.youtube.com/watch?v= và mã video 11 ký tự."
+      : "Nhập URL hợp lệ.";
+    return z.string().trim().transform(value => value || null).pipe(formField(contract, message));
   }
-  return z.string().trim().min(1, "Nhập thông tin.").max(500, invalid);
+  return z.string().trim().pipe(formField(contract, issue => issue.code === "too_small" ? "Nhập thông tin." : invalid));
 }
 
-function Editor({ fields, record, lists, save, close, busy, markDirty }) {
+function Editor({ resource, fields, record, lists, save, close, busy, markDirty }) {
+  const { t } = useLanguage();
   const { register, handleSubmit, formState: { errors } } = useForm({
-    resolver: zodResolver(z.object(Object.fromEntries(fields.map(field => [field[0], fieldSchema(field)])))),
+    resolver: zodResolver(z.object(Object.fromEntries(fields.map(field => [field[0], fieldSchema(field, catalogBodies[resource])])))),
     defaultValues: Object.fromEntries(fields.map(([key, , type]) => [key,
       type === "boolean" ? String(record[key] ?? true) : record[key] ?? (type === "genres" ? [] : "")])),
   });
@@ -82,27 +150,32 @@ function Editor({ fields, record, lists, save, close, busy, markDirty }) {
         const choices = type === "boolean" ? { true: "Có", false: "Không" } : typeof type === "object" ? type
           : lists[type] && Object.fromEntries(lists[type].map(row => [row.id, label(row, lists)]));
         const required = !["url", "textarea", "genres"].includes(type);
-        const props = { ...register(key, { valueAsNumber: type === "number" }), required, "aria-invalid": !!errors[key] };
-        return <label key={key}>{title}
+        const errorId = errors[key] ? "catalog-field-error-" + key : undefined;
+        const props = { ...register(key, { valueAsNumber: type === "number" }), required,
+          "aria-invalid": !!errors[key], "aria-describedby": errorId };
+        return <label key={key}>{t(title)}
           {choices ? <select {...props} multiple={type === "genres"}>
-            {type !== "genres" && <option value="">Chọn…</option>}
-            {Object.entries(choices).map(([value, text]) => <option value={value} key={value}>{text}</option>)}
+            {type !== "genres" && <option value="">{t("Chọn…")}</option>}
+            {Object.entries(choices).map(([value, text]) => <option value={value} key={value}
+              data-no-translate={lists[type] ? "" : undefined}>{lists[type] ? text : t(text)}</option>)}
           </select> : type === "textarea" ? <textarea {...props} maxLength={10000} />
             : <input {...props} type={type} min={type === "number" ? min : undefined} maxLength={type === "text" ? 500 : undefined} />}
-          {errors[key] && <span role="alert" className="field-error">{errors[key].message}</span>}
+          {errors[key] && <span id={errorId} role="alert" className="field-error">{t(errors[key].message)}</span>}
         </label>;
       })}
     </fieldset>
-    <div className="ops-actions"><Button disabled={busy}>Lưu</Button>
-      <Button type="button" variant="outline" onClick={close} disabled={busy}>Đóng</Button></div>
+    <div className="ops-actions"><Button disabled={busy}>{t("Lưu")}</Button>
+      <Button type="button" variant="outline" onClick={close} disabled={busy}>{t("Đóng")}</Button></div>
   </form>;
 }
 
 function Resource({ resource, setResource }) {
+  const { t } = useLanguage();
   const { title, fields, refs = [] } = catalogs[resource];
   const path = "/admin/" + resource;
   const [page, setPage] = useState(1);
-  const query = useList(path, { page, pageSize: 15 });
+  const [auditoriumId, setAuditoriumId] = useState("");
+  const query = useList(path, { page, pageSize: 15, ...(auditoriumId && { auditoriumId }) });
   const { lists, pending, failed } = useChoices(refs);
   const client = useQueryClient();
   const mutation = useMutation({
@@ -112,8 +185,7 @@ function Resource({ resource, setResource }) {
       if (method === "delete" && page > 1 && query.data?.items.length === 1) setPage(page - 1);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["cinema-ops"] }),
-        client.invalidateQueries({ queryKey: ["cinemas"] }),
-        client.invalidateQueries({ queryKey: ["movie-suggestions"] }),
+        invalidatePublicCatalog(client),
       ]);
     },
   });
@@ -123,35 +195,53 @@ function Resource({ resource, setResource }) {
     if (panel.change(next, event?.currentTarget)) mutation.reset();
   }
   const locked = mutation.isPending || !!action || pending || !!failed;
+  const columns = fields.filter(([key]) => !["slug", "posterUrl", "trailerUrl", "synopsis"].includes(key));
   return <>
-    <h1 {...panel.headingProps}>Quản lý danh mục</h1>
-    <div className="ops-actions">{Object.entries(catalogs).map(([key, { title }]) =>
-      <Button key={key} aria-pressed={key === resource} variant={key === resource ? "default" : "outline"}
-        disabled={mutation.isPending} onClick={() => { if (key !== resource && panel.change(null)) setResource(key); }}>{title}</Button>)}</div>
-    <div className="ops-actions"><Button disabled={locked} onClick={event => open({ method: "post", record: {} }, event)}>Thêm mới</Button>
-      {mutation.isSuccess && <span role="status">Đã cập nhật danh mục.</span>}
+    <WorkspaceHeading headingProps={panel.headingProps} title={t("Danh mục")}
+      description={t("Quản trị dữ liệu nền của toàn bộ hệ thống.")} />
+    <div className="panel catalog-tabs-panel">
+      <div className="catalog-admin-tabs" role="group" aria-label={t("Nhóm danh mục")}>{Object.entries(catalogs).map(([key, { title }]) =>
+        <button type="button" key={key} aria-pressed={key === resource}
+          disabled={mutation.isPending} onClick={() => { if (key !== resource && panel.change(null)) setResource(key); }}>{t(title)}</button>)}</div>
     </div>
-    {failed && <LoadState query={failed} />}
-    {action && <section className="panel" {...panel.panelProps}>
-      {action.method === "delete" ? <>
-        <h2>Xóa {label(action.record, lists)}?</h2>
-        <div className="ops-actions">
-          <Button className="danger" disabled={mutation.isPending} onClick={() => mutation.mutate(action)}>Xác nhận xóa</Button>
-          <Button variant="outline" disabled={mutation.isPending} onClick={() => open(null)}>Giữ lại</Button>
+    {resource === "seats" && <SeatLayoutPreview auditoriumId={auditoriumId}
+      onRoom={id => {
+        if (panel.change(null)) { setAuditoriumId(id); setPage(1); }
+      }} lists={lists} disabled={pending || mutation.isPending} />}
+    <section className="panel ops-list-panel">
+      <div className="catalog-admin-heading">
+        <div><h2>{resource === "seats" ? t("Danh sách ghế") : t(title)}</h2>
+          {query.data && <p>{query.data.pagination.total}{t(" bản ghi")}</p>}
         </div>
-      </> : <>
-        <h2>{action.record.id ? "Chỉnh sửa" : "Thêm mới"} · {title}</h2>
-        <Editor markDirty={panel.markDirty} fields={fields} lists={lists} record={action.record} busy={mutation.isPending}
-          close={() => open(null)} save={body => mutation.mutate({ ...action, body })} />
-      </>}
-      {mutation.isError && <p className="field-error" role="alert">{operationMessage(mutation.error)}</p>}
-    </section>}
-    <Results disabled={!!action || mutation.isPending} query={query} onPage={setPage} headings={[title, "Chi tiết", "Thao tác"]} renderRow={row =>
-      <tr key={row.id}><td>{label(row, lists)}</td><td>{details(row)}</td>
-        <td><div className="ops-actions">{["put", "delete"].map(method =>
-          <Button variant="outline" key={method} disabled={locked} onClick={event => open({ method, record: row }, event)}>
-            {method === "put" ? "Sửa" : "Xóa"}
-          </Button>)}</div></td></tr>} />
+        <Button disabled={locked} onClick={event => open({ method: "post", record: {} }, event)}>
+          <span aria-hidden="true">+</span>{t(" Thêm mới")}
+        </Button>
+      </div>
+      {mutation.isSuccess && <p role="status">{t("Đã cập nhật danh mục.")}</p>}
+      {failed && <LoadState query={failed} />}
+      {action && <section className="panel" {...panel.panelProps} aria-labelledby="catalog-editor-title">
+        {action.method === "delete" ? <>
+          <h2 id="catalog-editor-title">{t("Xóa ")}<span data-no-translate="">{label(action.record, lists)}</span>?</h2>
+          <div className="ops-actions">
+            <Button className="danger" disabled={mutation.isPending} onClick={() => mutation.mutate(action)}>{t("Xác nhận xóa")}</Button>
+            <Button variant="outline" disabled={mutation.isPending} onClick={() => open(null)}>{t("Giữ lại")}</Button>
+          </div>
+        </> : <>
+          <h2 id="catalog-editor-title">{action.record.id ? t("Chỉnh sửa") : t("Thêm mới")} · {t(title)}</h2>
+          <Editor resource={resource} markDirty={panel.markDirty} fields={fields} lists={lists} record={action.record} busy={mutation.isPending}
+            close={() => open(null)} save={body => mutation.mutate({ ...action, body })} />
+        </>}
+        {mutation.isError && <p className="field-error" role="alert">{t(operationMessage(mutation.error))}</p>}
+      </section>}
+      <Results disabled={!!action || mutation.isPending} query={query} onPage={setPage}
+        headings={[...columns.map(([key, title]) => key === "genreIds" ? "Thể loại" : title), "Thao tác"]} renderRow={row =>
+        <tr key={row.id}>{columns.map(field => <td key={field[0]}>{catalogValue(row, field, lists, t)}</td>)}
+          <td><div className="ops-actions">{["put", "delete"].map(method =>
+            <Button variant="outline" key={method} className={method === "delete" ? "ops-outline-accent" : undefined}
+              disabled={locked} onClick={event => open({ method, record: row }, event)}>
+              {method === "put" ? t("Sửa") : t("Xóa")}
+            </Button>)}</div></td></tr>} />
+    </section>
   </>;
 }
 

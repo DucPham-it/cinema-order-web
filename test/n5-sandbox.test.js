@@ -246,6 +246,27 @@ test("legacy DB instructions are checked inside tables, inline code and fenced b
   checkDevelopmentCommands("Chạy `docker compose up -d --build --wait`.");
 });
 
+function requireSwagger(job, step) {
+  const env = { ...job.env, ...step.env };
+  assert.equal(env.N5_SANDBOX_CONTRACT, "1", "Swagger must be enabled for " + step.name);
+}
+
+test("CI enables Swagger on every live sandbox step even with step overrides", () => {
+  const { jobs } = parse(readFileSync(".github/workflows/verify.yml", "utf8"));
+  for (const [name, count] of [["compose-acceptance", 1], ["sandbox-smoke", 2]]) {
+    const job = jobs[name];
+    const steps = job.steps.filter(step => step.run?.includes("test/n5-sandbox.test.js"));
+    assert.equal(steps.length, count);
+    for (const step of steps) {
+      requireSwagger(job, step);
+      for (const value of ["0", "", null]) {
+        const disabled = { ...step, env: { ...step.env, N5_SANDBOX_CONTRACT: value } };
+        assert.throws(() => requireSwagger(job, disabled), /Swagger must be enabled/);
+      }
+    }
+  }
+});
+
 test("CI checks the default stack twice on an isolated runner without removing volumes", () => {
   const job = parse(readFileSync(".github/workflows/verify.yml", "utf8")).jobs["sandbox-smoke"];
   assert.equal(job["runs-on"], "ubuntu-latest");
@@ -268,6 +289,8 @@ const migrations = [
   "001_init_schema.sql", "002_notification_delivery.sql", "003_supabase_roles.sql",
   "004_core_auth_version.sql", "005_week3_contract.sql", "006_google_auth.sql",
   "007_google_login_challenges.sql",
+  "008_booking_showtime_snapshot.sql",
+  "009_community_posts.sql",
 ];
 
 function verifyDatabase(snapshot) {
@@ -375,8 +398,10 @@ if (process.env.N5_SANDBOX_CONTRACT === "1") {
       redirect: "error", signal: AbortSignal.timeout(8000),
     });
     assert.equal(response.status, 200);
-    const drift = operationDrift(registry, await response.json());
+    const live = await response.json();
+    const drift = operationDrift(registry, live);
     assert.deepEqual(drift, { missing: [], extra: [] }, JSON.stringify(drift));
+    console.log("Swagger Core operations matched: %d", operations(live).size);
   });
 }
 

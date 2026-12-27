@@ -18,6 +18,7 @@ import {
 } from "@testing-library/react";
 
 import userEvent from "@testing-library/user-event";
+import { setLanguage } from "../../lib/i18n.js";
 
 import {
   MemoryRouter,
@@ -52,6 +53,7 @@ vi.mock("@react-oauth/google", async () => {
   return {
     GoogleOAuthProvider: ({
       children,
+      locale,
       onScriptLoadSuccess,
       onScriptLoadError,
     }) => {
@@ -65,7 +67,7 @@ vi.mock("@react-oauth/google", async () => {
         }
       }, []);
 
-      return failed ? null : children;
+      return failed ? null : <div data-testid="google-provider" lang={locale}>{children}</div>;
     },
 
     GoogleLogin: ({
@@ -237,8 +239,8 @@ async function captureGoogleCallback() {
   });
 
   await waitFor(() => {
-    expect(googleSdk.onSuccess)
-      .toEqual(expect.any(Function));
+    expect(googleSdk.onSuccess).toEqual(expect.any(Function));
+    expect(googleSdk.onError).toEqual(expect.any(Function));
   });
 
   // Lưu callback tại thời điểm hiện tại.
@@ -269,6 +271,37 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  setLanguage("vi");
+});
+
+it.each([
+  [mount, "Preparing Google sign-in…", "Retry Google Login", "Signing in with Google…"],
+  [mountRegister, "Preparing Google sign-up…", "Retry Google sign-up", "Verifying Google account…"],
+])("translates Google state and updates the SDK locale on %s", async (renderPage, preparing, retry, busy) => {
+  setLanguage("en");
+  let rejectChallenge;
+  const post = vi.spyOn(client.api, "post")
+    .mockImplementationOnce(() => new Promise((_, reject) => { rejectChallenge = reject; }))
+    .mockResolvedValueOnce(challengeResponse());
+  let finishLogin;
+  vi.spyOn(client, "login").mockImplementationOnce(() => new Promise(resolve => { finishLogin = resolve; }));
+
+  renderPage();
+  expect(await screen.findByText(preparing)).toBeVisible();
+  await waitFor(() => expect(rejectChallenge).toBeTypeOf("function"));
+  await act(async () => rejectChallenge(new Error("offline")));
+  await userEvent.click(await screen.findByRole("button", { name: retry }));
+
+  expect(await screen.findByTestId("google-provider")).toHaveAttribute("lang", "en");
+  act(() => setLanguage("vi"));
+  await waitFor(() => expect(screen.getByTestId("google-provider")).toHaveAttribute("lang", "vi"));
+  act(() => setLanguage("en"));
+  await waitFor(() => expect(screen.getByTestId("google-provider")).toHaveAttribute("lang", "en"));
+  expect(post).toHaveBeenCalledTimes(2);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Mock Google Login" }));
+  expect(await screen.findByText(busy)).toBeVisible();
+  await act(async () => finishLogin(CUSTOMER));
 });
 
 // ======================================================

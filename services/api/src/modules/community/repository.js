@@ -414,18 +414,22 @@ export function createCommunityRepository(db) {
     },
 
     async createComment({ postId, authorId, parentCommentId = null, content }) {
-      const [inserted] = await db
-        .withSchema(SCHEMA)
-        .from("post_comments")
-        .insert({
-          post_id: postId,
-          author_id: authorId,
-          parent_comment_id: parentCommentId ?? null,
-          content,
-        })
-        .returning("id");
-
-      return this.findCommentById(inserted.id);
+      return db.transaction(async (trx) => {
+        // Serialize with soft deletion while allowing concurrent replies.
+        const post = await trx.withSchema(SCHEMA).from("posts")
+          .where({ id: postId }).whereNull("deleted_at").forShare().first("id");
+        if (!post) return null;
+        if (parentCommentId) {
+          const parent = await trx.withSchema(SCHEMA).from("post_comments")
+            .where({ id: parentCommentId, post_id: postId })
+            .whereNull("parent_comment_id").whereNull("deleted_at").forShare().first("id");
+          if (!parent) return null;
+        }
+        const [inserted] = await trx.withSchema(SCHEMA).from("post_comments")
+          .insert({ post_id: postId, author_id: authorId, parent_comment_id: parentCommentId, content })
+          .returning("id");
+        return createCommunityRepository(trx).findCommentById(inserted.id);
+      });
     },
 
     async updateComment(commentId, content) {

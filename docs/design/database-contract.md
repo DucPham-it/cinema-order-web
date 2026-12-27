@@ -192,7 +192,7 @@ Seed test: 2 rạp, Admin/Customer/Staff/Manager mỗi scope, phim 3 format, 3 k
 
 ## Phụ lục A — CSDL Cộng đồng (Mở rộng, chờ duyệt)
 
-> Xem tổng quan và danh sách điểm cần duyệt tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md). Phần này **chỉ bổ sung bảng mới** trong schema `cinema_core` qua migration độc lập (`database/008_community_posts.sql`), **không sửa đổi 26 bảng và các migration `001`–`007` gốc**.
+> Xem tổng quan và danh sách điểm cần duyệt tại [Phụ lục Cộng đồng](phu-luc-cong-dong-bai-viet.md). Phần này **chỉ bổ sung bảng mới** trong schema `cinema_core` qua migration độc lập (`database/009_community_posts.sql`), **không sửa đổi 26 bảng và các migration `001`–`007` gốc**.
 
 ### A.1. Bảng mới trong schema `cinema_core`
 

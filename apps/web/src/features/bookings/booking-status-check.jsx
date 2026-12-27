@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "../../app/providers.jsx";
@@ -9,6 +10,7 @@ import { fetchBookingDetails } from "./booking-api.js";
 const delays = [1500, 3000, 6000, 12000, 15000, 20000, 30000, 60000];
 
 export function BookingStatusCheck({ booking, code, showtimeId, onResolved }) {
+  const { t } = useLanguage();
   const session = useSession();
   const client = useQueryClient();
   const cancelling = booking.status === "cancellation_pending";
@@ -38,10 +40,10 @@ export function BookingStatusCheck({ booking, code, showtimeId, onResolved }) {
   }, [query.data, booking.status, session, onResolved, client, showtimeId]);
 
   return <>
-    {query.isError && <p role="alert" className="field-error">{requestMessage(query.error)}</p>}
+    {query.isError && <p role="alert" className="field-error">{t(requestMessage(query.error))}</p>}
     {query.isFetching && query.failureReason?.response?.status === 429 &&
-      <p role="status">Máy chủ đang giới hạn tra cứu. Hệ thống sẽ tự kiểm tra lại.</p>}
+      <p role="status">{t("Máy chủ đang giới hạn tra cứu. Hệ thống sẽ tự kiểm tra lại.")}</p>}
     <Button type="button" variant="outline" disabled={query.isFetching}
-      onClick={() => query.refetch()}>Kiểm tra trạng thái</Button>
+      onClick={() => query.refetch()}>{t("Kiểm tra trạng thái")}</Button>
   </>;
 }

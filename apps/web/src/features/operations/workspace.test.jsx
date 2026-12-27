@@ -57,7 +57,7 @@ it("editing a draft preserves Vietnam time across midnight and reports conflicts
   expect(vietnamInput(show.startsAt)).toBe("2026-12-22T01:20:00");
   const put = vi.spyOn(api, "put").mockRejectedValue({ response: { status: 409, data: { error: { code: "SHOWTIME_OVERLAP" } } } });
   mount(<Showtimes />, "admin");
-  await screen.findByText(/Phim A · 2D/);
+  await screen.findByRole("cell", { name: "Phim A", exact: true });
   await click("Sửa");
   await click("Lưu suất");
   expect(await screen.findByRole("alert")).toHaveTextContent("15 phút");
@@ -67,11 +67,14 @@ it("editing a draft preserves Vietnam time across midnight and reports conflicts
 
 it("manager must confirm a status transition before a write", async () => {
   const put = vi.spyOn(api, "put").mockResolvedValue(response({}));
+  const publicKey = ["quickbook", "/showtimes", { movieId: show.movieId }];
+  client.setQueryData(publicKey, { pages: [], pageParams: [] });
   mount(<Showtimes />, "manager");
   await click("Mở bán");
   expect(put).not.toHaveBeenCalled();
   await click("Xác nhận");
   await waitFor(() => expect(put).toHaveBeenCalledWith("/operations/showtimes/show1/status", { status: "on_sale" }));
+  await waitFor(() => expect(client.getQueryState(publicKey).isInvalidated).toBe(true));
 });
 
 it("sales displays server totals and keeps manager requests scoped by Core", async () => {
@@ -95,13 +98,19 @@ it("sales displays server totals and keeps manager requests scoped by Core", asy
 
 it("admin confirms deletion and closing the confirmation leaves data untouched", async () => {
   const write = vi.spyOn(api, "request").mockResolvedValue(response({}));
+  const publicKeys = [["schedule-filter-options"], ["checkout-combos", show.id], ["seatmap", show.id]];
+  for (const key of publicKeys) client.setQueryData(key, {});
   mount(<CatalogAdmin />, "admin");
   await click("Xóa");
   await click("Giữ lại");
   expect(write).not.toHaveBeenCalled();
+  for (const key of publicKeys) expect(client.getQueryState(key).isInvalidated).toBe(false);
   await click("Xóa");
   await click("Xác nhận xóa");
   await waitFor(() => expect(write).toHaveBeenCalledWith(expect.objectContaining({ method: "delete", url: "/admin/cinemas/00000000-0000-4000-8000-000000000003" })));
+  await waitFor(() => {
+    for (const key of publicKeys) expect(client.getQueryState(key).isInvalidated).toBe(true);
+  });
 });
 
 const change = (key, value) => fireEvent.change(document.querySelector('[name="' + key + '"]'), { target: { value } });
@@ -175,9 +184,12 @@ it("blocks switching resources during a save, keeps failed data and explains a l
 
 it("protects unsaved showtimes across filters, paging, repeated clicks and actions", async () => {
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  api.get.mockResolvedValueOnce(list([show], 13));
+  const fallback = api.get.getMockImplementation();
+  api.get.mockImplementation((path, options) => path === "/operations/showtimes" && options.params.pageSize === 12
+    ? list([show], 13) : fallback(path, options));
+  const listRequests = () => requests("/showtimes").filter(([, options]) => options.params.pageSize === 12);
   mount(<Showtimes />, "admin");
-  await screen.findByText(/Phim A · 2D/);
+  await screen.findByRole("cell", { name: "Phim A", exact: true });
   await click("Tạo suất");
   change("movieId", show.movieId);
   await click("Tạo suất");
@@ -187,14 +199,14 @@ it("protects unsaved showtimes across filters, paging, repeated clicks and actio
   await click("Đóng");
   expect(confirm).toHaveBeenCalledTimes(4);
   expect(document.querySelector('[name="movieId"]')).toHaveValue(show.movieId);
-  expect(requests("/showtimes")).toHaveLength(1);
+  expect(listRequests()).toHaveLength(1);
   confirm.mockReturnValue(true);
   await click("Khán giả");
   expect(document.activeElement).toHaveClass("panel");
   await click("Đóng");
   expect(screen.getByRole("button", { name: "Khán giả" })).toHaveFocus();
   await click("Lọc suất");
-  await waitFor(() => expect(requests("/showtimes")).toHaveLength(2));
+  await waitFor(() => expect(listRequests()).toHaveLength(2));
 });
 
 it("hides old totals and pagination until submitted, identifies scope and refetches identical reports", async () => {
@@ -392,7 +404,8 @@ it.each(["staff", "manager"])("does not expose auditorium UUIDs when Core omits 
 
 it("uses the Admin catalog when the showtime list only has a room ID", async () => {
   mount(<Showtimes />, "admin");
-  expect(await screen.findByText("Rạp A · P1")).toBeVisible();
+  expect(await screen.findByRole("cell", { name: "Rạp A", exact: true })).toBeVisible();
+  expect(screen.getByRole("cell", { name: "P1", exact: true })).toBeVisible();
 });
 
 it("labels Manager room suggestions from the assigned cinema only", async () => {

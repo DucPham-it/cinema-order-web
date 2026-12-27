@@ -70,15 +70,16 @@ function useNavigationFocus(toggle, header, close) {
 }
 
 function AccountLinks({ signOut, tickets = false }) {
+  const { t } = useLanguage();
   return <>
-    <NavLink to="/profile">Hồ sơ</NavLink>
-    {tickets && <NavLink to="/me/bookings">Vé của tôi</NavLink>}
-    <NavLink to="/account/password">Đổi mật khẩu</NavLink>
-    <Button variant="outline" onClick={signOut}>Đăng xuất</Button>
+    <NavLink to="/profile">{t("Hồ sơ")}</NavLink>
+    {tickets && <NavLink to="/me/bookings">{t("Vé của tôi")}</NavLink>}
+    <NavLink to="/account/password">{t("Đổi mật khẩu")}</NavLink>
+    <Button variant="outline" onClick={signOut}>{t("Đăng xuất")}</Button>
   </>;
 }
 
-function Navigation({ session, hasRoute, links, operator }) {
+function Navigation({ session, hasRoute, links, operator, workspace, adminWorkspace }) {
   const { key } = useLocation();
   const [disclosure, setDisclosure] = useState(null);
   const open = disclosure?.panel === "navigation";
@@ -90,7 +91,7 @@ function Navigation({ session, hasRoute, links, operator }) {
   const { user, ready } = session;
   const role = user?.role;
   const { dark, toggleTheme } = useTheme();
-  const { language, setLanguage } = useLanguage();
+  const { language, setLanguage, t } = useLanguage();
   const hasTickets = ready && role === "customer" && hasRoute("me/bookings");
   useNavigationFocus(toggle, header, setDisclosure);
 
@@ -126,22 +127,23 @@ function Navigation({ session, hasRoute, links, operator }) {
   function togglePanel(panel) {
     setDisclosure(current => current?.panel === panel ? null : { key, panel });
   }
-  return <header ref={header} className="cinema-header" onKeyDown={handleKey}>
+  return <header ref={header} className={adminWorkspace ? "cinema-header admin-workspace-header" : "cinema-header"} onKeyDown={handleKey}>
     <div className="cinema-bar">
-      <Link className="cinema-brand" to={operator ? "/operations/showtimes" : "/"} aria-label="Starlight Cinema">
+      <Link className="cinema-brand" to={operator ? "/operations/showtimes" : "/"}>
         <span className="logo-wordmark">
           <span className="logo-reel" aria-hidden="true" />
           STARLIGHT
         </span>
         <small className="logo-sub">MOVIES UNDER THE STARS</small>
+        <span className="logo-spark" aria-hidden="true">✦</span>
       </Link>
       <div className="appearance-controls">
         <select
           id="languagePreference"
           className="language-select"
           data-no-translate=""
-          aria-label="Ngôn ngữ"
-          title="Ngôn ngữ"
+          aria-label={t("Ngôn ngữ")}
+          title={t("Ngôn ngữ")}
           value={language}
           onChange={event => setLanguage(event.target.value)}
         >
@@ -151,8 +153,8 @@ function Navigation({ session, hasRoute, links, operator }) {
         <button
           type="button"
           className="theme-toggle-btn"
-          aria-label={dark ? "Giao diện sáng" : "Giao diện tối"}
-          title={dark ? "Giao diện sáng" : "Giao diện tối"}
+          aria-label={dark ? t("Giao diện sáng") : t("Giao diện tối")}
+          title={dark ? t("Giao diện sáng") : t("Giao diện tối")}
           aria-pressed={dark}
           onClick={toggleTheme}
         >
@@ -161,48 +163,51 @@ function Navigation({ session, hasRoute, links, operator }) {
       </div>
       {ready && user && <div className="cinema-account" ref={account}>
         <button className="cinema-account-toggle" type="button" ref={accountToggle}
-          aria-label="Menu tài khoản" aria-expanded={accountOpen} aria-controls="cinema-account-links"
+          aria-label={t("Menu tài khoản")} aria-expanded={accountOpen} aria-controls="cinema-account-links"
           onClick={() => togglePanel("account")}>
           <AccountAvatar src={session.profileAvatar} />
-          <span className="cinema-account-name" data-no-translate="">{user.fullName || roles[role]}</span>
+          <span className="cinema-account-name" data-no-translate="">{user.fullName || t(roles[role])}</span>
           <span className="cinema-account-chevron" aria-hidden="true" />
         </button>
         <div id="cinema-account-links" className="cinema-account-links" hidden={!accountOpen}>
-          <p data-no-translate="">{user.fullName || roles[role]}</p>
+          <p data-no-translate="">{user.fullName || t(roles[role])}</p>
           <AccountLinks signOut={session.signOut} tickets={hasTickets} />
         </div>
       </div>}
-      <button className="cinema-toggle" type="button" ref={toggle} aria-label="Menu" aria-expanded={open}
-        aria-controls="cinema-links" onClick={() => togglePanel("navigation")}>
+      <button className="cinema-toggle" type="button" ref={toggle} aria-label={t("Menu")} aria-expanded={open}
+        aria-controls={ready && !user ? "cinema-links cinema-auth-links" : "cinema-links"}
+        onClick={() => togglePanel("navigation")}>
         <Icon path={open ? "M5 5l14 14 M19 5L5 19" : "M3 6h18 M3 12h18 M3 18h18"} />
       </button>
-      <nav id="cinema-links" aria-label="Điều hướng chính"
-        className={[operator && "operations-nav", open && "is-open"].filter(Boolean).join(" ")}>
+      <nav id="cinema-links" aria-label={t("Điều hướng chính")} className={open ? "is-open" : ""}>
+        {operator && <NavLink className={workspace ? "operations-entry is-active" : "operations-entry"}
+          to="/operations/showtimes" end>{t("Vận hành")}</NavLink>}
         {links.length > 0 && <div className="mobile-work"><WorkLinks links={links} /></div>}
         {!operator && <>
-          <NavLink className="mobile-home" to="/" end>Trang chủ</NavLink>
-          <NavLink to="/schedule">Lịch chiếu</NavLink>
-          <NavLink to="/book">Đặt vé</NavLink>
+          <NavLink className="home-link" to="/" end>{t("Trang chủ")}</NavLink>
+          <NavLink to="/schedule">{t("Lịch chiếu")}</NavLink>
+          <NavLink to="/cinema">{t("Rạp chiếu")}</NavLink>
+          <NavLink to="/book">{t("Đặt vé")}</NavLink>
         </>}
-        {!operator && hasRoute("lookup") && <NavLink to="/lookup">Tra cứu vé</NavLink>}
-        {hasTickets && <NavLink to="/me/bookings">Vé của tôi</NavLink>}
-        {!ready ? <span role="status">Đang kiểm tra phiên…</span> : user ?
-          !operator && <div className="nav-account-shortcuts"><AccountLinks signOut={session.signOut} /></div>
-        : <div className="nav-auth-links">
-          <NavLink className="nav-auth-ghost" to="/login">Đăng nhập</NavLink>
-          <NavLink className="nav-auth-gold" to="/register">Đăng ký</NavLink>
-        </div>}
+        {!operator && hasRoute("lookup") && <NavLink to="/lookup">{t("Tra cứu vé")}</NavLink>}
       </nav>
+      {!ready ? <span className="cinema-session-status" role="status">{t("Đang kiểm tra phiên…")}</span> :
+        !user && <div id="cinema-auth-links" className={open ? "nav-auth-links is-open" : "nav-auth-links"}>
+          <NavLink className="nav-auth-ghost" to="/login">{t("Đăng nhập")}</NavLink>
+          <NavLink className="nav-auth-gold" to="/register">{t("Đăng ký")}</NavLink>
+        </div>}
     </div>
   </header>;
 }
 
 function WorkLinks({ links }) {
+  const { t } = useLanguage();
   return links.map(([path, title, icon]) =>
-    <NavLink key={path} to={path}><Icon path={icon} />{title}</NavLink>);
+    <NavLink key={path} to={path}><Icon path={icon} />{t(title)}</NavLink>);
 }
 
 export function CinemaShell({ hasRoute, children }) {
+  const { t } = useLanguage();
   const session = useSession();
   const { user, version, logoutRedirect, clearLogoutRedirect } = session;
   const { pathname, search, hash } = useLocation();
@@ -217,46 +222,39 @@ export function CinemaShell({ hasRoute, children }) {
   const operator = ["admin", "manager", "staff"].includes(user?.role);
   const links = operator ? screens.filter(([, , , allowed]) => !allowed || allowed.includes(user.role)) : [];
   const workspace = operator && ["admin", "operations"].some(prefix => matchPath(prefix + "/*", pathname));
+  const adminWorkspace = workspace && user.role === "admin";
   const title = links.find(([path]) => matchPath({ path, end: path !== "/admin/users" }, pathname))?.[1];
-  const isHome = pathname === "/";
+  const footer = <footer className="cinema-footer">
+    <div className="cinema-footer-inner">
+      <div>
+        <div className="cinema-footer-brand">STARLIGHT CINEMA</div>
+        <p>{workspace ? t("Hệ thống vận hành rạp chiếu phim") : t("Trải nghiệm điện ảnh, theo cách của bạn.")}</p>
+      </div>
+      <div className="cinema-footer-links">
+        {!workspace && hasRoute("lookup") && <Link to="/lookup">{t("Tra cứu đặt chỗ")}</Link>}
+        <span>© 2026 Starlight</span>
+      </div>
+    </div>
+  </footer>;
   return <>
-    <a className="skip-link" href="#main-content">Đến nội dung chính</a>
-    <Navigation key={[user?.id, user?.role, version].join(":")} session={session} hasRoute={hasRoute} links={links} operator={operator} />
-    {session.logoutStatus === "pending" && <p className="container" role="status">Đang đăng xuất…</p>}
+    <a className="skip-link" href="#main-content">{t("Đến nội dung chính")}</a>
+    <Navigation key={[user?.id, user?.role, version].join(":")} session={session} hasRoute={hasRoute}
+      links={links} operator={operator} workspace={workspace} adminWorkspace={adminWorkspace} />
+    {session.logoutStatus === "pending" && <p className="container" role="status">{t("Đang đăng xuất…")}</p>}
     {session.ready && session.logoutStatus === "failed" && <div className="container">
-      <p role="alert">Đã xóa phiên trên thiết bị, nhưng chưa xác nhận đăng xuất với máy chủ.</p>
-      <Button variant="outline" onClick={session.signOut}>Thử lại đăng xuất</Button>
+      <p role="alert">{t("Đã xóa phiên trên thiết bị, nhưng chưa xác nhận đăng xuất với máy chủ.")}</p>
+      <Button variant="outline" onClick={session.signOut}>{t("Thử lại đăng xuất")}</Button>
     </div>}
-    <div className={workspace ? "work-layout" : undefined}>
-      {workspace && <nav className="work-rail" aria-label="Nghiệp vụ rạp">
-        <span>{roles[user.role]} / Vận hành</span><WorkLinks links={links} />
+    <div className={workspace ? `work-layout${adminWorkspace ? " admin-workspace" : ""}` : undefined}>
+      {workspace && <nav className="work-rail" aria-label={t("Nghiệp vụ rạp")}>
+        <span>{t(roles[user.role])}{t(" / Vận hành")}</span><WorkLinks links={links} />
       </nav>}
-      <main id="main-content" tabIndex={-1} className={workspace ? "work-main" : isHome ? "home-main" : "container"}>
-        {title && <div className="work-path"><Link to="/">Trang chủ</Link> / {roles[user.role]} / <span>{title}</span></div>}
+      <main id="main-content" tabIndex={-1} className={workspace ? "work-main" : pathname === "/" ? "home-main" : "container"}>
+        {title && <div className="work-path"><Link to="/">{t("Trang chủ")}</Link> / {t(roles[user.role])} / <span>{t(title)}</span></div>}
         {children}
       </main>
+      {adminWorkspace && footer}
     </div>
-    <footer className={`cinema-footer${workspace ? " operations-footer" : ""}`}>
-      <div className="cinema-footer-inner">
-        <div className="cinema-footer-logo">
-          <span className="logo-wordmark">
-            <span className="logo-reel" aria-hidden="true" />
-            STARLIGHT
-          </span>
-          <small className="logo-sub">MOVIES UNDER THE STARS</small>
-        </div>
-        <div>
-          <strong>Starlight Cinema</strong>
-          <p>{workspace ? "Hệ thống vận hành rạp chiếu phim" : "Trải nghiệm điện ảnh, theo cách của bạn."}</p>
-        </div>
-        <div className="cinema-footer-links">
-          {!workspace && <>
-            {hasRoute("lookup") && <Link to="/lookup">Tra cứu vé</Link>}
-            <Link to="/schedule">Lịch chiếu</Link>
-          </>}
-          <span>© 2026 Starlight Cinema</span>
-        </div>
-      </div>
-    </footer>
+    {!adminWorkspace && footer}
   </>;
 }

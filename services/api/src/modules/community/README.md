@@ -1,6 +1,6 @@
 # Community Module — Bài viết, Cảm xúc, Bình luận & Tải ảnh
 
-> **Owner:** Social / Community · **Nhánh:** `feat/social-interaction` · **Schema DB:** `cinema_core` (`database/008_community_posts.sql`)
+> **Owner:** Social / Community · **Nhánh:** `feat/social-interaction` · **Schema DB:** `cinema_core` (`database/009_community_posts.sql`)
 
 ## 1. Phạm vi & Kiến trúc
 

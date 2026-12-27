@@ -1,40 +1,54 @@
-import { useRef, useState } from "react";
+import { useLanguage } from "../../lib/i18n.js";
+import { useId, useRef, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { adminResetPasswordSchema, updateUserAccessSchema } from "../../../../../packages/contracts/schemas/users.js";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { password } from "../auth/validation.js";
-import { LoadState, Results, useChoices, useFilteredList, usePanel } from "../operations/shared.jsx";
+import { LoadState, Results, useChoices, useFilteredList, usePanel, WorkspaceHeading } from "../operations/shared.jsx";
 
 const roles = { customer: "Khách hàng", staff: "Nhân viên", manager: "Quản lý rạp", admin: "Quản trị viên" };
 const employee = role => role === "staff" || role === "manager";
 const path = "/admin/users";
+const accessSchema = z.preprocess(values => ({
+  ...values,
+  cinemaId: employee(values.role) ? values.cinemaId : null,
+}), updateUserAccessSchema);
+
+const passwordError = error => error?.type === "too_small"
+  ? "Mật khẩu cần ít nhất 8 ký tự."
+  : "Mật khẩu tối đa 72 byte UTF-8.";
 
 function UserEditor({ action, panel, cinemas, busy, save, stale }) {
+  const { t } = useLanguage();
   const { row, reset } = action;
   const [error, setError] = useState("");
-  const [role, setRole] = useState(row.role);
-  const [cinemaId, setCinemaId] = useState(row.cinemaId ?? "");
-  const [disabled, setDisabled] = useState(row.disabled);
+  const [invalidField, setInvalidField] = useState("");
+  const errorId = useId();
+  const form = useForm({
+    resolver: zodResolver(reset ? adminResetPasswordSchema : accessSchema),
+    defaultValues: reset ? { newPassword: "" } : {
+      role: row.role, cinemaId: row.cinemaId ?? "", disabled: row.disabled,
+    },
+    shouldFocusError: false,
+  });
+  const [role, cinemaId, disabled] = form.watch(["role", "cinemaId", "disabled"]);
   const changed = role !== row.role || cinemaId !== (row.cinemaId ?? "") || disabled !== row.disabled;
   const active = cinemas.filter(c => c.status === "active");
   const assigned = active.some(c => c.id === cinemaId);
 
-  async function submit(event) {
-    event.preventDefault();
+  async function submit(body) {
     if (busy || stale) return;
     setError("");
-    let body;
-    if (reset) {
-      const parsed = password.safeParse(new FormData(event.currentTarget).get("newPassword"));
-      if (!parsed.success) return setError(parsed.error.issues[0].message);
-      body = { newPassword: parsed.data };
-    } else {
+    setInvalidField("");
+    if (!reset) {
       if (!changed || (employee(role) && !assigned)) return;
-      if (!window.confirm("Cập nhật quyền của " + row.email + "? Các phiên đăng nhập của tài khoản này sẽ hết hiệu lực.")) return;
-      body = { role, cinemaId: employee(role) ? cinemaId : null, disabled };
+      if (!window.confirm(t("Cập nhật quyền của {email}? Các phiên đăng nhập của tài khoản này sẽ hết hiệu lực.", { email: row.email }))) return;
     }
     try {
       await save(body);
@@ -47,39 +61,52 @@ function UserEditor({ action, panel, cinemas, busy, save, stale }) {
     }
   }
 
-  return <section className="panel" {...panel.panelProps} aria-label="Chỉnh sửa tài khoản">
-    <h2>{reset ? "Đặt lại mật khẩu" : "Quyền truy cập"} · {row.fullName}</h2>
-    <p>{row.email} · {roles[row.role]}</p>
-    <form onSubmit={submit} onChange={panel.markDirty}>
-      {stale && <p role="alert">Dữ liệu tài khoản đã thay đổi hoặc không tải được. Đóng và chọn lại tài khoản.</p>}
+  function invalid(errors) {
+    if (busy || stale) return;
+    setInvalidField(Object.keys(errors)[0] ?? "");
+    setError(reset ? passwordError(errors.newPassword) : requestMessage({ response: { status: 422 } }));
+  }
+
+  return <section className="panel" {...panel.panelProps} aria-label={t("Chỉnh sửa tài khoản")}>
+    <h2>{reset ? t("Đặt lại mật khẩu") : t("Quyền truy cập")} · <span data-no-translate="">{row.fullName}</span></h2>
+    <p><span data-no-translate="">{row.email}</span> · {roles[row.role]}</p>
+    <form onSubmit={form.handleSubmit(submit, invalid)} onChange={panel.markDirty}
+      aria-describedby={error && !reset ? errorId : undefined}>
+      {stale && <p role="alert">{t("Dữ liệu tài khoản đã thay đổi hoặc không tải được. Đóng và chọn lại tài khoản.")}</p>}
       <fieldset disabled={busy || stale} className="ops-grid">
-        {reset ? <label>Mật khẩu mới<input type="password" name="newPassword" autoComplete="new-password" required /></label> : <>
+        {reset ? <label>{t("Mật khẩu mới")}<input type="password" {...form.register("newPassword")} autoComplete="new-password" required
+          data-user-editor-validation="" aria-invalid={invalidField === "newPassword"}
+          aria-describedby={error ? errorId : undefined} /></label> : <>
           {employee(role) && <>
-            <label>Vai trò mới<select value={role} onChange={e => setRole(e.target.value)}>
-              <option value="staff">Nhân viên</option><option value="manager">Quản lý rạp</option>
+            <label>{t("Vai trò mới")}<select {...form.register("role")} value={role}>
+              <option value="staff">{t("Nhân viên")}</option><option value="manager">{t("Quản lý rạp")}</option>
             </select></label>
-            <label>Rạp phân công<select required value={assigned ? cinemaId : ""} onChange={e => setCinemaId(e.target.value)}>
-              <option value="">Chọn rạp đang hoạt động</option>
-              {active.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <label>{t("Rạp phân công")}<select {...form.register("cinemaId")} required value={assigned ? cinemaId : ""}
+              data-user-editor-validation="" aria-invalid={invalidField === "cinemaId"}
+              aria-describedby={error && invalidField === "cinemaId" ? errorId : undefined}>
+              <option value="">{t("Chọn rạp đang hoạt động")}</option>
+              {active.map(c => <option key={c.id} value={c.id} data-no-translate="">{c.name}</option>)}
             </select></label>
           </>}
-          <label>Trạng thái tài khoản<select value={disabled ? "locked" : "active"} onChange={e => setDisabled(e.target.value === "locked")}>
-            <option value="active">Hoạt động</option><option value="locked">Đã khóa</option>
-          </select></label>
+          <label>{t("Trạng thái tài khoản")}<Controller control={form.control} name="disabled" render={({ field }) =>
+            <select {...field} value={field.value ? "locked" : "active"} onChange={e => field.onChange(e.target.value === "locked")}>
+            <option value="active">{t("Hoạt động")}</option><option value="locked">{t("Đã khóa")}</option>
+          </select>} /></label>
         </>}
       </fieldset>
-      {error && <p role="alert" className="field-error">{error}</p>}
+      {error && <p id={errorId} role="alert" className="field-error">{t(error)}</p>}
       <div className="ops-actions">
         <Button type="submit" disabled={busy || stale || (!reset && (!changed || (employee(role) && !assigned)))}>
-          {busy ? "Đang lưu…" : reset ? "Đặt lại mật khẩu" : "Lưu quyền"}
+          {busy ? t("Đang lưu…") : reset ? t("Đặt lại mật khẩu") : t("Lưu quyền")}
         </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => panel.change(null)}>Đóng</Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => panel.change(null)}>{t("Đóng")}</Button>
       </div>
     </form>
   </section>;
 }
 
 export function AdminUsers() {
+  const { t } = useLanguage();
   const session = useSession();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -89,6 +116,7 @@ export function AdminUsers() {
   const { query, apply, setPage } = useFilteredList(path, {});
   const choices = useChoices(["cinemas"]);
   const { cinemas } = choices.lists;
+  const cinemaNames = new Map(cinemas.map(cinema => [cinema.id, cinema.name]));
   const { action } = panel;
   const blocked = busy || query.isFetching;
   // Access PUT replaces the full assignment. Never overwrite a newer row after a refetch.
@@ -132,39 +160,40 @@ export function AdminUsers() {
     }
   }
   return <>
-    <div className="ops-actions justify-between">
-      <h1 {...panel.headingProps}>Quản lý người dùng</h1>
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline"><Link to="/admin/users/password">Đặt mật khẩu theo ID</Link></Button>
-        <Button asChild><Link to="/admin/users/new">Tạo nhân viên</Link></Button>
-      </div>
-    </div>
-    <form className="ops-grid" onSubmit={filter}>
-      <label>Vai trò<select name="role" disabled={busy}>
-        <option value="">Tất cả vai trò</option>
-        {Object.entries(roles).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-      </select></label>
-      <label>Rạp<select name="cinemaId" disabled={busy || choices.pending}>
-        <option value="">Tất cả rạp</option>
-        {cinemas.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select></label>
-      <Button disabled={blocked} type="submit">Lọc tài khoản</Button>
-    </form>
-    {choices.failed && <LoadState query={choices.failed} />}
-    {notice && <p role="status">{notice}</p>}
-    {action && <UserEditor key={action.row.id + ":" + action.reset} action={action} panel={panel} cinemas={cinemas} busy={busy} save={save} stale={stale} />}
-    <Results query={query} disabled={blocked} onPage={page => {
-      if (panel.change(null)) { setNotice(""); setPage(page); }
-    }} headings={["Họ tên và email", "Vai trò", "Rạp", "Trạng thái", "Thao tác"]} renderRow={row =>
-      <tr key={row.id}><td>{row.fullName}<small>{row.email}</small></td><td>{roles[row.role]}</td>
-        <td>{row.cinemaId ? cinemas.find(c => c.id === row.cinemaId)?.name ?? "Chưa có tên rạp" : "—"}</td>
-        <td>{row.disabled ? "Đã khóa" : "Hoạt động"}</td>
-        <td><fieldset className="ops-actions" disabled={blocked} aria-label={"Tài khoản " + row.email}>
-          <Button variant="outline" disabled={action?.row.id === row.id && !action.reset}
-            onClick={e => open(row, false, e)}>Sửa quyền</Button>
-          {employee(row.role) && <Button variant="outline" disabled={action?.row.id === row.id && action.reset}
-            onClick={e => open(row, true, e)}>Đặt mật khẩu</Button>}
-        </fieldset></td>
-      </tr>} />
+    <WorkspaceHeading headingProps={panel.headingProps} title={t("Người dùng")}
+      description={t("Quản lý quyền, phạm vi rạp và trạng thái tài khoản.")}
+      action={<Button asChild><Link to="/admin/users/new"><span aria-hidden="true">+</span>{t(" Tạo nhân viên")}</Link></Button>} />
+    <section className="panel ops-list-panel">
+      <form className="ops-grid ops-inline-filters" onSubmit={filter} aria-label={t("Bộ lọc người dùng")}>
+        <label><span className="sr-only">{t("Vai trò")}</span><select name="role" disabled={busy}>
+          <option value="">{t("Tất cả vai trò")}</option>
+          {Object.entries(roles).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+        </select></label>
+        <label><span className="sr-only">{t("Rạp")}</span><select name="cinemaId" disabled={busy || choices.pending}>
+          <option value="">{t("Tất cả rạp")}</option>
+          {cinemas.map(c => <option key={c.id} value={c.id} data-no-translate="">{c.name}</option>)}
+        </select></label>
+        <Button disabled={blocked} type="submit" aria-label={t("Lọc tài khoản")}>{t("Lọc")}</Button>
+      </form>
+      {choices.failed && <LoadState query={choices.failed} />}
+      {notice && <p role="status">{notice}</p>}
+      {action && <UserEditor key={action.row.id + ":" + action.reset} action={action} panel={panel} cinemas={cinemas} busy={busy} save={save} stale={stale} />}
+      <Results query={query} disabled={blocked} onPage={page => {
+        if (panel.change(null)) { setNotice(""); setPage(page); }
+      }} headings={["Họ tên", "Email", "Vai trò", "Rạp", "Trạng thái", "Thao tác"]} renderRow={row =>
+        <tr key={row.id}><td data-no-translate="">{row.fullName}</td><td data-no-translate="">{row.email}</td><td>{roles[row.role]}</td>
+          <td>{row.cinemaId ? (cinemaNames.has(row.cinemaId)
+            ? <span data-no-translate="">{cinemaNames.get(row.cinemaId)}</span>
+            : t("Chưa có tên rạp")) : "—"}</td>
+          <td><span className="state-chip" data-state={row.disabled ? "cancelled" : "active"}>{row.disabled ? t("Đã khóa") : t("Hoạt động")}</span></td>
+          <td><fieldset className="ops-actions" disabled={blocked} aria-label={t("Tài khoản {email}", { email: row.email })}>
+            <Button variant="outline" disabled={action?.row.id === row.id && !action.reset}
+              onClick={e => open(row, false, e)}>{t("Sửa quyền")}</Button>
+            {employee(row.role) && <Button variant="outline" className="ops-outline-accent" disabled={action?.row.id === row.id && action.reset}
+              onClick={e => open(row, true, e)}>{t("Đặt mật khẩu")}</Button>}
+          </fieldset></td>
+        </tr>} />
+      <Link className="ops-secondary-link" to="/admin/users/password">{t("Đặt mật khẩu theo ID")}</Link>
+    </section>
   </>;
 }

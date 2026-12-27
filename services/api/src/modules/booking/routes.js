@@ -11,7 +11,7 @@ import {
   holdIdParamSchema,
   lookupBookingBodySchema,
   operationsBookingsQuerySchema,
-  paginationQuerySchema,
+  bookingHistoryQuerySchema,
   showtimeIdParamSchema,
   simulatePaymentBodySchema,
   updateHoldBodySchema,
@@ -146,11 +146,9 @@ export function createBookingRouter({ bookingService, auth }) {
     auth.authenticate,
     authorize("customer"),
     async (req, res) => {
-      const { page, pageSize } = paginationQuerySchema.parse(req.query);
       const data = await bookingService.listCustomerBookings({
         actor: req.user,
-        page,
-        pageSize,
+        ...bookingHistoryQuerySchema.parse(req.query),
       });
       return send(res, 200, data, "OK");
     },
