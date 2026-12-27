@@ -148,6 +148,26 @@ it("translates Core's hold expiry when Checkout is in English", async () => {
   }
 });
 
+it("translates an unavailable payment and keeps both mock outcomes available", async () => {
+  api.post.mockResolvedValueOnce(response(dto({
+    status: "pending_payment", totalVnd: 70_000, paymentRequired: true, bookingCode: code, tickets: [],
+  }))).mockResolvedValueOnce(response({ paymentId: "payment-1" }))
+    .mockRejectedValueOnce({ response: { status: 409, data: { error: { code: "PAYMENT_NOT_READY" } } } });
+  show(<CheckoutPage />);
+  fillCheckout();
+  fireEvent.click(await screen.findByRole("button", { name: "Thanh toán thành công" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Giao dịch thanh toán chưa sẵn sàng. Vui lòng thử lại.");
+  try {
+    act(() => setLanguage("en"));
+    expect(screen.getByRole("alert")).toHaveTextContent("The payment is not ready yet. Try again.");
+    expect(screen.getByRole("button", { name: "Payment successful" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Payment failed" })).toBeEnabled();
+    expect(screen.queryByRole("heading", { name: "E-tickets" })).toBeNull();
+  } finally {
+    act(() => setLanguage("vi"));
+  }
+});
+
 it.each(["confirmed", "payment_failed"])("waits for Core status %s after a 202", async terminal => {
   const showtime = { ...dto().showtime, movieTitle: "Phim snapshot", cinemaName: "Rạp snapshot", auditoriumName: "Phòng snapshot" };
   const pending = dto({ status: "pending_payment", totalVnd: 160_000, tickets: [], bookingCode: code, paymentRequired: true, showtime });

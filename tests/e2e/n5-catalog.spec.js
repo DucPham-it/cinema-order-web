@@ -170,7 +170,31 @@ test("public schedule requests one server-filtered page at a time", async ({ pag
     { page: "2", pageSize: "20" },
     { format: "2D", page: "1", pageSize: "20" },
   ]);
-  await expect(page.getByRole("button", { name: "Trang sau" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Phân trang" })).toHaveCount(0);
+});
+
+test("catalog and schedule relabel their controls when switching between VI and EN", async ({ page }) => {
+  const durationMinutes = 118;
+  await page.route("**/api/v1/movies?*", route => {
+    const body = example("/movies", "get", 200);
+    body.data.items = [{ ...movie, durationMinutes }];
+    body.data.pagination = { page: 1, pageSize: 1, total: 2 };
+    return route.fulfill({ json: body });
+  });
+  await page.goto("/");
+  const movieMeta = page.locator(".movie-grid .movie-card-meta").first();
+  const pager = page.locator("nav.pager");
+  await expect(movieMeta).toContainText(`${durationMinutes} phút`);
+  await expect(pager).toContainText("Trang 1/2");
+  await page.getByRole("combobox", { name: "Ngôn ngữ" }).selectOption("en");
+  await expect(movieMeta).toContainText(`${durationMinutes} min`);
+  await expect(pager).toContainText("Page 1/2");
+  await page.goto("/schedule");
+  await expect(page.getByRole("combobox", { name: "Movies", exact: true })).toBeVisible();
+  await expect(page.locator("nav.pager")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Language" }).selectOption("vi");
+  await expect(page.getByRole("combobox", { name: "Phim", exact: true })).toBeVisible();
+  await expect(page.locator("nav.pager")).toHaveCount(0);
 });
 
 test("cinema directory hides venues without a showtime", async ({ page }) => {

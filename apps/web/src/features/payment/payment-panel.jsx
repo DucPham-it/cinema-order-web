@@ -84,7 +84,9 @@ export function PaymentPanel({
       if (failure.response?.status === 409 && ["BOOKING_NOT_PAYABLE", "PAYMENT_OUTCOME_CONFLICT"].includes(code)) {
         setPreparing(false);
         setProcessing(true);
-      } else setError(requestMessage(failure));
+      } else setError(code === "PAYMENT_NOT_READY"
+        ? "Giao dịch thanh toán chưa sẵn sàng. Vui lòng thử lại."
+        : requestMessage(failure));
     } finally { if (mounted.current) setBusy(false); }
   }
 

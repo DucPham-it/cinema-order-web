@@ -329,7 +329,7 @@ function useGoogleAuthFlow({ session, navigate, authInFlight, otherBusy, mode })
 }
 
 function GoogleAuthSection({ mode, session, otherBusy, google }) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   if (!google.googleEnabled || session.user) return null;
 
   const isRegister = mode === "register";
@@ -344,23 +344,24 @@ function GoogleAuthSection({ mode, session, otherBusy, google }) {
       </div>
 
       {google.googleBusy ? (
-        <p role="status">{busyLabel}</p>
+        <p role="status">{t(busyLabel)}</p>
       ) : otherBusy || !session.ready ? (
         <p role="status">{t("Đang xử lý phiên đăng nhập…")}</p>
       ) : google.retryRequired ? (
         <Button type="button" onClick={google.retryGoogleChallenge}>
-          {retryLabel}
+          {t(retryLabel)}
         </Button>
       ) : google.challengeLoading || !google.challenge ? (
-        <p role="status">{preparingLabel}</p>
+        <p role="status">{t(preparingLabel)}</p>
       ) : google.challenge.version !== session.version ? (
         <Button type="button" onClick={google.retryGoogleChallenge}>
-          {retryLabel}
+          {t(retryLabel)}
         </Button>
       ) : (
         <GoogleOAuthProvider
-          key={google.challenge.nonce}
+          key={`${google.challenge.nonce}:${language}`}
           clientId={google.googleClientId}
+          locale={language}
           onScriptLoadSuccess={() => {
             if (google.isCurrentChallenge(google.challenge)) {
               google.setSdkReady(true);
@@ -385,7 +386,6 @@ function GoogleAuthSection({ mode, session, otherBusy, google }) {
               theme="outline"
               size="large"
               shape="rectangular"
-              locale="vi"
               onSuccess={response => google.handleGoogleSuccess(response, google.challenge)}
               onError={() =>
                 google.rejectGoogleChallenge(
