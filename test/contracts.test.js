@@ -185,6 +185,50 @@ test("Catalog preview checks every route and rejects stale registered metadata",
   assert.throws(() => catalogPreview(catalog, [...modules, partial]), /conflicting/);
 });
 
+function checkRoomExample(actual, expected) {
+  assert.deepEqual(actual, expected);
+  assert.ok(actual.data.items.length > 0);
+  for (const row of actual.data.items) assert.match(row.auditoriumName, /\S/);
+}
+
+test("Catalog examples reject missing, blank, changed and swapped rooms", () => {
+  const expected = { data: { items: [{ auditoriumName: "A" }, { auditoriumName: "B" }] } };
+  for (const name of [undefined, "", " ", "C"]) {
+    const changed = structuredClone(expected);
+    if (name === undefined) delete changed.data.items[1].auditoriumName;
+    else changed.data.items[1].auditoriumName = name;
+    assert.throws(() => checkRoomExample(changed, expected), assert.AssertionError);
+    if (name !== "C") assert.throws(() => checkRoomExample(changed, changed), assert.AssertionError);
+  }
+  const swapped = structuredClone(expected);
+  swapped.data.items.reverse();
+  assert.throws(() => checkRoomExample(swapped, expected), assert.AssertionError);
+});
+
+test("Catalog preview retains required room names and the showtime list example", async () => {
+  const catalog = await catalogFixture();
+  const path = "/operations/showtimes";
+  const route = catalog.routes.find(r => r.path === path && r.method === "get");
+  if (!existsSync(catalogPath)) {
+    // Exercise the registry before the Catalog owner module is available.
+    const item = z.object({ auditoriumName: z.string().min(1) });
+    route.responses[200] = {
+      description: "Preview fixture",
+      schema: z.object({ data: z.object({ items: z.array(item) }) }),
+      example: { data: { items: [{ auditoriumName: "Phòng xanh" }] } },
+    };
+  }
+  // The generator may share example objects with the input module.
+  const expected = structuredClone(route.responses[200].example);
+  const { specs } = catalogPreview(catalog);
+  const media = specs.core.paths[path].get.responses[200].content["application/json"];
+  const item = media.schema.properties.data.properties.items.items;
+  assert.ok(item.required.includes("auditoriumName"));
+  assert.equal(item.properties.auditoriumName.type, "string");
+  assert.ok(item.properties.auditoriumName.minLength >= 1);
+  checkRoomExample(media.example, expected);
+});
+
 test("Catalog preview rejects changed parameter signatures and HTTP statuses", async () => {
   const catalog = await catalogFixture();
   const movies = catalog.routes.find(route => route.path === "/movies" && route.method === "get");
@@ -230,7 +274,7 @@ test("Catalog preview covers both registries and requires the complete Google pa
   const login = auth.routes.find(route => route.path === "/auth/login");
   const original = inventory(source, owners, source);
   const run = snapshot => catalogPreview(catalog, owners, source, snapshot).report;
-  assert.equal(run(original).metadata, 85);
+  assert.equal(run(original).metadata, original.total);
 
   // Reuse login fixtures without importing N1's pending schemas.
   for (const path of google) {
@@ -240,7 +284,7 @@ test("Catalog preview covers both registries and requires the complete Google pa
     auth.routes.push({ ...login, path, operation: { ...login.operation, operationId } });
   }
   const extended = inventory(source, owners, source);
-  assert.equal(run(extended).metadata, 87);
+  assert.equal(run(extended).metadata, extended.total);
   assert.throws(() => run(original), /Incomplete Catalog preview/);
   const challenge = auth.routes.pop();
   assert.throws(() => run(extended), /Google OAuth/);

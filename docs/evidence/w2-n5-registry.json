@@ -1,10 +1,10 @@
 {
-  "total": 87,
-  "metadata": 38,
+  "total": 99,
+  "metadata": 50,
   "baseline": 49,
   "totals": {
     "core": {
-      "metadata": 34,
+      "metadata": 46,
       "baseline": 49
     },
     "payment": {
@@ -39,6 +39,10 @@
     },
     "core/internal": {
       "metadata": 1,
+      "baseline": 0
+    },
+    "core/community": {
+      "metadata": 12,
       "baseline": 0
     },
     "payment/internal": {
@@ -87,6 +91,11 @@
       "source": "baseline"
     },
     {
+      "key": "core DELETE /comments/{commentId}",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
       "key": "core DELETE /holds/{holdId}",
       "module": "booking",
       "source": "metadata"
@@ -95,6 +104,16 @@
       "key": "core DELETE /operations/showtimes/{showtimeId}",
       "module": "operations",
       "source": "baseline"
+    },
+    {
+      "key": "core DELETE /posts/{postId}",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
+      "key": "core DELETE /posts/{postId}/reaction",
+      "module": "community",
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/auditoriums",
@@ -242,6 +261,21 @@
       "source": "metadata"
     },
     {
+      "key": "core GET /posts",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /posts/{postId}",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /posts/{postId}/comments",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
       "key": "core GET /showtimes",
       "module": "catalog",
       "source": "baseline"
@@ -257,8 +291,18 @@
       "source": "baseline"
     },
     {
+      "key": "core PATCH /comments/{commentId}",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
       "key": "core PATCH /holds/{holdId}",
       "module": "booking",
+      "source": "metadata"
+    },
+    {
+      "key": "core PATCH /posts/{postId}",
+      "module": "community",
       "source": "metadata"
     },
     {
@@ -392,6 +436,21 @@
       "source": "baseline"
     },
     {
+      "key": "core POST /posts",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /posts/upload-url",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /posts/{postId}/comments",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
       "key": "core POST /showtimes/{showtimeId}/holds",
       "module": "booking",
       "source": "metadata"
@@ -465,6 +524,11 @@
       "key": "core PUT /operations/showtimes/{showtimeId}/status",
       "module": "operations",
       "source": "baseline"
+    },
+    {
+      "key": "core PUT /posts/{postId}/reaction",
+      "module": "community",
+      "source": "metadata"
     },
     {
       "key": "notification POST /internal/notifications",

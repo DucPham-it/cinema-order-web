@@ -80,6 +80,11 @@ export function createHttpSecurity() {
       60,
     ),
 
+    communityWriteLimiter: createIpLimiter(
+      60 * 1000,
+      60,
+    ),
+
     compress: compression({
       threshold: 1024,
 

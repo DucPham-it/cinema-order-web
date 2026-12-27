@@ -401,6 +401,7 @@ export const translations = {
   "Chưa có tên rạp": "Cinema name unavailable",
   "Sửa quyền": "Edit permissions",
   "Đặt mật khẩu": "Set password",
+  "Ảnh tạm thời sẽ mất khi tải lại trang hoặc kết thúc phiên đăng nhập.": "This temporary photo is cleared when you reload the page or end your sign-in session.",
   "Hủy đặt chỗ": "Cancel booking",
   "Bạn muốn gửi yêu cầu hủy đặt chỗ này?": "Do you want to request cancellation of this booking?",
   "Xác nhận hủy": "Confirm cancellation",

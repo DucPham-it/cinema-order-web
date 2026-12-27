@@ -1,3 +1,4 @@
+import { communityPaths, createCommunityRouter } from "./modules/community/routes.js";
 import { readFileSync } from "node:fs";
 import { Router } from "express";
 import swaggerUi from "swagger-ui-express";
@@ -89,6 +90,7 @@ const implementedPaths = [
   ...bookingPaths,
   ...operationsPaths,
   ...reportingPaths,
+  ...communityPaths,
 ];
 
 const authPaths = [
@@ -258,6 +260,10 @@ export function createCoreRoutes({
 
   // Sales reporting
   apiRouter.use(createReportingRouter({ db, auth }));
+
+  apiRouter.use(createCommunityRouter({
+    db, auth, env, writeLimiter: security.communityWriteLimiter,
+  }));
 
   apiRouter.use(bookingModule.router);
 

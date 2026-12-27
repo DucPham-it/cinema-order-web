@@ -57,7 +57,9 @@ test("Now Showing pauses for keyboard focus, resumes on exit and books the visib
   });
   await page.clock.install();
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "NOW SHOWING", exact: true })).toBeVisible();
+  const heading = page.getByRole("heading", { name: "PHIM ĐANG CHIẾU", exact: true });
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveText("NOW SHOWING");
   const carousel = page.getByRole("region", { name: "Phim nổi bật đang chiếu" });
   await expect(carousel.getByRole("button", { name: movie.title, exact: true })).toHaveAttribute("aria-pressed", "true");
   const book = carousel.locator(".film-frame.active a").first();
@@ -181,7 +183,7 @@ test("quick booking clears dependent choices and opens seats", async ({ page }) 
   await page.goto("/");
   const bar = page.getByRole("form", { name: "Đặt vé nhanh" });
   const catalog = page.getByRole("heading", { name: "Phim tại rạp", exact: true });
-  const featured = page.getByRole("heading", { name: "NOW SHOWING", exact: true });
+  const featured = page.getByRole("heading", { name: "PHIM ĐANG CHIẾU", exact: true });
   const lookup = page.getByRole("heading", { name: "Tra cứu vé đã đặt", exact: true });
   const [featuredBox, barBox, catalogBox, lookupBox] = await Promise.all(
     [featured, bar, catalog, lookup].map(element => element.boundingBox()),

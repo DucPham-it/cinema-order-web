@@ -1,5 +1,123 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-catalog-7b85d60"></a>
+## N5 · Kiểm tra Catalog sau cập nhật #93 ngày 27/12/2026
+
+Ghép local `107a6fb` với [#93 tại 7b85d60](https://github.com/DucPham-it/cinema-order-web/pull/93/commits/7b85d60abe0237d49428a40c4b7c6ed7bfce0bec). Kiểm tra UI Localization ở thư mục riêng từ cùng mốc Catalog. `a764276` đã bao gồm `7b85d60`. Mã cây Git dưới đây ghi nhận nội dung trước khi cập nhật tài liệu.
+
+| Bản ghép | Cây Git | Sandbox + Compose | Preview với HTTP giả lập | Tải lại / báo cáo / SSR với Core thật |
+|---|---|---:|---:|---:|
+| Catalog + #93 | `085c695cf061d78b5625af4e7b65e9840676aee9` | 44/44 | 133/133 | 27 / 18 / 3 |
+| Catalog + UI Localization | `9444e794418a6df3a034ef90cb74b6016dcb0fd1` | 44/44 | 137/137 | 27 / 18 / 3 |
+
+- Trên Windows, Node 24.21.0 và Chromium, chạy [Compose acceptance](../../tests/e2e/README.md#n5-compose-acceptance) với DB sandbox, Catalog UI và axe. Mỗi bản chạy trên DB riêng. Ở 360, 768 và 1280 px, kiểm tra tải lại, focus và axe cho khách, Admin, Manager. Đối chiếu các hàng và tổng báo cáo theo ngày, rạp, phim với Core cho hai vai trò quản lý, kiểm tra biểu đồ SVG và trang chia sẻ phim. Mỗi bản còn qua 6 ca bàn phím, đăng xuất, 5 phản hồi 422 và 1 phản hồi 429. Các lượt UI chạy riêng với 44 test sandbox.
+- Dùng `CI=true` và `npx playwright test --config playwright.n5-preview.config.js --retries=0 --workers=2` trên bản build production. Cả hai lượt đều không bỏ qua ca nào. Riêng Catalog + #93 còn đạt 310/310 Vitest frontend và 180/180 Playwright mock mặc định. Phạm vi axe giới hạn ở các trạng thái đã mở.
+
+### Hồi quy Catalog sau rà soát ngày 27/12/2026
+
+Trên bản ghép local `107a6fb` + `7b85d60` sau khi sửa runner, hai bộ sandbox và Compose đạt 47/47, không bỏ qua ca nào. Lượt chạy riêng với Core thật đạt 27 lượt tải lại kèm focus và axe, 18 báo cáo và 3 lượt SSR. Các số liệu này chỉ áp dụng cho Catalog. Bản ghép thử UI Localization ở bảng trên dùng runner cũ.
+
+- Kiểm tra từng ô tên, doanh thu ròng, vé hiệu lực, tỷ lệ lấp đầy và toàn bộ dòng vé hủy, ghế đã bán, sức chứa. Ví dụ, `11 / 20` phải bị từ chối khi Core trả `1 / 2`.
+- Recharts bỏ cột có doanh thu bằng 0. Kiểm tra số cột hiển thị với doanh thu khác 0 và nhãn trục khớp Core khi cả kỳ bằng 0. Thử riêng SalesChart với dữ liệu hỗn hợp và toàn số 0 ở ba chiều rộng đạt 6/6 trên Chromium, không nạp CSS ứng dụng trong phép thử riêng.
+- Kiểm tra focus bị ẩn bởi phần tử cha và đối chiếu `title`, `main h1`, `og:title` từ HTML gốc đã giải mã thực thể, kể cả tên phim chứa ký tự đặc biệt.
+
+Production preview đạt 133/133. Playwright mock lần đầu đạt 179/180, hết thời gian chờ liên kết đặt mật khẩu theo ID ở 768 px. Ca này đạt 5/5 khi chạy riêng, sau đó cả bộ kiểm thử đạt 180/180 khi tắt retry. Chưa xác định nguyên nhân lần chờ quá hạn.
+
+<a id="n5-ci-2712"></a>
+### CI trên các SHA nguồn
+
+| Nguồn và run | Dòng API được chạy trên 49 file | Playwright mock | Job |
+|---|---:|---:|---|
+| [main · 00ba67b](https://github.com/DucPham-it/cinema-order-web/actions/runs/52056547148) | [2.393/2.688 (89,02%)](https://github.com/DucPham-it/cinema-order-web/actions/runs/52056547148/artifacts/17953779193) | [144 đạt](https://github.com/DucPham-it/cinema-order-web/actions/runs/52056547148/artifacts/17955255255) | [Audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52056547148/job/160959579220) · [Compose](https://github.com/DucPham-it/cinema-order-web/actions/runs/52056547148/job/160959578871) |
+| [#93 · 7b85d60](https://github.com/DucPham-it/cinema-order-web/actions/runs/52082543545) | [2.398/2.693 (89,04%)](https://github.com/DucPham-it/cinema-order-web/actions/runs/52082543545/artifacts/17964014947) | [180 đạt](https://github.com/DucPham-it/cinema-order-web/actions/runs/52082543545/artifacts/17964604753) | [Audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52082543545/job/161042470538) · [Compose](https://github.com/DucPham-it/cinema-order-web/actions/runs/52082543545/job/161042470613) |
+
+Cả hai run đạt 5/5 job Actions và vượt ngưỡng 60% dòng API. Cần chạy CI riêng trên SHA phát hành. Các commit đã merge liên quan tới triển khai, DB, Compose và Swagger gồm [#81 · 5cd26e0](https://github.com/DucPham-it/cinema-order-web/commit/5cd26e0158c09ce148eb57010c1613079662db85), [#82 · 630d240](https://github.com/DucPham-it/cinema-order-web/commit/630d2407e243236b7780f8639d2b1eed70870bc3), [#87 · bfa4874](https://github.com/DucPham-it/cinema-order-web/commit/bfa4874a79bdaa04d6759f3507fcf0b5be91c148), [#89 · 00ba67b](https://github.com/DucPham-it/cinema-order-web/commit/00ba67bb82581f6c7af2412567d06781ae13b2f6), [#91 · e8b1238](https://github.com/DucPham-it/cinema-order-web/commit/e8b12386e27df1dd8fade31cdf8b1bd3277a272e).
+
+<a id="n5-cloud-2712"></a>
+### Kiểm tra công khai trên Render và Vercel
+
+Lúc 15:59:32 ngày 27/12/2026 (UTC+7), 16/16 kiểm tra chỉ đọc trả HTTP 200. Chạy `node scripts/cloud-smoke.mjs blueprint`, `node scripts/check-cloud.mjs web`, sau đó dùng bốn origin công khai bên dưới cho hai chế độ `origins` và `http` của [cloud-smoke](../../scripts/cloud-smoke.mjs).
+
+| Dịch vụ | Kiểm tra |
+|---|---|
+| [Vercel](https://cinema-order-web.vercel.app) | SPA, proxy `/api/v1/movies`, HTML và Open Graph của trang chia sẻ phim |
+| [Core](https://cinema-core.onrender.com/health) | Đúng dịch vụ, DB sẵn sàng, [Swagger](https://cinema-core.onrender.com/docs/), bundle, preset, init và OpenAPI JSON |
+| [Payment](https://cinema-payment-1kqs.onrender.com/health) | Đúng dịch vụ, DB sẵn sàng, [Swagger](https://cinema-payment-1kqs.onrender.com/docs/), bundle, preset, init và OpenAPI JSON |
+| [Notification](https://cinema-notification-m5w6.onrender.com/health) | Đúng dịch vụ và DB sẵn sàng |
+
+GitHub ghi nhận triển khai thành công ở `cdb96b7` trên `feat/supabase-integration` cho Core, Payment và Notification (ID lần lượt `8863358478`, `8863358486`, `8863358521`). Chưa xác định SHA đang phục vụ từng URL. Máy kiểm tra thiếu cấu hình riêng để xác nhận các profile Core, Payment, Notification và Google. Cần đối chiếu biến môi trường, quyền DB thực tế của tiến trình, đăng nhập, đặt vé, webhook, email và quyền người chấm trước khi chốt release.
+
+<a id="n5-review-2712"></a>
+### W3-N5-AC26 · Review chéo đến 27/12/2026
+
+N5 (`havanng0201-lgtm`) đã review 19 PR dưới đây. Mỗi quyết định gắn với bản đã xem. Trao đổi sau khi yêu cầu sửa không đồng nghĩa với duyệt.
+
+| Mã | Tên thành viên | GitHub | PR và phạm vi | Review và phản hồi của N5 |
+|---|---|---|---|---|
+| N1 | Ly Ngoc Chau | @qaztyhn | [#38](https://github.com/DucPham-it/cinema-order-web/pull/38) Auth | [Yêu cầu sửa c4d6f04](https://github.com/DucPham-it/cinema-order-web/pull/38#pullrequestreview-6422604907) → [Nhận xét 6edb1a8](https://github.com/DucPham-it/cinema-order-web/pull/38#pullrequestreview-6423776394) → [Duyệt c517617](https://github.com/DucPham-it/cinema-order-web/pull/38#pullrequestreview-6427811094) |
+| N4 | Duc Pham | @DucPham-it | [#40](https://github.com/DucPham-it/cinema-order-web/pull/40) Webhook | [Duyệt b34fcde](https://github.com/DucPham-it/cinema-order-web/pull/40#pullrequestreview-6427937142) |
+| N3 | NguyenKhanhHoang | @KirinVN1902 | [#42](https://github.com/DucPham-it/cinema-order-web/pull/42) Booking | [Duyệt de83df7](https://github.com/DucPham-it/cinema-order-web/pull/42#pullrequestreview-6430710864) |
+| N4 | Duc Pham | @DucPham-it | [#43](https://github.com/DucPham-it/cinema-order-web/pull/43) Payment và QR | [Yêu cầu sửa 3e771f9](https://github.com/DucPham-it/cinema-order-web/pull/43#pullrequestreview-6434232126) → [Duyệt 00e2903](https://github.com/DucPham-it/cinema-order-web/pull/43#pullrequestreview-6480603221) |
+| N2 | Nguyen Phan Khanh Dang | @DangSkywalker | [#47](https://github.com/DucPham-it/cinema-order-web/pull/47) Quyền Admin | [Yêu cầu sửa 6a77072](https://github.com/DucPham-it/cinema-order-web/pull/47#pullrequestreview-6459540817) → [Duyệt 6b923b0](https://github.com/DucPham-it/cinema-order-web/pull/47#pullrequestreview-6478525723) |
+| N1 | Ly Ngoc Chau | @qaztyhn | [#54](https://github.com/DucPham-it/cinema-order-web/pull/54) Hồi quy tích hợp | [Nhận xét 8198d1c](https://github.com/DucPham-it/cinema-order-web/pull/54#pullrequestreview-6493036012) |
+| N1 | Ly Ngoc Chau | @qaztyhn | [#55](https://github.com/DucPham-it/cinema-order-web/pull/55) Hết hạn thanh toán | [Duyệt bfc59ae](https://github.com/DucPham-it/cinema-order-web/pull/55#pullrequestreview-6493034374) |
+| N3 | NguyenKhanhHoang | @KirinVN1902 | [#56](https://github.com/DucPham-it/cinema-order-web/pull/56) Minh chứng AC | [Yêu cầu sửa 04da277](https://github.com/DucPham-it/cinema-order-web/pull/56#pullrequestreview-6493218651) → [Duyệt 03409a1](https://github.com/DucPham-it/cinema-order-web/pull/56#pullrequestreview-6496168304) |
+| N1 | Ly Ngoc Chau | @qaztyhn | [#57](https://github.com/DucPham-it/cinema-order-web/pull/57) Hủy đơn | [Duyệt aa8d04d](https://github.com/DucPham-it/cinema-order-web/pull/57#pullrequestreview-6496168437) |
+| N2 | Nguyen Phan Khanh Dang | @DangSkywalker | [#60](https://github.com/DucPham-it/cinema-order-web/pull/60) Catalog và DB | [Yêu cầu sửa d6d9b1d](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6498288577) → [Duyệt f7ec2f2](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6505590278) |
+| N3 | NguyenKhanhHoang | @KirinVN1902 | [#61](https://github.com/DucPham-it/cinema-order-web/pull/61) Giao diện | [Yêu cầu sửa 73272ac](https://github.com/DucPham-it/cinema-order-web/pull/61#pullrequestreview-6502277729) |
+| N2 | Nguyen Phan Khanh Dang | @DangSkywalker | [#63](https://github.com/DucPham-it/cinema-order-web/pull/63) TMDB | [Duyệt c8570db](https://github.com/DucPham-it/cinema-order-web/pull/63#pullrequestreview-6505618649) |
+| N1 | Ly Ngoc Chau | @qaztyhn | [#65](https://github.com/DucPham-it/cinema-order-web/pull/65) Prototype | [Yêu cầu sửa b821fde](https://github.com/DucPham-it/cinema-order-web/pull/65#pullrequestreview-6505904315) → [Trao đổi 5604891](https://github.com/DucPham-it/cinema-order-web/pull/65#issuecomment-8067812233) → [Trao đổi fd3c16a](https://github.com/DucPham-it/cinema-order-web/pull/65#issuecomment-8087265187) |
+| N1 | Ly Ngoc Chau | @qaztyhn | [#66](https://github.com/DucPham-it/cinema-order-web/pull/66) Google | [Yêu cầu sửa f2a4ceb](https://github.com/DucPham-it/cinema-order-web/pull/66#pullrequestreview-6508230747) → [Duyệt 00b2968](https://github.com/DucPham-it/cinema-order-web/pull/66#pullrequestreview-6508439708) |
+| N1 | Ly Ngoc Chau | @qaztyhn | [#69](https://github.com/DucPham-it/cinema-order-web/pull/69) SeatMap | [Yêu cầu sửa fe864d9](https://github.com/DucPham-it/cinema-order-web/pull/69#pullrequestreview-6513092070) |
+| N3 | NguyenKhanhHoang | @KirinVN1902 | [#70](https://github.com/DucPham-it/cinema-order-web/pull/70) Đặc tả cộng đồng | [Yêu cầu sửa 8c28b8e](https://github.com/DucPham-it/cinema-order-web/pull/70#pullrequestreview-6513012894) |
+| N3 | NguyenKhanhHoang | @KirinVN1902 | [#71](https://github.com/DucPham-it/cinema-order-web/pull/71) Giao diện | [Yêu cầu sửa d1a58aa](https://github.com/DucPham-it/cinema-order-web/pull/71#pullrequestreview-6513187871) |
+| N1 | Ly Ngoc Chau | @qaztyhn | [#88](https://github.com/DucPham-it/cinema-order-web/pull/88) Giao diện và CI | [Yêu cầu sửa 6413d11](https://github.com/DucPham-it/cinema-order-web/pull/88#pullrequestreview-6519201199) → [Trao đổi về #92](https://github.com/DucPham-it/cinema-order-web/pull/88#issuecomment-8110409269) → [Trao đổi feb5514](https://github.com/DucPham-it/cinema-order-web/pull/88#issuecomment-8115899721) |
+| N1 | Ly Ngoc Chau | @qaztyhn | [#91](https://github.com/DucPham-it/cinema-order-web/pull/91) Swagger | [Duyệt fc1bd0e](https://github.com/DucPham-it/cinema-order-web/pull/91#pullrequestreview-6518403985) |
+
+<a id="n5-catalog-ui-93"></a>
+## N5 · Catalog và giao diện tích hợp ngày 27/12/2026
+
+N5 kiểm tra local trên `fc4e7da` ghép [#93](https://github.com/DucPham-it/cinema-order-web/pull/93) tại `97ecd10`, cây Git trước khi bổ sung tài liệu, runner và regression test là `4bd6f01402186aad3d75863fb8b8490c2bd6d7ab`. Bản ghép gồm #88 tại `6413d11`, #89 và #92. Chưa có CI riêng cho bản ghép. [Sơ đồ route và state](../design/kien-truc-nen-tang-n5.md) ghi phạm vi N5 và các màn N4 bàn giao.
+
+### API thật trên Docker Compose
+
+Chạy nguyên khối [N5 Compose acceptance](../../tests/e2e/README.md#n5-compose-acceptance) từ thư mục gốc trong Bash. Bật `N5_SANDBOX_DB=1` cho migration/seed và `N5_CATALOG_UI=1` cho [kịch bản Catalog](../../scripts/n5-catalog-ui.mjs), cùng các cờ live, browser, contract và axe trong khối lệnh. Windows cần Docker Desktop, Git Bash và `N5_BASH` trỏ đến bash.exe để chạy hai test shell. Lượt kiểm tra local dùng Node 24.21.0, Chromium và axe-core 4.14.1.
+
+Hai bộ `test/n5-sandbox.test.js`, `test/n5-compose-acceptance.test.js` đạt 41/41 lần đầu và 44/44 sau khi thêm ba regression test về chọn phản hồi báo cáo, outline và biểu đồ. Các số đếm UI sau đây thuộc lượt chạy riêng của runner. Có 8 migration, 7 người dùng, 5 phim. Swagger Core khớp 83 cặp method/path, gồm `POST /auth/google` từng thiếu ở lượt trước. Chưa so khớp toàn bộ schema phản hồi. Runner đạt 6 ca bàn phím, axe, đăng xuất, 5 phản hồi 422 với body đã đổi và 1 phản hồi 429 nguyên trạng từ Core.
+
+N5 dùng Playwright kiểm tra giao diện với Core local, không giả lập phản hồi. Mỗi hàng dưới đây chạy ở 360, 768 và 1280 px. Mở trực tiếp, tải lại, kiểm tra URL, GET 200, vùng main, phần tử nhận Tab đầu giao với viewport và có `:focus-visible` với outline CSS khác màu trong suốt, độ rộng dương, tràn ngang toàn trang và axe với nhóm quy tắc A/AA của WCAG 2.0 và 2.1.
+
+| Phiên | Trang | Mẫu sau reload |
+|---|---|---|
+| Khách | Trang chủ, chi tiết phim đầu tiên từ API | 6/6 |
+| Admin | Danh mục rạp, người dùng, lịch vận hành, báo cáo ngày | 12/12 |
+| Manager | Lịch vận hành, báo cáo ngày | 6/6 |
+| Admin | Form tạo Staff/Manager | 3/3 |
+
+- Cả 27 mẫu không tràn ngang và không có vi phạm axe trong phạm vi quét. Mở và tải lại `/share/movies/:movieId` ở ba kích thước, HTML trả về 200 và chứa tên phim từ Core. Đây là kiểm tra theo mẫu, chưa đủ kết luận WCAG AA toàn ứng dụng.
+- AC05/09. Trên `/admin/users/new`, đối chiếu ID và tên rạp với `GET /cinemas`, chọn lần lượt Staff và Manager cùng rạp hợp lệ. Lượt đăng nhập bổ sung gặp 429 sau nhiều lần đăng nhập. Kiểm tra lại trên project Compose mới với cùng cấu hình. Không gửi lệnh tạo tài khoản. Cần đối chiếu E2E tạo và đăng nhập do N1 bàn giao.
+- AC07. Tại `/operations/reports`, lần lượt nhóm ngày, rạp và phim cho Admin và Manager. 18/18 tổ hợp có SVG biểu đồ hiển thị sau khi cuộn với ít nhất 50% diện tích giao viewport. Nhãn hàng trong bảng và các chỉ số tổng hợp khớp Core (doanh thu ròng, vé, combo, số vé phát hành, hiệu lực, tỷ lệ lấp đầy, ghế bán/sức chứa). Mỗi nhóm có một hàng trong seed. Runner chỉ nhận GET của bảng với đúng `groupBy`, `page=1` và `pageSize=12`. Không suy ra chiều cao từng cột biểu đồ từ số liệu API. Manager còn gọi cùng endpoint với `groupBy=movie&pageSize=100` để nạp lựa chọn phim. Lượt thăm dò chỉ lọc theo đường dẫn chưa xác nhận được bảng Manager ở 768 px, lượt cuối tách theo nhóm và phân trang.
+- Các project tạm được dọn sau khi kiểm tra quyền sở hữu. Kết quả này chỉ bổ sung minh chứng giao diện N5, chưa thay thế năm luồng nghiệp vụ do N1, N2 và N4 bàn giao.
+
+### Kiểm thử local và kích thước bản build
+
+- Node 24.21.0, `node --test test/n5-*.test.js test/contracts.test.js` đạt 154/159 sau khi bổ sung regression test. Năm ca cần trình duyệt được bỏ qua ở lượt offline và đều đạt trong bộ Compose 44/44. Vitest trên cinema-shell, forms và operations/workspace đạt 70/70.
+- `npx playwright test --config playwright.n5-preview.config.js --retries=0 --workers=2` đạt 132/132 trên bản build với API giả lập. Lượt dev server với `npx playwright test --retries=0 --workers=2` đạt 176/176. Không gộp số ca này với API thật.
+- `npm --prefix apps/web run build -- --manifest` thành công. Theo manifest và gzip mặc định của Node, JS entry 514.168 byte, gzip 167.136 byte. Vite cảnh báo vượt 500 kB trước gzip. Không dùng kích thước một file để kết luận ngân sách tải trang.
+- Router tách trang Catalog (31.696 byte), Admin Catalog (10.967 byte) và SalesReport (7.776 byte). SalesReport tải riêng SalesChart (429.663 byte, gzip 123.932 byte). Đối chiếu Resource Timing sau reload thấy chunk biểu đồ trên báo cáo có dữ liệu và không có trên các mẫu khác. Giữ ranh giới lazy hiện tại, chuyển N1 đo initial transfer và Lighthouse trên SHA cuối.
+
+### CI của các nhánh nguồn
+
+| PR và SHA | CI, audit và artifact | Coverage dòng API | Playwright mock |
+|---|---|---|---|
+| [#89](https://github.com/DucPham-it/cinema-order-web/pull/89) · `7fadc7f` | [verify](https://github.com/DucPham-it/cinema-order-web/actions/runs/52029902824) · [audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52029902824/job/160873579926) | [2.393/2.688 · 89,02%](https://github.com/DucPham-it/cinema-order-web/actions/runs/52029902824/artifacts/17943697520) | [144 đạt ngay, 2 đạt sau retry](https://github.com/DucPham-it/cinema-order-web/actions/runs/52029902824/artifacts/17943688842) |
+| [#92](https://github.com/DucPham-it/cinema-order-web/pull/92) · `199c18b` | Chỉ hai check Vercel trên nhánh đích `fix/ui` | Không có artifact riêng | Không có run Actions riêng |
+| [#93](https://github.com/DucPham-it/cinema-order-web/pull/93) · `97ecd10` | [verify](https://github.com/DucPham-it/cinema-order-web/actions/runs/52051758399) · [audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52051758399/job/160944215841) | [2.398/2.693 · 89,04%](https://github.com/DucPham-it/cinema-order-web/actions/runs/52051758399/artifacts/17953030610) | [176 đạt ngay, 0 flaky](https://github.com/DucPham-it/cinema-order-web/actions/runs/52051758399/artifacts/17952960789) |
+
+Hai run có audit backend và frontend đều ghi nhận 0 lỗ hổng, coverage vượt 60%. Hai ca retry của #89 thuộc `n5-catalog.spec.js` (lọc, giờ địa phương, kết quả rỗng ở 360 và 768 px). Đọc `coverage-summary.json` và `e2e.json` theo từng SHA. Không cộng số liệu giữa các PR.
+
+AC01/21/24 còn chờ review, xác nhận trên SHA phát hành, báo cáo E2E của owner, bàn giao hiệu năng N1/N2 và URL cloud. N2 có sửa phản hồi Showtimes tại `645bc65`, ngoài bản ghép này. Chờ tích hợp và đối chiếu hợp đồng trước khi chốt Registry Catalog.
+
 ## N5 · Kiểm tra local sau review [#89](https://github.com/DucPham-it/cinema-order-web/pull/89) ngày 27/12/2026
 
 Trên bản ghép local của `b65900d` với main `bfa4874`, N5 chạy hai project Docker Desktop riêng. Lượt cuối dùng Edge và axe-core 4.14.1. Kết quả này chưa xác nhận CI của bản ghép hay môi trường cloud.
@@ -31,6 +149,30 @@ Artifact của [run 51952763777](https://github.com/DucPham-it/cinema-order-web/
 - Trên Docker Desktop, tạo riêng một volume và một network trùng tên tài nguyên đích nhưng thiếu nhãn Compose. Với từng loại, cả `--preflight` và `--check-cleanup` đều dừng với mã 1. Đã xác minh tài nguyên thử còn nguyên rồi dọn riêng theo nhãn thử. Một project trống qua preflight, bị chặn khi đang chạy và qua lại sau khi hạ stack. Kiểm thử mô phỏng bao gồm cả nhãn sai project và lỗi truy vấn Docker.
 - Sau sửa, nhóm Compose trên Edge đạt 27/27. Bộ Node mở rộng đạt 148/148, gồm nhóm trên. Scanner Python đạt 12/12. Runner UI với axe đạt 6 ca bàn phím, 5 phản hồi 422, 1 phản hồi 429 và logout. Đã kiểm tra thông báo lỗi HTTP với dữ liệu giả, không in nội dung lỗi gốc.
 - Trong container Linux Node 22, nhóm offline đạt 21 test, gồm Bash với README ở cả LF và CRLF. Bỏ qua một test cần trình duyệt, đã chạy riêng trong nhóm Edge. Kết quả local này chưa xác nhận job GitHub Actions.
+
+<a id="n5-catalog-acceptance"></a>
+## W3-N5 · Tích hợp thử Catalog và Operations ngày 25/12/2026
+
+### Nguồn và cách tái hiện
+
+Lượt Compose `481e81ff-fb2b-443f-854f-8122e18398d2` dùng chung cho cả bốn nhóm. Mã lượt chạy và SHA nền nằm trong JSON. SHA N2 và cây Git bên dưới được đối chiếu riêng tại checkout tạm.
+
+Trong checkout tạm tại [360e614](https://github.com/DucPham-it/cinema-order-web/commit/360e6144329008e928138b933027e0bbc93f851d), ghép [#60 tại f7ec2f2](https://github.com/DucPham-it/cinema-order-web/commit/f7ec2f221b771939488b53a234589043752afe53) bằng `git merge --no-commit --no-ff f7ec2f2`. Giữ các dòng W3-N5-AC22–26 của N5 trong khối xung đột duy nhất ở ac-evidence.md và giữ các thay đổi N2 ngoài khối đó. Cây Git trước và sau bốn nhóm là `6e5a896998e222ad363f31ab2792784817ebb29d`. Không ghép #61 hay #63 vào lượt này.
+
+- **AC02.** Chạy [quy trình preview](#n5-w3-handoff) trên bản ghép. Registry thử dùng metadata cho 85/85 operation, cả ba spec khớp khi chạy lại với `--check`. Redocly còn ba cảnh báo URL localhost, không lỗi. Metadata N2 đạt 3/3. Chạy lại riêng bộ contracts đã bổ sung sau khi kết thúc Compose, đạt 18/18 với module N2 thật. GET /operations/showtimes yêu cầu auditoriumName kiểu chuỗi không rỗng và example có tên phòng. Ba spec chính thức vẫn dùng 36/85 operation từ metadata, 49 từ baseline. Sau khi #60 merge cần đăng ký module, sinh lại spec và đối chiếu inventory trước khi công bố.
+- **AC03, AC08, AC15.** Trên Edge và Core thật, đăng nhập lần lượt Staff, Manager, Admin. Tải lại /operations/showtimes ở 360, 768 và 1280 px cho mỗi vai trò. Tại từng kích thước, so khớp tên phòng của 2, 2 và 5 dòng với PostgreSQL theo auditoriumId. Mở Khán giả ở dòng đầu, kiểm tra HTTP 200, tiêu đề có tên phòng và trang không tràn ngang. Đạt 9/9 tổ hợp. Staff và Manager không gọi danh mục phòng Admin. Bộ RTL Operations đạt 25/25, gồm tên phòng thật và nhãn dự phòng khi thiếu tên.
+- **AC21.** Chạy [runner N5](../../tests/e2e/README.md#running-all-compose-suites) với Edge, bốn DB tạm độc lập và cùng run ID. [Tóm tắt đã quét](w3-n5-catalog-compose.json) ghi Auth Customer 3/3, Auth Staff 2/2, Booking 10/10, Operations 2/2. Health đạt cả bốn nhóm, không lỗi, bỏ qua, flaky hay retry. Các suite nghiệp vụ do N1, N2 và N4 bàn giao. Đây là lượt tích hợp local có `dirty: true`. Chạy lại trên SHA phát hành sạch và đối chiếu đủ năm luồng trước khi chốt.
+- **AC23.** Kiểm tra ngoại tuyến [Render](../../render.yaml) đạt với ba service Core, Payment và Notification, health /health và cấu hình TLS. [Vercel](../../apps/web/vercel.json) giữ thứ tự API, share, SPA nhưng hai rewrite đầu vẫn dùng replace-with-core. Còn thiếu SHA migration Supabase đã triển khai, project được xác nhận, URL và cấu hình thật. Xem [điều kiện trước deploy](../runbooks/n5-cloud-readiness.md#n5-catalog-cloud). Chưa chạy migration, webhook hoặc email trên cloud.
+
+### AC18, AC19, AC24 · CI của PR #64
+
+[PR #64](https://github.com/DucPham-it/cinema-order-web/pull/64) tại [f1e54df](https://github.com/DucPham-it/cinema-order-web/commit/f1e54df2d26ba24f7db048fe83a0ca13290e4f04) đạt 5/5 kiểm tra. Đọc lại bốn ZIP của [run 51747568308](https://github.com/DucPham-it/cinema-order-web/actions/runs/51747568308), CRC đều đạt. [API coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/51747568308/artifacts/17832828091) đạt 2.175/2.513 dòng (86,54%, ngưỡng 60%). [Playwright mock](https://github.com/DucPham-it/cinema-order-web/actions/runs/51747568308/artifacts/17833653298) đạt 104/104, không skip hoặc flaky. [Foundation](https://github.com/DucPham-it/cinema-order-web/actions/runs/51747568308/artifacts/17832219790) và [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/51747568308/artifacts/17833341987) thuộc cùng run. Cần quyền đọc GitHub Actions và artifact có thời hạn. Các số liệu này chỉ áp dụng cho #64, chưa bao gồm nhánh này hoặc bản ghép #60.
+
+### AC01, AC26 · Review và phụ thuộc
+
+- N2 #60 chuyển từ [yêu cầu sửa d6d9b1d](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6498288577) sang [approve f7ec2f2](https://github.com/DucPham-it/cinema-order-web/pull/60#pullrequestreview-6505590278) sau khi kiểm tra tên phòng, phân quyền, UI và bàn giao DB. N4 còn yêu cầu thay đổi tại mốc kiểm tra.
+- [Approve #63 tại c8570db](https://github.com/DucPham-it/cinema-order-web/pull/63#pullrequestreview-6505618649) trong lượt riêng. Nạp SQL hai lần giữ 25 phim, 12 thể loại, 59 liên kết, 5 suất và 8 booking. Cả 20 phim TMDB xuất hiện ngay trên danh sách và SSR. Poster và oEmbed đạt 20/20, chưa xác nhận phát hết video. Phim mẫu không có suất hiện thông báo và không có liên kết chọn ghế. Đã đề nghị sửa mô tả PR.
+- [#62](https://github.com/DucPham-it/cinema-order-web/pull/62) đã merge vào main tại 844e37b. [#61](https://github.com/DucPham-it/cinema-order-web/pull/61) còn conflict và [#64](https://github.com/DucPham-it/cinema-order-web/pull/64) còn chờ review tại thời điểm kiểm tra. Các mục bên dưới ghi kết quả lịch sử theo từng SHA.
 
 <a id="n5-compose-acceptance"></a>
 ## N5 · Nghiệm thu Compose ngày 25/12/2026

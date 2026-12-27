@@ -402,7 +402,7 @@ function GoogleButton({ google, isRegister, language }) {
 }
 
 function GoogleAuthSection({ mode, session, otherBusy, google }) {
-  const { language, t } = useLanguage();
+  const { t, language } = useLanguage();
   if (!google.googleEnabled || session.user) return null;
 
   const isRegister = mode === "register";
@@ -757,6 +757,7 @@ function ProfileForm({ profile, session }) {
           </div>
           <input ref={picker} type="file" accept={avatarTypes.join(",")} onChange={chooseAvatar} hidden />
           <p className="muted">{t("JPG, PNG hoặc WebP · tối đa 2 MB.")}</p>
+          <p className="muted">{t("Ảnh tạm thời sẽ mất khi tải lại trang hoặc kết thúc phiên đăng nhập.")}</p>
           {avatarError && <p role="alert" className="field-error">{t(avatarError)}</p>}
         </fieldset>
         <fieldset className="profile-details-pane" disabled={isSubmitting}>

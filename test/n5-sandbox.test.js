@@ -290,6 +290,7 @@ const migrations = [
   "004_core_auth_version.sql", "005_week3_contract.sql", "006_google_auth.sql",
   "007_google_login_challenges.sql",
   "008_booking_showtime_snapshot.sql",
+  "009_community_posts.sql",
 ];
 
 function verifyDatabase(snapshot) {

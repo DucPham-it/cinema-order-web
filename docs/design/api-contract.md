@@ -7616,7 +7616,7 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 | `fullName` | `string` | Có | 1–100 ký tự |
 | `role` | `string` | Có | Enum: `customer`, `staff`, `manager`, `admin` (không trả `email`, `phone`) |
 
-**`ReactionType` (Enum):** `"like" | "love" | "haha" | "wow" | "sad" | "angry"`
+**`ReactionType` (Enum):** `"like" | "love" | "haha" | "wow" | "sad" | "angry" | "dizzy"`
 
 **`ReactionCounts`**
 
@@ -7628,7 +7628,8 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 | `wow` | `integer` | Có | `>= 0` |
 | `sad` | `integer` | Có | `>= 0` |
 | `angry` | `integer` | Có | `>= 0` |
-| `total` | `integer` | Có | Tổng 6 loại cảm xúc |
+| `dizzy` | `integer` | Có | `>= 0` (😵‍💫) |
+| `total` | `integer` | Có | Tổng 7 loại cảm xúc |
 
 **`CommunityPost`**
 
@@ -7664,6 +7665,7 @@ Body bắt buộc, phải khớp đúng một trong hai schema (oneOf):
 | GET | `/api/v1/posts` | Danh sách bài viết (bảng tin) | Query: `page` (1), `pageSize` (20, max 100), `movieId?` (UUID), `authorId?` (UUID) | `200` `{ items: CommunityPost[], pagination: Pagination }` | Public (optional Bearer JWT để điền `viewerReaction`) |
 | GET | `/api/v1/posts/{postId}` | Chi tiết một bài viết | Path: `postId` (UUID) | `200` `CommunityPost` | Public (optional Bearer JWT) |
 | POST | `/api/v1/posts` | Đăng bài viết mới | Body: `{ content* (1..5000), movieId? (UUID \| null), imageUrl? (URL \| null) }` | `201` `CommunityPost` | Authenticated (`customer`, `staff`, `manager`, `admin`) |
+| POST | `/api/v1/posts/upload-url` | Cấp Signed Upload URL cho ảnh bài viết | Body: `{ contentType* ("image/jpeg" \| "image/png" \| "image/webp"), fileSize* (1..5242880) }` | `201` `{ uploadUrl, publicUrl, method, headers, expiresInSeconds }` | Authenticated |
 | PATCH | `/api/v1/posts/{postId}` | Chỉnh sửa bài viết | Path: `postId`; Body: `{ content?, movieId?, imageUrl? }` (ít nhất 1 trường) | `200` `CommunityPost` | Chính chủ (`author_id === user.id`) |
 | DELETE | `/api/v1/posts/{postId}` | Xóa bài viết (soft delete) | Path: `postId` | `200` `{ deleted: true }` | Chính chủ hoặc `admin` |
 | PUT | `/api/v1/posts/{postId}/reaction` | Thả hoặc đổi cảm xúc | Path: `postId`; Body: `{ type* (ReactionType) }` | `200` `{ postId, viewerReaction, reactionCounts }` | Authenticated |

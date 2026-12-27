@@ -123,9 +123,9 @@ export async function checkFieldError(control, message, timeout = 5000) {
   await expect(control.page().getByText(message, { exact: true })).toBeVisible({ timeout });
 }
 
-export async function checkSubmitFocus(page, button) {
-  if (button === "Đăng nhập") {
-    const toggle = page.getByRole("button", { name: "Hiện mật khẩu", exact: true });
+export async function checkSubmitFocus(page, button, { requireToggle = false } = {}) {
+  const toggle = page.getByRole("button", { name: "Hiện mật khẩu", exact: true });
+  if (button === "Đăng nhập" && (requireToggle || await toggle.count())) {
     await expect(toggle).toBeFocused();
     await expect(toggle).toBeInViewport({ ratio: 1 });
     const password = page.getByLabel("Mật khẩu", { exact: true });
@@ -161,7 +161,7 @@ async function checkForm(page, fields, button, axe) {
       await page.keyboard.press("Tab");
     }
     stage = keyboard + " submit";
-    await checkSubmitFocus(page, button);
+    await checkSubmitFocus(page, button, { requireToggle: button === "Đăng nhập" });
     await page.keyboard.press("Enter");
     await expect(controls[0]).toBeFocused();
     for (const [index, control] of controls.entries()) {
@@ -249,7 +249,7 @@ export async function loginStaff(page, password) {
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   assert.equal(page.url(), login);
   await page.keyboard.press("Tab");
-  await checkSubmitFocus(page, "Đăng nhập");
+  await checkSubmitFocus(page, "Đăng nhập", { requireToggle: true });
   assert.equal(page.url(), login);
   await page.keyboard.press("Enter");
 }
@@ -308,6 +308,11 @@ async function run() {
     args: ["--host-resolver-rules=MAP localhost 127.0.0.1", "--no-proxy-server"],
   });
   try {
+    if (process.env.N5_CATALOG_UI === "1") {
+      stage = "Catalog setup";
+      const { checkCatalog } = await import("./n5-catalog-ui.mjs");
+      await checkCatalog(browser, password, axe, label => { stage = "Catalog " + label; });
+    }
     const page = await browser.newPage({ baseURL: origin, serviceWorkers: "block" });
     await page.context().route("**/*", route =>
       new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());
