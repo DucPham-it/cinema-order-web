@@ -489,6 +489,18 @@
   font-weight: 600;
 }
 
+.community-guest-cta a {
+  color: var(--primary-foreground, #ffffff);
+  background: var(--primary);
+  text-decoration: none;
+}
+
+.community-guest-cta a:hover {
+  color: var(--primary-foreground, #ffffff);
+  text-decoration: none;
+  filter: brightness(1.08);
+}
+
 .community-post-header {
   display: flex;
   align-items: flex-start;

@@ -2,6 +2,7 @@ import { useLanguage } from "../../lib/i18n.js";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Button } from "../../components/ui/button.jsx";
+import { BookingCodeBadge } from "../bookings/booking-summary.jsx";
 import { cinemaDateTime } from "../catalog/showtime-date.js";
 
 const canonicalCode = /^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/;
@@ -43,6 +44,7 @@ export function TicketList({ booking, movieTitle, cinemaName, auditoriumName, st
   startsAt = booking.showtime?.startsAt ?? startsAt;
   const showtime = Date.parse(startsAt);
   const showtimeDate = cinemaDateTime(locale, { dateStyle: "short", timeStyle: "short" });
+  const referenceCode = booking.bookingCode || booking.id;
   return <section className="booking-tickets my-4 space-y-3">
     <h2>{t("Vé điện tử")}</h2>
     <ul className="ticket-card-list">
@@ -52,6 +54,7 @@ export function TicketList({ booking, movieTitle, cinemaName, auditoriumName, st
           {ticket.status === "valid" && <span className="booking-status booking-status-confirmed">{t("Hợp lệ")}</span>}
         </div>
         {movieTitle && <h3 data-no-translate="">{movieTitle}</h3>}
+        <BookingCodeBadge code={referenceCode} />
         <p className="ticket-seat">{t("Ghế ")}<strong data-no-translate="">{ticket.seatLabel}</strong></p>
         {(cinemaName || auditoriumName) && <p className="booking-muted" data-no-translate="">{[cinemaName, auditoriumName].filter(Boolean).join(" · ")}</p>}
         {Number.isFinite(showtime) && <time dateTime={startsAt}>{showtimeDate.format(showtime)}</time>}

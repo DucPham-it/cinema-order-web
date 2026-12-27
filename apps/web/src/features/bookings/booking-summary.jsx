@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useLanguage } from "../../lib/i18n.js";
 import { cinemaDateTime, showtimeTimeLabel } from "../catalog/showtime-date.js";
 import { formatVnd } from "../../lib/format.js";
@@ -9,6 +10,47 @@ export const bookingStatus = {
 
 const seatKinds = { standard: "Thường", regular: "Thường", vip: "VIP", couple: "Đôi" };
 export const displayPrice = value => value == null ? "—" : formatVnd(value);
+
+export function BookingCodeBadge({ code }) {
+  const { t } = useLanguage();
+  const [copied, setCopied] = useState(false);
+  if (!code) return null;
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <div className="booking-reference booking-code-row">
+      <span className="booking-code-label">{t("Mã đặt chỗ")}:</span>{" "}
+      <code className="select-all booking-code-value" aria-label={t("Mã dùng để tra cứu đặt chỗ")}>{code}</code>
+      <button
+        type="button"
+        className="booking-code-copy"
+        onClick={handleCopy}
+        aria-label={copied ? t("Đã sao chép mã đặt chỗ") : t("Sao chép mã đặt chỗ")}
+        title={copied ? t("Đã sao chép") : t("Sao chép mã đặt chỗ")}
+      >
+        {copied ? (
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        ) : (
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
 
 export function BookingPair({ label, children, noTranslate = false }) {
   return <div className="booking-pair"><span>{label}</span><strong data-no-translate={noTranslate ? "" : undefined}>{children}</strong></div>;
@@ -44,12 +86,12 @@ export function BookingSummary({ booking, showStatus = true, showtimeInfo }) {
   const cinemaName = booking.showtime?.cinemaName ?? showtimeInfo?.cinemaName;
   const movieTitle = booking.showtime?.movieTitle ?? showtimeInfo?.movieTitle;
   const { seats = [], combos = [], contact } = booking;
+  const referenceCode = booking.bookingCode || booking.id;
+  const shownOnTicket = booking.status === "confirmed" && booking.tickets?.length > 0;
   return <div className="booking-review">
     <div className="booking-review-top">
       <div>
-        {booking.bookingCode && <div className="booking-reference">
-          <code className="select-all" aria-label={t("Mã dùng để tra cứu đặt chỗ")}>{booking.bookingCode}</code>
-        </div>}
+        {!shownOnTicket && <BookingCodeBadge code={referenceCode} />}
         <h3>{movieTitle ? <span data-no-translate="">{movieTitle}</span> : t("Đơn đặt vé")}</h3>
       </div>
       {showStatus && booking.status && <span className={`booking-status booking-status-${booking.status}`}>

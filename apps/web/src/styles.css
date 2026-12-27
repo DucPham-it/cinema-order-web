@@ -203,10 +203,10 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
 }
 
 .hero-carousel {
-  --frame-w: min(84vw, 1140px);
+  --frame-w: min(88vw, 1240px);
   --frame-gap: 16px;
   position: relative;
-  --track-min: clamp(246px, 100svh - 35rem, 466px);
+  --track-min: clamp(420px, 62svh, 580px);
   background: var(--cream);
   overflow: hidden;
   isolation: isolate;
@@ -1263,8 +1263,14 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .booking-review h3 { margin: 0; font-size: 1.24rem; }
 .booking-review h4 { margin: 0 0 0.25rem; font-weight: 800; }
 .booking-review section { min-width: 0; padding-bottom: 0.55rem; border-bottom: 1px solid var(--line); margin-bottom: 0.45rem; }
-.booking-reference { color: var(--red); font-size: 0.83rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
-.booking-reference code { letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
+.booking-reference { color: var(--red); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: none; }
+.booking-reference code { font-size: 0.78rem; letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; font-weight: 600; }
+.booking-code-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-bottom: 0.3rem; line-height: 1.35; }
+.booking-code-label { color: var(--muted-ink); font-weight: 600; }
+.booking-code-value { color: var(--ink); background: var(--muted); padding: 0.1rem 0.35rem; border-radius: 0.25rem; }
+.booking-code-copy { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; min-height: 0; padding: 0; border-radius: 0.25rem; border: 1px solid var(--line); background: var(--white); color: var(--ink); cursor: pointer; flex: none; }
+.booking-code-copy:hover { border-color: var(--red); color: var(--red); background: var(--cream); }
+.ticket-card .booking-code-row { justify-content: center; margin-top: 0.25rem; }
 .booking-status { border-radius: 0.25rem; padding: 0.35rem 0.6rem; background: var(--muted); font-weight: 750; }
 .booking-status-pending_payment { color: #754708; background: #fae6b2; }
 .booking-status-confirmed, .booking-confirmation { color: var(--green); background: color-mix(in srgb, var(--green) 14%, var(--white)); }
@@ -1476,7 +1482,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .quick-heading { grid-column: 1 / -1; }
 }
 @media (max-width: 860px) {
-  .hero-carousel { --frame-w: 88vw; --frame-gap: 12px; --track-min: clamp(226px, 100svh - 36rem, 386px); }
+  .hero-carousel { --frame-w: 92vw; --frame-gap: 12px; --track-min: clamp(340px, 52svh, 460px); }
   .quickbook { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quickbook .quick-submit { grid-column: 1 / -1; }
   .movie-detail-header { grid-template-columns: minmax(0, 1fr); }
@@ -1486,7 +1492,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .quickbook-wrap .quick-submit { grid-column: auto; }
 }
 @media (max-width: 560px) {
-  .hero-carousel { --frame-w: 90vw; --frame-gap: 9px; --track-min: clamp(196px, 100svh - 41rem, 302px); }
+  .hero-carousel { --frame-w: 94vw; --frame-gap: 9px; --track-min: clamp(280px, 46svh, 380px); }
   .hero-navigation { height: 48px; }
   .film-track { padding: 18px 0; }
   .quickbook-wrap .quickbook { gap: 0.35rem; padding-block: 0.5rem; }
