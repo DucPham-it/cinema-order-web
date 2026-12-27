@@ -302,6 +302,66 @@ test("desktop My tickets is in the avatar menu and filters booking status", asyn
   await expect(page).toHaveURL(new RegExp("/me/bookings/" + item.id + "$"));
 });
 
+for (const signedIn of [false, true]) {
+  test("desktop header reflows at large text for " + (signedIn ? "customers" : "guests"), async ({ page }) => {
+    await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", signedIn ? 200 : 401);
+    if (signedIn) await respond(page, "**/api/v1/me", "/me", "get", 200);
+    await page.goto("/login");
+    const header = page.getByRole("banner");
+    const avatar = header.locator(".cinema-account-toggle");
+    const register = header.getByRole("link", { name: "Đăng ký", exact: true });
+    await expect(signedIn ? avatar : register).toBeVisible();
+    const language = header.getByRole("combobox");
+    const nav = header.getByRole("navigation");
+    for (const lang of ["vi", "en"]) {
+      await language.selectOption(lang);
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      for (const width of [1024, 1280, 1536]) {
+        await page.setViewportSize({ width, height: 850 });
+        for (const percent of [125, 150, 200]) {
+          await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, percent);
+          await expect(nav.getByRole("link")).toHaveCount(5);
+          const controls = header.locator("a:visible, button:visible, select:visible");
+          const bounds = await controls.evaluateAll(elements => elements.map(el => {
+            const { left, right, top, bottom } = el.getBoundingClientRect();
+            return { left, right, top, bottom, label: el.getAttribute("aria-label") || el.textContent };
+          }));
+          for (const [index, box] of bounds.entries()) {
+            expect(box.left, box.label).toBeGreaterThanOrEqual(0);
+            expect(box.right, box.label).toBeLessThanOrEqual(width);
+            expect(box.bottom, box.label).toBeLessThanOrEqual(850);
+            for (const other of bounds.slice(index + 1)) {
+              expect(box.right <= other.left || other.right <= box.left ||
+                box.bottom <= other.top || other.bottom <= box.top, box.label + " / " + other.label).toBe(true);
+            }
+          }
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        }
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await language.focus();
+    await page.keyboard.press("Tab");
+    await expect(header.locator(".theme-toggle-btn")).toBeFocused();
+    await page.keyboard.press("Tab");
+    if (signedIn) {
+      await expect(avatar).toBeFocused();
+      await page.keyboard.press("Enter");
+      await checkViewport(page, header.locator("#cinema-account-links"));
+      await page.keyboard.press("Escape");
+      await expect(avatar).toBeFocused();
+    } else {
+      await expect(nav.getByRole("link").first()).toBeFocused();
+      await nav.getByRole("link").last().focus();
+      await page.keyboard.press("Tab");
+      await expect(header.locator('a[href="/login"]')).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(header.locator('a[href="/register"]')).toBeFocused();
+    }
+    expect(await page.evaluate(() => scrollX)).toBe(0);
+  });
+}
+
 test("desktop guest header separates centered navigation and right-aligned actions", async ({ page }) => {
   await page.setViewportSize({ width: 1536, height: 850 });
   await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 401);
@@ -584,6 +644,84 @@ test("Admin selects an employee from the directory instead of typing an ID", asy
   for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await checkViewport(page, panel.getByLabel("Mật khẩu mới"));
+  }
+});
+
+const longTitle = "Harry Potter và Hòn Đá Phù Thủy";
+
+async function openCatalogWithLongTitle(page) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await respond(page, "**/api/v1/movies?*", "/movies", "get", 200, body => {
+    const first = body.data.items[0];
+    body.data.items = [
+      { ...first, title: longTitle, ageRating: "T13", durationMinutes: 120 },
+      { ...first, id: "00000000-0000-4000-8000-000000000015", title: "Titanic" },
+    ];
+    body.data.pagination.total = 2;
+    return body;
+  });
+  await page.goto("/");
+  const hero = page.getByRole("region", { name: "Phim nổi bật đang chiếu" });
+  await expect(hero.getByRole("heading", { name: longTitle })).toBeVisible();
+  return hero;
+}
+
+for (const width of [360, 560, 561, 699, 700, 768, 1280]) {
+  test("catalog keeps banner actions and first result in reach at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const hero = await openCatalogWithLongTitle(page);
+    for (const name of ["Đặt vé ngay →", "Chi tiết phim"]) {
+      const action = hero.getByRole("link", { name, exact: true });
+      await checkViewport(page, action);
+      expect((await action.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
+    const results = page.getByRole("region", { name: "Kết quả tìm phim" });
+    const link = results.getByRole("link", { name: longTitle, exact: true });
+    const genre = page.getByRole("combobox", { name: "Thể loại phim" });
+    await expect(genre).toBeEnabled();
+    for (const height of [850, 960, 961]) {
+      await page.setViewportSize({ width, height });
+      await checkViewport(page, link);
+      // A wrapped link has a separate hit target on each line.
+      expect(await link.evaluate(el => Array.from(el.getClientRects()).every(rect =>
+        el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
+      ))).toBe(true);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      await genre.focus();
+      await page.keyboard.press("Tab");
+      await expect(link).toBeFocused();
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    }
+  });
+}
+
+test("enlarged mobile text fits inside each slide without shifting the catalog", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 850 });
+  const hero = await openCatalogWithLongTitle(page);
+  const heading = hero.getByRole("heading", { name: longTitle });
+  const catalog = page.getByRole("heading", { name: "Phim tại rạp" });
+  for (const percent of [125, 150, 200]) {
+    await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, percent);
+    await expect(heading).toBeVisible();
+    expect(await heading.evaluate(el => el.clientHeight > parseFloat(getComputedStyle(el).lineHeight))).toBe(true);
+    const slide = hero.getByRole("article");
+    for (const control of [slide.getByText("T13"), slide.getByText("120 phút"), heading,
+      slide.getByRole("link", { name: "Đặt vé ngay →" }), slide.getByRole("link", { name: "Chi tiết phim" })]) {
+      await expect(control).toBeVisible();
+      expect(await control.evaluate(el => {
+        const frame = el.closest("article").getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return box.top >= frame.top && box.bottom <= frame.bottom &&
+          box.left >= frame.left && box.right <= frame.right &&
+          el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
+      })).toBe(true);
+    }
+    const top = () => catalog.evaluate(el => el.getBoundingClientRect().top + scrollY);
+    const before = await top();
+    await hero.getByRole("button", { name: "Phim tiếp theo" }).click();
+    await expect(hero.getByRole("heading", { name: "Titanic" })).toBeVisible();
+    expect(await top()).toBeCloseTo(before, 0);
+    await hero.getByRole("button", { name: "Phim trước" }).click();
   }
 });
 

@@ -303,7 +303,6 @@
     justify-content: center;
   }
   #cinema-links:has(.operations-entry) { justify-content: flex-end; }
-  .cinema-bar:has(.nav-auth-links) #cinema-links { flex-wrap: nowrap; }
   #cinema-links > a { font-size: clamp(0.9rem, 1.25vw, 1.06rem); white-space: nowrap; }
   #cinema-links .home-link[aria-current]:not(:hover) {
     background: transparent;
@@ -313,6 +312,15 @@
   .appearance-controls { order: 2; margin-left: 0; }
   .cinema-account, .nav-auth-links, .cinema-session-status { order: 3; }
   .nav-auth-links { flex: none; }
+
+  .cinema-header { container: desktop-header / inline-size; }
+  /* Keep links on their own row when enlarged text leaves too little room. */
+  @container desktop-header (width < 64rem) {
+    .cinema-bar { flex-wrap: wrap; row-gap: 0; }
+    .appearance-controls { margin-left: auto; }
+    #cinema-links { order: 4; flex-basis: 100%; }
+    .language-select { height: auto; min-height: 42px; }
+  }
 }
 
 @media (width >= 84rem) {
