@@ -4,8 +4,16 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import Ajv from "ajv/dist/2020.js";
+import addFormats from "ajv-formats";
+import express from "express";
+import request from "supertest";
 import { z } from "zod";
+import { createShowtimesRouter } from "../services/api/src/modules/showtimes/routes.js";
+import { createShowtimesService } from "../services/api/src/modules/showtimes/service.js";
 import { catalogPreview, generate, parseOptions, previewDirectory } from "../packages/contracts/scripts/generate-openapi.mjs";
+import { catalogModule } from "../packages/contracts/schemas/catalog.metadata.js";
 import { inventory } from "../packages/contracts/registry/inventory.mjs";
 import { buildSpecs, services } from "../packages/contracts/registry/build.mjs";
 import { baselines, modules } from "../packages/contracts/registry/modules.mjs";
@@ -124,35 +132,193 @@ test("Showtime is removed only after the last live reference disappears", () => 
 });
 
 const previewArgs = ["--catalog-preview"];
-const catalogPath = "packages/contracts/schemas/catalog.metadata.js";
+test("ShowtimeDetail is retained for live references but not after Catalog publishes inline schemas", () => {
+  const core = structuredClone(baselines.core);
+  const ref = "#/components/schemas/ShowtimeDetail";
+  const detail = core.components.schemas.ShowtimeDetail;
+  assert.ok(detail);
+  assert.equal(buildSpecs(baselines, modules).core.components.schemas.ShowtimeDetail, undefined);
+  core.components.schemas.ScheduleDetails = { type: "array", items: { $ref: ref } };
+  assert.deepEqual(buildSpecs({ ...baselines, core }, modules).core.components.schemas.ShowtimeDetail, detail);
+});
 
-// Before N2 lands, exercise the generator with the unregistered operations
-// and their existing examples. The fixture does not validate business schemas.
-async function catalogFixture() {
-  if (existsSync(catalogPath)) {
-    const { catalogModule } = await import("../packages/contracts/schemas/catalog.metadata.js");
-    return catalogModule(baselines.core);
-  }
-  const routes = inventory(baselines, modules, baselines).operations
-    .filter(op => op.source === "baseline")
-    .map(({ key }) => {
-      const [, verb, path] = key.split(" ");
-      const method = verb.toLowerCase();
-      const op = baselines.core.paths[path][method];
-      const status = method === "post" ? 201 : 200;
-      const media = "application/json";
-      return {
-        path, method, retainBaselineErrors: true,
-        operation: { parameters: structuredClone(op.parameters ?? []) },
-        ...(op.requestBody && { body: z.unknown(), bodyExample: op.requestBody.content[media].example }),
-        responses: { [status]: { description: "Fixture", schema: z.unknown(),
-          example: op.responses[status].content[media].example } },
-      };
-    });
-  return { service: "core", routes };
+test("default registry publishes all 49 N2 Catalog operations and matches the reviewed preview", () => {
+  const catalog = catalogModule(baselines.core);
+  const snapshot = JSON.parse(readFileSync("docs/evidence/w2-n5-registry.json", "utf8"));
+  const published = buildSpecs(baselines, modules);
+  const report = inventory(baselines, modules, published, snapshot.operations);
+  assert.equal(report.baseline, 0);
+  assert.equal(report.metadata, 99);
+  assert.deepEqual(report, snapshot);
+  const key = route => route.method.toUpperCase() + " " + route.path;
+  const keys = new Set(catalog.routes.map(key));
+  assert.equal(keys.size, 49);
+  const owner = modules.find(m => m.service === "core" && m.routes.some(r => r.path === "/movies"));
+  assert.ok(owner);
+  const registeredKeys = owner.routes.map(key);
+  assert.deepEqual(new Set(registeredKeys), keys);
+  assert.deepEqual(published, catalogPreview(catalog).specs);
+  const committed = readFileSync("contracts/openapi.core.json", "utf8").replace(/\r\n/g, "\n");
+  assert.ok(JSON.stringify(published.core, null, 2) + "\n" === committed, "Core spec drift");
+});
+
+// Compare against the published pre-migration contract, independently of the
+// preview (which uses the same Zod metadata as the default registry).
+function catalogConstraints(spec, schema) {
+  if (schema.$ref) return catalogConstraints(spec, spec.components.schemas[schema.$ref.split("/").pop()]);
+  const nullable = schema.nullable === true || [schema.type].flat().includes("null")
+    || (schema.anyOf ?? schema.oneOf ?? []).some(option => option.type === "null");
+  return {
+    nullable,
+    const: schema.const,
+    required: [...(schema.required ?? [])].sort(),
+    enum: schema.enum && [...schema.enum].sort(),
+    uniqueItems: schema.uniqueItems ?? false,
+    additionalProperties: schema.additionalProperties ?? true,
+    properties: Object.fromEntries(Object.entries(schema.properties ?? {}).map(([key, child]) =>
+      [key, catalogConstraints(spec, child)])),
+    items: schema.items && catalogConstraints(spec, schema.items),
+  };
 }
 
-test("OpenAPI CLI rejects typos, ambiguous flags and unsafe preview overrides", async () => {
+test("all 49 Catalog operations preserve published constraints except the reviewed Showtimes addition", () => {
+  const before = baselines.core;
+  const after = buildSpecs(baselines, modules).core;
+  const room = catalogConstraints(before, before.components.schemas.ShowtimeDetail.properties.auditoriumName);
+  const routes = catalogModule(before).routes;
+  assert.equal(routes.length, 49);
+  for (const { method, path } of routes) {
+    const key = method + " " + path;
+    const old = before.paths[path][method];
+    const current = after.paths[path][method];
+    const json = item => item.content["application/json"].schema;
+    const project = (spec, op) => ({
+      parameters: Object.fromEntries((op.parameters ?? []).map(p =>
+        [p.in + "." + p.name, { required: !!p.required, schema: catalogConstraints(spec, p.schema) }])),
+      body: op.requestBody && { required: !!op.requestBody.required, schema: catalogConstraints(spec, json(op.requestBody)) },
+      responses: Object.fromEntries(Object.entries(op.responses).map(([status, response]) =>
+        [status, response.content ? catalogConstraints(spec, json(response)) : undefined])),
+    });
+    const expected = project(before, old);
+    // #60 and #98 add the room name to the Operations list and three writes.
+    if (["get /operations/showtimes", "post /operations/showtimes",
+      "put /operations/showtimes/{showtimeId}", "put /operations/showtimes/{showtimeId}/status"].includes(key)) {
+      const data = expected.responses[method === "post" ? 201 : 200].properties.data;
+      const showtime = method === "get" ? data.properties.items.items : data;
+      showtime.properties.auditoriumName = room;
+      showtime.required.push("auditoriumName");
+      showtime.required.sort();
+    }
+    // N2 returns { id, deleted: true } on successful deletion.
+    if (method === "delete") expected.responses[200].properties.data.properties.deleted.const = true;
+    assert.deepEqual(project(after, current), expected, key);
+  }
+});
+
+test("movie requests and responses allow empty or distinct genreIds and reject duplicates", () => {
+  const core = buildSpecs(baselines, modules).core;
+  const ajv = addFormats(new Ajv({ strict: false }));
+  const id = randomUUID();
+  let count = 0;
+  for (const path of ["/movies/{movieId}", "/admin/movies", "/admin/movies/{id}"]) {
+    for (const method of ["get", "post", "put"]) {
+      const op = core.paths[path][method];
+      if (!op) continue;
+      for (const item of [op.requestBody, op.responses[200] ?? op.responses[201]].filter(Boolean)) {
+        const { schema, example } = item.content["application/json"];
+        const validate = ajv.compile(schema);
+        const payload = structuredClone(example);
+        const movie = payload.data?.items?.[0] ?? payload.data ?? payload;
+        for (const genreIds of [[], [id, randomUUID()]]) {
+          movie.genreIds = genreIds;
+          assert.ok(validate(payload), ajv.errorsText(validate.errors));
+        }
+        if (item === op.requestBody) {
+          assert.equal(validate({ ...payload, unexpected: true }), false);
+          assert.equal(validate.errors[0].keyword, "additionalProperties");
+        }
+        movie.genreIds = [id, id];
+        assert.equal(validate(payload), false, method + " " + path);
+        assert.equal(validate.errors[0].keyword, "uniqueItems");
+        count++;
+      }
+    }
+  }
+  assert.equal(count, 7);
+});
+
+test("reviewed inventory blocks a single Catalog fallback or duplicate registration", () => {
+  const snapshot = JSON.parse(readFileSync("docs/evidence/w2-n5-registry.json", "utf8"));
+  const incomplete = modules.map(owner => owner.service !== "core" ? owner : {
+    ...owner, routes: owner.routes.filter(r => !(r.path === "/movies" && r.method === "get")),
+  });
+  const published = buildSpecs(baselines, incomplete);
+  assert.ok(published.core.paths["/movies"].get, "baseline masks the missing registration");
+  assert.throws(() => inventory(baselines, incomplete, published, snapshot.operations),
+    /Metadata regression: core GET \/movies$/);
+  const duplicate = [...modules, catalogModule(baselines.core)];
+  assert.throws(() => buildSpecs(baselines, duplicate), /Duplicate route/);
+  assert.throws(() => inventory(baselines, duplicate, published), /Duplicate metadata/);
+});
+
+// Exercise the HTTP serializer, not Catalog's enriched response examples.
+// Stub only the signed-in actor and persistence. Each request starts from a draft.
+function showtimesFixture() {
+  const id = randomUUID();
+  const cinemaId = randomUUID();
+  const startsAt = new Date(Date.now() + 86_400_000);
+  const body = { movieId: randomUUID(), auditoriumId: randomUUID(), startsAt: startsAt.toISOString(), format: "2D" };
+  const current = { id: randomUUID(), auditoriumName: "Phòng xanh" };
+  const target = { id: body.auditoriumId, auditoriumName: "Phòng đỏ" };
+  const draft = { ...body, id, auditoriumId: current.id, startsAt, endsAt: new Date(startsAt.getTime() + 7_200_000), status: "draft" };
+  const repository = {
+    withTransaction: run => run(repository),
+    withLockedShowtime: (_, run) => run(draft, repository),
+    getShowtimeAdmin: () => ({ ...draft, cinemaId, auditoriumName: current.auditoriumName, movieTitle: "Movie", cinemaName: "Cinema" }),
+    getAuditorium(auditoriumId) {
+      const room = [current, target].find(item => item.id === auditoriumId);
+      return room && { ...room, cinemaId, cinemaStatus: "active", auditoriumStatus: "active" };
+    },
+    getMovie: () => ({ durationMinutes: 120, status: "now_showing" }),
+    getCurrentTime: () => new Date(),
+    findOverlappingShowtime: () => null,
+    insertShowtime() {},
+    updateShowtime() {},
+    transitionShowtime() {},
+  };
+  const app = express();
+  app.use(express.json(), (req, res, next) => {
+    req.user = { role: "admin" };
+    next();
+  });
+  app.use(createShowtimesRouter(createShowtimesService(repository), repository));
+  return { app, id, body, current, target };
+}
+
+for (const [method, path, status] of [
+  ["post", "/operations/showtimes", 201],
+  ["put", "/operations/showtimes/{showtimeId}", 200],
+  ["put", "/operations/showtimes/{showtimeId}/status", 200],
+]) {
+  test(`Showtimes HTTP contract: ${method.toUpperCase()} ${path} returns ${status} matching OpenAPI`, async () => {
+    const { app, id, body, current, target } = showtimesFixture();
+    const statusOnly = path.endsWith("/status");
+    const expectedRoom = statusOnly ? current : target;
+    const response = await request(app)[method](path.replace("{showtimeId}", id))
+      .send(statusOnly ? { status: "on_sale" } : body)
+      .expect(status).expect("Content-Type", /json/);
+    const core = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+    const media = core.paths[path][method].responses[status].content["application/json"];
+    const ajv = addFormats(new Ajv({ strict: false, allErrors: true }));
+    const validate = ajv.compile({ ...media.schema, components: core.components });
+    assert.ok(validate(response.body), ajv.errorsText(validate.errors, { dataVar: "response" }));
+    assert.equal(response.body.data.auditoriumId, expectedRoom.id);
+    assert.equal(response.body.data.auditoriumName, expectedRoom.auditoriumName);
+    assert.equal(response.body.data.status, statusOnly ? "on_sale" : "draft");
+  });
+}
+
+test("OpenAPI CLI rejects typos, ambiguous flags and unsafe preview overrides", () => {
   for (const args of [
     ["--catalog-prevew", "--check"], ["--catalog-preview=true"], ["--check=false"],
     ["--check", "--check"], [...previewArgs, ...previewArgs],
@@ -160,12 +326,10 @@ test("OpenAPI CLI rejects typos, ambiguous flags and unsafe preview overrides", 
     ["--output", "a", "--output=b"], ["--output", "contracts", ...previewArgs],
     [...previewArgs, "--output=contracts"], ["extra"], ["--"],
   ]) assert.throws(() => parseOptions(args), undefined, args.join(" "));
-  if (!existsSync(catalogPath))
-    await assert.rejects(generate([...previewArgs, "--check"]), /catalog\.metadata\.js/);
 });
 
-test("Catalog preview checks every route and rejects stale registered metadata", async () => {
-  const catalog = await catalogFixture();
+test("Catalog preview checks every route and rejects stale registered metadata", () => {
+  const catalog = catalogModule(baselines.core);
   const { routes } = catalog;
   const { owners } = catalogPreview(catalog);
   const candidate = { ...catalog, routes: [...routes].reverse() };
@@ -205,19 +369,10 @@ test("Catalog examples reject missing, blank, changed and swapped rooms", () => 
   assert.throws(() => checkRoomExample(swapped, expected), assert.AssertionError);
 });
 
-test("Catalog preview retains required room names and the showtime list example", async () => {
-  const catalog = await catalogFixture();
+test("Catalog preview retains required room names and the showtime list example", () => {
+  const catalog = catalogModule(baselines.core);
   const path = "/operations/showtimes";
   const route = catalog.routes.find(r => r.path === path && r.method === "get");
-  if (!existsSync(catalogPath)) {
-    // Exercise the registry before the Catalog owner module is available.
-    const item = z.object({ auditoriumName: z.string().min(1) });
-    route.responses[200] = {
-      description: "Preview fixture",
-      schema: z.object({ data: z.object({ items: z.array(item) }) }),
-      example: { data: { items: [{ auditoriumName: "Phòng xanh" }] } },
-    };
-  }
   // The generator may share example objects with the input module.
   const expected = structuredClone(route.responses[200].example);
   const { specs } = catalogPreview(catalog);
@@ -229,15 +384,21 @@ test("Catalog preview retains required room names and the showtime list example"
   checkRoomExample(media.example, expected);
 });
 
-test("Catalog preview rejects changed parameter signatures and HTTP statuses", async () => {
-  const catalog = await catalogFixture();
+test("Catalog preview rejects changed parameter signatures and HTTP statuses", () => {
+  const catalog = catalogModule(baselines.core);
   const movies = catalog.routes.find(route => route.path === "/movies" && route.method === "get");
   const check = fields => catalogPreview({
     ...catalog, routes: catalog.routes.map(route => route === movies ? { ...movies, ...fields } : route),
   });
   const params = baselines.core.paths["/movies"].get.parameters;
   const withParams = parameters => check({ parameters: {}, operation: { ...movies.operation, parameters } });
-  assert.doesNotThrow(() => withParams([...params].reverse()));
+  // Before registration, reordering alone preserves the parameter signature.
+  const pending = modules.filter(owner => !owner.routes.some(route => route.path === "/movies"));
+  const snapshot = inventory(baselines, pending, baselines);
+  const reordered = { ...movies, parameters: {}, operation: { ...movies.operation, parameters: [...params].reverse() } };
+  assert.doesNotThrow(() => catalogPreview({
+    ...catalog, routes: catalog.routes.map(route => route === movies ? reordered : route),
+  }, pending, baselines, snapshot));
   assert.throws(() => withParams([]), /changed parameters/);
   for (const change of [{ name: "wrong" }, { in: "header" }, { required: true }]) {
     assert.throws(() => withParams([{ ...params[0], ...change }, ...params.slice(1)]), /changed parameters/);
@@ -247,8 +408,8 @@ test("Catalog preview rejects changed parameter signatures and HTTP statuses", a
   assert.throws(() => check({ retainBaselineErrors: false }), /changed response statuses|Missing example/);
 });
 
-test("Catalog preview rejects inconsistent snapshots even when total stays unchanged", async () => {
-  const catalog = await catalogFixture();
+test("Catalog preview rejects inconsistent snapshots even when total stays unchanged", () => {
+  const catalog = catalogModule(baselines.core);
   const reviewed = inventory(baselines, modules, baselines);
   for (const corrupt of [
     s => { s.operations[1] = s.operations[0]; },
@@ -262,8 +423,8 @@ test("Catalog preview rejects inconsistent snapshots even when total stays uncha
   }
 });
 
-test("Catalog preview covers both registries and requires the complete Google pair in Auth", async () => {
-  const catalog = await catalogFixture();
+test("Catalog preview covers both registries and requires the complete Google pair in Auth", () => {
+  const catalog = catalogModule(baselines.core);
   const source = structuredClone(baselines);
   const google = ["/auth/google", "/auth/google/challenge"];
   const owners = modules.map(owner => ({
@@ -276,7 +437,7 @@ test("Catalog preview covers both registries and requires the complete Google pa
   const run = snapshot => catalogPreview(catalog, owners, source, snapshot).report;
   assert.equal(run(original).metadata, original.total);
 
-  // Reuse login fixtures without importing N1's pending schemas.
+  // Rebuild the OAuth pair from login fixtures to exercise both inventory sizes.
   for (const path of google) {
     source.core.paths[path] = structuredClone(source.core.paths["/auth/login"]);
     const operationId = path.endsWith("/challenge") ? "post_auth_google_challenge" : "post_auth_google";
@@ -317,7 +478,7 @@ test("Catalog preview covers both registries and requires the complete Google pa
 test("preview detects drift and missing files for all services without touching published or browser output", async t => {
   const project = mkdtempSync(join(tmpdir(), "n5-catalog-"));
   t.after(() => rmSync(project, { recursive: true, force: true }));
-  const catalog = await catalogFixture();
+  const catalog = catalogModule(baselines.core);
   const run = (...args) => generate([...previewArgs, ...args], project, () => catalog);
   await generate([], project);
   const names = services.map(service => "openapi." + service + ".json");
