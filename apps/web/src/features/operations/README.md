@@ -46,5 +46,5 @@ Mở **Vận hành → Đơn đặt vé** tại `/operations/bookings`. Đơn �
 ### Giới hạn dữ liệu
 
 - Tìm phim trong trang chỉ lọc các hàng đang xem, không gửi tham số tìm kiếm đến Core. Tổng số mục là tổng từ API. Đổi trang hoặc áp dụng bộ lọc sẽ xóa từ khóa cục bộ.
-- Hiển thị tên phòng từ danh mục Admin hoặc trường auditoriumName khi có. Khi thiếu tên phòng, bảng lịch và tiêu đề danh sách khán giả hiển thị “Chưa có tên phòng”. Để xác minh tên thật cho Staff/Manager, cần N2 bổ sung `auditoriumName` vào phản hồi và contract của `GET /operations/showtimes`. Form quản lý suất vẫn dùng mã phòng để ghi dữ liệu, kèm nhãn gợi ý khi API có tên. Không gọi danh mục Admin bằng tài khoản Staff hoặc Manager.
+- Hiển thị tên phòng từ danh mục Admin hoặc trường auditoriumName khi có. Khi thiếu tên phòng, bảng lịch và tiêu đề danh sách khán giả hiển thị “Chưa có tên phòng”. Đã xác minh `auditoriumName` của `GET /operations/showtimes` trên [bản ghép thử #60 tại f7ec2f2](../../../../../docs/evidence/release.md#n5-catalog-acceptance). Giữ nhãn dự phòng cho bản Core chưa tích hợp trường này. Form quản lý suất vẫn dùng mã phòng để ghi dữ liệu, kèm nhãn gợi ý khi API có tên. Không gọi danh mục Admin bằng tài khoản Staff hoặc Manager.
 - Sau HTTP 202, dùng **Kiểm tra lại trạng thái** để đọc lại đơn. Chỉ xác nhận hủy khi Core xác nhận. Kết quả hoàn tiền cần được kiểm tra riêng với N3 và N4.

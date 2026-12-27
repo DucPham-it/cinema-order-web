@@ -33,8 +33,11 @@ flowchart LR
 
 - **Public & Guest:**
   - `/` (Danh sách phim, tìm kiếm autocomplete) · `/movies/:movieId` (Chi tiết, trailer, lọc suất)
+  - `/schedule` (lịch chiếu), `/cinema` (rạp), `/cinemas` chuyển đến `/cinema` và giữ query string.
+  - `/book` và `/book/:movieId` (đặt nhanh). [QuickBook](../../apps/web/src/features/catalog/quick-book.jsx) chuyển đến sơ đồ ghế theo suất đã chọn.
+  - `/share/movies/:movieId` do Core trả HTML qua proxy `/share/`. Đây là trang SSR bên ngoài cây route SPA.
   - `/showtimes/:showtimeId/seats` (Chọn ghế & giữ ghế) · `/checkout` (Combo, thông tin, thanh toán giả lập)
-  - `/lookup` (Tra cứu & hủy vé bằng mã đặt chỗ) · `/login`, `/register`, `/verify-email`, `/reset-password`
+  - `/lookup` (Tra cứu & hủy vé bằng mã đặt chỗ) · `/login`, `/register`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password`
 - **Tài khoản:** `/profile` và `/account/password`. Customer xem vé qua `/me/bookings` và `/me/bookings/:bookingId` của N4.
 - **Staff, Manager, Admin:** `/operations/check-in` (nhập/dán mã vé), `/operations/showtimes` (lịch và khán giả). Chỉ Manager và Admin quản lý suất.
 - **Manager và Admin:** `/operations/reports` (doanh thu, lấp đầy) và `/operations/bookings` (lọc, xem đơn). Core giới hạn Manager theo rạp.
@@ -49,7 +52,14 @@ flowchart TD
   Work --> Show["Showtimes"]
   Work --> MA["Manager, Admin"]
   Work --> Catalog["Admin / CatalogAdmin"]
-  MA --> Report["SalesReport / Recharts"]
+  Work --> Users["Admin / AdminUsers"]
+  Router --> Create["Admin / StaffCreatePage"]
+  Router --> Password["Admin / StaffPasswordPage"]
+  Report --> Chart["SalesChart tải riêng khi có dữ liệu"]
+  Report --> Query
+  Users --> Query
+  Catalog --> Query
+  MA --> Report["SalesReport / bảng số liệu"]
   MA --> List["OperationsBookings / BookingList"]
   List --> Detail["Details"]
   List --> Query["TanStack Query"]
@@ -147,9 +157,13 @@ Core sở hữu module `services/api/src/modules/credentials/crypto.js` (theo [D
 ```mermaid
 flowchart TD
   Session[AppProviders] --> Guard[RequireSession]
-  Guard -->|Admin hoặc Manager| Workspace
-  Workspace -->|/operations/reports| SalesReport
-  Workspace -->|/operations/bookings| OperationsBookings
+  Guard -->|Staff, Manager, Admin| Workspace
+  Guard -->|Staff, Manager, Admin| CheckInPage
+  Workspace --> Showtimes
+  Workspace -->|Admin hoặc Manager| Restricted["RequireSession"]
+  Workspace -->|Admin| AdminOnly["CatalogAdmin / AdminUsers"]
+  Restricted -->|/operations/reports| SalesReport
+  Restricted -->|/operations/bookings| OperationsBookings
   SalesReport --> Query[Query theo user, role, rạp và phiên]
   OperationsBookings --> Query
   SeatMap -->|confirmed| Hold[Booking Context]
@@ -160,7 +174,11 @@ flowchart TD
   Hold -->|expired hoặc clear| Empty
   Pending -->|expired hoặc clear| Empty
   Session -->|logout| Empty
+  Session -->|logoutRedirect| Home["CinemaShell về /"]
+  Session -->|logout| Cache["Xóa Query cache và phiên giao diện"]
 ```
+
+[AppProviders](../../apps/web/src/app/providers.jsx) giữ một Map trong RAM theo `showtimeId`. `showtimeBookingsReducer` gọi `bookingReducer` cho từng suất, xóa mục khi không còn hold hoặc yêu cầu đổi ghế, và xóa toàn bộ Map khi nhận `clear`. [CinemaShell](../../apps/web/src/app/cinema-shell.jsx) quản lý menu tài khoản và lựa chọn giao diện. `starlight-theme` lưu tùy chọn sáng/tối trong localStorage. Khi đăng xuất từ menu, SPA về trang chủ. Truy cập lại trang được bảo vệ sau đăng xuất sẽ chuyển tới `/login`.
 
 Khi đổi ghế chưa có phản hồi, Checkout không nhận phiên bản hold chưa xác minh. Reducer đối chiếu đối tượng hold trước khi áp dụng sự kiện hết hạn hoặc đặt vé. Logout xóa dữ liệu truy vấn riêng tư và trạng thái giữ ghế ngay khi người dùng yêu cầu. Core quyết định phạm vi rạp. Giao diện Manager không gửi bộ lọc rạp và không hiện thao tác hủy của Admin.
 

@@ -298,6 +298,11 @@ async function run() {
     args: ["--host-resolver-rules=MAP localhost 127.0.0.1", "--no-proxy-server"],
   });
   try {
+    if (process.env.N5_CATALOG_UI === "1") {
+      stage = "Catalog setup";
+      const { checkCatalog } = await import("./n5-catalog-ui.mjs");
+      await checkCatalog(browser, password, axe, label => { stage = "Catalog " + label; });
+    }
     const page = await browser.newPage({ baseURL: origin, serviceWorkers: "block" });
     await page.context().route("**/*", route =>
       new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());

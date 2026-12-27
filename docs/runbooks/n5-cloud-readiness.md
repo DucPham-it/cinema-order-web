@@ -31,6 +31,13 @@ node scripts/n5-db-preflight.mjs inspect "$REF" /private/inspect.db.env
 - [ ] N5 kiểm tra từng profile bằng `cloud-smoke.mjs` theo mục xác minh cloud. N2 đối chiếu 9 cặp role/schema, quyền bảng và kết quả seed. Không dùng tài khoản quản trị cho runtime.
 - [ ] N5 lưu SHA, ngày giờ, môi trường, lệnh không chứa secret, kết quả health và đường dẫn CI vào AC21–23. Tách rõ Compose test, demo local và cloud.
 
+<a id="n5-catalog-cloud"></a>
+### Đối chiếu bàn giao Catalog và Operations
+
+[Kiểm tra tích hợp #60](../evidence/release.md#n5-catalog-acceptance) dùng bộ migration tại `f7ec2f2`. Khi xác minh cloud, đối chiếu lịch sử trên đúng project theo [hướng dẫn bàn giao DB](#bàn-giao-db-trước-và-sau-migration) và SHA triển khai thực tế.
+
+Ghi riêng số bản ghi sau seed trước khi bật worker và sau khi worker xử lý ở `cinema_core.processed_payment_events`, `cinema_payment.refunds` và `cinema_payment.webhook_deliveries`. Đối chiếu dữ liệu demo với N2/N4. Xác minh hai rewrite API và share của Vercel cùng trỏ về Core HTTPS trước quy tắc SPA. Kiểm tra ngoại tuyến chưa xác nhận quyền DB, gửi email hoặc giao webhook.
+
 ## Supabase và Render
 
 1. N5 xác nhận đúng project Supabase Free dành cho demo và giữ riêng PostgreSQL test. Cùng N2 kiểm tra trạng thái schema, lịch sử migration, dữ liệu hiện có và phương án phục hồi trước khi thay đổi DB.
