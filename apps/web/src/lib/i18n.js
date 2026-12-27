@@ -548,6 +548,8 @@ export const translations = {
   "Dữ liệu đã thay đổi hoặc thao tác bị trùng. Vui lòng kiểm tra lại.": "The data changed or the action was already taken. Check again.",
   "Dữ liệu không hợp lệ. Vui lòng kiểm tra các trường.": "Check the highlighted fields and try again.",
   "Bạn thao tác quá nhiều. Vui lòng thử lại sau.": "Too many requests. Try again later.",
+  "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thông tin.": "Invalid request. Please check the information and try again.",
+  "Máy chủ gặp lỗi. Vui lòng thử lại sau.": "The server encountered an error. Please try again later.",
   "Chưa kết nối được dịch vụ. Vui lòng thử lại.": "Could not reach the service. Try again.",
   "Tên": "Name",
   "Tạm dừng": "Paused",

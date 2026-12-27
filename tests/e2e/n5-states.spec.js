@@ -7,6 +7,15 @@ test("mock Catalog empty state", async ({ page }) => {
   await expect(page.getByText("Không có phim phù hợp.")).toBeVisible();
 });
 
+test("SeatMap reports HTTP 400 without displaying the raw HTML response", async ({ page }) => {
+  await page.route("**/api/v1/showtimes/*/seats", route => route.fulfill({
+    status: 400, contentType: "text/html", body: "<p>private proxy details</p>",
+  }));
+  await page.goto("/showtimes/00000000-0000-4000-8000-000000000009/seats");
+  await expect(page.getByRole("alert")).toContainText("Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thông tin.");
+  await expect(page.locator("body")).not.toContainText("private proxy details");
+});
+
 for (const state of ["empty", "error"]) test(`mock SeatMap ${state} state`, async ({ page }) => {
   const path = "/showtimes/{showtimeId}/seats";
   await respond(page, "**/api/v1/showtimes/*/seats", path, "get", state === "empty" ? 200 : 500, body => {
@@ -15,7 +24,7 @@ for (const state of ["empty", "error"]) test(`mock SeatMap ${state} state`, asyn
   });
   await page.goto("/showtimes/00000000-0000-4000-8000-000000000009/seats");
   if (state === "empty") await expect(page.getByText("Chưa có ghế cho suất này.")).toBeVisible();
-  else await expect(page.getByRole("alert")).toBeVisible();
+  else await expect(page.getByRole("alert")).toContainText("Máy chủ gặp lỗi. Vui lòng thử lại sau.");
 });
 
 for (const state of ["empty", "error"]) test(`mock Admin cinema query ${state} state`, async ({ page }) => {
@@ -28,7 +37,7 @@ for (const state of ["empty", "error"]) test(`mock Admin cinema query ${state} s
   await expect(page).toHaveURL(/\/admin\/users\/new$/);
   const main = page.getByRole("main");
   if (state === "empty") await expect(main.getByText("Chưa có rạp để phân công nhân viên.")).toBeVisible();
-  else await expect(main.getByRole("alert")).toContainText("Chưa kết nối được dịch vụ.");
+  else await expect(main.getByRole("alert")).toContainText("Máy chủ gặp lỗi. Vui lòng thử lại sau.");
 });
 
 for (const width of [360, 768, 1280]) test("public Auth forms focus the first error at " + width, async ({ page }) => {
