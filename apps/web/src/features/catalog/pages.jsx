@@ -316,28 +316,48 @@ function Trailer({ title, url }) {
   );
 }
 
+function MoviePoster({ title, url }) {
+  const { t } = useLanguage();
+  const [failed, setFailed] = useState(false);
+  return url && !failed
+    ? <img className="film-cover" src={url} alt={t("Poster phim {title}", { title })} onError={() => setFailed(true)} />
+    : <div className="film-cover film-cover-placeholder" role="img" aria-label={t("Chưa có poster cho phim {title}", { title })}>
+      {t("Chưa có poster")}
+    </div>;
+}
+
 export function MoviePage() {
   const { t } = useLanguage();
   const { movie } = useLoaderData();
   const info = details[movie.id] ?? {};
+  const posterUrl = movie.posterUrl?.trim();
+  const hasGenreIds = !!movie.genreIds?.length;
+  const genres = useQuery({
+    queryKey: ["public-genres"],
+    queryFn: ({ signal }) => fetchAllItems("/genres", { signal, skipAuth: true }),
+    enabled: !info.genres && hasGenreIds,
+  });
+  const missing = t("Chưa có thông tin");
+  const apiGenres = genres.data?.filter(genre => movie.genreIds?.includes(genre.id)).map(genre => genre.name).join(", ");
+  const genre = info.genres || apiGenres || (hasGenreIds && genres.isPending ? t("Đang tải thể loại…") : missing);
   const facts = [
-    ["Thể loại", info.genres], ["Đạo diễn", info.director], ["Diễn viên", info.actors],
+    ["Thể loại", genre], ["Đạo diễn", info.director], ["Diễn viên", info.actors],
     ["Khởi chiếu", info.release?.split("-").reverse().join("/")],
+    ...(!info.format ? [["Định dạng"]] : []),
+    ...(!info.country ? [["Quốc gia"]] : []),
+    ...(!info.language ? [["Ngôn ngữ"]] : []),
   ];
   return (
     <>
       <Link to="/">{t("← Danh sách phim")}</Link>
       <article className="film-detail">
-        {movie.posterUrl && <img className="film-cover" src={movie.posterUrl} alt=""
-          onError={event => { event.currentTarget.hidden = true; }} key={movie.posterUrl} />}
+        <MoviePoster key={JSON.stringify([movie.id, posterUrl])} title={movie.title} url={posterUrl} />
         <div className="film-copy">
           <h1 data-no-translate="">{movie.title}</h1>
-          <p className="film-tags">{[info.format, movie.ageRating, t("{minutes} phút", { minutes: movie.durationMinutes }), info.country, info.language]
+          <p className="film-tags">{[info.format, movie.ageRating, movie.durationMinutes && t("{minutes} phút", { minutes: movie.durationMinutes }), info.country, info.language]
             .filter(Boolean).map(tag => <span key={tag}>{tag}</span>)}</p>
-          {facts.some(([, value]) => value) && <>
-            <h2>{t("Mô tả")}</h2>
-            <dl>{facts.map(([label, value]) => value && <div key={label}><dt>{t(label)}</dt><dd data-no-translate="">{value}</dd></div>)}</dl>
-          </>}
+          <h2>{t("Mô tả")}</h2>
+          <dl>{facts.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd data-no-translate="">{value || missing}</dd></div>)}</dl>
           {movie.synopsis && <><h2>{t("Nội dung phim")}</h2><p data-no-translate="">{movie.synopsis}</p></>}
           <Trailer key={movie.id} title={movie.title} url={movie.trailerUrl} />
         </div>

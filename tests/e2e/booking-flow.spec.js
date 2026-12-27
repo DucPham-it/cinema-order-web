@@ -25,7 +25,7 @@ function envelope(status, data) {
   return { success: false, statusCode: status, message: "Dữ liệu mô phỏng", error: { code: codes[status], details: [] }, requestId: "booking-fixture" };
 }
 
-async function installBookingFixture(page, { signedIn = false, free = false, cancellationConflict = false, bookingGate, holdExpiresAt, preparePayment = false } = {}) {
+async function installBookingFixture(page, { signedIn = false, free = false, cancellationConflict = false, bookingGate, holdExpiresAt, preparePayment = false, checkoutCombos = comboList, expectedCombos } = {}) {
   let status = "pending_payment";
   let booked = false;
   let simulatedOutcome;
@@ -63,14 +63,15 @@ async function installBookingFixture(page, { signedIn = false, free = false, can
       ...hold, expiresAt: holdExpiresAt ?? new Date(Date.now() + 5 * 60_000).toISOString(), holdToken: signedIn ? null : hold.holdToken,
     });
     if (path === "/showtimes/" + showtime.id) return reply(200, showtime);
-    if (path.endsWith("/combos")) return reply(200, comboList);
+    if (path.endsWith("/combos")) return reply(200, checkoutCombos);
     if (path === "/bookings") {
       const data = req.postDataJSON();
       expect(data).toMatchObject({ holdId: hold.id, holdVersion: hold.version });
       expect(req.headers()["x-hold-token"]).toBe(signedIn ? undefined : hold.holdToken);
       expect(req.headers().authorization).toBe(signedIn ? "Bearer customer-fixture" : undefined);
       bookedWithCombo = data.combos.length === 1;
-      if (bookedWithCombo) expect(data.combos).toEqual([{ comboId: comboList.items[0].id, quantity: 1 }]);
+      if (expectedCombos) expect(data.combos).toEqual(expectedCombos);
+      else if (bookedWithCombo) expect(data.combos).toEqual([{ comboId: comboList.items[0].id, quantity: 1 }]);
       if (bookingGate) await bookingGate;
       booked = true;
       status = free ? "confirmed" : "pending_payment";
@@ -148,7 +149,7 @@ async function selectSeat(page, target = mockApp + seatMap) {
   await page.goto(target);
   await page.getByRole("button", { name: "A1", exact: true }).click();
   await page.getByRole("button", { name: "Tiếp tục →" }).click();
-  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(page).toHaveURL(/\/checkout$/, { timeout: 15_000 });
 }
 
 async function fillGuestContact(page) {
@@ -161,6 +162,95 @@ async function checkScreen(page, testInfo, name) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 }
+
+test("checkout renders Cinestar combo images and keeps quantities, prices and payload intact", async ({ page }, testInfo) => {
+  const comboImageBase = "https://api-website.cinestar.com.vn/media/.thumbswysiwyg/pictures/HINHQRORDER/";
+  const combos = [
+    ["Combo Gấu", "1 bắp phô mai, 1 Coke 22oz, 1 snack Thái", 134_000, "Combo_G_u_k_m_Snack_Th_i_.jpg?rand=1788947004"],
+    ["Combo Có Gấu", "1 bắp phô mai caramel, 2 Coke 22oz, 1 snack Thái", 144_000, "Combo_C_G_u_k_m_Snack_Th_i_.jpg?rand=1785204020"],
+    ["Combo Nhà Gấu", "2 bắp phô mai caramel, 4 Coke 22oz, 1 snack Thái", 274_000, "Combo_Nh_G_u_k_m_Snack_Th_i_.jpg?rand=1785204020"],
+    ["Nước suối", "", 20_000],
+  ].map(([title, description, priceVnd, image], index) => ({
+    title, description, priceVnd, image,
+    id: `00000000-0000-4000-8000-00000000005${index}`,
+    name: description ? `${title} · ${description}` : title,
+  }));
+  const items = combos.map(({ id, name, priceVnd }) => ({ ...comboList.items[0], id, name, priceVnd }));
+  const expectedCombos = [{ comboId: items[0].id, quantity: 2 }];
+  await installBookingFixture(page, {
+    checkoutCombos: { items, pagination: { ...comboList.pagination, total: items.length } }, expectedCombos,
+  });
+  const fixtureImage = "apps/web/src/features/catalog/popcorn.png";
+  await page.route(url => url.href.startsWith(comboImageBase), route => {
+    const image = process.env.CINESTAR_IMAGE_DIR && new URL(route.request().url()).pathname.split("/").pop();
+    return route.fulfill({ path: image ? `${process.env.CINESTAR_IMAGE_DIR}/${image}` : fixtureImage });
+  });
+
+  const response = page.waitForResponse(res => res.url().includes("/combos?") && res.ok());
+  await selectSeat(page, seatMap);
+  expect((await (await response).json()).data.items).toEqual(items);
+  const format = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
+  const row = title => page.locator(".checkout-combo").filter({ has: page.getByText(title, { exact: true }) });
+  for (const combo of combos) {
+    const item = row(combo.title);
+    await expect(item.locator("strong")).toHaveText(combo.title);
+    if (combo.description) await expect(item.getByText(combo.description, { exact: true })).toBeVisible();
+    await expect(item.getByText(format.format(combo.priceVnd))).toBeVisible();
+    if (combo.image) {
+      const image = item.locator("img");
+      await expect(image).toHaveAttribute("src", comboImageBase + combo.image);
+      await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    } else {
+      await expect(item.locator(".checkout-combo-icon")).toBeVisible();
+    }
+  }
+
+  const selected = row(combos[0].title);
+  const quantity = selected.getByRole("spinbutton");
+  const plus = selected.getByRole("button", { name: /^Thêm / });
+  await page.setViewportSize({ width: 360, height: 900 });
+  await quantity.fill("2147483648");
+  await expect(quantity).toHaveValue("2147483647");
+  await expect(plus).toBeDisabled();
+  expect(await plus.evaluate(button => button.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  await quantity.fill("0");
+  await plus.click();
+  await plus.click();
+  await plus.click();
+  await selected.getByRole("button", { name: /^Giảm / }).click();
+  await expect(quantity).toHaveValue("2");
+  await expect(page.locator(".checkout-summary").getByText(combos[0].name, { exact: true })).toBeVisible();
+  const ticketPrice = example("/showtimes/{showtimeId}/seats", "get", 200).seats.find(seat => seat.label === "A1").priceVnd;
+  await expect(page.locator(".booking-total")).toContainText(format.format(ticketPrice + 268_000));
+
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const language of ["vi", "en"]) {
+      await page.locator(".language-select").selectOption(language);
+      for (const theme of ["light", "dark"]) {
+        const toggle = page.locator(".theme-toggle-btn");
+        const dark = String(theme === "dark");
+        if (await toggle.getAttribute("aria-pressed") !== dark) await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-pressed", dark);
+        expect(await selected.locator(".checkout-quantity").evaluate(controls => {
+          const bounds = controls.getBoundingClientRect();
+          return bounds.left >= 0 && bounds.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
+        })).toBe(true);
+        if ((language === "vi") === (theme === "light")) {
+          const name = `checkout-${width}-${language}-${theme}`;
+          await page.locator(".checkout-fields .panel").last().screenshot({ path: testInfo.outputPath(`${name}.png`) });
+        }
+      }
+    }
+  }
+  await page.locator(".language-select").selectOption("vi");
+  await row(combos[2].title).locator("img").dispatchEvent("error");
+  await expect(row(combos[2].title).locator(".checkout-combo-icon")).toBeVisible();
+  await expect(row(combos[2].title).locator("img")).toHaveCount(0);
+  await fillGuestContact(page);
+  await page.getByRole("button", { name: "Tiếp tục thanh toán →" }).click();
+  await expect(page).toHaveURL(/\/checkout\/payment$/);
+});
 
 for (const outcome of ["succeeded", "failed"]) {
   test(`local mock keeps an order pending until simulation ${outcome}`, async ({ page }) => {

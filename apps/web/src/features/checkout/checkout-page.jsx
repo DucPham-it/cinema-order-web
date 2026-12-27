@@ -23,6 +23,13 @@ import { useBookingShowtime } from "../bookings/booking-showtime.js";
 const millisecondsPerSecond = 1_000;
 const maxComboQuantity = MAX_INT32;
 const bookingsPath = "/bookings";
+const comboImageBase =
+  "https://api-website.cinestar.com.vn/media/.thumbswysiwyg/pictures/HINHQRORDER/";
+const comboImages = {
+  "Combo Gấu": "Combo_G_u_k_m_Snack_Th_i_.jpg?rand=1788947004",
+  "Combo Có Gấu": "Combo_C_G_u_k_m_Snack_Th_i_.jpg?rand=1785204020",
+  "Combo Nhà Gấu": "Combo_Nh_G_u_k_m_Snack_Th_i_.jpg?rand=1785204020",
+};
 const contactSchema = contactContract.extend({
   name: z.string().trim().pipe(formField(contactContract.shape.name, issue => issue.code === "too_small" ? "Nhập họ tên." : issue.message)),
   email: formField(contactContract.shape.email, issue => issue.code === "too_big" ? issue.message : "Nhập email hợp lệ."),
@@ -171,6 +178,15 @@ function CheckoutResult({ booking, showtimeId, entry }) {
   </div>;
 }
 
+function ComboImage({ image, name }) {
+  const [failed, setFailed] = useState(false);
+  if (image && !failed) {
+    return <img className="checkout-combo-image" src={comboImageBase + image} alt="" onError={() => setFailed(true)} />;
+  }
+  const icon = /nước suối|water/i.test(name) ? "💧" : /combo|drink|nước/i.test(name) ? "🥤" : "🍿";
+  return <span aria-hidden="true" className="checkout-combo-icon">{icon}</span>;
+}
+
 function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBooked }) {
   const { t } = useLanguage();
   const [quantities, setQuantities] = useState({});
@@ -279,10 +295,16 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
             {combos.data?.length === 0 && <p>{t("Rạp chưa có combo.")}</p>}
             {combos.data?.map(combo => {
               const quantity = quantities[combo.id] ?? 0;
-              const icon = /nước suối|water/i.test(combo.name) ? "💧" : /combo|drink|nước/i.test(combo.name) ? "🥤" : "🍿";
+              const [title, ...parts] = combo.name.split(" · ");
+              const description = parts.join(" · ");
+              const image = Object.hasOwn(comboImages, title) ? comboImages[title] : undefined;
               return <div key={combo.id} className="checkout-combo">
-                <span aria-hidden="true" className="checkout-combo-icon">{icon}</span>
-                <div><strong data-no-translate="">{combo.name}</strong><p className="booking-muted">{formatVnd(combo.priceVnd)}</p></div>
+                <ComboImage key={image} image={image} name={combo.name} />
+                <div className="checkout-combo-copy">
+                  <strong data-no-translate="">{title}</strong>
+                  {description && <p className="booking-muted" data-no-translate="">{description}</p>}
+                  <p className="checkout-combo-price">{formatVnd(combo.priceVnd)}</p>
+                </div>
                 <div className="checkout-quantity">
                   <button type="button" aria-label={t("Giảm {combo}", { combo: combo.name })} disabled={!quantity}
                     onClick={() => setQuantity(combo.id, quantity - 1)}>−</button>

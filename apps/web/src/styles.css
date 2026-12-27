@@ -1215,11 +1215,21 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   padding-block: 0.95rem;
 }
 .checkout-combo + .checkout-combo { border-top: 1px solid var(--line); }
+.checkout-combo-image {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+  border-radius: 0.5rem;
+  background: var(--muted);
+}
+.checkout-combo-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.checkout-combo-price { margin: 0.2rem 0 0; }
 .checkout-combo-icon {
   display: grid;
   place-items: center;
-  flex: 0 0 2.75rem;
-  height: 2.75rem;
+  flex: 0 0 3.5rem;
+  height: 3.5rem;
   border-radius: 0.5rem;
   background: var(--muted);
   font-size: 1.45rem;
@@ -1508,6 +1518,16 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 .film-detail { display:flex; align-items:flex-start; gap:clamp(1rem,4vw,3.5rem); margin-block:2rem; }
 .film-cover { width:32%; max-width:21rem; border-radius:1rem; box-shadow:var(--shadow); }
+.film-cover-placeholder {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  aspect-ratio: 2 / 3;
+  padding: 1rem;
+  background: var(--muted);
+  color: var(--muted-ink);
+  text-align: center;
+}
 .film-copy { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.65; }
 .film-copy h1 { margin-top:0; line-height:1.12; }
 .film-copy h2 { font-size:1.15rem; text-transform:uppercase; margin:1.4rem 0 .4rem; }
