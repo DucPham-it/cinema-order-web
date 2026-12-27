@@ -799,7 +799,7 @@ test(
     );
 
     await page.getByRole("button", {
-      name: "Xác nhận đặt vé",
+      name: "Tiếp tục thanh toán →",
       exact: true,
     }).click();
 

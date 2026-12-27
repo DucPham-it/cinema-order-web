@@ -1,4 +1,4 @@
-import { useLanguage } from "../../lib/i18n.js";
+import { scheduleMovieLabel, useLanguage } from "../../lib/i18n.js";
 import { useMemo } from "react";
 import { Link, useLoaderData, useNavigation, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -26,7 +26,7 @@ export async function loadSchedule({ request }) {
 }
 
 export function SchedulePage() {
-  const { t, locale } = useLanguage();
+  const { t, locale, language } = useLanguage();
   const { items: showtimes, pagination, filters } = useLoaderData();
   const [, setParams] = useSearchParams();
   const navigation = useNavigation();
@@ -42,6 +42,8 @@ export function SchedulePage() {
     },
   });
   const { movies, cinemas } = catalog.data ?? emptyCatalog;
+  const hasPreviousPage = pagination.page > 1;
+  const hasNextPage = pagination.page * pagination.pageSize < pagination.total;
   const { cinemaId = "", date = "", movieId = "", format = "" } = filters;
   const change = (key, value) => {
     const params = new URLSearchParams(filters);
@@ -99,7 +101,7 @@ export function SchedulePage() {
             <input type="date" value={date} onChange={e => change("date", e.target.value)} />
           </label>
           <label className="field">
-            Phim
+            {scheduleMovieLabel[language]}
             <select value={movieId} onChange={e => change("movieId", e.target.value)}>
               <option value="">{t("Tất cả phim")}</option>
               {movies.map(m => <option key={m.id} value={m.id} data-no-translate="">{m.title}</option>)}
@@ -164,11 +166,11 @@ export function SchedulePage() {
             {t("Không có suất chiếu phù hợp với bộ lọc hiện tại.")}
           </p>
         )}
-        <nav className="pager" aria-label={t("Phân trang")}>
-          {pagination.page > 1 && <button onClick={() => change("page", pagination.page - 1)}>{t("Trang trước")}</button>}
-          {pagination.page * pagination.pageSize < pagination.total &&
+        {(hasPreviousPage || hasNextPage) && <nav className="pager" aria-label={t("Phân trang")}>
+          {hasPreviousPage && <button onClick={() => change("page", pagination.page - 1)}>{t("Trang trước")}</button>}
+          {hasNextPage &&
             <button onClick={() => change("page", pagination.page + 1)}>{t("Trang sau")}</button>}
-        </nav>
+        </nav>}
       </div>
     </section>
   );
