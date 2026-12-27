@@ -173,12 +173,18 @@ jobs:
         run: |
           set -eu
           export COMPOSE_PROJECT_NAME="$N5_ACCEPTANCE_PROJECT"
+          endpoint=$(node scripts/n5-compose-acceptance.mjs --endpoint)
+          unset DOCKER_CONTEXT
+          export DOCKER_HOST="$endpoint"
+          printf "DOCKER_HOST=%s\nDOCKER_CONTEXT=\n" "$endpoint" >> "$GITHUB_ENV"
           dc=(docker compose -f compose.yaml -p "$N5_ACCEPTANCE_PROJECT")
           node scripts/n5-compose-acceptance.mjs --preflight
           echo "owned=true" >> "$GITHUB_OUTPUT"
           "${dc[@]}" up -d --build --wait --wait-timeout 240
       - name: Verify Core health, Swagger routes, SPA and browser sessions
-        run: python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js test/n5-compose-acceptance.test.js
+        run: |
+          node scripts/n5-compose-acceptance.mjs --check-live
+          python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js test/n5-compose-acceptance.test.js
       - name: Check keyboard, accessibility and real check-in error responses
         run: NODE_PATH="$RUNNER_TEMP/axe/node_modules" python3 scripts/check-artifacts.py --run node scripts/n5-compose-acceptance.mjs
       - name: Remove only this run's disposable Compose project

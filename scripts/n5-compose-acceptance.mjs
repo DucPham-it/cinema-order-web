@@ -19,15 +19,52 @@ function docker(...args) {
     { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "ignore"] }).trim();
 }
 
+// Resolve once before startup. Never let a later context switch redirect cleanup.
+export function localEndpoint(env, invoke) {
+  assert.ok(!(env.DOCKER_HOST && env.DOCKER_CONTEXT), "ambiguous Docker endpoint");
+  const host = env.DOCKER_HOST || invoke("context", "inspect", "--format", "{{.Endpoints.docker.Host}}");
+  assert.ok(/^unix:\/\/\/(?!\/)[\w./-]+$/.test(host) ||
+    /^npipe:\/\/\/\/\.\/pipe\/[\w.-]+$/i.test(host), "local Docker endpoint required");
+  return host;
+}
+
+function checkContainers(name, phase, services, docker) {
+  const prefix = "com.docker.compose.";
+  const ids = docker("ps", "-aq", "--no-trunc", "--filter", "label=" + prefix + "project=" + name);
+  const managed = docker("compose", "-f", "compose.yaml", "-p", name, "ps", "-aq");
+  if (phase === "--preflight") return assert.ok(!ids && !managed, "existing containers");
+  assert.deepEqual(managed.split(/\r?\n/).sort(), ids.split(/\r?\n/).sort(), "container ID mismatch");
+  const seen = new Set();
+  for (const id of ids ? ids.split(/\r?\n/) : []) {
+    assert.match(id, /^[a-f0-9]{64}$/);
+    const [actual, container, labels, state, exit] = JSON.parse(docker("container", "inspect", "--format",
+      "[{{json .Id}},{{json .Name}},{{json .Config.Labels}},{{json .State.Status}},{{json .State.ExitCode}}]", id));
+    const service = labels?.[prefix + "service"];
+    assert.ok(actual === id && labels?.[prefix + "project"] === name &&
+      Object.hasOwn(services, service) && !seen.has(service) &&
+      container === "/" + name + "-" + service + "-1", "unverified container ownership");
+    seen.add(service);
+    if (phase === "--check-live") {
+      const setup = ["guard", "keys", "initialize"].includes(service);
+      assert.ok(setup ? state === "exited" && exit === 0 : state === "running", "sandbox not ready");
+    }
+  }
+  if (phase === "--check-live") assert.equal(seen.size, Object.keys(services).length, "incomplete sandbox");
+}
+
 // Read only. The caller enables cleanup only after a successful preflight.
 export function checkResources(name, phase, docker) {
   assert.match(name, /^n5-accept-[0-9]+-[0-9]+$/);
-  assert.ok(["--preflight", "--check-cleanup"].includes(phase));
+  assert.ok(["--preflight", "--check-cleanup", "--check-live"].includes(phase));
   const fresh = phase === "--preflight";
   const dc = ["compose", "-f", "compose.yaml", "-p", name];
   const config = JSON.parse(docker(...dc, "config", "--format", "json"));
   assert.equal(config.name, name);
-  if (fresh) assert.ok(!docker(...dc, "ps", "-aq"), "existing containers");
+  assert.ok(config.services?.web && config.services.initialize && config.services.api);
+  checkContainers(name, phase, config.services, docker);
+  if (phase === "--check-live") {
+    assert.equal(docker(...dc, "port", "web", "80"), "127.0.0.1:4182", "unexpected sandbox port");
+  }
   for (const kind of ["volume", "network"]) {
     const entries = Object.entries(config[kind + "s"]);
     assert.ok(entries.length);
@@ -40,7 +77,10 @@ export function checkResources(name, phase, docker) {
     const existing = docker(kind, "ls", "--format", "{{.Name}}").split(/\r?\n/);
     for (const [key, resource] of entries) {
       assert.ok(!resource.external && resource.name === name + "_" + key);
-      if (!existing.includes(resource.name)) continue;
+      if (!existing.includes(resource.name)) {
+        assert.notEqual(phase, "--check-live", "missing sandbox resource");
+        continue;
+      }
       assert.ok(!fresh, "existing " + kind + " name");
       const labels = JSON.parse(docker(kind, "inspect", "--format", "{{json .Labels}}", resource.name));
       assert.ok(labels?.[label] === name && labels["com.docker.compose." + kind] === key,
@@ -179,24 +219,48 @@ async function checkErrors(page) {
   assert.equal(attempts, 6);
 }
 
+export function axeStatus(enabled) {
+  return enabled ? "Axe: PASSED" : "Axe: SKIPPED (N5_AXE=1 required)";
+}
+
+export async function loginStaff(page, password) {
+  const login = origin + "/login";
+  assert.equal(page.url(), login);
+  await page.getByLabel("Email", { exact: true }).fill("staff@cinema.example");
+  assert.equal(page.url(), login);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+  assert.equal(page.url(), login);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+}
+
 async function run() {
   assert.match(project, /^n5-accept-[0-9]+-[0-9]+$/);
   assert.ok(!process.env.DEBUG && !process.env.PWDEBUG, "Disable debug logging before using the sandbox");
   assert.equal(process.env.COMPOSE_PROJECT_NAME, project);
   const phase = process.argv[2];
+  stage = "Docker endpoint";
+  if (phase === "--endpoint") return console.log(localEndpoint(process.env, docker));
+  assert.ok(process.env.DOCKER_HOST, "pin Docker endpoint before preflight");
+  localEndpoint(process.env, docker);
   if (phase) {
-    stage = phase === "--preflight" ? "resource preflight" : "cleanup ownership";
+    stage = ["--preflight", "--check-live", "--check-cleanup"].includes(phase) ? phase : "unknown phase";
     return checkResources(project, phase, docker);
   }
-  assert.equal(compose("port", "web", "80"), "127.0.0.1:4182");
+  stage = "live sandbox ownership";
+  checkResources(project, "--check-live", docker);
   const axe = process.env.N5_AXE === "1" ? createRequire(import.meta.url)("axe-core") : null;
   const password = compose("run", "--rm", "--no-deps", "-T", "initialize", "node", "-e",
     "process.stdout.write(require('/sandbox/initialize/env.json').W3_SEED_PASSWORD)");
   assert.ok(password);
   stage = "browser";
-  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
+  const browser = await chromium.launch({
+    channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+    args: ["--host-resolver-rules=MAP localhost 127.0.0.1", "--no-proxy-server"],
+  });
   try {
-    const page = await browser.newPage({ baseURL: origin });
+    const page = await browser.newPage({ baseURL: origin, serviceWorkers: "block" });
+    await page.context().route("**/*", route =>
+      new URL(route.request().url()).origin === origin ? route.fallback() : route.abort());
     page.setDefaultTimeout(10000);
     await page.goto("/login");
     await checkForm(page, [
@@ -204,9 +268,7 @@ async function run() {
       ["Mật khẩu", "Nhập mật khẩu."],
     ], "Đăng nhập", axe);
     stage = "Staff login";
-    await page.getByLabel("Email", { exact: true }).fill("staff@cinema.example");
-    await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await loginStaff(page, password);
     await expect(page.getByRole("heading", { name: "Soát vé" })).toBeVisible();
     await checkForm(page, [["Mã vé", "Mã cần ít nhất 8 ký tự."]], "Kiểm tra vé", axe);
     await checkErrors(page);
@@ -225,7 +287,7 @@ async function run() {
     await page.goto("/operations/check-in");
     await page.waitForURL(origin + "/login");
     await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
-    console.log("PASS Compose: 6 keyboard cases, 5 Core 422, 1 Core 429, logout. Axe:", !!axe);
+    console.log("PASS Compose: 6 keyboard cases, 5 Core 422, 1 Core 429, logout.", axeStatus(!!axe));
   } finally {
     await browser.close();
   }
