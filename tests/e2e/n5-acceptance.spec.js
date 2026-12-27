@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { test, expect } from "@playwright/test";
-import { example, signIn } from "./helpers.js";
+import { example, openAccountMenu, openAdminPasswordReset, openStaffCreation, signIn } from "./helpers.js";
 
 // Optional local audit. An explicit request must fail if axe is missing.
 const axe = process.env.N5_AXE === "1" ? createRequire(import.meta.url)("axe-core") : null;
@@ -9,7 +9,7 @@ const forms = [
   { fields: ["Email", "Mật khẩu"], submit: "Đăng nhập" },
   { role: "staff", fields: ["Mã vé"], submit: "Kiểm tra vé" },
   { role: "customer", link: "Đổi mật khẩu", fields: ["Mật khẩu hiện tại", "Mật khẩu mới"], submit: "Xác nhận" },
-  { role: "admin", fields: ["Email", "Họ tên", "Vai trò", "Rạp", "Mật khẩu ban đầu"], submit: "Tạo tài khoản" },
+  { role: "admin", link: "Tạo nhân viên", fields: ["Email", "Họ tên", "Vai trò", "Rạp", "Mật khẩu ban đầu"], submit: "Tạo tài khoản" },
   { role: "admin", link: "Reset nhân viên", fields: ["ID nhân viên", "Mật khẩu mới"], submit: "Xác nhận" },
   { role: "manager", link: "Đổi mật khẩu", fields: ["Mật khẩu hiện tại", "Mật khẩu mới"], submit: "Xác nhận" },
 ];
@@ -45,8 +45,9 @@ for (const width of [360, 768, 1280]) {
         await page.goto("/login");
       }
       if (link) {
-        if (width < 1024) await page.getByRole("button", { name: "Menu", exact: true }).press("Enter");
-        await page.getByRole("link", { name: link, exact: true }).press("Enter");
+        if (link === "Reset nhân viên") await openAdminPasswordReset(page);
+        else if (link === "Tạo nhân viên") await openStaffCreation(page);
+        else await (await openAccountMenu(page)).getByRole("link", { name: link, exact: true }).press("Enter");
       }
       const controls = fields.map(name => page.getByLabel(name, { exact: true }));
       const first = controls[0];
@@ -65,17 +66,21 @@ for (const width of [360, 768, 1280]) {
         await page.keyboard.press("Tab");
         if (await page.locator("form :focus").count()) break;
       }
-      for (const control of controls) {
+      const tabOrder = role ? controls : [...controls, page.getByRole("button", { name: "Hiện mật khẩu", exact: true })];
+      for (const control of tabOrder) {
         await expect(control).toBeFocused();
         await expect(control).toBeInViewport();
         await page.keyboard.press("Tab");
       }
       await expect(page.getByRole("button", { name: submit, exact: true })).toBeFocused();
-      for (const control of [...controls].reverse()) {
+      for (const control of [...tabOrder].reverse()) {
         await page.keyboard.press("Shift+Tab");
         await expect(control).toBeFocused();
       }
-      for (let i = 0; i < controls.length; i++) await page.keyboard.press("Tab");
+      for (const control of tabOrder) {
+        await expect(control).toBeFocused();
+        await page.keyboard.press("Tab");
+      }
       await expect(page.getByRole("button", { name: submit, exact: true })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(first).toBeFocused();

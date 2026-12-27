@@ -29,15 +29,13 @@ async function holdSeat(page, showtime, seat) {
   const held = page.waitForResponse(response =>
     response.request().method() === "POST" && response.url().endsWith("/holds"),
   );
-  await page.getByRole("button", { name: "Giữ ghế" }).click();
+  await page.getByRole("button", { name: "Tiếp tục →" }).click();
   const response = await held;
   expect(response.status()).toBe(201);
   return (await response.json()).data;
 }
 
 async function openCheckout(page) {
-  await page.getByRole("link", { name: "Tiếp tục đặt vé" }).click();
-  await page.getByRole("button", { name: "Bỏ qua bắp nước" }).click();
   await expect(page).toHaveURL(/\/checkout(?:[?#].*)?$/);
 }
 
@@ -47,7 +45,7 @@ async function holdAndCheckout(page, showtime, seat) {
 }
 
 async function checkout(page, { name, email }) {
-  await page.getByLabel("Họ tên").fill(name);
+  await page.getByLabel("Họ và tên").fill(name);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Số điện thoại").fill("0900000000");
   const created = page.waitForResponse(response =>
@@ -62,9 +60,9 @@ async function checkout(page, { name, email }) {
 async function loginCustomer(page, email = customerEmail) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Menu tài khoản" })).toBeVisible();
 }
 
 async function requestCancellation(page) {
@@ -142,7 +140,7 @@ test("Customer books a free showtime and sees the ticket in history against Comp
   expect(booking.totalVnd).toBe(0);
   await expect(page.getByRole("button", { name: "Tạo giao dịch" })).toHaveCount(0);
   await page.goto("/me/bookings");
-  await page.getByRole("link", { name: "Đơn " + booking.id }).click();
+  await page.locator(`a[href="/me/bookings/${booking.id}"]`).click();
   await expectTicketText(page, booking.tickets[0].qrToken);
   await expectTicketQr(page, booking.tickets[0].qrToken);
   expect((await requestCancellation(page)).status()).toBe(200);
@@ -180,7 +178,7 @@ test("Customer pays and can copy the same ticket from history while another acco
   const detailsRequest = page.waitForResponse(response =>
     response.request().method() === "GET" && response.url().endsWith("/api/v1/bookings/" + booking.id),
   );
-  await page.getByRole("link", { name: "Đơn " + booking.id }).click();
+  await page.locator(`a[href="/me/bookings/${booking.id}"]`).click();
   const details = await detailsRequest;
   expect(details.status()).toBe(200);
   const { data } = await details.json();
@@ -211,6 +209,8 @@ test("Customer keeps the original hold and countdown when an actual PATCH confli
     "Configure the Customer hold conflict fixture");
   await loginCustomer(page);
   const hold = await holdSeat(page, customerPatchShowtime, customerPatchSeat);
+  await openCheckout(page);
+  await page.goBack();
   const countdown = page.getByRole("status").filter({ hasText: /Còn .+ giữ ghế/ });
   const remaining = async () => {
     const [, minutes, seconds] = (await countdown.textContent()).match(/(\d+):(\d{2})/);
@@ -232,10 +232,11 @@ test("Customer keeps the original hold and countdown when an actual PATCH confli
   }, { times: 1 });
   const changed = page.waitForResponse(response => response.request().method() === "PATCH" &&
     response.url().endsWith("/holds/" + hold.id));
-  await page.getByRole("button", { name: "Đổi ghế" }).click();
+  await page.getByRole("button", { name: "Tiếp tục →" }).click();
   expect((await changed).status()).toBe(409);
   await expect(page.getByRole("button", { name: customerPatchSeat, exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await remaining()).toBeLessThanOrEqual(beforePatch);
+  await page.getByRole("button", { name: "Tiếp tục →" }).click();
   await openCheckout(page);
   const bookingRequest = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith("/api/v1/bookings"));
   const booking = await checkout(page, { name: "Customer W3", email: customerEmail });

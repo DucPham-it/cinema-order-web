@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { example, respond } from "./helpers.js";
+import { example, openAccountMenu, respond } from "./helpers.js";
 
 // Keep the real router, session provider, API client and query cache. Only HTTP is mocked.
 async function restore(page, role) {
@@ -15,7 +15,7 @@ async function restore(page, role) {
 const bookings = "/operations/bookings";
 for (const [role, path, link] of [
   ["customer", "/admin/catalog", "Danh mục"],
-  ["staff", "/operations/reports", "Doanh thu"],
+  ["staff", "/operations/reports", "Báo cáo"],
   ["customer", bookings, "Đơn đặt vé"],
   ["staff", bookings, "Đơn đặt vé"],
 ]) {
@@ -36,9 +36,9 @@ for (const [role, path, link] of [
 
 async function logout(page) {
   const result = page.waitForResponse(r => r.url().endsWith("/auth/logout"));
-  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await (await openAccountMenu(page)).getByRole("button", { name: "Đăng xuất", exact: true }).click();
   expect((await result).status()).toBe(200);
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("navigation", { name: "Nghiệp vụ rạp" })).toHaveCount(0);
 }
 
@@ -74,6 +74,7 @@ test("Operations logout and another Manager login isolate movie choices in the s
   await films.selectOption(movieId);
   await logout(page);
   second = true;
+  await page.goto("/login");
   await page.route("**/api/v1/auth/login", route => {
     const body = example("/auth/login", "post", 200);
     Object.assign(body.data.user, { role: "manager", id: "00000000-0000-4000-8000-000000000080",
@@ -83,8 +84,7 @@ test("Operations logout and another Manager login isolate movie choices in the s
   await page.getByLabel("Email", { exact: true }).fill("manager-b@example.test");
   await page.getByLabel("Mật khẩu", { exact: true }).fill("demo-pass-123");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await page.getByRole("link", { name: "Vận hành", exact: true }).click();
-  await page.getByRole("link", { name: "Doanh thu", exact: true }).click();
+  await page.getByRole("link", { name: "Báo cáo", exact: true }).click();
   await expect(films).toContainText("Phim rạp B");
   await expect(films).not.toContainText("Phim rạp A");
   await expect(films).toHaveValue("");
@@ -158,13 +158,25 @@ for (const width of [360, 768, 1280]) {
         await expect(field).toHaveAccessibleName(/.+/);
     }
     await page.goto("/admin/catalog");
+    await expect(page.getByRole("heading", { name: "Danh mục", exact: true })).toBeVisible();
     const add = page.getByRole("button", { name: "Thêm mới", exact: true });
     await expect(add).toBeEnabled();
+    await page.getByRole("button", { name: "Phim", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Phim", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("columnheader", { name: "Phân loại tuổi" })).toBeVisible();
+    await checkLayout();
+    await page.goto("/admin/users");
+    await expect(page.getByRole("heading", { name: "Người dùng", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Người dùng", exact: true })).toHaveCSS("font-family", /Starlight Admin Display/);
+    await expect(page.getByRole("link", { name: "Tạo nhân viên" })).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(page.getByRole("columnheader", { name: "Email", exact: true })).toBeVisible();
     await checkLayout();
     await page.goto("/operations/showtimes");
     await expect(page.getByLabel("Ngày chiếu", { exact: true })).toBeVisible();
     await checkLayout();
     await page.goto("/operations/reports");
+    await expect(page.getByRole("heading", { name: "Báo cáo doanh thu" })).toBeVisible();
+    await expect(page.locator(".report-metrics .metric")).toHaveCount(4);
     const table = page.getByRole("region", { name: "Bảng kết quả" });
     await page.getByRole("link", { name: "Xem số liệu trong bảng" }).press("Enter");
     await expect(table).toBeFocused();
@@ -486,13 +498,14 @@ for (const width of [360, 768, 1280, 640]) {
     await noPageOverflow(page);
     const add = buttonNamed(page, "Thêm mới");
     await add.press("Enter");
-    await expect(page.locator(".panel")).toBeFocused();
+    await expect(page.getByRole("region", { name: "Thêm mới · Rạp" })).toBeFocused();
     await page.keyboard.press("Tab");
     const first = page.locator('.panel [name="name"]');
     await expect(first).toBeFocused();
     await buttonNamed(page, "Lưu").press("Enter");
     await expect(first).toBeFocused();
     await expect(first).toHaveAttribute("aria-invalid", "true");
+    await expect(first).toHaveAccessibleDescription("Nhập thông tin.");
     await expect(page.locator('.panel [role="alert"]').nth(1)).toBeVisible();
     await noPageOverflow(page);
     await buttonNamed(page, "Đóng").press("Enter");

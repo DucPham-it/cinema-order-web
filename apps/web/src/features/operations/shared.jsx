@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBeforeUnload, useBlocker } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -5,6 +6,7 @@ import { Outlet } from "react-router";
 import { useSession } from "../../app/providers.jsx";
 import { api } from "../../api/client.js";
 import { requestMessage } from "../../components/form.jsx";
+import { cinemaTimeZone, formatVnd } from "../../lib/format.js";
 import { Button } from "../../components/ui/button.jsx";
 import "./workspace.css";
 
@@ -15,11 +17,21 @@ export function Workspace() {
   </section>;
 }
 
-export const money = n => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(n);
-export const localTime = iso => new Date(iso).toLocaleString("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
+export function WorkspaceHeading({ title, description, action, headingProps }) {
+  return <div className="ops-heading">
+    <div>
+      <h1 {...headingProps}>{title}</h1>
+      <p>{description}</p>
+    </div>
+    {action}
+  </div>;
+}
+
+export const money = formatVnd;
+export const localTime = (iso, locale = "vi-VN") => new Date(iso).toLocaleString(locale, {
+  timeZone: cinemaTimeZone, dateStyle: "short", timeStyle: "short",
 });
-export const localDate = (date = new Date()) => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+export const localDate = (date = new Date()) => date.toLocaleDateString("sv-SE", { timeZone: cinemaTimeZone });
 
 export function useList(path, params, options = {}) {
   const { user, version } = useSession();
@@ -56,41 +68,45 @@ export function useChoices(names) {
 }
 
 export function LoadState({ query }) {
-  if (query.isError) return <div role="alert" className="field-error">{requestMessage(query.error)}{" "}
-    <Button type="button" variant="outline" onClick={() => query.refetch()}>Thử lại</Button></div>;
-  return query.isPending ? <p className="list-message" role="status">Đang tải dữ liệu…</p> : null;
+  const { t } = useLanguage();
+  if (query.isError) return <div role="alert" className="field-error">{t(requestMessage(query.error))}{" "}
+    <Button type="button" variant="outline" onClick={() => query.refetch()}>{t("Thử lại")}</Button></div>;
+  return query.isPending ? <p className="list-message" role="status">{t("Đang tải dữ liệu…")}</p> : null;
 }
 
 export function Pager({ pagination: { page, pageSize, total }, onPage, disabled }) {
+  const { t } = useLanguage();
   const last = Math.max(1, Math.ceil(total / pageSize));
-  return <div className="ops-actions ops-pager" role="group" aria-label="Phân trang">
-    <Button variant="outline" disabled={disabled || page <= 1} onClick={() => onPage(page - 1)}>Trước</Button>
-    <span aria-live="polite">Trang {page}/{last} · {total} mục</span>
-    <Button variant="outline" disabled={disabled || page >= last} onClick={() => onPage(page + 1)}>Sau</Button>
+  return <div className="ops-actions ops-pager" role="group" aria-label={t("Phân trang")}>
+    <Button variant="outline" disabled={disabled || page <= 1} onClick={() => onPage(page - 1)}>{t("Trước")}</Button>
+    <span aria-live="polite">{t("Trang {page}/{last} · {total} mục", { page, last, total })}</span>
+    <Button variant="outline" disabled={disabled || page >= last} onClick={() => onPage(page + 1)}>{t("Sau")}</Button>
   </div>;
 }
 
 export function Results({ query, onPage, headings, renderRow, disabled, tableId, filterItem }) {
+  const { t } = useLanguage();
   if (query.isPending || query.isError) return <LoadState query={query} />;
   const { items: rows, pagination } = query.data;
   const items = filterItem ? rows.filter(filterItem) : rows;
   return <>
-    {items.length ? <div id={tableId} className="ops-scroll" tabIndex={0} role="region" aria-label="Bảng kết quả">
-      <table><thead><tr>{headings.map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
+    {items.length ? <div id={tableId} className="ops-scroll" tabIndex={0} role="region" aria-label={t("Bảng kết quả")}>
+      <table><thead><tr>{headings.map(h => <th scope="col" key={h}>{t(h)}</th>)}</tr></thead>
         <tbody>{items.map(renderRow)}</tbody></table>
-    </div> : <p className="list-message" role="status">{filterItem ? "Không tìm thấy phim trong trang này." : "Không có dữ liệu phù hợp."}</p>}
+    </div> : <p className="list-message" role="status">{filterItem ? t("Không tìm thấy phim trong trang này.") : t("Không có dữ liệu phù hợp.")}</p>}
     <Pager pagination={pagination} onPage={onPage} disabled={disabled} />
   </>;
 }
 
 export function usePanel(busy) {
+  const { t } = useLanguage();
   const [action, setAction] = useState(null);
   const [dirty, setDirty] = useState(false);
   const trigger = useRef(null);
   const heading = useRef(null);
   const panel = useRef(null);
   function canLeave() {
-    return !busy && (!dirty || window.confirm("Bỏ các thay đổi chưa lưu?"));
+    return !busy && (!dirty || window.confirm(t("Bỏ các thay đổi chưa lưu?")));
   }
   // Decide at navigation time. A write can settle before React delivers the
   // blocked state, but that must never authorize a previously blocked click.
@@ -154,12 +170,12 @@ const messages = {
   LAYOUT_LOCKED: "Sơ đồ ghế đã khóa. Kiểm tra các suất đang dùng phòng này.",
   SHOWTIME_OVERLAP: "Trùng lịch phòng hoặc thiếu 15 phút dọn phòng.",
 };
-export function operationMessage(error, target) {
+export function operationMessage(error, target, t = message => message) {
   const code = error.response?.data?.error?.code;
   if (code === "INVALID_SHOWTIME_TRANSITION") {
     const hint = { on_sale: "Chỉ mở bán trước giờ chiếu.", started: "Kiểm tra giờ bắt đầu suất chiếu.",
       completed: "Kiểm tra giờ kết thúc suất chiếu." };
-    return "Không thể chuyển trạng thái suất. " + (hint[target] ?? "Hãy tải lại lịch.");
+    return t("Không thể chuyển trạng thái suất.") + " " + t(hint[target] ?? "Hãy tải lại lịch.");
   }
-  return Object.hasOwn(messages, code) ? messages[code] : requestMessage(error);
+  return t(Object.hasOwn(messages, code) ? messages[code] : requestMessage(error));
 }

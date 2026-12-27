@@ -41,8 +41,10 @@ function showtimeBookingsReducer(bookings, action) {
 export function AppProviders({ children }) {
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 15_000, refetchOnWindowFocus: false } } }));
   const [user, setUser] = useState(null);
+  const [profileAvatar, setProfileAvatar] = useState("");
   const [ready, setReady] = useState(false);
   const [logoutStatus, setLogoutStatus] = useState(() => readLogoutIntent() ? "failed" : "idle");
+  const [logoutRedirect, setLogoutRedirect] = useState(null);
   const loginLogoutIntent = useRef(null);
   const sessionEpoch = useRef(0);
   const [sessionVersion, setSessionVersion] = useState(0);
@@ -82,6 +84,7 @@ export function AppProviders({ children }) {
   }
   function advanceSession() {
     forgetCheckout();
+    setProfileAvatar("");
     guestId.current = null;
     sessionEpoch.current += 1;
     setSessionVersion(sessionEpoch.current);
@@ -148,9 +151,16 @@ export function AppProviders({ children }) {
     };
   }, []);
   const session = useMemo(() => ({
-    user, ready, logoutStatus, guestSession, version: sessionVersion,
+    user, ready, logoutStatus, logoutRedirect, guestSession, version: sessionVersion,
+    profileAvatar,
+    updateProfileAvatar(src) {
+      if (!user?.id || sessionVersion !== sessionEpoch.current) return;
+      setProfileAvatar(src);
+    },
     isCurrent: version => version === sessionEpoch.current,
+    clearLogoutRedirect: () => setLogoutRedirect(null),
     async signIn(values, method="password") {
+      setLogoutRedirect(null);
       loginLogoutIntent.current = readLogoutIntent();
       advanceSession();
       const epoch = sessionEpoch.current;
@@ -166,7 +176,10 @@ export function AppProviders({ children }) {
     },
     async signOut() {
       if (!ready || logoutStatus === "pending") return;
-      if (user) resetSessionState();
+      if (user) {
+        setLogoutRedirect("/");
+        resetSessionState();
+      }
       const epoch = sessionEpoch.current;
       setLogoutStatus("pending");
       try {
@@ -179,7 +192,7 @@ export function AppProviders({ children }) {
     restore,
     updateUser: setUser,
     forgetSession,
-  }), [user, ready, logoutStatus, queryClient, sessionVersion]);
+  }), [user, ready, logoutStatus, logoutRedirect, queryClient, sessionVersion, profileAvatar]);
   return <QueryClientProvider client={queryClient}><SessionContext.Provider value={session}>
     <BookingContext.Provider value={{ bookings, dispatch }}>{children}</BookingContext.Provider>
   </SessionContext.Provider></QueryClientProvider>;
@@ -192,4 +205,4 @@ export function useBooking(showtimeId) {
     ? bookings.values().next().value : bookings.get(showtimeId);
   return { ...(entry ?? emptyBooking), dispatch };
 }
-export const roleHome = role => role === "admin" ? "/admin/users/new" : ["staff", "manager"].includes(role) ? "/operations/check-in" : "/";
+export const roleHome = role => role === "admin" ? "/operations/showtimes" : ["staff", "manager"].includes(role) ? "/operations/check-in" : "/";

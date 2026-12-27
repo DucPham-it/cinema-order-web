@@ -50,6 +50,21 @@ it("bootstraps the session once under StrictMode even on public pages", async ()
   expect(restoreSession).toHaveBeenCalledTimes(1);
 });
 
+it("clears the temporary avatar when the same customer starts a new session", async () => {
+  const customer = { id: "customer", role: "customer" };
+  vi.mocked(restoreSession).mockResolvedValue(customer);
+  vi.spyOn(client, "login").mockResolvedValue(customer);
+  const { result } = renderHook(useSession, { wrapper: AppProviders });
+  await waitFor(() => expect(result.current.user).toEqual(customer));
+  act(() => result.current.updateProfileAvatar("data:image/png;base64,fixture"));
+  expect(result.current.profileAvatar).toBe("data:image/png;base64,fixture");
+  act(() => result.current.forgetSession());
+  expect(result.current.profileAvatar).toBe("");
+  await act(() => result.current.signIn({}));
+  expect(result.current.user).toEqual(customer);
+  expect(result.current.profileAvatar).toBe("");
+});
+
 it("late restored profile cannot resurrect a cleared session", async () => {
   let finish;
   const get = vi.mocked(restoreSession).mockImplementation(() => new Promise(resolve => { finish = resolve; }));

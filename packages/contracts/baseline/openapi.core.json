@@ -5166,7 +5166,7 @@
                       "maxLength": 500
                     },
                     "data": {
-                      "$ref": "#/components/schemas/Showtime"
+                      "$ref": "#/components/schemas/ShowtimeDetail"
                     }
                   },
                   "required": [
@@ -5188,7 +5188,8 @@
                     "startsAt": "2026-12-20T12:30:00Z",
                     "endsAt": "2026-12-20T14:10:00Z",
                     "format": "2D",
-                    "status": "on_sale"
+                    "status": "on_sale",
+                    "auditoriumName": "Phòng 01"
                   }
                 }
               }
@@ -7504,6 +7505,22 @@
             },
             "example": 20,
             "required": false
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending_payment",
+                "confirmed",
+                "expired",
+                "payment_failed",
+                "cancellation_pending",
+                "cancelled"
+              ]
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -7566,7 +7583,13 @@
                         "status": "confirmed",
                         "totalVnd": 160000,
                         "createdAt": "2026-12-20T10:00:00Z",
-                        "expiresAt": "2026-12-20T10:05:00Z"
+                        "expiresAt": "2026-12-20T10:05:00Z",
+                        "movieTitle": "Mặt Trời",
+                        "cinemaName": "Cinema Quận 1",
+                        "startsAt": "2026-12-20T12:30:00Z",
+                        "seatLabels": [
+                          "A1"
+                        ]
                       }
                     ],
                     "pagination": {
@@ -24533,6 +24556,29 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "movieTitle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "cinemaName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seatLabels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "maxItems": 8
           }
         },
         "required": [
@@ -25109,6 +25155,69 @@
           "soldSeatCount",
           "capacity",
           "occupancyRate"
+        ]
+      },
+      "ShowtimeDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "movieId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cinemaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "auditoriumId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "2D",
+              "3D",
+              "IMAX"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "on_sale",
+              "started",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "auditoriumName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "id",
+          "movieId",
+          "cinemaId",
+          "auditoriumId",
+          "startsAt",
+          "endsAt",
+          "format",
+          "status"
         ]
       }
     }

@@ -1,8 +1,11 @@
+import { useLanguage } from "../../lib/i18n.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { contactSchema as contactContract, MAX_INT32 } from "../../../../../packages/contracts/schemas/booking-tickets.js";
+import { formField } from "../../lib/form-schema.js";
 import { Link, useLocation } from "react-router";
 import { useBooking, useSession } from "../../app/providers.jsx";
 import { api } from "../../api/client.js";
@@ -14,25 +17,28 @@ import { TicketList } from "../tickets/ticket-list.jsx";
 import { PaymentPanel } from "../payment/payment-panel.jsx";
 import { fetchBookingDetails } from "../bookings/booking-api.js";
 import { readCheckout, rememberCheckout } from "./checkout-recovery.js";
-import { BookingTimeline } from "../../components/booking-timeline.jsx";
+import { BookingHeading } from "../../components/booking-timeline.jsx";
+import { useBookingShowtime } from "../bookings/booking-showtime.js";
 
 const millisecondsPerSecond = 1_000;
-const maxComboQuantity = 2_147_483_647;
+const maxComboQuantity = MAX_INT32;
 const bookingsPath = "/bookings";
-const contactSchema = z.object({
-  name: z.string().trim().min(1, "Nhập họ tên.").max(100),
-  email: z.email("Nhập email hợp lệ.").max(254),
-  phone: z.string().trim().regex(/^\+?[0-9]{8,15}$/, "Nhập số điện thoại hợp lệ."),
+const contactSchema = contactContract.extend({
+  name: z.string().trim().pipe(formField(contactContract.shape.name, issue => issue.code === "too_small" ? "Nhập họ tên." : issue.message)),
+  email: formField(contactContract.shape.email, issue => issue.code === "too_big" ? issue.message : "Nhập email hợp lệ."),
+  phone: z.string().trim().pipe(formField(contactContract.shape.phone, "Nhập số điện thoại hợp lệ.")),
 });
 
 export function CheckoutPage() {
+  const { t } = useLanguage();
   const session = useSession();
-  if (!session.ready) return <p role="status">Đang kiểm tra phiên…</p>;
-  if (session.user && session.user.role !== "customer") return <p role="alert">Tài khoản này không thể đặt vé.</p>;
+  if (!session.ready) return <p role="status">{t("Đang kiểm tra phiên…")}</p>;
+  if (session.user && session.user.role !== "customer") return <p role="alert">{t("Tài khoản này không thể đặt vé.")}</p>;
   return <CheckoutContent key={session.version} session={session} />;
 }
 
 function CheckoutContent({ session }) {
+  const { t } = useLanguage();
   const { key: entry, state } = useLocation();
   const { hold: activeHold, dispatch } = useBooking(state?.showtimeId);
   const userId = session.user?.id ?? null;
@@ -61,9 +67,9 @@ function CheckoutContent({ session }) {
     ? Math.max(0, Math.ceil((Date.parse(activeHold.expiresAt) - now) / millisecondsPerSecond))
     : 0;
   if (!hold || (remaining <= 0 && hold !== submittedHold)) return <section className="panel">
-    <h1>Đặt vé</h1><p>Chưa có ghế đang giữ hoặc đã hết thời gian giữ ghế.</p>
+    <h1>{t("Đặt vé")}</h1><p>{t("Chưa có ghế đang giữ hoặc đã hết thời gian giữ ghế.")}</p>
     {submission?.expiredError && <p role="alert" className="field-error">{submission.expiredError}</p>}
-    <Link to={hold ? "/showtimes/" + hold.showtimeId + "/seats" : "/"} className="underline">Chọn ghế</Link>
+    <Link to={hold ? "/showtimes/" + hold.showtimeId + "/seats" : "/"} className="underline">{t("Chọn ghế")}</Link>
   </section>;
 
   return <CheckoutForm key={hold.id + ":" + hold.version} {...{ hold, remaining, session }}
@@ -80,38 +86,51 @@ function CheckoutContent({ session }) {
 }
 
 function RestoredCheckout({ saved, version }) {
+  const { t } = useLanguage();
   const detail = useQuery({
     queryKey: ["restored-checkout", version, saved.id],
     queryFn: ({ signal }) => fetchBookingDetails(saved.id, saved.code, signal),
     gcTime: 0,
   });
-  if (detail.isPending) return <p role="status">Đang tải đơn đặt vé…</p>;
-  if (detail.isError) return <p role="alert">{requestMessage(detail.error)} <Button onClick={() => detail.refetch()}>Thử lại</Button></p>;
+  if (detail.isPending) return <p role="status">{t("Đang tải đơn đặt vé…")}</p>;
+  if (detail.isError) return <p role="alert">{t(requestMessage(detail.error))} <Button onClick={() => detail.refetch()}>{t("Thử lại")}</Button></p>;
   return <CheckoutResult booking={{ ...detail.data, bookingCode: saved.code }} showtimeId={detail.data.showtimeId} />;
 }
 
 function CheckoutResult({ booking, showtimeId }) {
-  return <div className="space-y-3">
-    <BookingTimeline step={booking.status === "pending_payment" ? 4 : 5} />
-    <h1 className="text-2xl font-semibold">Đặt vé</h1>
-    {booking.bookingCode && <div className="panel">
-      <p>Mã dùng để tra cứu đặt chỗ</p>
-      <code className="break-all select-all">{booking.bookingCode}</code>
-      <p><Link to="/lookup" className="underline">Tra cứu đặt chỗ</Link></p>
-    </div>}
-    {booking.status === "pending_payment" ? <PaymentPanel booking={booking} showtimeId={showtimeId} />
-      : <section className="panel"><BookingSummary booking={booking} /><TicketList booking={booking} /></section>}
+  const { t } = useLanguage();
+  const [resolved, setResolved] = useState(null);
+  const heading = useRef(null);
+  const current = { ...booking, ...resolved, bookingCode: booking.bookingCode, showtimeId };
+  const showtimeInfo = useBookingShowtime(showtimeId, current.showtime);
+  const confirmed = current.status === "confirmed";
+  const pending = current.status === "pending_payment";
+  useEffect(() => {
+    heading.current?.focus();
+  }, [current.status]);
+  return <div className="booking-flow">
+    <BookingHeading step={confirmed ? 4 : 3} headingRef={heading}
+      title={confirmed ? t("Đặt vé thành công") : pending ? t("Thanh toán") : t("Kết quả thanh toán")}
+      description={confirmed ? t("Vé điện tử của bạn đã sẵn sàng.") : pending ? t("Kiểm tra thông tin đơn hàng trước khi thanh toán.") : t("Kiểm tra trạng thái đơn đặt vé của bạn.")} />
+    {pending
+      ? <PaymentPanel booking={current} showtimeId={showtimeId} onResolved={setResolved} showtimeInfo={showtimeInfo} inCheckout />
+      : <section className="panel booking-receipt">
+        <BookingSummary booking={current} showtimeInfo={showtimeInfo} />
+        {confirmed && <p className="booking-confirmation">{t("Đơn đã xác nhận. Bạn có thể xem vé điện tử bên dưới.")}</p>}
+        <TicketList booking={current} movieTitle={showtimeInfo.movieTitle} cinemaName={showtimeInfo.cinemaName}
+          auditoriumName={showtimeInfo.detail?.auditoriumName} startsAt={showtimeInfo.detail?.startsAt} />
+        <div className="booking-receipt-actions">
+          {current.bookingCode && <Link to="/lookup" className="underline">{t("Tra cứu đặt chỗ")}</Link>}
+          {["payment_failed", "expired"].includes(current.status) && <Button asChild variant="outline">
+            <Link to={"/showtimes/" + encodeURIComponent(showtimeId) + "/seats"}>{t("Chọn ghế cho đơn mới")}</Link>
+          </Button>}
+        </div>
+      </section>}
   </div>;
 }
 
-const comboImages = {
-  "Combo Gấu": "Combo_G_u_k_m_Snack_Th_i_.jpg?rand=1788947004",
-  "Combo Có Gấu": "Combo_C_G_u_k_m_Snack_Th_i_.jpg?rand=1785204020",
-  "Combo Nhà Gấu": "Combo_Nh_G_u_k_m_Snack_Th_i_.jpg?rand=1785204020",
-};
-
 function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBooked }) {
-  const [contactStep, setContactStep] = useState(false);
+  const { t } = useLanguage();
   const [quantities, setQuantities] = useState({});
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
@@ -122,16 +141,16 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
   }, [hold]);
 
   const isCurrent = () => activeHold.current === hold && session.isCurrent(session.version);
-  const { register, handleSubmit, setError: setFieldError, formState: { errors, isSubmitting } } = useForm({
+  const { register, watch, handleSubmit, setError: setFieldError, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(contactSchema),
     defaultValues: { name: session.user?.fullName ?? "", email: session.user?.email ?? "", phone: session.user?.phone ?? "" },
   });
+  const showtimeInfo = useBookingShowtime(hold.showtimeId);
+  const { detail } = showtimeInfo;
   const combos = useQuery({
     queryKey: ["checkout-combos", hold.showtimeId],
-    queryFn: async ({ signal }) => {
-      const { data: showtimeResponse } = await api.get("/showtimes/" + hold.showtimeId, { signal });
-      return fetchAllItems("/cinemas/" + showtimeResponse.data.cinemaId + "/combos", { signal });
-    },
+    queryFn: ({ signal }) => fetchAllItems("/cinemas/" + detail.cinemaId + "/combos", { signal }),
+    enabled: !!detail?.cinemaId,
   });
 
   async function submitBooking(contact) {
@@ -150,7 +169,7 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
           .map(([comboId, quantity]) => ({ comboId, quantity })),
       }, session.user ? undefined : { skipAuth: true, headers: { "X-Hold-Token": hold.holdToken } });
       if (!isCurrent()) return;
-      onBooked(bookingResponse.data);
+      onBooked({ ...bookingResponse.data, contact, showtime: bookingResponse.data.showtime ?? detail });
       void queryClient.invalidateQueries({ queryKey: ["seatmap", hold.showtimeId] });
       void queryClient.invalidateQueries({ queryKey: ["customer-bookings"] });
     } catch (failure) {
@@ -171,42 +190,79 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
     }
   }
 
-  const selected = (combos.data ?? []).filter(c => quantities[c.id]);
-  const subtotal = selected.reduce((sum, c) => sum + c.priceVnd * quantities[c.id], 0);
-  return <><BookingTimeline step={contactStep ? 3 : 2} /><section className="panel form-panel">
-    <h1>{contactStep ? "Thông tin đặt vé" : "Chọn bắp nước"}</h1>
-    {remaining > 0 ? <p>Còn {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")} giữ ghế</p>
-      : <p role="status">Đang chờ kết quả đặt vé…</p>}
-    {!contactStep ? <div className="grid gap-4 mt-4">
-      {combos.isPending && <p role="status">Đang tải combo…</p>}
-      {combos.isError && <p role="alert">{requestMessage(combos.error)} <button onClick={() => combos.refetch()}>Thử lại</button></p>}
-      {combos.data?.length === 0 && <p>Rạp chưa có combo.</p>}
-      {combos.data?.map(combo => {
-        const [title, description] = combo.name.split(" · ");
-        const image = comboImages[title];
-        return <label key={combo.id} className="snack-choice">
-          {image && <img src={`https://api-website.cinestar.com.vn/media/.thumbswysiwyg/pictures/HINHQRORDER/${image}`}
-            alt="" onError={event => { event.currentTarget.hidden = true; }} />}
-          <span><strong>{title}</strong>{description && <small>{description}</small>}{formatVnd(combo.priceVnd)}</span>
-          <input type="number" min="0" max={maxComboQuantity} step="1" value={quantities[combo.id] ?? 0}
-            onChange={event => {
-              const quantity = event.target.valueAsNumber;
-              setQuantities(previous => ({ ...previous, [combo.id]:
-                Number.isInteger(quantity) && quantity > 0 ? Math.min(quantity, maxComboQuantity) : 0 }));
-            }} />
-        </label>;
-      })}
-      <strong aria-live="polite">Bắp nước · {formatVnd(subtotal)}</strong>
-      <Button type="button" onClick={() => setContactStep(true)}>{selected.length ? "Tiếp tục" : "Bỏ qua bắp nước"}</Button>
-    </div> : <form noValidate onSubmit={handleSubmit(submitBooking)} className="mt-4 grid gap-4">
-      <Field name="name" label="Họ tên" register={register} errors={errors} autoComplete="name" disabled={isSubmitting} />
-      <Field name="email" label="Email" type="email" register={register} errors={errors} autoComplete="email" disabled={isSubmitting} />
-      <Field name="phone" label="Số điện thoại" type="tel" register={register} errors={errors} autoComplete="tel" disabled={isSubmitting} />
-      {selected.map(c => <p key={c.id}>{quantities[c.id]} × {c.name} · {formatVnd(c.priceVnd * quantities[c.id])}</p>)}
-      <Button type="button" disabled={isSubmitting} onClick={() => setContactStep(false)}>Chỉnh bắp nước</Button>
-      <p>Tổng tiền do máy chủ xác nhận sau khi tạo đơn.</p>
-      {error && <p role="alert" className="field-error">{error}</p>}
-      <div><Button disabled={isSubmitting}>{isSubmitting ? "Đang tạo đơn…" : "Xác nhận đặt vé"}</Button></div>
-    </form>}
-  </section></>;
+  const seatMap = queryClient.getQueryData(["seatmap", hold.showtimeId])?.seats ?? [];
+  const seats = (hold.seatIds ?? []).map(seatId => {
+    const seat = seatMap.find(candidate => candidate.id === seatId);
+    return { seatId, seatLabel: seat?.label ?? "—", seatKind: seat?.kind, priceVnd: seat?.priceVnd };
+  });
+  const selectedCombos = (combos.data ?? []).filter(combo => quantities[combo.id] > 0).map(combo => ({
+    comboId: combo.id, name: combo.name, unitPriceVnd: combo.priceVnd, quantity: quantities[combo.id],
+  }));
+  const ticketSubtotalVnd = seats.every(seat => seat.priceVnd != null)
+    ? seats.reduce((total, seat) => total + seat.priceVnd, 0) : undefined;
+  const comboSubtotalVnd = selectedCombos.reduce((total, combo) => total + combo.quantity * combo.unitPriceVnd, 0);
+  const draft = {
+    showtimeId: hold.showtimeId, showtime: detail, contact: watch(), seats, combos: selectedCombos,
+    ticketSubtotalVnd, comboSubtotalVnd,
+    totalVnd: ticketSubtotalVnd == null ? undefined : ticketSubtotalVnd + comboSubtotalVnd,
+  };
+  function setQuantity(id, quantity) {
+    setQuantities(previous => ({
+      ...previous,
+      [id]: Number.isInteger(quantity) ? Math.max(0, Math.min(quantity, maxComboQuantity)) : 0,
+    }));
+  }
+
+  return <div className="booking-flow">
+    <BookingHeading step={2} title={t("Thông tin đặt vé")} description={t("Kiểm tra thông tin liên hệ và lựa chọn đồ ăn, thức uống.")} />
+    <form noValidate onSubmit={handleSubmit(submitBooking)} className="checkout-layout">
+      <div className="checkout-fields">
+        <section className="panel">
+          <h2>{t("Thông tin liên hệ")}</h2>
+          <Field name="name" label={t("Họ và tên")} register={register} errors={errors} autoComplete="name" disabled={isSubmitting} />
+          <Field name="email" label={t("Email nhận vé")} type="email" register={register} errors={errors} autoComplete="email" disabled={isSubmitting} />
+          <Field name="phone" label={t("Số điện thoại")} type="tel" register={register} errors={errors} autoComplete="tel" disabled={isSubmitting} />
+          <p className="booking-muted">{t("Vé điện tử sẽ được gửi tới email này.")}</p>
+        </section>
+        <section className="panel">
+          <h2 id="checkout-combos">{t("Combo bắp nước")}</h2>
+          <p className="booking-muted">{t("Tùy chọn · có thể bỏ qua")}</p>
+          <fieldset disabled={isSubmitting} aria-labelledby="checkout-combos">
+            {combos.isPending && !showtimeInfo.error && <p role="status">{t("Đang tải combo…")}</p>}
+            {(combos.error || showtimeInfo.error) && <p role="alert" className="field-error">
+              {t(requestMessage(combos.error ?? showtimeInfo.error))}
+            </p>}
+            {combos.data?.length === 0 && <p>{t("Rạp chưa có combo.")}</p>}
+            {combos.data?.map(combo => {
+              const quantity = quantities[combo.id] ?? 0;
+              const icon = /nước suối|water/i.test(combo.name) ? "💧" : /combo|drink|nước/i.test(combo.name) ? "🥤" : "🍿";
+              return <div key={combo.id} className="checkout-combo">
+                <span aria-hidden="true" className="checkout-combo-icon">{icon}</span>
+                <div><strong data-no-translate="">{combo.name}</strong><p className="booking-muted">{formatVnd(combo.priceVnd)}</p></div>
+                <div className="checkout-quantity">
+                  <button type="button" aria-label={t("Giảm {combo}", { combo: combo.name })} disabled={!quantity}
+                    onClick={() => setQuantity(combo.id, quantity - 1)}>−</button>
+                  <input type="number" min="0" max={maxComboQuantity} step="1" value={quantity}
+                    aria-label={t("Số lượng {combo}", { combo: combo.name })} style={{ width: `${String(quantity).length + 1}ch` }}
+                    onChange={event => setQuantity(combo.id, event.target.valueAsNumber)} />
+                  <button type="button" aria-label={t("Thêm {combo}", { combo: combo.name })} disabled={quantity === maxComboQuantity}
+                    onClick={() => setQuantity(combo.id, quantity + 1)}>+</button>
+                </div>
+              </div>;
+            })}
+          </fieldset>
+        </section>
+      </div>
+      <aside className="panel checkout-summary">
+        <h2>{t("Tổng kết đơn hàng")}</h2>
+        <BookingSummary booking={draft} showStatus={false} showtimeInfo={showtimeInfo} />
+        {error && <p role="alert" className="field-error">{t(error)}</p>}
+        <div className="checkout-summary-footer">
+          {remaining > 0 ? <p className="checkout-countdown">{t("Còn ")}{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}{t(" giữ ghế")}</p>
+            : <p role="status">{t("Đang chờ kết quả đặt vé…")}</p>}
+          <Button disabled={isSubmitting}>{isSubmitting ? t("Đang tạo đơn…") : t("Xác nhận đặt vé")}</Button>
+        </div>
+      </aside>
+    </form>
+  </div>;
 }

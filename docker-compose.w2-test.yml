@@ -113,7 +113,9 @@ services:
     ports: ['127.0.0.1:8026:8025']
 
   web:
-    build: ./apps/web
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
     networks: [test, local]
     ports: ['127.0.0.1:4180:80']
     depends_on:

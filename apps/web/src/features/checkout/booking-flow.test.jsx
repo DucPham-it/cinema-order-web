@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import { api } from "../../api/client.js";
@@ -66,10 +66,8 @@ beforeEach(() => {
 });
 
 function fillCheckout() {
-  const next = screen.queryByRole("button", { name: /^(Bỏ qua bắp nước|Tiếp tục)$/ });
-  if (next) fireEvent.click(next);
-  fireEvent.change(screen.getByLabelText("Họ tên"), { target: { value: "Nguyễn Linh" } });
-  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "linh@example.test" } });
+  fireEvent.change(screen.getByLabelText("Họ và tên"), { target: { value: "Nguyễn Linh" } });
+  fireEvent.change(screen.getByLabelText("Email nhận vé"), { target: { value: "linh@example.test" } });
   fireEvent.change(screen.getByLabelText("Số điện thoại"), { target: { value: "0900000000" } });
   fireEvent.click(screen.getByRole("button", { name: "Xác nhận đặt vé" }));
 }
@@ -77,8 +75,6 @@ function fillCheckout() {
 it("validates contact, sends hold version and Guest credential, skips payment for confirmed free checkout", async () => {
   api.post.mockResolvedValue(response(dto({ bookingCode: code, paymentRequired: false })));
   show(<CheckoutPage />);
-  expect(screen.queryByLabelText("Họ tên")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Bỏ qua bắp nước" }));
   fireEvent.click(screen.getByRole("button", { name: "Xác nhận đặt vé" }));
   expect(await screen.findByText("Nhập họ tên.")).toBeVisible();
   expect(api.post).not.toHaveBeenCalled();
@@ -95,6 +91,7 @@ it("submits a combo from the second page for the showtime's cinema", async () =>
   }));
   api.get.mockImplementation(async (path, { params }) => {
     if (path === "/showtimes/showtime-1") return response({ cinemaId: "cinema-1" });
+    if (path === "/cinemas") return response({ items: [] });
     expect(path).toBe("/cinemas/cinema-1/combos");
     const { page, pageSize } = params;
     return response({ items: combos.slice((page - 1) * pageSize, page * pageSize),
@@ -103,9 +100,6 @@ it("submits a combo from the second page for the showtime's cinema", async () =>
   api.post.mockResolvedValue(response(dto()));
   show(<CheckoutPage />);
   fireEvent.change(await screen.findByRole("spinbutton", { name: /Combo 101/ }), { target: { value: "2" } });
-  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục" }));
-  fireEvent.click(screen.getByRole("button", { name: "Chỉnh bắp nước" }));
-  expect(screen.getByRole("spinbutton", { name: /Combo 101/ })).toHaveValue(2);
   fillCheckout();
   await waitFor(() => expect(api.post).toHaveBeenCalledWith("/bookings",
     expect.objectContaining({ combos: [{ comboId: "combo-101", quantity: 2 }] }), expect.anything()));
@@ -187,8 +181,9 @@ it("refreshes an open Customer history when the payment deadline passes", async 
   api.get.mockResolvedValueOnce(response(page))
     .mockResolvedValue(response({ ...page, items: [{ ...item, status: "expired" }] }));
   show(<BookingHistoryPage />);
-  expect(await screen.findByText(/Chờ thanh toán/)).toBeVisible();
-  expect(await screen.findByText(/Đã hết hạn/, {}, { timeout: 3000 })).toBeVisible();
+  const order = within(await screen.findByRole("listitem"));
+  expect(order.getByText("Chờ thanh toán")).toBeVisible();
+  expect(await order.findByText("Đã hết hạn", {}, { timeout: 3000 })).toBeVisible();
   expect(api.get).toHaveBeenCalledTimes(2);
 });
 
@@ -358,7 +353,7 @@ it("shows a server validation message on the rejected contact field", async () =
   api.post.mockRejectedValue({ response: { status: 422, data: { error: { details: [{ field: "contact.email" }] } } } });
   show(<CheckoutPage />);
   fillCheckout();
-  const input = screen.getByLabelText("Email");
+  const input = screen.getByLabelText("Email nhận vé");
   const fieldError = await screen.findByText("Máy chủ từ chối thông tin này. Vui lòng kiểm tra lại.");
   expect(input).toHaveAttribute("aria-describedby", fieldError.id);
   expect(input).toHaveAttribute("aria-invalid", "true");
@@ -372,7 +367,20 @@ it.each([32, 512])("sends an opaque booking code with %s characters", async leng
   fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
 
   expect(await screen.findByText("K7M9-Q3XA")).toBeVisible();
-  expect(api.post).toHaveBeenCalledWith("/bookings/lookup", { bookingCode }, { skipAuth: true, signal: undefined });
+  expect(api.post).toHaveBeenCalledWith("/bookings/lookup", { bookingCode },
+    { skipAuth: true, signal: expect.any(AbortSignal) });
+});
+
+it("cancels a lookup when its form unmounts", async () => {
+  api.post.mockImplementationOnce(() => new Promise(() => {}));
+  const view = render(<LookupPage />);
+  fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), { target: { value: code } });
+  fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
+  await waitFor(() => expect(api.post).toHaveBeenCalled());
+  const { signal } = api.post.mock.calls[0][2];
+  expect(signal.aborted).toBe(false);
+  view.unmount();
+  expect(signal.aborted).toBe(true);
 });
 
 it.each([31, 513])("rejects a booking code with %s characters before calling Core", async length => {
@@ -428,11 +436,11 @@ it("keeps the newer Guest result when an older cancellation finishes", async () 
 
   fireEvent.change(input, { target: { value: "C".repeat(43) } });
   fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
-  expect(await screen.findByText("Ghế B2")).toBeVisible();
+  expect(await screen.findByText("B2", { selector: ".booking-pair strong" })).toBeVisible();
   await act(async () => { finishCancellation(response({ id: "booking-1", status: "cancelled" })); });
 
-  expect(screen.getByText("Ghế B2")).toBeVisible();
-  expect(screen.queryByText("Ghế A1")).toBeNull();
+  expect(screen.getByText("B2", { selector: ".booking-pair strong" })).toBeVisible();
+  expect(screen.queryByText("A1", { selector: ".booking-pair strong" })).toBeNull();
   expect(screen.queryByText("Đã hủy")).toBeNull();
 });
 
@@ -475,7 +483,7 @@ it.each(["expired", "rejected after expiry", "replaced", "cleared"])("handles a 
   } else {
     expect(screen.queryByText(code)).toBeNull();
     expect(fixture.booking.dispatch).not.toHaveBeenCalled();
-    if (reason === "replaced") expect(screen.getByRole("button", { name: "Bỏ qua bắp nước" })).toBeEnabled();
+    if (reason === "replaced") expect(screen.getByRole("button", { name: "Xác nhận đặt vé" })).toBeEnabled();
     else expect(screen.getByText(/Chưa có ghế đang giữ/)).toBeVisible();
   }
   expect(api.post).toHaveBeenCalledTimes(1);

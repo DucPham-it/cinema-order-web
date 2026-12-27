@@ -499,9 +499,9 @@ function createTestHarness({
           .map((c) => [c.id, c]),
       );
     },
-    async listCustomerBookings(userId, { page, pageSize }) {
+    async listCustomerBookings(userId, { page, pageSize, status }) {
       const all = state.bookings
-        .filter((b) => b.userId === userId)
+        .filter((b) => b.userId === userId && (!status || b.status === status))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
       const items = all.slice((page - 1) * pageSize, page * pageSize).map((b) => ({
         id: b.id,
@@ -1443,6 +1443,12 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
       .set("Authorization", bearer("customer", CUSTOMER_1));
     expect(myList.status).toBe(200);
     expect(myList.body.data.pagination.total).toBe(2);
+    const confirmedList = await request(app)
+      .get("/api/v1/me/bookings?status=confirmed&pageSize=1")
+      .set("Authorization", bearer("customer", CUSTOMER_1));
+    expect(confirmedList.status).toBe(200);
+    expect(confirmedList.body.data.pagination.total).toBe(1);
+    expect(confirmedList.body.data.items).toEqual([expect.objectContaining({ id: bFree.body.data.id, status: "confirmed" })]);
 
     const otherDetail = await request(app)
       .get(`/api/v1/bookings/${bFree.body.data.id}`)

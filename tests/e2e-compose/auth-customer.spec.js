@@ -278,7 +278,7 @@ await expect(page.getByRole("alert")).toBeVisible();
 
 
     await expect(page.getByRole("button", {
-      name: "Đăng xuất",
+      name: "Menu tài khoản",
       exact: true,
     })).toBeVisible();
 
@@ -303,11 +303,12 @@ await expect(page.getByRole("alert")).toBeVisible();
     expect((await refreshed).status()).toBe(200);
 
     await expect(page.getByRole("button", {
-      name: "Đăng xuất",
+      name: "Menu tài khoản",
       exact: true,
     })).toBeVisible();
 
     // 9. Logout through the real SPA.
+    await page.getByRole("button", { name: "Menu tài khoản", exact: true }).click();
     const loggedOut = waitForPost(page, "/auth/logout");
 
     await page.getByRole("button", {
@@ -318,7 +319,7 @@ await expect(page.getByRole("alert")).toBeVisible();
     expect((await loggedOut).status()).toBe(200);
 
     await expect(page.getByRole("button", {
-      name: "Đăng xuất",
+      name: "Menu tài khoản",
       exact: true,
     })).toHaveCount(0);
 
@@ -394,24 +395,24 @@ test(
     const { data: session } = await loggedIn.json();
 
     await expect(page.getByRole("button", {
-      name: "Đăng xuất",
+      name: "Menu tài khoản",
       exact: true,
     })).toBeVisible();
 
     // 3. Profile loads from the real /me API.
     await page.goto("/profile");
 
-    await expect(page.getByLabel("Họ tên", {
+    await expect(page.getByLabel("Họ và tên", {
       exact: true,
     })).toHaveValue(fullName);
 
     // 4. Invalid phone shows a validation error.
-    await page.getByLabel("Điện thoại", {
+    await page.getByLabel("Số điện thoại", {
       exact: true,
     }).fill("abc");
 
     await page.getByRole("button", {
-      name: "Xác nhận",
+      name: "Lưu thay đổi",
       exact: true,
     }).click();
 
@@ -421,11 +422,11 @@ test(
     )).toBeVisible();
 
     // 5. Update the profile successfully.
-    await page.getByLabel("Họ tên", {
+    await page.getByLabel("Họ và tên", {
       exact: true,
     }).fill(updatedName);
 
-    await page.getByLabel("Điện thoại", {
+    await page.getByLabel("Số điện thoại", {
       exact: true,
     }).fill(phone);
 
@@ -436,7 +437,7 @@ test(
     );
 
     await page.getByRole("button", {
-      name: "Xác nhận",
+      name: "Lưu thay đổi",
       exact: true,
     }).click();
 
@@ -452,7 +453,7 @@ test(
     });
 
     await expect(page.getByRole("status"))
-      .toContainText("Thao tác thành công");
+      .toContainText("Đã lưu hồ sơ.");
 
     // 6. Capture the current refresh session.
     const cookie = (await context.cookies()).find(
@@ -705,7 +706,7 @@ test(
     };
 
     await expect(page.getByRole("button", {
-      name: "Đăng xuất",
+      name: "Menu tài khoản",
       exact: true,
     })).toBeVisible();
 
@@ -772,23 +773,18 @@ test(
     );
 
     await page.getByRole("button", {
-      name: "Giữ ghế",
+      name: "Tiếp tục →",
       exact: true,
     }).click();
 
     expect((await pendingHold).status()).toBe(201);
 
-    await page.getByRole("link", {
-      name: "Tiếp tục đặt vé",
-    }).click();
-
-    await page.getByRole("button", { name: "Bỏ qua bắp nước" }).click();
     // 8. Checkout must autofill from the profile.
-    await expect(page.getByLabel("Họ tên", {
+    await expect(page.getByLabel("Họ và tên", {
       exact: true,
     })).toHaveValue(fullName);
 
-    await expect(page.getByLabel("Email", {
+    await expect(page.getByLabel("Email nhận vé", {
       exact: true,
     })).toHaveValue(email);
 

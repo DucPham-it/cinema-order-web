@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { example, respond, signIn } from "./helpers.js";
+import { example, openAccountMenu, openAdminPasswordReset, openStaffCreation, respond, signIn } from "./helpers.js";
 
 for (const role of ["staff", "manager"]) test(`mock Admin creates ${role}, logs out and new account logs in directly`, async ({ page }) => {
   let created;
@@ -12,7 +12,8 @@ for (const role of ["staff", "manager"]) test(`mock Admin creates ${role}, logs 
     await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(body) });
   });
   await signIn(page, "admin");
-  await expect(page.getByRole("heading", { name: "Tạo Staff / Manager" })).toBeVisible();
+  await openStaffCreation(page);
+  await expect(page.getByRole("heading", { name: "Tạo nhân viên", exact: true })).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill("new-staff@example.test");
   await page.getByLabel("Họ tên", { exact: true }).fill("Nhân viên mới");
   await page.getByLabel("Vai trò", { exact: true }).selectOption(role);
@@ -21,14 +22,14 @@ for (const role of ["staff", "manager"]) test(`mock Admin creates ${role}, logs 
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page.getByRole("status")).toContainText("Đã tạo tài khoản");
   await expect(page.getByLabel("Mật khẩu ban đầu")).toHaveValue("");
-  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await (await openAccountMenu(page)).getByRole("button", { name: "Đăng xuất" }).click();
   await page.unroute("**/api/v1/auth/login");
   await respond(page, "**/api/v1/auth/login", "/auth/login", "post", 200, body => { Object.assign(body.data.user, created); return body; });
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(created.email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("demo-staff-pass-123");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Soát vé" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Soát vé", exact: true })).toBeVisible();
   expect(created.role).toBe(role);
 });
 
@@ -47,7 +48,8 @@ test("mock check-in accepts pasted formatted code and displays conflict", async 
 
 for (const role of ["customer", "staff", "manager", "admin"]) test(`mock ${role} self password success clears session and returns to login`, async ({ page }) => {
   await signIn(page, role);
-  await page.getByRole("link", { name: "Đổi mật khẩu", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login$/);
+  await (await openAccountMenu(page)).getByRole("link", { name: "Đổi mật khẩu", exact: true }).click();
   await page.getByLabel("Mật khẩu hiện tại", { exact: true }).fill("demo-pass-123");
   await page.getByLabel("Mật khẩu mới", { exact: true }).fill("demo-pass-456");
   await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
@@ -58,18 +60,20 @@ for (const role of ["customer", "staff", "manager", "admin"]) test(`mock ${role}
 
 test("mock Admin reset keeps the Admin session and current page", async ({ page }) => {
   await signIn(page, "admin");
-  await page.getByRole("link", { name: "Reset nhân viên" }).click();
+  await expect(page).toHaveURL(/\/operations\/showtimes$/);
+  await openAdminPasswordReset(page);
   await page.getByLabel("ID nhân viên", { exact: true }).fill("00000000-0000-4000-8000-000000000002");
   await page.getByLabel("Mật khẩu mới", { exact: true }).fill("demo-next-123");
   await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Phiên Admin được giữ nguyên");
   await expect(page).toHaveURL(/\/admin\/users\/password$/);
-  await expect(page.getByRole("link", { name: "Tạo nhân viên" })).toBeVisible();
+  await expect((await openAccountMenu(page)).getByRole("button", { name: "Đăng xuất", exact: true })).toBeVisible();
 });
 
 test("expired Admin refresh clears protected navigation and returns to login", async ({ page }) => {
   await signIn(page, "admin");
-  await page.getByRole("link", { name: "Reset nhân viên" }).click();
+  await expect(page).toHaveURL(/\/operations\/showtimes$/);
+  await openAdminPasswordReset(page);
   await respond(page, "**/api/v1/auth/refresh", "/auth/refresh", "post", 401);
   await respond(page, "**/api/v1/admin/users/*/password", "/admin/users/{userId}/password", "put", 401,
     body => { body.error.code = "UNAUTHENTICATED"; return body; });
