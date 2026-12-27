@@ -38,7 +38,7 @@ function cancellationBlock(booking, now) {
     : "Chỉ được hủy khi còn ít nhất 120 phút trước giờ chiếu.";
 }
 
-export function BookingDetails({ booking, code, onCancelled }) {
+export function BookingDetails({ booking, code, onCancelled, inCheckout = false, showtimeInfo }) {
   const { t } = useLanguage();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -156,7 +156,7 @@ export function BookingDetails({ booking, code, onCancelled }) {
 
   if (
     booking.status === "pending_payment" &&
-    booking.totalVnd > 0 &&
+    (inCheckout || booking.totalVnd > 0) &&
     !confirming &&
     !busy
   ) {
@@ -169,6 +169,8 @@ export function BookingDetails({ booking, code, onCancelled }) {
         }}
         showtimeId={booking.showtimeId}
         now={now}
+        inCheckout={inCheckout}
+        showtimeInfo={showtimeInfo}
         onResolved={onCancelled}
         onCancel={() => {
           setError("");
@@ -181,6 +183,7 @@ export function BookingDetails({ booking, code, onCancelled }) {
   return <section className="panel space-y-3">
     <BookingSummary
       booking={booking}
+      showtimeInfo={showtimeInfo}
       showStatus={!expiredPending}
     />
     <TicketList booking={booking} />

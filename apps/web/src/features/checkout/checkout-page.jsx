@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { contactSchema as contactContract, MAX_INT32 } from "../../../../../packages/contracts/schemas/booking-tickets.js";
 import { formField } from "../../lib/form-schema.js";
-import { Link, useLocation } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { useBooking, useSession } from "../../app/providers.jsx";
 import { api } from "../../api/client.js";
 import { fetchAllItems } from "../../api/list-items.js";
@@ -14,7 +14,7 @@ import { Field, requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { BookingSummary, formatVnd } from "../bookings/booking-summary.jsx";
 import { TicketList } from "../tickets/ticket-list.jsx";
-import { PaymentPanel } from "../payment/payment-panel.jsx";
+import { BookingDetails } from "../bookings/booking-details.jsx";
 import { fetchBookingDetails } from "../bookings/booking-api.js";
 import { readCheckout, rememberCheckout } from "./checkout-recovery.js";
 import { BookingHeading } from "../../components/booking-timeline.jsx";
@@ -39,10 +39,13 @@ export function CheckoutPage() {
 
 function CheckoutContent({ session }) {
   const { t } = useLanguage();
-  const { key: entry, state } = useLocation();
+  const navigate = useNavigate();
+  const { key, pathname, state } = useLocation();
+  const isResult = pathname === "/checkout/payment" || pathname === "/checkout/ticket";
+  const entry = isResult ? state?.checkoutEntry : key;
   const { hold: activeHold, dispatch } = useBooking(state?.showtimeId);
   const userId = session.user?.id ?? null;
-  const [saved] = useState(() => activeHold ? null : readCheckout(entry, userId));
+  const [saved] = useState(() => entry && (isResult || !activeHold) ? readCheckout(entry, userId) : null);
   const [submission, setSubmission] = useState(null);
   const submittedHold = submission?.hold;
   // Core can commit before expiry while the response is still in transit.
@@ -60,15 +63,18 @@ function CheckoutContent({ session }) {
     return () => clearInterval(tick);
   }, [hold, order]);
 
-  if (order) return <CheckoutResult {...order} />;
-  if (!hold && saved) return <RestoredCheckout saved={saved} version={session.version} />;
+  if (order && order.entry === entry) {
+    return isResult ? <CheckoutResult {...order} /> : <p role="status">{t("Đang tải đơn đặt vé…")}</p>;
+  }
+  if (saved && saved.entry === entry) return <RestoredCheckout saved={saved} version={session.version} />;
+  if (isResult) return <Navigate to="/checkout" replace />;
 
   const remaining = activeHold
     ? Math.max(0, Math.ceil((Date.parse(activeHold.expiresAt) - now) / millisecondsPerSecond))
     : 0;
   if (!hold || (remaining <= 0 && hold !== submittedHold)) return <section className="panel">
     <h1>{t("Đặt vé")}</h1><p>{t("Chưa có ghế đang giữ hoặc đã hết thời gian giữ ghế.")}</p>
-    {submission?.expiredError && <p role="alert" className="field-error">{submission.expiredError}</p>}
+    {submission?.expiredError && <p role="alert" className="field-error">{t(submission.expiredError)}</p>}
     <Link to={hold ? "/showtimes/" + hold.showtimeId + "/seats" : "/"} className="underline">{t("Chọn ghế")}</Link>
   </section>;
 
@@ -79,9 +85,11 @@ function CheckoutContent({ session }) {
       return expiredError ? { expiredError, failedHold: hold } : null;
     })}
     onBooked={booking => {
-      if (booking.paymentRequired) rememberCheckout(entry, userId, booking);
-      setOrder({ booking, showtimeId: hold.showtimeId });
+      rememberCheckout(entry, userId, booking);
+      setOrder({ booking, showtimeId: hold.showtimeId, entry });
       dispatch({ type: "booked", hold });
+      void navigate(booking.paymentRequired || booking.totalVnd > 0 ? "/checkout/payment" : "/checkout/ticket",
+        { replace: true, state: { checkoutEntry: entry } });
     }} />;
 }
 
@@ -94,38 +102,72 @@ function RestoredCheckout({ saved, version }) {
   });
   if (detail.isPending) return <p role="status">{t("Đang tải đơn đặt vé…")}</p>;
   if (detail.isError) return <p role="alert">{t(requestMessage(detail.error))} <Button onClick={() => detail.refetch()}>{t("Thử lại")}</Button></p>;
-  return <CheckoutResult booking={{ ...detail.data, bookingCode: saved.code }} showtimeId={detail.data.showtimeId} />;
+  return <CheckoutResult booking={{ ...detail.data, bookingCode: saved.code }} showtimeId={detail.data.showtimeId} entry={saved.entry} />;
 }
 
-function CheckoutResult({ booking, showtimeId }) {
+function CheckoutResult({ booking, showtimeId, entry }) {
   const { t } = useLanguage();
+  const { pathname } = useLocation();
   const [resolved, setResolved] = useState(null);
   const heading = useRef(null);
-  const current = { ...booking, ...resolved, bookingCode: booking.bookingCode, showtimeId };
+  const current = {
+    ...booking, ...resolved, bookingCode: booking.bookingCode, showtimeId,
+    showtime: resolved?.showtime ? { ...booking.showtime, ...resolved.showtime } : booking.showtime,
+  };
   const showtimeInfo = useBookingShowtime(showtimeId, current.showtime);
   const confirmed = current.status === "confirmed";
   const pending = current.status === "pending_payment";
+  const failed = current.status === "payment_failed";
+  const reviewConfirmed = confirmed && !resolved && current.totalVnd > 0 && pathname === "/checkout/payment";
+  const ticketRoute = { checkoutEntry: entry };
+  const seatMapPath = "/showtimes/" + encodeURIComponent(showtimeId) + "/seats";
   useEffect(() => {
     heading.current?.focus();
-  }, [current.status]);
-  return <div className="booking-flow">
+  }, [current.status, pathname]);
+  if (confirmed && !reviewConfirmed && pathname !== "/checkout/ticket") {
+    return <Navigate to="/checkout/ticket" replace state={ticketRoute} />;
+  }
+  if (!confirmed && pathname !== "/checkout/payment") {
+    return <Navigate to="/checkout/payment" replace state={ticketRoute} />;
+  }
+  if (reviewConfirmed) return <div className="booking-flow booking-payment-flow">
+    <BookingHeading step={3} headingRef={heading} title={t("Thanh toán")}
+      description={t("Đơn này đã được xác nhận.")} />
+    <section className="panel booking-receipt">
+      <BookingSummary booking={current} showtimeInfo={showtimeInfo} />
+      <Button asChild><Link to="/checkout/ticket" replace state={ticketRoute}>{t("Xem vé điện tử")}</Link></Button>
+    </section>
+  </div>;
+  return <div className="booking-flow booking-payment-flow">
+    {(pending || failed || confirmed) && <Button asChild variant="outline" className="payment-mobile-back">
+      <Link to={confirmed ? "/" : seatMapPath}>{t(confirmed ? "← Về trang chủ" : "← Quay lại")}</Link>
+    </Button>}
     <BookingHeading step={confirmed ? 4 : 3} headingRef={heading}
-      title={confirmed ? t("Đặt vé thành công") : pending ? t("Thanh toán") : t("Kết quả thanh toán")}
-      description={confirmed ? t("Vé điện tử của bạn đã sẵn sàng.") : pending ? t("Kiểm tra thông tin đơn hàng trước khi thanh toán.") : t("Kiểm tra trạng thái đơn đặt vé của bạn.")} />
+      title={confirmed ? t("Đặt vé thành công") : pending ? t("Thanh toán") : failed ? t("Thanh toán thất bại") : t("Kết quả thanh toán")}
+      description={confirmed ? t("Vé điện tử của bạn đã sẵn sàng.")
+        : pending ? t("Kiểm tra thông tin đơn hàng trước khi thanh toán.")
+          : failed ? t("Giao dịch chưa hoàn tất. Ghế đã được nhả.") : t("Kiểm tra trạng thái đơn đặt vé của bạn.")} />
     {pending
-      ? <PaymentPanel booking={current} showtimeId={showtimeId} onResolved={setResolved} showtimeInfo={showtimeInfo} inCheckout />
+      ? <BookingDetails booking={current} code={current.bookingCode} onCancelled={setResolved} showtimeInfo={showtimeInfo} inCheckout />
       : <section className="panel booking-receipt">
+        {failed && <h2 className="payment-summary-heading">{t("Tổng kết đơn hàng")}</h2>}
         <BookingSummary booking={current} showtimeInfo={showtimeInfo} />
         {confirmed && <p className="booking-confirmation">{t("Đơn đã xác nhận. Bạn có thể xem vé điện tử bên dưới.")}</p>}
+        {failed && <p className="payment-notice payment-notice-error" role="status">
+          {t("Thanh toán không thành công.")}
+        </p>}
         <TicketList booking={current} movieTitle={showtimeInfo.movieTitle} cinemaName={showtimeInfo.cinemaName}
           auditoriumName={showtimeInfo.detail?.auditoriumName} startsAt={showtimeInfo.detail?.startsAt} />
         <div className="booking-receipt-actions">
           {current.bookingCode && <Link to="/lookup" className="underline">{t("Tra cứu đặt chỗ")}</Link>}
           {["payment_failed", "expired"].includes(current.status) && <Button asChild variant="outline">
-            <Link to={"/showtimes/" + encodeURIComponent(showtimeId) + "/seats"}>{t("Chọn ghế cho đơn mới")}</Link>
+            <Link to={seatMapPath}>{t("Chọn ghế cho đơn mới")}</Link>
           </Button>}
         </div>
       </section>}
+    {confirmed && <div className="payment-home-action">
+      <Button asChild variant="outline"><Link to="/">{t("Về trang chủ")}</Link></Button>
+    </div>}
   </div>;
 }
 
@@ -182,7 +224,9 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
           setFieldError(name, { type: "server", message: "Máy chủ từ chối thông tin này. Vui lòng kiểm tra lại." });
         }
       }
-      const message = requestMessage(failure);
+      const message = failure.response?.data?.error?.code === "HOLD_EXPIRED"
+        ? "Đã hết thời gian giữ ghế."
+        : requestMessage(failure);
       if (Date.parse(hold.expiresAt) <= Date.now()) expiredError = message;
       setError(message);
     } finally {
@@ -260,7 +304,7 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
         <div className="checkout-summary-footer">
           {remaining > 0 ? <p className="checkout-countdown">{t("Còn ")}{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}{t(" giữ ghế")}</p>
             : <p role="status">{t("Đang chờ kết quả đặt vé…")}</p>}
-          <Button disabled={isSubmitting}>{isSubmitting ? t("Đang tạo đơn…") : t("Xác nhận đặt vé")}</Button>
+          <Button disabled={isSubmitting}>{isSubmitting ? t("Đang tạo đơn…") : t("Tiếp tục thanh toán →")}</Button>
         </div>
       </aside>
     </form>

@@ -154,7 +154,7 @@ $env:VITE_DATA_SOURCE = 'mock'
 npm --prefix apps/web run dev
 ```
 
-Tài khoản fixture: `admin@example.test`, `staff@example.test`, `manager@example.test`, `customer@example.test`; mật khẩu demo công khai `demo-pass-123`. Dùng Admin tạo Staff/Manager rồi đăng xuất và đăng nhập trực tiếp; restart mock xóa mọi thay đổi. Fixture này không JWT/DB/email/bcrypt, không chứng minh phân quyền thật. Mock mặc định (không `MOCK_N5_FORMS`) vẫn trả example OpenAPI tĩnh; `__status` chọn response lỗi. Không nhập thông tin thật vào mock.
+Tài khoản fixture: `admin@example.test`, `staff@example.test`, `manager@example.test`, `customer@example.test`; mật khẩu demo công khai `demo-pass-123`. Dùng Admin tạo Staff/Manager rồi đăng xuất và đăng nhập trực tiếp. Mock giữ ghế, đặt vé và thanh toán trong RAM. Đơn mới chờ thanh toán đến khi nhận kết quả mô phỏng hoặc hết hạn giữ ghế. Khởi động lại mock sẽ xóa dữ liệu trong RAM. Các response mẫu OpenAPI vẫn có thể chọn bằng `__status`. Fixture không kiểm chứng phân quyền production. Không nhập thông tin thật vào mock.
 
 Routes N5: `/login`, `/register`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password`, `/profile`, `/account/password`, `/admin/users/new`, `/admin/users/password`, `/operations/check-in`, `/showtimes/:showtimeId/seats`. Checkout/Payment/Bookings/Tickets chờ exports N4. Booking Context lưu hold đã được response xác nhận trong RAM (`id`, `showtimeId`, `seatIds`, `version`, `expiresAt`, `holdToken` nếu có); PATCH giữ token cũ khi response không cấp lại. Không lưu access/hold token trong localStorage.
 

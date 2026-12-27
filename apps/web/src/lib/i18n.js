@@ -2,6 +2,9 @@ import { useCallback, useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "starlight-language";
 
+// The schedule filter selects one movie, unlike the Movies navigation link.
+export const scheduleMovieLabel = { vi: "Phim", en: "Movie" };
+
 // The Vietnamese source messages are the keys. Pass only UI messages to t(),
 // and interpolate values such as titles, names, and codes separately.
 export const translations = {
@@ -135,6 +138,9 @@ export const translations = {
   "Rạp chưa có combo.": "No combos available for this cinema.",
   "Tổng tiền do máy chủ xác nhận sau khi tạo đơn.": "Final total is confirmed by the server after booking creation.",
   "Xác nhận đặt vé": "Confirm booking",
+  "Tiếp tục thanh toán →": "Continue to payment →",
+  "Đơn này đã được xác nhận.": "This booking has already been confirmed.",
+  "Xem vé điện tử": "View e-tickets",
   "Đang tạo đơn…": "Creating booking…",
   "Mã dùng để tra cứu đặt chỗ": "Booking lookup code",
   "Combo bắp nước": "Snack combos",
@@ -149,6 +155,13 @@ export const translations = {
   "Đơn đã xác nhận. Bạn có thể xem vé điện tử bên dưới.": "Your booking is confirmed. View your e-tickets below.",
   "Kiểm tra thông tin đơn hàng trước khi thanh toán.": "Review your order before paying.",
   "Thanh toán mô phỏng": "Simulated payment",
+  "Không sử dụng tiền thật. Chọn kết quả để thử luồng thanh toán.": "No real money is used. Choose an outcome to test the payment flow.",
+  "Đơn đang chờ thanh toán. Hoàn tất trước khi hết hạn giữ chỗ.": "Payment is pending. Complete it before your reservation expires.",
+  "Thanh toán thành công": "Payment successful",
+  "Thanh toán không thành công.": "Payment was unsuccessful.",
+  "Giao dịch chưa hoàn tất. Ghế đã được nhả.": "The transaction did not complete. The seats have been released.",
+  "Về trang chủ": "Back to home",
+  "← Về trang chủ": "← Back to home",
   "Số tiền thanh toán": "Payment amount",
   "Kết quả thanh toán": "Payment result",
   "Kiểm tra trạng thái đơn đặt vé của bạn.": "Check the status of your booking.",
@@ -301,7 +314,6 @@ export const translations = {
   "Kết quả tìm phim": "Movie search results",
   "Phân trang": "Pagination",
   "Phân trang suất chiếu": "Showtime pagination",
-  "Trang {page}/{last}": "Page {page}/{last}",
   "Trang trước": "Previous",
   "Trang sau": "Next",
   "Trang": "Page",
@@ -496,6 +508,7 @@ export const translations = {
   "Đang chuẩn bị giao dịch…": "Preparing the transaction…",
   "Đang chờ máy chủ xác nhận kết quả…": "Waiting for the server to confirm the result…",
   "Đơn đã hết hạn thanh toán.": "The payment deadline has passed.",
+  "Giao dịch thanh toán chưa sẵn sàng. Vui lòng thử lại.": "The payment is not ready yet. Try again.",
   "Mô phỏng thành công": "Simulate success",
   "Mô phỏng thất bại": "Simulate failure",
   "Đang tạo giao dịch…": "Creating the transaction…",
@@ -520,6 +533,7 @@ export const translations = {
   "Doanh thu theo {group} · {scope}": "Revenue by {group} · {scope}",
   "Tổng kỳ {from} – {to} · theo {group} · {cinema} · {movie}": "Period total {from} – {to} · by {group} · {cinema} · {movie}",
   "Trang {page}/{last} · {total} mục": "Page {page}/{last} · {total} items",
+  "Trang {page}/{last}": "Page {page}/{last}",
   "Sau": "Next",
   "Mã cần ít nhất 8 ký tự.": "Enter at least 8 characters.",
   "Mã tối đa 64 ký tự.": "Enter at most 64 characters.",

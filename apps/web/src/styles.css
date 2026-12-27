@@ -1280,9 +1280,90 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .booking-total .booking-pair > span { color: inherit; }
 .booking-price-line { margin-block: 0.25rem; padding: 0.25rem 0.5rem; background: var(--cream); border-radius: 0.3rem; }
 .booking-price-line small { display: block; color: var(--muted-ink); }
-.payment-actions { display: grid; gap: 0.55rem; }
-.payment-amount { display: grid; text-align: end; }
-.payment-amount strong { color: var(--red); font-size: 1.45rem; }
+.payment-review { max-width: 780px; gap: 12px; }
+.payment-review .payment-order-summary { padding: 16px; }
+.booking-payment-flow .booking-heading h1 {
+  width: fit-content;
+  font-size: 40px;
+  margin-inline: auto;
+  font-family: var(--font-display);
+}
+.booking-payment-flow .booking-breadcrumb { max-width: 960px; margin-inline: auto; }
+.booking-payment-flow .payment-mobile-back { display: none; }
+.payment-home-action { display: flex; justify-content: center; margin-top: 12px; }
+@media (max-width: 900px) {
+  .booking-payment-flow .payment-mobile-back {
+    display: inline-flex;
+    min-height: 40px;
+    margin-bottom: 10px;
+  }
+  .booking-payment-flow:has(.payment-mobile-back) .booking-breadcrumb { display: none; }
+}
+.payment-review .booking-review { line-height: 1.55; }
+.payment-review .booking-review h4, .payment-review .booking-pair strong { font-weight: 700; }
+.payment-review .booking-total .booking-pair strong { font-weight: 800; }
+.payment-order-summary > h2, .booking-receipt > .payment-summary-heading {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 7px;
+}
+.payment-actions { display: grid; gap: 8px; }
+.payment-action-heading { gap: 8px 14px; }
+.payment-review .payment-action-heading h2 { margin: 0 0 4px; }
+.payment-amount { display: grid; gap: 3px; text-align: end; }
+.payment-amount .booking-muted { font-size: 14px; }
+.payment-amount strong { color: var(--red); font-size: 25px; }
+.payment-button-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.payment-button-group :is(button, a) { min-height: 42px; padding-inline: 14px; font-weight: 750; white-space: normal; }
+.payment-button-group .payment-back { margin-inline-end: auto; }
+.payment-button-group :is(.payment-back, .payment-cancel, .payment-secondary) { background: transparent; }
+.payment-button-group :is(.payment-back, .payment-cancel) { border-color: var(--line); color: var(--navy); }
+.payment-button-group .payment-secondary { border-color: var(--red); color: var(--red); }
+.payment-button-group :is(.payment-back, .payment-cancel, .payment-secondary):hover { background: var(--muted); }
+.payment-notice {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #c5a157;
+  border-radius: 4px;
+  background: #f8e7b9;
+  color: #654b16;
+}
+.payment-notice-error {
+  margin-block: 8px;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 14%, var(--white));
+  border-color: color-mix(in srgb, var(--red) 45%, var(--line));
+}
+:root[data-theme="dark"] .payment-notice:not(.payment-notice-error) {
+  background: #483718;
+  color: #f8dda3;
+  border-color: #8d7137;
+}
+:root[data-theme="dark"] .payment-review .booking-status-pending_payment {
+  background: #483718;
+  color: #f8dda3;
+}
+:root[data-theme="dark"] .booking-payment-flow .timeline-step.is-done .timeline-dot {
+  background: var(--primary);
+  border-color: #bc766d;
+}
+:root[data-theme="dark"] .booking-payment-flow :is(.payment-back, .payment-mobile-back) {
+  color: var(--ink);
+}
+@media (max-width: 560px) {
+  .booking-payment-flow .booking-heading h1 { font-size: 34px; }
+  .payment-review .payment-order-summary, .payment-review .payment-actions { padding: 12px; }
+  .payment-action-heading { align-items: flex-start; flex-direction: column; }
+  .payment-amount { text-align: start; }
+  .payment-button-group { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .payment-button-group .payment-back { margin-inline-end: 0; }
+}
 .booking-receipt-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.65rem; }
 .booking-flow .booking-tickets { padding-top: 0.6rem; border-top: 1px dashed var(--line); }
 .booking-flow .booking-tickets h2 { font: 900 1.65rem/1.2 var(--booking-display); text-transform: uppercase; }

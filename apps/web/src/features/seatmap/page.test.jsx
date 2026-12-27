@@ -86,7 +86,10 @@ it("keeps both holds when returning from B to A and checks out with A's updated 
   }
   render(<AppProviders><MemoryRouter initialEntries={[path(showtimeId)]}><Navigation /><Routes>
     <Route path="/showtimes/:showtimeId/seats" element={<SeatMapPage checkoutEnabled />} />
-    <Route path="/checkout" element={<><CheckoutProbe /><CheckoutPage /></>} />
+    <Route path="/checkout" element={<><CheckoutProbe /><CheckoutPage /></>}>
+      <Route path="payment" element={null} />
+      <Route path="ticket" element={null} />
+    </Route>
   </Routes></MemoryRouter></AppProviders>);
   const user = userEvent.setup();
   const click = async name => user.click(await screen.findByRole("button", { name, exact: true }));
@@ -107,7 +110,7 @@ it("keeps both holds when returning from B to A and checks out with A's updated 
   await user.type(screen.getByLabelText("Họ và tên"), "Linh");
   await user.type(screen.getByLabelText("Email nhận vé"), "linh@example.test");
   await user.type(screen.getByLabelText("Số điện thoại"), "0900000000");
-  await click("Xác nhận đặt vé");
+  await click("Tiếp tục thanh toán →");
   expect(await screen.findByText("Đã xác nhận")).toBeVisible();
   expect(post).toHaveBeenCalledWith("/bookings", expect.objectContaining({ holdId: "hold-" + showtimeId, holdVersion: 2 }),
     { skipAuth: true, headers: { "X-Hold-Token": "token-" + showtimeId } });

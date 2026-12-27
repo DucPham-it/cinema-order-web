@@ -38,10 +38,13 @@ it.each([
   expect(first).toBeInTheDocument();
   act(() => setLanguage("vi"));
   fireEvent.error(first);
+  expect(screen.getByText("Đang tải Google Sign-In…")).toBeVisible();
   fireEvent.load(script("vi"));
   expect(renderButton).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ locale: "vi" }));
   act(() => setLanguage("en"));
+  expect(screen.getByText("Loading Google Sign-In…")).toBeVisible();
   fireEvent.load(script("en"));
+  expect(screen.queryByText("Loading Google Sign-In…")).toBeNull();
   expect(renderButton).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ locale: "en" }));
   act(() => { initialize.mock.lastCall[0].callback({ credential: "fixture" }); });
   expect(await screen.findByText(busy)).toBeVisible();

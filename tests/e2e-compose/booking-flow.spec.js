@@ -2,6 +2,7 @@ import { expectTicketAbsent, expectTicketCopy, expectTicketText } from "../ticke
 import { expectTicketQr } from "../expect-ticket-qr.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { simulatePayment } from "./mock-payment.js";
 
 const {
   W3_E2E_GUEST_SHOWTIME_ID: guestShowtime,
@@ -51,10 +52,12 @@ async function checkout(page, { name, email }) {
   const created = page.waitForResponse(response =>
     response.request().method() === "POST" && response.url().endsWith("/api/v1/bookings"),
   );
-  await page.getByRole("button", { name: "Xác nhận đặt vé" }).click();
+  await page.getByRole("button", { name: "Tiếp tục thanh toán →" }).click();
   const response = await created;
   expect(response.status()).toBe(201);
-  return (await response.json()).data;
+  const { data } = await response.json();
+  await expect(page).toHaveURL(data.paymentRequired ? /\/checkout\/payment$/ : /\/checkout\/ticket$/);
+  return data;
 }
 
 async function loginCustomer(page, email = customerEmail) {
@@ -74,22 +77,6 @@ async function requestCancellation(page) {
   return result;
 }
 
-async function simulatePayment(page, outcome = "succeeded") {
-  await page.getByRole("button", { name: "Tạo giao dịch" }).click();
-  const simulate = page.getByRole("button", { name: outcome === "succeeded" ? "Mô phỏng thành công" : "Mô phỏng thất bại" });
-  const check = page.getByRole("button", { name: "Kiểm tra giao dịch" });
-  await expect.poll(async () => {
-    if (await simulate.isVisible()) return true;
-    if (await check.isVisible() && await check.isEnabled()) await check.click();
-    return false;
-  }, { intervals: [1000, 2000, 3000] }).toBe(true);
-  const simulated = page.waitForResponse(response =>
-    response.request().method() === "POST" && response.url().endsWith("/simulations"),
-  );
-  await simulate.click();
-  expect((await simulated).status()).toBe(202);
-}
-
 test("Guest pays, looks up a ticket and cancels against Compose APIs", async ({ page, context }) => {
   test.skip(!guestShowtime || !guestSeat, "Configure the paid Guest showtime and seat fixture");
   test.setTimeout(60_000);
@@ -100,6 +87,7 @@ test("Guest pays, looks up a ticket and cancels against Compose APIs", async ({ 
   expect(booking.status).toBe("pending_payment");
 
   await simulatePayment(page);
+  await expect(page).toHaveURL(/\/checkout\/ticket$/, { timeout: 25_000 });
   await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toBeVisible({ timeout: 25_000 });
 
   await page.goto("/lookup");
@@ -138,7 +126,7 @@ test("Customer books a free showtime and sees the ticket in history against Comp
   expect(booking.paymentRequired).toBe(false);
   expect(booking.status).toBe("confirmed");
   expect(booking.totalVnd).toBe(0);
-  await expect(page.getByRole("button", { name: "Tạo giao dịch" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Thanh toán thành công" })).toHaveCount(0);
   await page.goto("/me/bookings");
   await page.locator(`a[href="/me/bookings/${booking.id}"]`).click();
   await expectTicketText(page, booking.tickets[0].qrToken);
@@ -250,8 +238,8 @@ test("Customer sees payment_failed and can only start a new booking", async ({ p
   await holdAndCheckout(page, customerFailedShowtime, customerFailedSeat);
   await checkout(page, { name: "Customer W3", email: customerEmail });
   await simulatePayment(page, "failed");
-  await expect(page.getByText("Thanh toán thất bại", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Mô phỏng thất bại" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Thanh toán thất bại", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thanh toán thất bại" })).toHaveCount(0);
   await expect(page.getByRole("img", { name: "Mã QR soát vé" })).toHaveCount(0);
   await page.getByRole("link", { name: "Chọn ghế cho đơn mới" }).click();
   await expect(page.getByRole("button", { name: customerFailedSeat, exact: true })).toBeEnabled();
