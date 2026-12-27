@@ -12,7 +12,7 @@ import { useSession } from "../../app/providers.jsx";
 import { LoadState, localDate, money, Results, useChoices, useFilteredList, WorkspaceHeading } from "./shared.jsx";
 
 const groups = { day: "Ngày", cinema: "Rạp", movie: "Phim" };
-const percent = n => n.toLocaleString("vi-VN", { style: "percent", maximumFractionDigits: 1 });
+const percent = (n, locale) => n.toLocaleString(locale, { style: "percent", maximumFractionDigits: 1 });
 // Keep the table usable while the optional chart chunk loads or if it fails.
 function loadChart() {
   return lazy(() => import("./sales-chart.jsx"));
@@ -38,7 +38,7 @@ class ChartBoundary extends Component {
 }
 
 function Metrics({ totals }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   return <div className="ops-grid report-metrics">
     <div className="metric">{t("Doanh thu ròng")}<strong>{money(totals.netRevenueVnd)}</strong>
       <dl className="report-breakdown"><dt>{t("Vé")}</dt><dd>{money(totals.ticketRevenueVnd)}</dd>
@@ -46,7 +46,7 @@ function Metrics({ totals }) {
     </div>
     <div className="metric">{t("Vé phát hành")}<strong>{totals.issuedTicketCount}</strong></div>
     <div className="metric">{t("Vé còn hiệu lực")}<strong>{totals.activeTicketCount ?? totals.issuedTicketCount - totals.cancelledTicketCount}</strong></div>
-    <div className="metric">{t("Tỷ lệ lấp đầy")}<strong>{percent(totals.occupancyRate)}</strong></div>
+    <div className="metric">{t("Tỷ lệ lấp đầy")}<strong>{percent(totals.occupancyRate, locale)}</strong></div>
   </div>;
 }
 
@@ -84,7 +84,7 @@ function useReportMovies(user, version, fromDate, toDate) {
 }
 
 export function SalesReport() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { user, version } = useSession();
   const admin = user.role === "admin";
   const today = localDate();
@@ -149,7 +149,7 @@ export function SalesReport() {
       })}</h2>}
       <Results tableId="report-table" query={query} onPage={setPage} headings={[groups[filters.groupBy], "Doanh thu ròng", "Vé hiệu lực", "Lấp đầy"]}
       renderRow={r => <tr key={r.groupKey}><td data-no-translate="">{r.label}</td><td>{money(r.netRevenueVnd)}</td>
-        <td>{r.activeTicketCount}</td><td>{percent(r.occupancyRate)}</td></tr>} />
+        <td>{r.activeTicketCount}</td><td>{percent(r.occupancyRate, locale)}</td></tr>} />
       {report && <p className="report-period">{t("Vé đã hủy ")}{report.totals.cancelledTicketCount}{t(" · Ghế đã bán / sức chứa ")}{report.totals.soldSeatCount} / {report.totals.capacity}</p>}
     </div>}
   </>;

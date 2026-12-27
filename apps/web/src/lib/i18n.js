@@ -301,6 +301,7 @@ export const translations = {
   "Kết quả tìm phim": "Movie search results",
   "Phân trang": "Pagination",
   "Phân trang suất chiếu": "Showtime pagination",
+  "Trang {page}/{last}": "Page {page}/{last}",
   "Trang trước": "Previous",
   "Trang sau": "Next",
   "Trang": "Page",

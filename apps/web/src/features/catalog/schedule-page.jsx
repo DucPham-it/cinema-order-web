@@ -29,6 +29,8 @@ export function SchedulePage() {
   const { t, locale } = useLanguage();
   const { items: showtimes, pagination, filters } = useLoaderData();
   const [, setParams] = useSearchParams();
+  const hasPrevious = pagination.page > 1;
+  const hasNext = pagination.page * pagination.pageSize < pagination.total;
   const navigation = useNavigation();
   const catalog = useQuery({
     queryKey: ["schedule-filter-options"],
@@ -99,7 +101,7 @@ export function SchedulePage() {
             <input type="date" value={date} onChange={e => change("date", e.target.value)} />
           </label>
           <label className="field">
-            Phim
+            {t("Phim")}
             <select value={movieId} onChange={e => change("movieId", e.target.value)}>
               <option value="">{t("Tất cả phim")}</option>
               {movies.map(m => <option key={m.id} value={m.id} data-no-translate="">{m.title}</option>)}
@@ -164,11 +166,11 @@ export function SchedulePage() {
             {t("Không có suất chiếu phù hợp với bộ lọc hiện tại.")}
           </p>
         )}
-        <nav className="pager" aria-label={t("Phân trang")}>
-          {pagination.page > 1 && <button onClick={() => change("page", pagination.page - 1)}>{t("Trang trước")}</button>}
-          {pagination.page * pagination.pageSize < pagination.total &&
+        {(hasPrevious || hasNext) && <nav className="pager" aria-label={t("Phân trang")}>
+          {hasPrevious && <button onClick={() => change("page", pagination.page - 1)}>{t("Trang trước")}</button>}
+          {hasNext &&
             <button onClick={() => change("page", pagination.page + 1)}>{t("Trang sau")}</button>}
-        </nav>
+        </nav>}
       </div>
     </section>
   );
