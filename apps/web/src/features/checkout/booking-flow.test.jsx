@@ -367,7 +367,20 @@ it.each([32, 512])("sends an opaque booking code with %s characters", async leng
   fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
 
   expect(await screen.findByText("K7M9-Q3XA")).toBeVisible();
-  expect(api.post).toHaveBeenCalledWith("/bookings/lookup", { bookingCode }, { skipAuth: true, signal: undefined });
+  expect(api.post).toHaveBeenCalledWith("/bookings/lookup", { bookingCode },
+    { skipAuth: true, signal: expect.any(AbortSignal) });
+});
+
+it("cancels a lookup when its form unmounts", async () => {
+  api.post.mockImplementationOnce(() => new Promise(() => {}));
+  const view = render(<LookupPage />);
+  fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), { target: { value: code } });
+  fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
+  await waitFor(() => expect(api.post).toHaveBeenCalled());
+  const { signal } = api.post.mock.calls[0][2];
+  expect(signal.aborted).toBe(false);
+  view.unmount();
+  expect(signal.aborted).toBe(true);
 });
 
 it.each([31, 513])("rejects a booking code with %s characters before calling Core", async length => {

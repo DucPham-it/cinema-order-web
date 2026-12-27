@@ -4,6 +4,8 @@ import { onlineManager, skipToken, useQuery, useQueryClient } from "@tanstack/re
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { adminCancelBookingBodySchema, operationsBookingsQuerySchema } from "../../../../../packages/contracts/schemas/booking-tickets.js";
+import { formField } from "../../lib/form-schema.js";
 import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
@@ -16,8 +18,9 @@ const states = {
   payment_failed: "Thanh toán lỗi", cancellation_pending: "Đã yêu cầu hủy", cancelled: "Đã hủy",
 };
 const ticketStates = { valid: "Còn hiệu lực", checked_in: "Đã soát", void: "Vô hiệu" };
-const schema = z.object({
-  reason: z.string().trim().min(1, "Nhập lý do hủy.").max(500, "Lý do tối đa 500 ký tự."),
+const schema = adminCancelBookingBodySchema.extend({
+  reason: z.string().trim().pipe(formField(adminCancelBookingBodySchema.shape.reason, issue => issue.code === "too_small"
+    ? "Nhập lý do hủy." : "Lý do tối đa 500 ký tự.")),
 });
 const unknown = "Chưa rõ kết quả. Kiểm tra lại trạng thái đơn trước khi thao tác tiếp.";
 
@@ -218,7 +221,7 @@ function BookingList({ admin }) {
         </select></label>
         <label>{t("Mã suất chiếu")}<input placeholder="UUID" disabled={busy} aria-invalid={!!errors.showtimeId}
           aria-describedby={errors.showtimeId ? "show-error" : undefined}
-          {...register("showtimeId", { setValueAs: v => v.trim(), validate: v => !v || z.guid().safeParse(v).success })} /></label>
+          {...register("showtimeId", { setValueAs: v => v.trim(), validate: v => !v || operationsBookingsQuerySchema.shape.showtimeId.safeParse(v).success })} /></label>
         <Button type="submit" disabled={busy || list.query.isFetching}>{t("Lọc đơn")}</Button>
         {errors.showtimeId && <p role="alert" id="show-error">{t("Mã suất chiếu phải là UUID.")}</p>}
       </form>
@@ -230,7 +233,7 @@ function BookingList({ admin }) {
         renderRow={item => <tr key={item.id}>
           <td>{item.id}</td><td>{localTime(item.createdAt, locale)}</td><td><span className="state-chip" data-state={item.status}>{t(states[item.status] ?? "Chưa rõ")}</span></td><td>{money(item.totalVnd)}</td>
           <td><Button variant="outline" disabled={busy || list.query.isFetching || item.id === panel.action} aria-label={t("Xem đơn {id}", { id: item.id })}
-            onClick={e => panel.change(item.id, e.currentTarget)}>Xem</Button></td>
+            onClick={e => panel.change(item.id, e.currentTarget)}>{t("Xem")}</Button></td>
         </tr>} />
     </section>
   </>;

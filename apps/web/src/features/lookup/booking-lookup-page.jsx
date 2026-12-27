@@ -1,17 +1,18 @@
 import { useLanguage } from "../../lib/i18n.js";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { lookupBookingBodySchema } from "../../../../../packages/contracts/schemas/booking-tickets.js";
+import { formField } from "../../lib/form-schema.js";
 import { useSession } from "../../app/providers.jsx";
 import { Field, requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { BookingDetails } from "../bookings/booking-details.jsx";
 import { fetchBookingDetails } from "../bookings/booking-api.js";
 
-const schema = z.object({
-  bookingCode: z.string().trim().min(32, "Mã đặt chỗ phải có từ 32 đến 512 ký tự.")
-    .max(512, "Mã đặt chỗ phải có từ 32 đến 512 ký tự."),
+const schema = lookupBookingBodySchema.extend({
+  bookingCode: z.string().trim().pipe(formField(lookupBookingBodySchema.shape.bookingCode, "Mã đặt chỗ phải có từ 32 đến 512 ký tự.")),
 });
 
 export function LookupPage() {
@@ -23,18 +24,23 @@ function BookingLookupForm({ session }) {
   const { t } = useLanguage();
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
+  const request = useRef(null);
+  useEffect(() => () => request.current?.abort(), []);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(schema), defaultValues: { bookingCode: "" },
   });
 
   async function lookup({ bookingCode }) {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     setResult(null);
     setError("");
     try {
-      const booking = await fetchBookingDetails(null, bookingCode);
-      if (session.isCurrent(session.version)) setResult({ booking, bookingCode });
+      const booking = await fetchBookingDetails(null, bookingCode, controller.signal);
+      if (!controller.signal.aborted && session.isCurrent(session.version)) setResult({ booking, bookingCode });
     } catch (failure) {
-      if (session.isCurrent(session.version)) setError(requestMessage(failure));
+      if (!controller.signal.aborted && session.isCurrent(session.version)) setError(requestMessage(failure));
     }
   }
 

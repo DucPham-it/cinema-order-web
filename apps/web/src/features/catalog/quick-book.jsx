@@ -1,5 +1,6 @@
 import { useLanguage } from "../../lib/i18n.js";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
@@ -26,10 +27,16 @@ function useQuickBookPages(path, params, enabled) {
 export function QuickBookForm({ initialMovieId = "", centered = false }) {
   const { t, locale } = useLanguage();
   const navigate = useNavigate();
-  const [selectedMovieId, setMovieId] = useState(null);
-  const [cinemaId, setCinemaId] = useState("");
-  const [date, setDate] = useState("");
-  const [showtimeId, setShowtimeId] = useState("");
+  const form = useForm({
+    // The home route does not need validation until the booking form is submitted.
+    resolver: async (...args) => (await import("./quick-book-validation.js")).resolveQuickBook(...args),
+    defaultValues: { selectedMovieId: null, cinemaId: "", date: "", showtimeId: "" },
+  });
+  const { selectedMovieId, cinemaId, date, showtimeId } = form.watch();
+  const setMovieId = value => form.setValue("selectedMovieId", value);
+  const setCinemaId = value => form.setValue("cinemaId", value);
+  const setDate = value => form.setValue("date", value);
+  const setShowtimeId = value => form.setValue("showtimeId", value);
 
   const moviesQuery = useQuickBookPages("/movies", { status: "now_showing" }, true);
   const listedMovies = moviesQuery.data?.pages.flatMap(page => page.items) ?? emptyItems;
@@ -93,8 +100,7 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
 
   const effectiveShowtimeId = showtimeId && availableTimes.some(s => s.id === showtimeId) ? showtimeId : "";
 
-  function handleSubmit(event) {
-    event.preventDefault();
+  function book() {
     if (!effectiveShowtimeId || hasError || times.isError) return;
     navigate(`/showtimes/${effectiveShowtimeId}/seats`);
   }
@@ -103,14 +109,14 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
     <form
       className={`quickbook${centered ? " centered-quickbook" : ""}`}
       aria-label={t("Đặt vé nhanh")}
-      onSubmit={handleSubmit}
+      onSubmit={form.handleSubmit(book)}
     >
       <div className="quick-heading">
         <h2>{centered ? t("Chọn phim và suất chiếu") : t("Đặt vé nhanh")}</h2>
       </div>
 
       <label className="field">
-        Phim
+        {t("Phim")}
         <select
           value={movieId}
           disabled={moviesQuery.isPending || (!listedMovies.length && moviesQuery.isError)}

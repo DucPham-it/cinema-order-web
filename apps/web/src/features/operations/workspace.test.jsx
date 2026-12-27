@@ -67,11 +67,14 @@ it("editing a draft preserves Vietnam time across midnight and reports conflicts
 
 it("manager must confirm a status transition before a write", async () => {
   const put = vi.spyOn(api, "put").mockResolvedValue(response({}));
+  const publicKey = ["quickbook", "/showtimes", { movieId: show.movieId }];
+  client.setQueryData(publicKey, { pages: [], pageParams: [] });
   mount(<Showtimes />, "manager");
   await click("Mở bán");
   expect(put).not.toHaveBeenCalled();
   await click("Xác nhận");
   await waitFor(() => expect(put).toHaveBeenCalledWith("/operations/showtimes/show1/status", { status: "on_sale" }));
+  await waitFor(() => expect(client.getQueryState(publicKey).isInvalidated).toBe(true));
 });
 
 it("sales displays server totals and keeps manager requests scoped by Core", async () => {
@@ -95,13 +98,19 @@ it("sales displays server totals and keeps manager requests scoped by Core", asy
 
 it("admin confirms deletion and closing the confirmation leaves data untouched", async () => {
   const write = vi.spyOn(api, "request").mockResolvedValue(response({}));
+  const publicKeys = [["schedule-filter-options"], ["checkout-combos", show.id], ["seatmap", show.id]];
+  for (const key of publicKeys) client.setQueryData(key, {});
   mount(<CatalogAdmin />, "admin");
   await click("Xóa");
   await click("Giữ lại");
   expect(write).not.toHaveBeenCalled();
+  for (const key of publicKeys) expect(client.getQueryState(key).isInvalidated).toBe(false);
   await click("Xóa");
   await click("Xác nhận xóa");
   await waitFor(() => expect(write).toHaveBeenCalledWith(expect.objectContaining({ method: "delete", url: "/admin/cinemas/00000000-0000-4000-8000-000000000003" })));
+  await waitFor(() => {
+    for (const key of publicKeys) expect(client.getQueryState(key).isInvalidated).toBe(true);
+  });
 });
 
 const change = (key, value) => fireEvent.change(document.querySelector('[name="' + key + '"]'), { target: { value } });

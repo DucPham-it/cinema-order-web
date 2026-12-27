@@ -1,4 +1,4 @@
-const timeZone = "Asia/Ho_Chi_Minh";
+import { cinemaTimeZone as timeZone } from "../../lib/format.js";
 const dateFormat = new Intl.DateTimeFormat("en-CA", {
   year: "numeric", month: "2-digit", day: "2-digit", timeZone,
 });

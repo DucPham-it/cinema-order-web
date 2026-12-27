@@ -11,7 +11,13 @@ import { Field, requestMessage } from "../../components/form.jsx";
 import { AccountAvatar } from "../../components/account-avatar.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { Input } from "../../components/ui/input.jsx";
-import { email, password, fullName, token } from "./validation.js";
+import { currentPassword, email, password, fullName, token } from "./validation.js";
+import { formField } from "../../lib/form-schema.js";
+import {
+  loginSchema, registerSchema, verifyEmailSchema, resendVerificationSchema,
+  requestPasswordResetSchema, resetPasswordSchema,
+} from "../../../../../packages/contracts/schemas/auth.js";
+import { changePasswordSchema, updateMeSchema } from "../../../../../packages/contracts/schemas/users.js";
 import {
   GoogleLogin,
   GoogleOAuthProvider,
@@ -460,9 +466,9 @@ export function LoginPage() {
     <AccountForm
       title={t("Đăng nhập")}
       subtitle={t("Chào mừng bạn trở lại Starlight.")}
-      schema={z.object({
+      schema={loginSchema.extend({
         email,
-        password: z.string().min(1, "Nhập mật khẩu."),
+        password: currentPassword("Nhập mật khẩu."),
       })}
       fields={[emailField, { ...passwordField, showPasswordToggle: true }]}
       defaults={{ email: "", password: "" }}
@@ -532,7 +538,7 @@ export function RegisterPage() {
     <AccountForm
       title={t("Đăng ký")}
       subtitle={t("Tạo tài khoản mới")}
-      schema={z.object({ fullName, email, password })}
+      schema={registerSchema.extend({ fullName, email, password })}
       fields={[
         { name: "fullName", label: "Họ tên", autoComplete: "name" },
         emailField,
@@ -557,7 +563,7 @@ export function RegisterPage() {
 export function VerifyPage() {
   const { t } = useLanguage();
   const [query] = useSearchParams();
-  return <AccountForm title={t("Xác thực email")} subtitle={t("Mở liên kết xác thực được gửi vào hộp thư của bạn.")} schema={z.object({ token })}
+  return <AccountForm title={t("Xác thực email")} subtitle={t("Mở liên kết xác thực được gửi vào hộp thư của bạn.")} schema={verifyEmailSchema.extend({ token })}
     defaults={{ token: query.get("token") ?? "" }} fields={[{ name: "token", label: "Mã xác thực", autoComplete: "off" }]}
     submit={values => api.post("/auth/email-verifications", values, { skipAuth: true })} success={t("Email đã xác thực. Bạn có thể đăng nhập.")}
     footer={<><Link to="/resend-verification">{t("Gửi lại email xác thực")}</Link>{" · "}<Link to="/login">{t("Quay lại đăng nhập")}</Link></>} />;
@@ -565,7 +571,7 @@ export function VerifyPage() {
 
 export function ResendVerificationPage() {
   const { t } = useLanguage();
-  return <AccountForm title={t("Gửi lại email xác thực")} subtitle={t("Nhập địa chỉ email của tài khoản.")} schema={z.object({ email })} fields={[emailField]} defaults={{ email: "" }}
+  return <AccountForm title={t("Gửi lại email xác thực")} subtitle={t("Nhập địa chỉ email của tài khoản.")} schema={resendVerificationSchema.extend({ email })} fields={[emailField]} defaults={{ email: "" }}
     submit={values => api.post("/auth/email-verification-requests", values, { skipAuth: true })}
     success={t("Nếu tài khoản phù hợp, bạn sẽ nhận được email xác thực.")}
     footer={<Link to="/login">{t("Quay lại đăng nhập")}</Link>} />;
@@ -573,7 +579,7 @@ export function ResendVerificationPage() {
 
 export function ForgotPasswordPage() {
   const { t } = useLanguage();
-  return <AccountForm title={t("Quên mật khẩu")} subtitle={t("Nhập email để nhận liên kết đặt lại mật khẩu.")} schema={z.object({ email })} fields={[emailField]} defaults={{ email: "" }}
+  return <AccountForm title={t("Quên mật khẩu")} subtitle={t("Nhập email để nhận liên kết đặt lại mật khẩu.")} schema={requestPasswordResetSchema.extend({ email })} fields={[emailField]} defaults={{ email: "" }}
     submit={values => api.post("/auth/password-reset-requests", values, { skipAuth: true })}
     success={t("Nếu tài khoản phù hợp, bạn sẽ nhận được email đặt lại mật khẩu.")}
     footer={<Link to="/login">{t("Quay lại đăng nhập")}</Link>} />;
@@ -584,7 +590,7 @@ export function ResetPasswordPage() {
   const [query] = useSearchParams();
   const session = useSession();
   const navigate = useNavigate();
-  return <AccountForm title={t("Đặt lại mật khẩu")} subtitle={t("Chọn mật khẩu mới cho tài khoản.")} schema={z.object({ token, newPassword: password })}
+  return <AccountForm title={t("Đặt lại mật khẩu")} subtitle={t("Chọn mật khẩu mới cho tài khoản.")} schema={resetPasswordSchema.extend({ token, newPassword: password })}
     fields={[{ name: "token", label: "Mã đặt lại mật khẩu", autoComplete: "off" }, { name: "newPassword", label: "Mật khẩu mới", type: "password", autoComplete: "new-password" }]}
     defaults={{ token: query.get("token") ?? "", newPassword: "" }}
     submit={async values => {
@@ -613,7 +619,7 @@ export function PasswordPage() {
   const { t } = useLanguage();
   const session = useSession();
   const navigate = useNavigate();
-  return <AccountForm title={t("Đổi mật khẩu")} subtitle={t("Sau khi đổi mật khẩu, bạn cần đăng nhập lại.")} schema={z.object({ currentPassword: z.string().min(1, "Nhập mật khẩu hiện tại."), newPassword: password })}
+  return <AccountForm title={t("Đổi mật khẩu")} subtitle={t("Sau khi đổi mật khẩu, bạn cần đăng nhập lại.")} schema={changePasswordSchema.extend({ currentPassword: currentPassword("Nhập mật khẩu hiện tại."), newPassword: password })}
     defaults={{ currentPassword: "", newPassword: "" }}
     fields={[{ name: "currentPassword", label: "Mật khẩu hiện tại", type: "password", autoComplete: "current-password" }, { name: "newPassword", label: "Mật khẩu mới", type: "password", autoComplete: "new-password" }]}
     submit={async values => { await api.put("/me/password", values); session.forgetSession(); navigate("/login", { replace: true }); }} />;
@@ -628,9 +634,9 @@ export function ProfilePage() {
   return <ProfileForm key={`${session.version}:${profile.data.id}`} profile={profile.data} session={session} />;
 }
 
-const profileSchema = z.object({
+const profileSchema = updateMeSchema.extend({
   fullName,
-  phone: z.union([z.literal(""), z.string().regex(/^\+?[0-9]{8,15}$/, "Số điện thoại không hợp lệ.")]),
+  phone: z.string().transform(value => value || null).pipe(formField(updateMeSchema.shape.phone, "Số điện thoại không hợp lệ.")),
 });
 const avatarTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxAvatarBytes = 2 * 1024 * 1024;
@@ -720,7 +726,7 @@ function ProfileForm({ profile, session }) {
         <fieldset className="profile-details-pane" disabled={isSubmitting}>
           <legend>{t("Thông tin cá nhân")}</legend>
           <Field name="fullName" label={t("Họ và tên")} register={form.register} errors={errors} autoComplete="name" />
-          <label className="profile-email">Email<Input type="email" value={profile.email ?? ""} readOnly /></label>
+          <label className="profile-email">{t("Email")}<Input type="email" value={profile.email ?? ""} readOnly /></label>
           <Field name="phone" label={t("Số điện thoại")} type="tel" register={form.register} errors={errors} autoComplete="tel" />
           <div className="profile-actions">
             <Button type="submit" disabled={reading}>{isSubmitting ? t("Đang xử lý…") : t("Lưu thay đổi")}</Button>

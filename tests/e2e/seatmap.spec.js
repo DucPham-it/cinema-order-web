@@ -90,6 +90,20 @@ test("zero-based grid and selected seat remain visually distinct", async ({ page
   const seat = page.getByRole("button", { name: "A1", exact: true });
   await expect(seat).toHaveCSS("grid-column-start", "2");
   await expect(seat).toHaveCSS("grid-row-start", "1");
+  const layout = page.locator(".booking-seat-layout");
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    const [map, order, container] = await Promise.all([
+      layout.locator(":scope > section").boundingBox(),
+      layout.locator(":scope > aside").boundingBox(),
+      layout.boundingBox(),
+    ]);
+    expect(map.width).toBe(container.width);
+    expect(order.width).toBe(container.width);
+    expect(order.y).toBeGreaterThan(map.y + map.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (width >= 768) expect((await seat.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
   const color = await seat.evaluate(el => getComputedStyle(el).backgroundColor);
   await seat.click();
   await expect(seat).not.toHaveCSS("background-color", color);

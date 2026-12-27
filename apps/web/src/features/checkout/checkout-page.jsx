@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { contactSchema as contactContract, MAX_INT32 } from "../../../../../packages/contracts/schemas/booking-tickets.js";
+import { formField } from "../../lib/form-schema.js";
 import { Link, useLocation } from "react-router";
 import { useBooking, useSession } from "../../app/providers.jsx";
 import { api } from "../../api/client.js";
@@ -19,12 +21,12 @@ import { BookingHeading } from "../../components/booking-timeline.jsx";
 import { useBookingShowtime } from "../bookings/booking-showtime.js";
 
 const millisecondsPerSecond = 1_000;
-const maxComboQuantity = 2_147_483_647;
+const maxComboQuantity = MAX_INT32;
 const bookingsPath = "/bookings";
-const contactSchema = z.object({
-  name: z.string().trim().min(1, "Nhập họ tên.").max(100),
-  email: z.email("Nhập email hợp lệ.").max(254),
-  phone: z.string().trim().regex(/^\+?[0-9]{8,15}$/, "Nhập số điện thoại hợp lệ."),
+const contactSchema = contactContract.extend({
+  name: z.string().trim().pipe(formField(contactContract.shape.name, issue => issue.code === "too_small" ? "Nhập họ tên." : issue.message)),
+  email: formField(contactContract.shape.email, issue => issue.code === "too_big" ? issue.message : "Nhập email hợp lệ."),
+  phone: z.string().trim().pipe(formField(contactContract.shape.phone, "Nhập số điện thoại hợp lệ.")),
 });
 
 export function CheckoutPage() {

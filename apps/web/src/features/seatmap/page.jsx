@@ -249,7 +249,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
         {!seats.length ? <p>{t("Chưa có ghế cho suất này.")}</p> : <>
           <div className="screen" aria-hidden="true">{t("MÀN HÌNH")}</div>
           <div className="seat-map-scroll"><div className="seat-map" aria-label={t("Sơ đồ ghế")}
-              style={{ gridTemplateColumns: `max-content repeat(${columns}, minmax(32px, 33px)) max-content` }}>
+              style={{ gridTemplateColumns: `max-content repeat(${columns}, minmax(32px, var(--seat-track))) max-content` }}>
             {[...rows].map(([y, label]) => y != null && <div key={y} className="seat-row-labels" aria-hidden="true">
               <span style={{ gridColumn: 1, gridRow: y + offsetY }}>{label}</span>
               <span style={{ gridColumn: columns + 2, gridRow: y + offsetY }}>{label}</span>

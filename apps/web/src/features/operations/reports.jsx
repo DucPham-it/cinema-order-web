@@ -4,6 +4,8 @@ import { api } from "../../api/client.js";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { salesReportQuerySchema } from "../../../../../packages/contracts/schemas/operations.js";
+import { formField } from "../../lib/form-schema.js";
 import { Component, lazy, Suspense } from "react";
 import { Button } from "../../components/ui/button.jsx";
 import { useSession } from "../../app/providers.jsx";
@@ -40,7 +42,7 @@ function Metrics({ totals }) {
   return <div className="ops-grid report-metrics">
     <div className="metric">{t("Doanh thu ròng")}<strong>{money(totals.netRevenueVnd)}</strong>
       <dl className="report-breakdown"><dt>{t("Vé")}</dt><dd>{money(totals.ticketRevenueVnd)}</dd>
-        <dt>Combo</dt><dd>{money(totals.comboRevenueVnd)}</dd></dl>
+        <dt>{t("Combo")}</dt><dd>{money(totals.comboRevenueVnd)}</dd></dl>
     </div>
     <div className="metric">{t("Vé phát hành")}<strong>{totals.issuedTicketCount}</strong></div>
     <div className="metric">{t("Vé còn hiệu lực")}<strong>{totals.activeTicketCount ?? totals.issuedTicketCount - totals.cancelledTicketCount}</strong></div>
@@ -48,15 +50,16 @@ function Metrics({ totals }) {
   </div>;
 }
 
-const date = z.iso.date("Chọn ngày hợp lệ.").refine(value => !value.startsWith("0000"), "Chọn năm hợp lệ.");
-const optionalId = z.union([z.literal(""), z.guid()], "Mã không hợp lệ.");
+const date = formField(salesReportQuerySchema.shape.fromDate, issue => issue.code === "custom"
+  ? "Chọn năm hợp lệ." : "Chọn ngày hợp lệ.");
+const optionalId = field => z.union([z.literal(""), field.unwrap()], "Mã không hợp lệ.");
 const reportSchema = z.object({
-  fromDate: date, toDate: date, groupBy: z.enum(["day", "cinema", "movie"], "Chọn nhóm."),
-  movieId: optionalId, cinemaId: optionalId.optional(),
-}).refine(({ fromDate, toDate }) => {
-  const days = (Date.parse(toDate) - Date.parse(fromDate)) / 86400000;
-  return days >= 0 && days < 366;
-}, { path: ["toDate"], message: "Chọn khoảng ngày hợp lệ, tối đa 366 ngày." });
+  fromDate: date, toDate: date, groupBy: formField(salesReportQuerySchema.shape.groupBy.removeDefault(), "Chọn nhóm."),
+  movieId: optionalId(salesReportQuerySchema.shape.movieId),
+  cinemaId: optionalId(salesReportQuerySchema.shape.cinemaId).optional(),
+}).refine(({ fromDate, toDate, groupBy, movieId, cinemaId }) => salesReportQuerySchema.safeParse({
+  fromDate, toDate, groupBy, movieId: movieId || undefined, cinemaId: cinemaId || undefined,
+}).success, { path: ["toDate"], message: "Chọn khoảng ngày hợp lệ, tối đa 366 ngày." });
 
 // Public catalog excludes archived films. Core scopes movie groups to the Manager's cinema.
 function useReportMovies(user, version, fromDate, toDate) {
@@ -118,7 +121,7 @@ export function SalesReport() {
     <form noValidate onSubmit={handleSubmit(values => apply(params(values)))} className={`ops-grid report-filters${admin ? " report-filters-admin" : ""}`} aria-label={t("Bộ lọc doanh thu")}>
       <label>{t("Từ ngày")}<input type="date" {...field("fromDate", dateOptions)} required /></label>
       <label>{t("Đến ngày")}<input type="date" {...field("toDate", dateOptions)} required /></label>
-      <label>Phim<select {...field("movieId")} disabled={!admin && history.isPending}><option value="">{t("Tất cả phim")}</option>
+      <label>{t("Phim")}<select {...field("movieId")} disabled={!admin && history.isPending}><option value="">{t("Tất cả phim")}</option>
         {movies.map(m => <option value={m.id} key={m.id} data-no-translate="">{m.title}</option>)}</select></label>
       <label>{t("Nhóm theo")}<select {...field("groupBy")}>{Object.entries(groups).map(([key, label]) =>
         <option key={key} value={key}>{t(label)}</option>)}</select></label>

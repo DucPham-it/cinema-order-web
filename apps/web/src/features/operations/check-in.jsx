@@ -3,14 +3,24 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useFetcher } from "react-router";
+import { canonicalQrTokenSchema } from "../../../../../packages/contracts/schemas/booking-tickets.js";
+import { checkInBodySchema } from "../../../../../packages/contracts/schemas/operations.js";
 import { api } from "../../api/client.js";
 import { Field, requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
 import { WorkspaceHeading } from "./shared.jsx";
 
 export function normalizeQrToken(raw) { return raw.toUpperCase().replace(/[-\s]/g, ""); }
-const schema = z.object({ qrToken: z.string().min(8, "Mã cần ít nhất 8 ký tự.").max(64, "Mã tối đa 64 ký tự.")
-  .refine(raw => /^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/.test(normalizeQrToken(raw)), "Mã vé gồm 8 ký tự hợp lệ, có thể nhập dạng XXXX-XXXX.") });
+const schema = checkInBodySchema.superRefine(({ qrToken }, context) => {
+  if (!canonicalQrTokenSchema.safeParse(normalizeQrToken(qrToken)).success) {
+    context.addIssue({ code: "custom", path: ["qrToken"], message: "Mã vé gồm 8 ký tự hợp lệ, có thể nhập dạng XXXX-XXXX." });
+  }
+});
+const resolver = zodResolver(schema, { error: issue => {
+  if (issue.code === "too_small") return "Mã cần ít nhất 8 ký tự.";
+  if (issue.code === "too_big") return "Mã tối đa 64 ký tự.";
+} });
 
 function checkInMessage(error) {
   if (error.response?.status === 409) {
@@ -23,16 +33,29 @@ function checkInMessage(error) {
   return requestMessage(error);
 }
 
+export async function checkInAction({ request }) {
+  const fields = await request.formData();
+  const result = schema.safeParse(Object.fromEntries(fields));
+  if (!result.success) return { error: requestMessage({ response: { status: 422 } }) };
+  try {
+    const { data } = await api.post("/ticket-check-ins", result.data, { signal: request.signal });
+    return { ticket: data.data };
+  } catch (error) {
+    return { error: checkInMessage(error) };
+  }
+}
+
 export function CheckInPage() {
   const { t } = useLanguage();
-  const [ticket, setTicket] = useState(null);
+  const fetcher = useFetcher();
   const [copyMessage, setCopyMessage] = useState("");
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { qrToken: "" } });
+  const form = useForm({ resolver, defaultValues: { qrToken: "" } });
   const canonical = normalizeQrToken(form.watch("qrToken"));
+  const submitting = form.formState.isSubmitting || fetcher.state !== "idle";
+  const response = submitting ? undefined : fetcher.data;
   function clearResult() {
-    setTicket(null);
+    if (fetcher.data) fetcher.reset();
     setCopyMessage("");
-    form.clearErrors("root");
   }
   async function copyCode() {
     const raw = form.getValues("qrToken");
@@ -47,8 +70,7 @@ export function CheckInPage() {
   }
   async function submit(values) {
     clearResult();
-    try { const { data } = await api.post("/ticket-check-ins", { qrToken: values.qrToken }); setTicket(data.data); }
-    catch (error) { form.setError("root", { message: checkInMessage(error) }); }
+    await fetcher.submit(values, { method: "post" });
   }
   return <section className="ops">
     <WorkspaceHeading title={t("Soát vé")} description={t("Nhập hoặc dán mã QR 8 ký tự. Không cần camera.")} />
@@ -56,14 +78,14 @@ export function CheckInPage() {
     <section className="panel form-panel">
       <h2>{t("Kiểm tra vé điện tử")}</h2>
     <form onChange={clearResult} onSubmit={form.handleSubmit(submit, clearResult)} noValidate>
-      <fieldset disabled={form.formState.isSubmitting}>
+      <fieldset disabled={submitting}>
         <Field name="qrToken" label={t("Mã vé")} register={form.register} errors={form.formState.errors} autoComplete="off" spellCheck={false} maxLength={64} />
         {canonical.length === 8 && <p>{t("Mã chuẩn: ")}<strong>{canonical.slice(0, 4)}-{canonical.slice(4)}</strong></p>}
-        {/^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/.test(canonical) && <Button type="button" variant="outline" onClick={copyCode}>{t("Sao chép mã")}</Button>}
-        <Button type="submit">{form.formState.isSubmitting ? t("Đang kiểm tra…") : t("Kiểm tra vé")}</Button>
+        {canonicalQrTokenSchema.safeParse(canonical).success && <Button type="button" variant="outline" onClick={copyCode}>{t("Sao chép mã")}</Button>}
+        <Button type="submit">{submitting ? t("Đang kiểm tra…") : t("Kiểm tra vé")}</Button>
       </fieldset>
-      {form.formState.errors.root && <p role="alert" className="field-error">{t(form.formState.errors.root.message)}</p>}
-      {ticket && <p role="status">{t("Soát vé thành công · Ghế ")}{ticket.seatLabel}</p>}
+      {response?.error && <p role="alert" className="field-error">{t(response.error)}</p>}
+      {response?.ticket && <p role="status">{t("Soát vé thành công · Ghế ")}{response.ticket.seatLabel}</p>}
       {copyMessage && <p role="status">{t(copyMessage)}</p>}
     </form>
     </section>

@@ -1,7 +1,7 @@
 import { useLanguage } from "../../lib/i18n.js";
 import { cinemaDateTime, showtimeTimeLabel } from "../catalog/showtime-date.js";
-const vnd = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
-export const formatVnd = value => vnd.format(value);
+import { formatVnd } from "../../lib/format.js";
+export { formatVnd };
 export const bookingStatus = {
   pending_payment: "Chờ thanh toán", confirmed: "Đã xác nhận", payment_failed: "Thanh toán thất bại",
   expired: "Đã hết hạn", cancellation_pending: "Đang xử lý hủy", cancelled: "Đã hủy",

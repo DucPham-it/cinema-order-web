@@ -6,6 +6,7 @@ import { Outlet } from "react-router";
 import { useSession } from "../../app/providers.jsx";
 import { api } from "../../api/client.js";
 import { requestMessage } from "../../components/form.jsx";
+import { cinemaTimeZone, formatVnd } from "../../lib/format.js";
 import { Button } from "../../components/ui/button.jsx";
 import "./workspace.css";
 
@@ -26,11 +27,11 @@ export function WorkspaceHeading({ title, description, action, headingProps }) {
   </div>;
 }
 
-export const money = n => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(n);
+export const money = formatVnd;
 export const localTime = (iso, locale = "vi-VN") => new Date(iso).toLocaleString(locale, {
-  timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
+  timeZone: cinemaTimeZone, dateStyle: "short", timeStyle: "short",
 });
-export const localDate = (date = new Date()) => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+export const localDate = (date = new Date()) => date.toLocaleDateString("sv-SE", { timeZone: cinemaTimeZone });
 
 export function useList(path, params, options = {}) {
   const { user, version } = useSession();

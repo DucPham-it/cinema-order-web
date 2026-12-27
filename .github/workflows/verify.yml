@@ -184,6 +184,7 @@ jobs:
       - name: Check migrations, seed, health, Swagger routes and SPA
         env:
           N5_SAVE_SNAPSHOT: ${{ runner.temp }}/n5-sandbox.snapshot
+          N5_SANDBOX_CONTRACT: '1'
         run: python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js
       - name: Recreate the stack and verify the same database and seed
         env:

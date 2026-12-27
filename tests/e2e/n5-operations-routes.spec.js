@@ -505,6 +505,7 @@ for (const width of [360, 768, 1280, 640]) {
     await buttonNamed(page, "Lưu").press("Enter");
     await expect(first).toBeFocused();
     await expect(first).toHaveAttribute("aria-invalid", "true");
+    await expect(first).toHaveAccessibleDescription("Nhập thông tin.");
     await expect(page.locator('.panel [role="alert"]').nth(1)).toBeVisible();
     await noPageOverflow(page);
     await buttonNamed(page, "Đóng").press("Enter");

@@ -4,6 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
+import { auditoriumBody, cinemaBody, comboBody, genreBody, movieBody, priceRuleBody, seatBody } from "../../../../../packages/contracts/schemas/catalog.js";
+import { formField } from "../../lib/form-schema.js";
+import { invalidatePublicCatalog } from "../catalog/invalidate.js";
 import { api } from "../../api/client.js";
 import { fetchAllItems } from "../../api/list-items.js";
 import { useSession } from "../../app/providers.jsx";
@@ -108,31 +111,36 @@ function SeatLayoutPreview({ auditoriumId, onRoom, lists, disabled }) {
   </section>;
 }
 
-function fieldSchema([key, , type, min = 0]) {
+const catalogBodies = {
+  cinemas: cinemaBody, auditoriums: auditoriumBody, seats: seatBody, genres: genreBody,
+  movies: movieBody, "price-rules": priceRuleBody, combos: comboBody,
+};
+
+function fieldSchema([key, , type], body) {
+  const contract = body.shape[key];
   const invalid = "Kiểm tra giá trị.";
-  if (type === "boolean") return z.enum(["true", "false"], invalid).transform(value => value === "true");
-  if (type === "genres") return z.array(z.guid(invalid));
-  if (typeof type === "object") return z.enum(Object.keys(type), invalid);
+  if (type === "boolean") return z.enum(["true", "false"], invalid).transform(value => value === "true")
+    .pipe(formField(contract, invalid));
+  if (type === "genres" || typeof type === "object") return formField(contract, invalid);
   if (type === "number") {
-    const max = key.endsWith("Vnd") ? Number.MAX_SAFE_INTEGER : 2147483647;
-    return z.number(invalid).int(invalid).min(min, invalid).max(max, "Giá trị quá lớn.");
+    return z.number(invalid).pipe(formField(contract, issue => issue.code === "too_big" ? "Giá trị quá lớn." : invalid));
   }
-  if (key.endsWith("Id")) return z.guid("Chọn một mục.");
-  if (type === "date") return z.iso.date("Chọn ngày hợp lệ.");
-  if (type === "textarea") return z.string().trim().max(10000, invalid);
+  if (key.endsWith("Id")) return formField(contract, "Chọn một mục.");
+  if (type === "date") return formField(contract, "Chọn ngày hợp lệ.");
+  if (type === "textarea") return z.string().trim().pipe(formField(contract, invalid));
   if (type === "url") {
-    const url = key === "trailerUrl"
-      ? z.string().regex(/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/, "Dùng URL https://www.youtube.com/watch?v= và mã video 11 ký tự.")
-      : z.url("Nhập URL hợp lệ.");
-    return z.string().trim().transform(value => value || null).pipe(url.nullable());
+    const message = key === "trailerUrl"
+      ? "Dùng URL https://www.youtube.com/watch?v= và mã video 11 ký tự."
+      : "Nhập URL hợp lệ.";
+    return z.string().trim().transform(value => value || null).pipe(formField(contract, message));
   }
-  return z.string().trim().min(1, "Nhập thông tin.").max(500, invalid);
+  return z.string().trim().pipe(formField(contract, issue => issue.code === "too_small" ? "Nhập thông tin." : invalid));
 }
 
-function Editor({ fields, record, lists, save, close, busy, markDirty }) {
+function Editor({ resource, fields, record, lists, save, close, busy, markDirty }) {
   const { t } = useLanguage();
   const { register, handleSubmit, formState: { errors } } = useForm({
-    resolver: zodResolver(z.object(Object.fromEntries(fields.map(field => [field[0], fieldSchema(field)])))),
+    resolver: zodResolver(z.object(Object.fromEntries(fields.map(field => [field[0], fieldSchema(field, catalogBodies[resource])])))),
     defaultValues: Object.fromEntries(fields.map(([key, , type]) => [key,
       type === "boolean" ? String(record[key] ?? true) : record[key] ?? (type === "genres" ? [] : "")])),
   });
@@ -142,7 +150,9 @@ function Editor({ fields, record, lists, save, close, busy, markDirty }) {
         const choices = type === "boolean" ? { true: "Có", false: "Không" } : typeof type === "object" ? type
           : lists[type] && Object.fromEntries(lists[type].map(row => [row.id, label(row, lists)]));
         const required = !["url", "textarea", "genres"].includes(type);
-        const props = { ...register(key, { valueAsNumber: type === "number" }), required, "aria-invalid": !!errors[key] };
+        const errorId = errors[key] ? "catalog-field-error-" + key : undefined;
+        const props = { ...register(key, { valueAsNumber: type === "number" }), required,
+          "aria-invalid": !!errors[key], "aria-describedby": errorId };
         return <label key={key}>{t(title)}
           {choices ? <select {...props} multiple={type === "genres"}>
             {type !== "genres" && <option value="">{t("Chọn…")}</option>}
@@ -150,7 +160,7 @@ function Editor({ fields, record, lists, save, close, busy, markDirty }) {
               data-no-translate={lists[type] ? "" : undefined}>{lists[type] ? text : t(text)}</option>)}
           </select> : type === "textarea" ? <textarea {...props} maxLength={10000} />
             : <input {...props} type={type} min={type === "number" ? min : undefined} maxLength={type === "text" ? 500 : undefined} />}
-          {errors[key] && <span role="alert" className="field-error">{t(errors[key].message)}</span>}
+          {errors[key] && <span id={errorId} role="alert" className="field-error">{t(errors[key].message)}</span>}
         </label>;
       })}
     </fieldset>
@@ -175,8 +185,7 @@ function Resource({ resource, setResource }) {
       if (method === "delete" && page > 1 && query.data?.items.length === 1) setPage(page - 1);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["cinema-ops"] }),
-        client.invalidateQueries({ queryKey: ["cinemas"] }),
-        client.invalidateQueries({ queryKey: ["movie-suggestions"] }),
+        invalidatePublicCatalog(client),
       ]);
     },
   });
@@ -219,7 +228,7 @@ function Resource({ resource, setResource }) {
           </div>
         </> : <>
           <h2 id="catalog-editor-title">{action.record.id ? t("Chỉnh sửa") : t("Thêm mới")} · {t(title)}</h2>
-          <Editor markDirty={panel.markDirty} fields={fields} lists={lists} record={action.record} busy={mutation.isPending}
+          <Editor resource={resource} markDirty={panel.markDirty} fields={fields} lists={lists} record={action.record} busy={mutation.isPending}
             close={() => open(null)} save={body => mutation.mutate({ ...action, body })} />
         </>}
         {mutation.isError && <p className="field-error" role="alert">{t(operationMessage(mutation.error))}</p>}

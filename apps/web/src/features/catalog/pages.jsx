@@ -271,7 +271,7 @@ export function MoviesPage() {
           <nav className="pager" aria-label={t("Phân trang")}>
             {pagination.page > 1 && <Link to={resultsHref({ q, status, genreId, page: pagination.page - 1 })}>{t("Trang trước")}</Link>}
             <span>Trang {pagination.page}/{pages}</span>
-            {pagination.page < pages && <Link to={resultsHref({ q, status, genreId, page: pagination.page + 1 })}>Trang sau</Link>}
+            {pagination.page < pages && <Link to={resultsHref({ q, status, genreId, page: pagination.page + 1 })}>{t("Trang sau")}</Link>}
           </nav>
         )}
       </div>

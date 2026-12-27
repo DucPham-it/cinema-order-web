@@ -954,7 +954,7 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
   margin-block: 0.45rem;
 }
 :root[data-theme="dark"] .field-error { color: #ffaea4; }
-[aria-invalid="true"] { border-color: var(--red) !important; }
+[aria-invalid="true"]:where(:not([data-user-editor-validation])) { border-color: var(--red) !important; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 .pager {
@@ -1175,7 +1175,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
-.booking-seat-layout { max-width: 35rem; margin-inline: auto; }
+.booking-seat-layout { width: 100%; --seat-track: 33px; --seat-height: 31px; }
 .checkout-layout, .payment-review { width: 100%; max-width: 49rem; margin-inline: auto; }
 .booking-receipt { max-width: 51.25rem; margin-inline: auto; }
 .booking-flow .panel, .payment-review .panel { padding: 1rem; }
@@ -1240,9 +1240,9 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 }
 .checkout-quantity input::-webkit-inner-spin-button { appearance: none; }
 
-.booking-seat-layout .screen { width: 80%; margin-block: 1.25rem 1rem; padding: 0.05rem 0 0.35rem; letter-spacing: 0; }
-.booking-seat-layout .seat-map { gap: 0.3rem; justify-content: safe center; }
-.booking-seat-layout .seat { min-width: 32px; min-height: 31px; padding: 0.15rem; }
+.booking-seat-layout .screen { width: 80%; max-width: none; margin-block: 1.25rem 1rem; padding: 0.05rem 0 0.35rem; letter-spacing: 0; }
+.booking-seat-layout .seat-map { max-width: none; gap: 0.3rem; justify-content: safe center; }
+.booking-seat-layout .seat { min-width: 32px; min-height: var(--seat-height); padding: 0.15rem; }
 .seat-row-labels { display: contents; }
 .seat-row-labels span { align-self: center; font-size: 0.75rem; font-weight: 750; }
 .seat-connection { text-align: center; }
@@ -1287,8 +1287,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 @media (min-width: 45rem) {
   .checkout-fields, .booking-review { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 56.3125rem) {
-  .booking-seat-layout { max-width: 57rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 48rem) {
+  .booking-seat-layout { --seat-track: clamp(44px, 4.2vw, 54px); --seat-height: 44px; }
 }
 
 .ticket-card-list {

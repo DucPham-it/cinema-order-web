@@ -444,7 +444,7 @@
 }
 .work-main .form-panel .field { margin-top: 0.75rem; }
 .work-main .form-panel fieldset > button { margin: 0.25rem 0.4rem 0.25rem 0; }
-.work-main [aria-invalid="true"] { border-color: var(--red, #a52c20); border-width: 2px; }
+.work-main [aria-invalid="true"]:where(:not([data-user-editor-validation])) { border-color: var(--red, #a52c20); border-width: 2px; }
 .work-main [role="alert"] { color: var(--red, #a52c20); overflow-wrap: anywhere; }
 :root[data-theme="dark"] .work-main [role="alert"] { color: #ffaea4; }
 

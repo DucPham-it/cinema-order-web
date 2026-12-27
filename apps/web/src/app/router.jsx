@@ -78,7 +78,10 @@ export const router = createBrowserRouter([{
       { path: "admin/users/password", lazy: admin("StaffPasswordPage") },
     ] },
     { Component: () => <RequireSession roles={["admin", "staff", "manager"]} />, children: [
-      { path: "operations/check-in", lazy: async () => ({ Component: (await import("../features/operations/check-in.jsx")).CheckInPage }) },
+      { path: "operations/check-in", lazy: async () => {
+        const { CheckInPage, checkInAction } = await import("../features/operations/check-in.jsx");
+        return { Component: CheckInPage, action: checkInAction };
+      } },
     ] },
     { Component: () => <RequireSession roles={["admin", "staff", "manager"]} />, children: [
       { lazy: async () => ({ Component: (await import("../features/operations/shared.jsx")).Workspace }), children: [

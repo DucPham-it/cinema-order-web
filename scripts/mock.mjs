@@ -5,7 +5,8 @@ import { createMockSeatHolds } from "./mock-seat-holds.mjs";
 
 const basePath = "/api/v1";
 const allowedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
-const services = { core: 4010, payment: 4011, notification: 4012 };
+const corePort = Number(process.env.MOCK_CORE_PORT ?? 4010);
+const services = { core: corePort, payment: corePort + 1, notification: corePort + 2 };
 const n5Fixtures = process.env.MOCK_N5_FORMS === "1" ? createN5FormFixtures() : null;
 
 // Apply list filters to the matching examples. Explicit __status returns the original example.

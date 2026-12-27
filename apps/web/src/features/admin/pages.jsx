@@ -2,7 +2,8 @@ import { useLanguage } from "../../lib/i18n.js";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { useState } from "react";
-import { z } from "zod";
+import { adminResetPasswordSchema, userIdParamsSchema } from "../../../../../packages/contracts/schemas/users.js";
+import { formField } from "../../lib/form-schema.js";
 import { api } from "../../api/client.js";
 import { fetchAllItems } from "../../api/list-items.js";
 import { AccountForm } from "../auth/pages.jsx";
@@ -44,7 +45,9 @@ export function StaffPasswordPage() {
     <WorkspaceHeading title={t("Đặt lại mật khẩu Staff / Manager")}
       description={<><Link to="/admin/users">{t("Chọn nhân viên từ danh sách")}</Link>{t(" để đặt mật khẩu, hoặc nhập ID bên dưới.")}</>} />
     <AccountForm
-    schema={z.object({ userId: z.guid("ID nhân viên không hợp lệ."), newPassword: password })}
+    schema={adminResetPasswordSchema.extend({
+      userId: formField(userIdParamsSchema.shape.userId, "ID nhân viên không hợp lệ."), newPassword: password,
+    })}
     defaults={{ userId: "", newPassword: "" }}
     fields={[{ name: "userId", label: "ID nhân viên" }, { name: "newPassword", label: "Mật khẩu mới", type: "password", autoComplete: "new-password" }]}
     submit={({ userId, newPassword }) => api.put(`/admin/users/${userId}/password`, { newPassword })}

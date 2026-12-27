@@ -5,7 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchAllItems } from "../../api/list-items.js";
 import { cinemaDateTime, showtimeTimeLabel } from "./showtime-date.js";
 
-const zone = { timeZone: "Asia/Ho_Chi_Minh" };
+import { cinemaTimeZone } from "../../lib/format.js";
+
+const zone = { timeZone: cinemaTimeZone };
 const calendar = new Intl.DateTimeFormat("sv-SE", zone);
 
 function useList(path, params, enabled = true) {

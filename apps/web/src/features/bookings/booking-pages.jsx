@@ -79,7 +79,7 @@ function BookingHistoryContent() {
       <div className="pager">
         {page > 1 && <button type="button" onClick={() => setFilters(page - 1, status)}>{t("Trang trước")}</button>}
         {list.data && page * list.data.pagination.pageSize < list.data.pagination.total &&
-          <button type="button" onClick={() => setFilters(page + 1, status)}>Trang sau</button>}
+          <button type="button" onClick={() => setFilters(page + 1, status)}>{t("Trang sau")}</button>}
       </div>
     </section>
   </section>;

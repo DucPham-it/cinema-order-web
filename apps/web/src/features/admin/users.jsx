@@ -1,42 +1,54 @@
 import { useLanguage } from "../../lib/i18n.js";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { adminResetPasswordSchema, updateUserAccessSchema } from "../../../../../packages/contracts/schemas/users.js";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { password } from "../auth/validation.js";
 import { LoadState, Results, useChoices, useFilteredList, usePanel, WorkspaceHeading } from "../operations/shared.jsx";
 
 const roles = { customer: "Khách hàng", staff: "Nhân viên", manager: "Quản lý rạp", admin: "Quản trị viên" };
 const employee = role => role === "staff" || role === "manager";
 const path = "/admin/users";
+const accessSchema = z.preprocess(values => ({
+  ...values,
+  cinemaId: employee(values.role) ? values.cinemaId : null,
+}), updateUserAccessSchema);
+
+const passwordError = error => error?.type === "too_small"
+  ? "Mật khẩu cần ít nhất 8 ký tự."
+  : "Mật khẩu tối đa 72 byte UTF-8.";
 
 function UserEditor({ action, panel, cinemas, busy, save, stale }) {
   const { t } = useLanguage();
   const { row, reset } = action;
   const [error, setError] = useState("");
-  const [role, setRole] = useState(row.role);
-  const [cinemaId, setCinemaId] = useState(row.cinemaId ?? "");
-  const [disabled, setDisabled] = useState(row.disabled);
+  const [invalidField, setInvalidField] = useState("");
+  const errorId = useId();
+  const form = useForm({
+    resolver: zodResolver(reset ? adminResetPasswordSchema : accessSchema),
+    defaultValues: reset ? { newPassword: "" } : {
+      role: row.role, cinemaId: row.cinemaId ?? "", disabled: row.disabled,
+    },
+    shouldFocusError: false,
+  });
+  const [role, cinemaId, disabled] = form.watch(["role", "cinemaId", "disabled"]);
   const changed = role !== row.role || cinemaId !== (row.cinemaId ?? "") || disabled !== row.disabled;
   const active = cinemas.filter(c => c.status === "active");
   const assigned = active.some(c => c.id === cinemaId);
 
-  async function submit(event) {
-    event.preventDefault();
+  async function submit(body) {
     if (busy || stale) return;
     setError("");
-    let body;
-    if (reset) {
-      const parsed = password.safeParse(new FormData(event.currentTarget).get("newPassword"));
-      if (!parsed.success) return setError(parsed.error.issues[0].message);
-      body = { newPassword: parsed.data };
-    } else {
+    setInvalidField("");
+    if (!reset) {
       if (!changed || (employee(role) && !assigned)) return;
       if (!window.confirm(t("Cập nhật quyền của {email}? Các phiên đăng nhập của tài khoản này sẽ hết hiệu lực.", { email: row.email }))) return;
-      body = { role, cinemaId: employee(role) ? cinemaId : null, disabled };
     }
     try {
       await save(body);
@@ -49,28 +61,40 @@ function UserEditor({ action, panel, cinemas, busy, save, stale }) {
     }
   }
 
+  function invalid(errors) {
+    if (busy || stale) return;
+    setInvalidField(Object.keys(errors)[0] ?? "");
+    setError(reset ? passwordError(errors.newPassword) : requestMessage({ response: { status: 422 } }));
+  }
+
   return <section className="panel" {...panel.panelProps} aria-label={t("Chỉnh sửa tài khoản")}>
     <h2>{reset ? t("Đặt lại mật khẩu") : t("Quyền truy cập")} · <span data-no-translate="">{row.fullName}</span></h2>
     <p><span data-no-translate="">{row.email}</span> · {roles[row.role]}</p>
-    <form onSubmit={submit} onChange={panel.markDirty}>
+    <form onSubmit={form.handleSubmit(submit, invalid)} onChange={panel.markDirty}
+      aria-describedby={error && !reset ? errorId : undefined}>
       {stale && <p role="alert">{t("Dữ liệu tài khoản đã thay đổi hoặc không tải được. Đóng và chọn lại tài khoản.")}</p>}
       <fieldset disabled={busy || stale} className="ops-grid">
-        {reset ? <label>{t("Mật khẩu mới")}<input type="password" name="newPassword" autoComplete="new-password" required /></label> : <>
+        {reset ? <label>{t("Mật khẩu mới")}<input type="password" {...form.register("newPassword")} autoComplete="new-password" required
+          data-user-editor-validation="" aria-invalid={invalidField === "newPassword"}
+          aria-describedby={error ? errorId : undefined} /></label> : <>
           {employee(role) && <>
-            <label>{t("Vai trò mới")}<select value={role} onChange={e => setRole(e.target.value)}>
+            <label>{t("Vai trò mới")}<select {...form.register("role")} value={role}>
               <option value="staff">{t("Nhân viên")}</option><option value="manager">{t("Quản lý rạp")}</option>
             </select></label>
-            <label>{t("Rạp phân công")}<select required value={assigned ? cinemaId : ""} onChange={e => setCinemaId(e.target.value)}>
+            <label>{t("Rạp phân công")}<select {...form.register("cinemaId")} required value={assigned ? cinemaId : ""}
+              data-user-editor-validation="" aria-invalid={invalidField === "cinemaId"}
+              aria-describedby={error && invalidField === "cinemaId" ? errorId : undefined}>
               <option value="">{t("Chọn rạp đang hoạt động")}</option>
               {active.map(c => <option key={c.id} value={c.id} data-no-translate="">{c.name}</option>)}
             </select></label>
           </>}
-          <label>{t("Trạng thái tài khoản")}<select value={disabled ? "locked" : "active"} onChange={e => setDisabled(e.target.value === "locked")}>
+          <label>{t("Trạng thái tài khoản")}<Controller control={form.control} name="disabled" render={({ field }) =>
+            <select {...field} value={field.value ? "locked" : "active"} onChange={e => field.onChange(e.target.value === "locked")}>
             <option value="active">{t("Hoạt động")}</option><option value="locked">{t("Đã khóa")}</option>
-          </select></label>
+          </select>} /></label>
         </>}
       </fieldset>
-      {error && <p role="alert" className="field-error">{t(error)}</p>}
+      {error && <p id={errorId} role="alert" className="field-error">{t(error)}</p>}
       <div className="ops-actions">
         <Button type="submit" disabled={busy || stale || (!reset && (!changed || (employee(role) && !assigned)))}>
           {busy ? t("Đang lưu…") : reset ? t("Đặt lại mật khẩu") : t("Lưu quyền")}

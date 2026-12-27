@@ -2,6 +2,10 @@ import { useLanguage } from "../../lib/i18n.js";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { showtimeBody } from "../../../../../packages/contracts/schemas/catalog.js";
+import { formField } from "../../lib/form-schema.js";
+import { invalidatePublicCatalog } from "../catalog/invalidate.js";
+import { cinemaTimeZone } from "../../lib/format.js";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -41,16 +45,17 @@ function Attendees({ show, title, close, panelProps }) {
 
 export function vietnamInput(iso) {
   const date = new Date(iso);
-  return localDate(date) + "T" + date.toLocaleTimeString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+  return localDate(date) + "T" + date.toLocaleTimeString("en-GB", { timeZone: cinemaTimeZone, hour12: false });
 }
 
-const showSchema = z.object({
-  movieId: z.guid("Chọn phim."),
-  auditoriumId: z.guid("Chọn phòng hoặc nhập UUID hợp lệ."),
+const showSchema = showtimeBody.extend({
+  movieId: formField(showtimeBody.shape.movieId, "Chọn phim."),
+  auditoriumId: formField(showtimeBody.shape.auditoriumId, "Chọn phòng hoặc nhập UUID hợp lệ."),
   startsAt: z.iso.datetime({ local: true, error: "Nhập giờ chiếu hợp lệ." })
     .refine(value => !value.endsWith("Z") && !value.startsWith("0000"), "Nhập giờ Việt Nam.")
-    .transform(value => new Date(value + "+07:00").toISOString()),
-  format: z.enum(["2D", "3D", "IMAX"], "Chọn định dạng."),
+    .transform(value => new Date(value + "+07:00").toISOString())
+    .pipe(formField(showtimeBody.shape.startsAt, "Nhập giờ chiếu hợp lệ.")),
+  format: formField(showtimeBody.shape.format, "Chọn định dạng."),
 });
 
 function roomName(row) {
@@ -87,11 +92,12 @@ function ShowForm({ row, lists, save, markDirty }) {
     defaultValues: { movieId: row.movieId ?? "", auditoriumId: row.auditoriumId ?? "",
       startsAt: row.startsAt ? vietnamInput(row.startsAt) : "", format: row.format ?? "2D" },
   });
-  const field = key => ({ ...register(key), "aria-invalid": !!errors[key] });
-  const error = key => errors[key] && <span role="alert" className="field-error">{t(errors[key].message)}</span>;
+  const field = key => ({ ...register(key), "aria-invalid": !!errors[key],
+    "aria-describedby": errors[key] ? "showtime-error-" + key : undefined });
+  const error = key => errors[key] && <span id={"showtime-error-" + key} role="alert" className="field-error">{t(errors[key].message)}</span>;
   return <form noValidate onChange={markDirty} onSubmit={handleSubmit(save)}>
     <div className="ops-grid">
-      <label>Phim<select required {...field("movieId")}>
+      <label>{t("Phim")}<select required {...field("movieId")}>
         <option value="">{t("Chọn phim")}</option>
         {lists.movies.map(movie => <option value={movie.id} key={movie.id} data-no-translate="">{movie.title}</option>)}
       </select>{error("movieId")}</label>
@@ -137,7 +143,10 @@ export function Showtimes() {
     onSuccess: async (_, { mode }) => {
       panel.clear();
       if (mode === "delete" && page > 1 && query.data?.items.length === 1) setPage(page - 1);
-      await client.invalidateQueries({ queryKey: ["cinema-ops"] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["cinema-ops"] }),
+        invalidatePublicCatalog(client),
+      ]);
     },
   });
   const busy = mutation.isPending;
