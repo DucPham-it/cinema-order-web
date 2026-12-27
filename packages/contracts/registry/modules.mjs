@@ -10,6 +10,7 @@ import { operationsModule } from "../schemas/operations.metadata.js";
 import { authModule } from "../schemas/auth.metadata.js";
 import { usersModule } from "../schemas/users.metadata.js";
 import { notificationModule } from "../schemas/notification.metadata.js";
+import { communityModule } from "../schemas/community.metadata.js";
 
 export const baselines = Object.fromEntries(services.map(service => [service,
   JSON.parse(readFileSync(new URL(`../baseline/openapi.${service}.json`, import.meta.url), "utf8")),
@@ -55,6 +56,7 @@ export const modules = [
   authModule,
   usersModule,
   notificationModule,
+  communityModule,
   operations,
   bookingModule(bookingTicketRoutes, baselines.core),
   ...payments,

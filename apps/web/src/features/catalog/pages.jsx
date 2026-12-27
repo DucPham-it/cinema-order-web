@@ -1,3 +1,4 @@
+import { MovieCommentsSection } from "../community/MovieCommentsSection.jsx";
 import { useLanguage } from "../../lib/i18n.js";
 import { Schedule } from "./schedule.jsx";
 import details from "./cinestar-details.json";
@@ -346,6 +347,7 @@ export function MoviePage() {
       <BookingTimeline />
       <h2>{t("Suất chiếu mở bán")}</h2>
       <Schedule key={movie.id} movieId={movie.id} />
+      <MovieCommentsSection key={movie.id} movieId={movie.id} />
       <a href={`/share/movies/${movie.id}`}>{t("Trang chia sẻ phim")}</a>
     </>
   );
