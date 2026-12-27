@@ -369,7 +369,10 @@ for (const width of [360, 768, 1280]) {
     await checkScreen(page, testInfo, "payment-confirmed");
 
     await page.locator(".booking-receipt-actions").getByRole("link", { name: "Tra cứu đặt chỗ" }).click();
-    await page.getByLabel("Mã đặt chỗ").fill(copiedBookingCode);
+    await page.getByRole("textbox", {
+      name: "Mã đặt chỗ",
+      exact: true,
+    }).fill(copiedBookingCode);
     await page.getByRole("button", { name: "Tra cứu" }).click();
     await expectTicketText(page, booking.tickets[0].qrToken);
     await page.getByRole("button", { name: "Sao chép mã vé" }).click();
