@@ -6,6 +6,7 @@ import { services } from "./build.mjs";
 import { bookingModule } from "./booking.mjs";
 import { bookingTicketRoutes } from "../schemas/booking-tickets.js";
 import { paymentModules } from "../schemas/payment.metadata.js";
+import { catalogModule } from "../schemas/catalog.metadata.js";
 import { operationsModule } from "../schemas/operations.metadata.js";
 import { authModule } from "../schemas/auth.metadata.js";
 import { usersModule } from "../schemas/users.metadata.js";
@@ -58,6 +59,7 @@ export const modules = [
   notificationModule,
   communityModule,
   operations,
+  catalogModule(baselines.core),
   bookingModule(bookingTicketRoutes, baselines.core),
   ...payments,
 ];

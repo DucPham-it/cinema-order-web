@@ -16,7 +16,7 @@ function trimSharedDefaults(spec) {
   if (!spec?.components) return;
   const unused = new Set(["refreshCookie", "holdToken", "bookingCode", "webhookSignature"]);
   const schemas = new Set([
-    "Pagination", "User", "ErrorResponse", "Hold", "BookingSummary", "Showtime",
+    "Pagination", "User", "ErrorResponse", "Hold", "BookingSummary", "Showtime", "ShowtimeDetail",
     "BookingDetail", "GuestBookingDetail", "OperationsBookingDetail",
     "Contact", "BookedSeat", "BookedCombo", "Ticket", "ReportMetrics", "ReportRow",
   ]);
