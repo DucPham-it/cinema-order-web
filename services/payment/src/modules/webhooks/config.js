@@ -1,7 +1,7 @@
 const localCoreOrigin = "http://localhost:3000";
 const apiPrefix = "/api/v1";
 const eventPath = "/internal/payment-events";
-export const defaultWebhookTimeoutMs = 3_000;
+export const defaultWebhookTimeoutMs = 15_000;
 const maxWebhookTimeoutMs = 30_000;
 
 export function readWebhookConfig(env) {

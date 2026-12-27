@@ -8,7 +8,7 @@ import {
 export function createApiClient({ adapter } = {}) {
   const baseURL = import.meta.env.VITE_API_BASE_URL || "/api/v1";
   // Both clients use Core endpoints relative to the configured API base.
-  const options = { baseURL, allowAbsoluteUrls: false, timeout: 8000, ...(adapter ? { adapter } : {}) };
+  const options = { baseURL, allowAbsoluteUrls: false, timeout: 25000, ...(adapter ? { adapter } : {}) };
   const api = axios.create(options);
   const sessionApi = axios.create({ ...options, withCredentials: true });
   let accessToken = null;

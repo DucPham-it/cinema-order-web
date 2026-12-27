@@ -36,7 +36,7 @@ try {
   const sendNotification = createNotificationClient();
   const paymentClient = createPaymentClient({
     env: process.env,
-    timeoutMs: Number(process.env.DOWNSTREAM_TIMEOUT_MS || 3000),
+    timeoutMs: Number(process.env.DOWNSTREAM_TIMEOUT_MS || 15000),
   });
 
   db = openDatabase(config.database);

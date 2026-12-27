@@ -21,10 +21,17 @@ export function BookingStatusCheck({ booking, code, showtimeId, onResolved }) {
     initialData: cancelling ? booking : undefined,
     staleTime: Infinity,
     gcTime: 0,
-    retry: (count, error) => count < 2 && error.response?.status === 429,
+    retry: (count, error) => {
+      if (count >= 2) return false;
+      const status = error.response?.status;
+      return status === 429 || !status || status === 502 || status === 503 || status === 504;
+    },
     retryDelay: (_, error) => {
-      const seconds = Number(error.response?.headers?.["retry-after"]);
-      return seconds > 0 ? seconds * 1000 : 60_000;
+      if (error.response?.status === 429) {
+        const seconds = Number(error.response?.headers?.["retry-after"]);
+        return seconds > 0 ? seconds * 1000 : 60_000;
+      }
+      return 3000;
     },
     refetchInterval: ({ state }) => {
       if (state.error || state.data?.status !== booking.status) return false;
