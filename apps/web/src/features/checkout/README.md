@@ -2,7 +2,9 @@
 
 | Route | Feature |
 |---|---|
-| `/checkout` | Nhận hold qua Booking Context, chọn combo, nhập liên hệ, hiển thị tổng tiền trả về từ Core và mô phỏng thanh toán |
+| `/checkout` | Nhận hold qua Booking Context, chọn combo và nhập liên hệ |
+| `/checkout/payment` | Hiển thị tổng tiền từ Core và chờ người dùng chọn kết quả thanh toán mô phỏng |
+| `/checkout/ticket` | Hiển thị vé điện tử sau khi Core xác nhận đơn. Đơn 0 ₫ được Core xác nhận ngay khi tạo |
 | `/lookup` | Guest tra cứu bằng booking code, xem vé và gửi yêu cầu hủy |
 | `/me/bookings` | Customer xem lịch sử theo trang |
 | `/me/bookings/:bookingId` | Customer xem đơn, xem vé có quyền truy cập và gửi yêu cầu hủy |

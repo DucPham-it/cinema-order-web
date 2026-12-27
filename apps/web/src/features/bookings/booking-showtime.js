@@ -15,7 +15,7 @@ export function useBookingShowtime(id, bookedShowtime) {
     staleTime: 60_000,
   });
   const detail = bookedShowtime && showtime.data
-    ? { ...bookedShowtime, auditoriumName: showtime.data.auditoriumName }
+    ? { ...showtime.data, ...bookedShowtime, auditoriumName: bookedShowtime.auditoriumName ?? showtime.data.auditoriumName }
     : bookedShowtime ?? showtime.data;
   const movieId = detail?.movieId;
   const cinemaId = detail?.cinemaId;

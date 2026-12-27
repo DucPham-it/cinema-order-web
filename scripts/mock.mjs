@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createN5FormFixtures } from "./mock-n5-forms.mjs";
 import { createMockSeatHolds } from "./mock-seat-holds.mjs";
+import { createMockBookingPayments } from "./mock-booking-payments.mjs";
 
 const basePath = "/api/v1";
 const allowedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
@@ -67,6 +68,7 @@ for (const [service, port] of Object.entries(services)) {
   const paths = loadContract(service);
   const routes = loadRoutes(paths);
   const seatHolds = service === "core" ? createMockSeatHolds(paths) : null;
+  const bookingPayments = seatHolds ? createMockBookingPayments(paths, seatHolds.getHold) : null;
   const movieDetails = paths["/movies/{movieId}"]?.get.responses["200"].content["application/json"].example?.data;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${port}`);
@@ -89,7 +91,9 @@ for (const [service, port] of Object.entries(services)) {
       try { if (await n5Fixtures(req, res, url.pathname.slice(basePath.length))) return; }
       catch { res.writeHead(500, { "Content-Type": "application/json" }).end(JSON.stringify({ success: false, statusCode: 500, message: "Mock fixture failed" })); return; }
     }
-    if (seatHolds && !mockStatus && await seatHolds(req, res, url.pathname.slice(basePath.length))) return;
+    const path = url.pathname.slice(basePath.length);
+    if (seatHolds && !mockStatus && await seatHolds.handle(req, res, path)) return;
+    if (bookingPayments && !mockStatus && await bookingPayments(req, res, path)) return;
     req.resume();
     const defaultStatus = route && Object.keys(route.responses).find((code) => code.startsWith("2"));
     const status = defaultStatus && route.responses[mockStatus] ? mockStatus : defaultStatus;

@@ -1,5 +1,5 @@
 import { useLanguage } from "../../lib/i18n.js";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { BookingStatusCheck } from "../bookings/booking-status-check.jsx";
 import { api } from "../../api/client.js";
@@ -32,6 +32,11 @@ export function PaymentPanel({
   const config = bookingCode ? guestBookingRequestConfig(bookingCode) : undefined;
   const pending = current.status === "pending_payment";
   const [localNow, setLocalNow] = useState(Date.now);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     if (now !== undefined || !pending) return;
@@ -54,40 +59,62 @@ export function PaymentPanel({
     setBusy(true);
     setError("");
     try {
-      const { data } = paymentId
-        ? await api.post(path + "/" + encodeURIComponent(paymentId) + "/simulations", { outcome }, config)
-        : await api.post(path, undefined, config);
-      if (!session.isCurrent(session.version)) return;
-      if (paymentId) setProcessing(true);
-      else if (data.data.status === "processing") setPreparing(true);
-      else {
+      let id = paymentId;
+      if (!id) {
+        const { data } = await api.post(path, undefined, config);
+        if (!mounted.current || !session.isCurrent(session.version)) return;
+        if (data.data.status === "processing") {
+          setPreparing(true);
+          return;
+        }
+        id = data.data.paymentId;
         setPreparing(false);
-        setPaymentId(data.data.paymentId);
+        setPaymentId(id);
       }
+      if (!outcome || !id) return;
+      if (!(Date.parse(booking.expiresAt) > Date.now())) {
+        setLocalNow(Date.now());
+        return;
+      }
+      await api.post(path + "/" + encodeURIComponent(id) + "/simulations", { outcome }, config);
+      if (mounted.current && session.isCurrent(session.version)) setProcessing(true);
     } catch (failure) {
-      if (!session.isCurrent(session.version)) return;
+      if (!mounted.current || !session.isCurrent(session.version)) return;
       const code = failure.response?.data?.error?.code;
       if (failure.response?.status === 409 && ["BOOKING_NOT_PAYABLE", "PAYMENT_OUTCOME_CONFLICT"].includes(code)) {
         setPreparing(false);
         setProcessing(true);
       } else setError(requestMessage(failure));
-    } finally { setBusy(false); }
+    } finally { if (mounted.current) setBusy(false); }
   }
 
+  if (!pending) return <section className="panel booking-receipt">
+    <BookingSummary booking={current} showtimeInfo={showtimeInfo} />
+    <TicketList booking={current} movieTitle={showtimeInfo?.movieTitle} cinemaName={showtimeInfo?.cinemaName}
+      auditoriumName={showtimeInfo?.detail?.auditoriumName} startsAt={showtimeInfo?.detail?.startsAt} />
+    {["payment_failed", "expired"].includes(current.status) && <Button asChild variant="outline">
+      <Link to={"/showtimes/" + encodeURIComponent(showtimeId) + "/seats"}>{t("Chọn ghế cho đơn mới")}</Link>
+    </Button>}
+  </section>;
+
   return <div className="payment-review">
-    <section className="panel checkout-summary">
+    <section className="panel checkout-summary payment-order-summary">
       <h2>{t("Tổng kết đơn hàng")}</h2>
       <BookingSummary booking={current} showtimeInfo={showtimeInfo} showStatus={!(pending && (processing || expired))} />
-      {!pending && <TicketList booking={current} />}
     </section>
     <section className="panel payment-actions" aria-label={t("Thanh toán")}>
       {pending && <div className="payment-action-heading">
-        <h2>{t("Thanh toán mô phỏng")}</h2>
+        <div><h2>{t("Thanh toán mô phỏng")}</h2>
+          <p className="booking-muted">{t("Không sử dụng tiền thật. Chọn kết quả để thử luồng thanh toán.")}</p>
+        </div>
         <div className="payment-amount"><span className="booking-muted">{t("Số tiền thanh toán")}</span><strong>{formatVnd(current.totalVnd)}</strong></div>
       </div>}
       {pending && preparing && !expired && (
         <p role="status">{t("Đang chuẩn bị giao dịch…")}</p>
       )}
+      {!processing && !preparing && !expired && !error && <p className="payment-notice">
+        {t("Đơn đang chờ thanh toán. Hoàn tất trước khi hết hạn giữ chỗ.")}
+      </p>}
       {processing && pending && <p role="status">{t("Đang chờ máy chủ xác nhận kết quả…")}</p>}
       {pending && !expired && error && (
         <p role="alert" className="field-error">
@@ -109,24 +136,29 @@ export function PaymentPanel({
       )}
 
       {pending && !processing && !expired && (
-        <div className="flex flex-wrap gap-2">
-          {paymentId ? (
+        <div className="payment-button-group">
+          {inCheckout && <Button asChild variant="outline" className="payment-back">
+            <Link to={"/showtimes/" + encodeURIComponent(showtimeId) + "/seats"}
+              aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>{t("← Quay lại")}</Link>
+          </Button>}
+          {(paymentId || (inCheckout && !preparing)) ? (
             <>
               <Button
                 type="button"
                 disabled={busy}
                 onClick={() => submitPaymentAction("succeeded")}
               >
-                {t("Mô phỏng thành công")}
+                {t(inCheckout ? "Thanh toán thành công" : "Mô phỏng thành công")}
               </Button>
 
               <Button
                 type="button"
                 variant="outline"
+                className="payment-secondary"
                 disabled={busy}
                 onClick={() => submitPaymentAction("failed")}
               >
-                {t("Mô phỏng thất bại")}
+                {t(inCheckout ? "Thanh toán thất bại" : "Mô phỏng thất bại")}
               </Button>
             </>
           ) : (
@@ -149,20 +181,15 @@ export function PaymentPanel({
             <Button
               type="button"
               variant="outline"
+              className="payment-cancel"
               disabled={busy}
               onClick={onCancel}
             >
-              {t("Hủy đặt chỗ")}
+              {t(inCheckout ? "Hủy đơn" : "Hủy đặt chỗ")}
             </Button>
           )}
         </div>
       )}
-      {["payment_failed", "expired"].includes(current.status) && <div>
-        <p>{t("Hãy giữ ghế và tạo đơn mới để tiếp tục.")}</p>
-        <Button asChild variant="outline">
-          <Link to={"/showtimes/" + encodeURIComponent(showtimeId) + "/seats"}>{t("Chọn ghế cho đơn mới")}</Link>
-        </Button>
-      </div>}
     </section>
   </div>;
 }
