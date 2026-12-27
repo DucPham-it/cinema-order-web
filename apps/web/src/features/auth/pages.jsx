@@ -37,14 +37,14 @@ export function AccountForm({
   footer,
 }) {
   const { t } = useLanguage();
-  const [message, setMessage] = useState("");
+  const [succeeded, setSucceeded] = useState(false);
   const form = useForm({ resolver: zodResolver(schema), defaultValues: defaults });
   async function onSubmit(values) {
-    setMessage("");
+    setSucceeded(false);
     try {
       await submit(values);
       for (const field of fields.filter(field => field.type === "password")) form.resetField(field.name, { defaultValue: "" });
-      setMessage(success);
+      setSucceeded(true);
     } catch (error) { form.setError("root", { message: requestMessage(error) }); }
   }
   return <section className="panel form-panel auth-panel">
@@ -56,7 +56,7 @@ export function AccountForm({
         <Button type="submit" className="auth-submit-btn">{form.formState.isSubmitting ? t("Đang xử lý…") : t(submitLabel)}</Button>
       </fieldset>
       {form.formState.errors.root && <p role="alert" className="field-error">{t(form.formState.errors.root.message)}</p>}
-      {message && <p role="status">{t(message)}</p>}
+      {succeeded && success && <p role="status">{t(success)}</p>}
     </form>
     {children}
     {footer && <>
@@ -80,7 +80,6 @@ function useGoogleAuthFlow({ session, navigate, authInFlight, otherBusy, mode })
   const [challengeLoading, setChallengeLoading] = useState(false);
   const [challengeAttempt, setChallengeAttempt] = useState(0);
   const [retryRequired, setRetryRequired] = useState(false);
-  const [sdkReady, setSdkReady] = useState(false);
 
   // Quản lý vòng đời component chứa Google Sign-In.
   const mounted = useRef(false);
@@ -117,7 +116,6 @@ function useGoogleAuthFlow({ session, navigate, authInFlight, otherBusy, mode })
     activeChallenge.current = null;
     challengeRequest.current = null;
     setChallenge(null);
-    setSdkReady(false);
   }
 
   function isCurrentChallenge(candidate) {
@@ -317,8 +315,6 @@ function useGoogleAuthFlow({ session, navigate, authInFlight, otherBusy, mode })
     challenge,
     challengeLoading,
     retryRequired,
-    sdkReady,
-    setSdkReady,
     isCurrentChallenge,
     invalidateChallenge,
     clearGoogleErrors,
@@ -328,8 +324,60 @@ function useGoogleAuthFlow({ session, navigate, authInFlight, otherBusy, mode })
   };
 }
 
+// The SDK reads locale when its provider mounts. Remount only the widget,
+// keeping the existing challenge and ignoring events from the replaced script.
+function GoogleButton({ google, isRegister, language }) {
+  const { t } = useLanguage();
+  const [ready, setReady] = useState(false);
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
+  return (
+    <GoogleOAuthProvider
+      locale={language}
+      clientId={google.googleClientId}
+      onScriptLoadSuccess={() => {
+        if (active.current && google.isCurrentChallenge(google.challenge)) {
+          setReady(true);
+        }
+      }}
+      onScriptLoadError={() => {
+        if (!active.current) return;
+        google.rejectGoogleChallenge(
+          google.challenge,
+          isRegister
+            ? "Không thể tải Google Sign-In. Vui lòng thử lại hoặc đăng ký bằng email."
+            : "Không thể tải Google Sign-In. Vui lòng thử lại hoặc đăng nhập bằng mật khẩu.",
+        );
+      }}
+    >
+      {!ready && <p role="status">{t("Đang tải Google Sign-In…")}</p>}
+
+      <div className="google-auth-button-wrap">
+        <GoogleLogin
+          nonce={google.challenge.nonce}
+          text={isRegister ? "signup_with" : "signin_with"}
+          theme="outline"
+          size="large"
+          shape="rectangular"
+          onSuccess={response => active.current && google.handleGoogleSuccess(response, google.challenge)}
+          onError={() =>
+            active.current && google.rejectGoogleChallenge(
+              google.challenge,
+              isRegister ? "Đăng ký Google thất bại." : "Đăng nhập Google thất bại.",
+            )
+          }
+        />
+      </div>
+    </GoogleOAuthProvider>
+  );
+}
+
 function GoogleAuthSection({ mode, session, otherBusy, google }) {
-  const { language, t } = useLanguage();
+  const { t, language } = useLanguage();
   if (!google.googleEnabled || session.user) return null;
 
   const isRegister = mode === "register";
@@ -358,44 +406,8 @@ function GoogleAuthSection({ mode, session, otherBusy, google }) {
           {t(retryLabel)}
         </Button>
       ) : (
-        <GoogleOAuthProvider
-          key={`${google.challenge.nonce}:${language}`}
-          clientId={google.googleClientId}
-          locale={language}
-          onScriptLoadSuccess={() => {
-            if (google.isCurrentChallenge(google.challenge)) {
-              google.setSdkReady(true);
-            }
-          }}
-          onScriptLoadError={() => {
-            google.rejectGoogleChallenge(
-              google.challenge,
-              isRegister
-                ? "Không thể tải Google Sign-In. Vui lòng thử lại hoặc đăng ký bằng email."
-                : "Không thể tải Google Sign-In. Vui lòng thử lại hoặc đăng nhập bằng mật khẩu.",
-            );
-          }}
-        >
-          {!google.sdkReady && <p role="status">{t("Đang tải Google Sign-In…")}</p>}
-
-          <div className="google-auth-button-wrap">
-            <GoogleLogin
-              key={google.challenge.nonce}
-              nonce={google.challenge.nonce}
-              text={isRegister ? "signup_with" : "signin_with"}
-              theme="outline"
-              size="large"
-              shape="rectangular"
-              onSuccess={response => google.handleGoogleSuccess(response, google.challenge)}
-              onError={() =>
-                google.rejectGoogleChallenge(
-                  google.challenge,
-                  isRegister ? "Đăng ký Google thất bại." : "Đăng nhập Google thất bại.",
-                )
-              }
-            />
-          </div>
-        </GoogleOAuthProvider>
+        <GoogleButton key={google.challenge.nonce + ":" + language}
+          google={google} isRegister={isRegister} language={language} />
       )}
 
       {isRegister && <p className="google-auth-note muted">

@@ -5,7 +5,7 @@ const movie = example("/movies", "get", 200).data.items[0];
 const cinema = example("/cinemas", "get", 200).data.items[0];
 const path = "/movies/" + movie.id;
 
-test("Now Showing rotates through featured movies and supports manual navigation", async ({ page }) => {
+test("Now Showing pauses for keyboard focus, resumes on exit and books the visible movie", async ({ page }) => {
   const second = { ...movie, id: "00000000-0000-4000-8000-000000000015", title: "Phim chiếu tiếp theo" };
   await page.route("**/api/v1/movies?*", route => {
     const body = example("/movies", "get", 200);
@@ -15,13 +15,27 @@ test("Now Showing rotates through featured movies and supports manual navigation
   });
   await page.clock.install();
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "NOW SHOWING", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "PHIM ĐANG CHIẾU", exact: true })).toBeVisible();
   const carousel = page.getByRole("region", { name: "Phim nổi bật đang chiếu" });
   await expect(carousel.getByRole("button", { name: movie.title, exact: true })).toHaveAttribute("aria-pressed", "true");
+  const book = carousel.locator(".film-frame.active a").first();
+  await book.focus();
+  await page.clock.runFor(5500);
+  await expect(book).toBeFocused();
+  await expect(book).toHaveAttribute("href", "/book/" + movie.id);
+  await page.keyboard.press("Tab");
+  await page.clock.runFor(5500);
+  await expect(carousel.locator(".film-frame.active a").last()).toBeFocused();
+  await page.locator(".language-select").focus();
   await page.clock.runFor(5500);
   await expect(carousel.getByRole("button", { name: second.title, exact: true })).toHaveAttribute("aria-pressed", "true");
   await carousel.getByRole("button", { name: "Phim trước" }).click();
   await expect(carousel.getByRole("button", { name: movie.title, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await book.focus();
+  await page.clock.runFor(5500);
+  await expect(book).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp("/book/" + movie.id + "$"));
 });
 
 test("homepage filters movie status and genre and restores the selection on reload", async ({ page }) => {
@@ -125,7 +139,7 @@ test("quick booking clears dependent choices and opens seats", async ({ page }) 
   await page.goto("/");
   const bar = page.getByRole("form", { name: "Đặt vé nhanh" });
   const catalog = page.getByRole("heading", { name: "Phim tại rạp", exact: true });
-  const featured = page.getByRole("heading", { name: "NOW SHOWING", exact: true });
+  const featured = page.getByRole("heading", { name: "PHIM ĐANG CHIẾU", exact: true });
   const lookup = page.getByRole("heading", { name: "Tra cứu vé đã đặt", exact: true });
   const [featuredBox, barBox, catalogBox, lookupBox] = await Promise.all(
     [featured, bar, catalog, lookup].map(element => element.boundingBox()),
@@ -208,3 +222,53 @@ test("cinema directory hides venues without a showtime", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Cinema Quận 1/ })).toBeVisible();
   await expect(page.getByText("Rạp trống")).toHaveCount(0);
 });
+
+for (const width of [360, 768, 1280]) {
+  test(`VI/EN catalog and schedule keep accessible labels and fit at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.route("**/api/v1/movies?*", route => {
+      const body = structuredClone(example("/movies", "get", 200));
+      body.data.items[0].durationMinutes = 123;
+      body.data.pagination = { page: 1, pageSize: 20, total: 21 };
+      return route.fulfill({ json: body });
+    });
+    const fits = async () => {
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    };
+    await page.goto("/");
+    const language = page.getByRole("combobox", { name: "Ngôn ngữ" });
+    await expect(page.getByText("Trang 1/2", { exact: true })).toBeVisible();
+    await language.focus();
+    await language.selectOption("en");
+    await expect(page.getByRole("combobox", { name: "Language" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "NOW SHOWING", exact: true })).toBeVisible();
+    const banner = page.locator(".film-frame.active");
+    const card = page.locator(".movie-grid li").filter({ hasText: movie.title }).first();
+    const checkDuration = async (expected, previous) => {
+      for (const place of [banner.locator(".film-meta"), card.locator(".movie-card-meta")]) {
+        await expect(place).toBeVisible();
+        await expect(place).toContainText(expected);
+        await expect(place).not.toContainText(previous);
+      }
+    };
+    await expect(banner.getByRole("heading")).toHaveText(movie.title);
+    await expect(card.getByRole("heading")).toHaveText(movie.title);
+    await checkDuration("123 min", "123 phút");
+    await expect(page.getByRole("navigation", { name: "Pagination" })).toContainText("Page 1/2");
+    await fits();
+
+    await page.getByRole("combobox", { name: "Language" }).selectOption("vi");
+    await checkDuration("123 phút", "123 min");
+    await expect(page.getByText("Trang 1/2", { exact: true })).toBeVisible();
+    await language.selectOption("en");
+    await page.goto("/schedule");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.getByRole("combobox", { name: "Movie", exact: true })).toBeVisible();
+    await fits();
+    await page.getByRole("combobox", { name: "Language" }).selectOption("vi");
+    await expect(page.getByRole("combobox", { name: "Phim", exact: true })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+    await fits();
+  });
+}

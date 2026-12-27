@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
+import { setLanguage } from "../../lib/i18n.js";
 import { AdminUsers } from "./users.jsx";
 
 vi.mock("../../app/providers.jsx", () => ({ useSession: vi.fn() }));
@@ -34,7 +35,31 @@ beforeEach(() => {
     return response(row);
   });
 });
-afterEach(() => { client.clear(); vi.restoreAllMocks(); });
+afterEach(() => { client.clear(); vi.restoreAllMocks(); setLanguage("vi"); });
+
+it("translates admin roles and notices without changing the selection or staff identity", async () => {
+  mount();
+  await screen.findByRole("cell", { name: "Nhân viên" });
+  select("Vai trò", "staff");
+  await click("Sửa quyền");
+  act(() => setLanguage("en"));
+  const filter = screen.getByRole("combobox", { name: "Role" });
+  expect(filter).toHaveValue("staff");
+  expect(Array.from(filter.options, option => option.text)).toEqual([
+    "All roles", "Customer", "Staff", "Cinema manager", "Admin",
+  ]);
+  expect(screen.getByRole("cell", { name: "Staff" })).toBeVisible();
+  expect(screen.getByRole("cell", { name: staff.fullName })).toBeVisible();
+  expect(screen.getByText(/· Staff/)).toHaveTextContent(staff.email);
+  act(() => setLanguage("vi"));
+  select("Vai trò mới", "manager");
+  await click("Lưu quyền");
+  await screen.findByText("Đã cập nhật quyền truy cập.");
+  act(() => setLanguage("en"));
+  expect(await screen.findByText("Access permissions updated.")).toBeVisible();
+  expect(await screen.findByRole("cell", { name: "Cinema manager" })).toBeVisible();
+  expect(api.put).toHaveBeenCalledTimes(1);
+});
 
 it("paginates server results and restarts at page one when filtering by role and cinema", async () => {
   mount();
@@ -114,6 +139,10 @@ it.each(["staff", "manager"])("resets a selected %s without typing an ID or repl
   expect(api.put).toHaveBeenCalledWith("/admin/users/s1/password", { newPassword: "demo-new-pass" }, { skipRefresh: true });
   await act(async () => pending.resolve(response({ updated: true })));
   await screen.findByText("Đã đặt lại mật khẩu nhân viên.");
+  act(() => setLanguage("en"));
+  expect(screen.getByText("The staff password was reset.")).toBeVisible();
+  act(() => setLanguage("vi"));
+  expect(api.put).toHaveBeenCalledTimes(1);
   expect(screen.queryByLabelText("Mật khẩu mới")).toBeNull();
   expect(session.forgetSession).not.toHaveBeenCalled();
 });

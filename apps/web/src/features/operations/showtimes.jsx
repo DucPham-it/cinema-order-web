@@ -169,9 +169,9 @@ export function Showtimes() {
     apply(Object.fromEntries([...new FormData(event.currentTarget)].filter(([, value]) => value)));
   }
   const movie = r => lists.movies.find(m => m.id === r.movieId)?.title ?? r.movieId;
-  const cinema = r => lists.cinemas.find(c => c.id === r.cinemaId)?.name || "Chưa có tên rạp";
+  const cinema = r => lists.cinemas.find(c => c.id === r.cinemaId)?.name || t("Chưa có tên rạp");
   const auditorium = r => lists.auditoriums?.find(a => a.id === r.auditoriumId && a.cinemaId === r.cinemaId)?.name?.trim()
-    || roomName(r) || "Chưa có tên phòng";
+    || roomName(r) || t("Chưa có tên phòng");
   const place = r => cinema(r) + " · " + auditorium(r);
   const today = localDate();
   const assignedCinema = lists.cinemas.find(c => c.id === user.cinemaId)?.name;

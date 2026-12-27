@@ -50,15 +50,16 @@ function HeroCarousel({ movies }) {
   const { t } = useLanguage();
   const slides = movies.slice(0, 4);
   const [index, setIndex] = useState(0);
+  const [focusWithin, setFocusWithin] = useState(false);
 
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (focusWithin || slides.length <= 1) return;
     if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const id = setInterval(() => {
       setIndex(prev => (prev + 1) % slides.length);
     }, 5500);
     return () => clearInterval(id);
-  }, [slides.length]);
+  }, [slides.length, focusWithin]);
 
   if (!slides.length) return null;
   const safeIndex = index % slides.length;
@@ -66,9 +67,14 @@ function HeroCarousel({ movies }) {
   return (
     <>
       <div className="now-showing-title">
-        <h2>NOW SHOWING</h2>
+        <h2>{t("Phim đang chiếu").toUpperCase()}</h2>
       </div>
-      <section className="hero-carousel" aria-roledescription="carousel" aria-label={t("Phim nổi bật đang chiếu")}>
+      <section className="hero-carousel" aria-roledescription="carousel" aria-label={t("Phim nổi bật đang chiếu")}
+        onFocus={() => setFocusWithin(true)}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false);
+        }}
+      >
         <div className="hero-slide-viewport">
           <div className="film-track" style={{ "--position": safeIndex }}>
             {slides.map((movie, idx) => {
@@ -90,7 +96,7 @@ function HeroCarousel({ movies }) {
                   <div className="banner-content">
                     <div className="film-meta">
                       {movie.ageRating && <span className="chip" data-no-translate="">{movie.ageRating}</span>}
-                      {movie.durationMinutes && <span>{movie.durationMinutes}{t(" phút")}</span>}
+                      {movie.durationMinutes && <span>{t("{minutes} phút", { minutes: movie.durationMinutes })}</span>}
                     </div>
                     <h3 data-no-translate="">{movie.title}</h3>
                     <div className="banner-actions">
