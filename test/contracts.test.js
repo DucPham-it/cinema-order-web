@@ -162,6 +162,91 @@ test("default registry publishes all 49 N2 Catalog operations and matches the re
   assert.ok(JSON.stringify(published.core, null, 2) + "\n" === committed, "Core spec drift");
 });
 
+// Compare against the published pre-migration contract, independently of the
+// preview (which uses the same Zod metadata as the default registry).
+function catalogConstraints(spec, schema) {
+  if (schema.$ref) return catalogConstraints(spec, spec.components.schemas[schema.$ref.split("/").pop()]);
+  const nullable = schema.nullable === true || [schema.type].flat().includes("null")
+    || (schema.anyOf ?? schema.oneOf ?? []).some(option => option.type === "null");
+  return {
+    nullable,
+    const: schema.const,
+    required: [...(schema.required ?? [])].sort(),
+    enum: schema.enum && [...schema.enum].sort(),
+    uniqueItems: schema.uniqueItems ?? false,
+    additionalProperties: schema.additionalProperties ?? true,
+    properties: Object.fromEntries(Object.entries(schema.properties ?? {}).map(([key, child]) =>
+      [key, catalogConstraints(spec, child)])),
+    items: schema.items && catalogConstraints(spec, schema.items),
+  };
+}
+
+test("all 49 Catalog operations preserve published constraints except the reviewed Showtimes addition", () => {
+  const before = baselines.core;
+  const after = buildSpecs(baselines, modules).core;
+  const room = catalogConstraints(before, before.components.schemas.ShowtimeDetail.properties.auditoriumName);
+  const routes = catalogModule(before).routes;
+  assert.equal(routes.length, 49);
+  for (const { method, path } of routes) {
+    const key = method + " " + path;
+    const old = before.paths[path][method];
+    const current = after.paths[path][method];
+    const json = item => item.content["application/json"].schema;
+    const project = (spec, op) => ({
+      parameters: Object.fromEntries((op.parameters ?? []).map(p =>
+        [p.in + "." + p.name, { required: !!p.required, schema: catalogConstraints(spec, p.schema) }])),
+      body: op.requestBody && { required: !!op.requestBody.required, schema: catalogConstraints(spec, json(op.requestBody)) },
+      responses: Object.fromEntries(Object.entries(op.responses).map(([status, response]) =>
+        [status, response.content ? catalogConstraints(spec, json(response)) : undefined])),
+    });
+    const expected = project(before, old);
+    // #60 and #98 add the room name to the Operations list and three writes.
+    if (["get /operations/showtimes", "post /operations/showtimes",
+      "put /operations/showtimes/{showtimeId}", "put /operations/showtimes/{showtimeId}/status"].includes(key)) {
+      const data = expected.responses[method === "post" ? 201 : 200].properties.data;
+      const showtime = method === "get" ? data.properties.items.items : data;
+      showtime.properties.auditoriumName = room;
+      showtime.required.push("auditoriumName");
+      showtime.required.sort();
+    }
+    // N2 returns { id, deleted: true } on successful deletion.
+    if (method === "delete") expected.responses[200].properties.data.properties.deleted.const = true;
+    assert.deepEqual(project(after, current), expected, key);
+  }
+});
+
+test("movie requests and responses allow empty or distinct genreIds and reject duplicates", () => {
+  const core = buildSpecs(baselines, modules).core;
+  const ajv = addFormats(new Ajv({ strict: false }));
+  const id = randomUUID();
+  let count = 0;
+  for (const path of ["/movies/{movieId}", "/admin/movies", "/admin/movies/{id}"]) {
+    for (const method of ["get", "post", "put"]) {
+      const op = core.paths[path][method];
+      if (!op) continue;
+      for (const item of [op.requestBody, op.responses[200] ?? op.responses[201]].filter(Boolean)) {
+        const { schema, example } = item.content["application/json"];
+        const validate = ajv.compile(schema);
+        const payload = structuredClone(example);
+        const movie = payload.data?.items?.[0] ?? payload.data ?? payload;
+        for (const genreIds of [[], [id, randomUUID()]]) {
+          movie.genreIds = genreIds;
+          assert.ok(validate(payload), ajv.errorsText(validate.errors));
+        }
+        if (item === op.requestBody) {
+          assert.equal(validate({ ...payload, unexpected: true }), false);
+          assert.equal(validate.errors[0].keyword, "additionalProperties");
+        }
+        movie.genreIds = [id, id];
+        assert.equal(validate(payload), false, method + " " + path);
+        assert.equal(validate.errors[0].keyword, "uniqueItems");
+        count++;
+      }
+    }
+  }
+  assert.equal(count, 7);
+});
+
 test("reviewed inventory blocks a single Catalog fallback or duplicate registration", () => {
   const snapshot = JSON.parse(readFileSync("docs/evidence/w2-n5-registry.json", "utf8"));
   const incomplete = modules.map(owner => owner.service !== "core" ? owner : {

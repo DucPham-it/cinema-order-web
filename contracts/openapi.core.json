@@ -11593,7 +11593,8 @@
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-                          }
+                          },
+                          "uniqueItems": true
                         },
                         "status": {
                           "type": "string",
@@ -19352,7 +19353,8 @@
                   "auditoriumId",
                   "startsAt",
                   "format"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "movieId": "00000000-0000-4000-8000-000000000005",
@@ -19735,7 +19737,8 @@
                   "auditoriumId",
                   "startsAt",
                   "format"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "movieId": "00000000-0000-4000-8000-000000000005",
@@ -20336,7 +20339,8 @@
                 },
                 "required": [
                   "status"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "status": "on_sale"
@@ -21498,7 +21502,8 @@
                   "name",
                   "address",
                   "status"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "name": "Cinema Quận 1",
@@ -22059,7 +22064,8 @@
                   "name",
                   "address",
                   "status"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "name": "Cinema Quận 1",
@@ -22912,7 +22918,8 @@
                   "cinemaId",
                   "name",
                   "status"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "cinemaId": "00000000-0000-4000-8000-000000000003",
@@ -23473,7 +23480,8 @@
                   "cinemaId",
                   "name",
                   "status"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "cinemaId": "00000000-0000-4000-8000-000000000003",
@@ -24389,7 +24397,8 @@
                   "y",
                   "isActive",
                   "segmentNo"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "auditoriumId": "00000000-0000-4000-8000-000000000004",
@@ -25052,7 +25061,8 @@
                   "y",
                   "isActive",
                   "segmentNo"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "auditoriumId": "00000000-0000-4000-8000-000000000004",
@@ -25904,7 +25914,8 @@
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "name": "Phiêu lưu"
@@ -26417,7 +26428,8 @@
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "name": "Phiêu lưu"
@@ -27025,7 +27037,8 @@
                                   "type": "string",
                                   "format": "uuid",
                                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-                                }
+                                },
+                                "uniqueItems": true
                               },
                               "status": {
                                 "type": "string",
@@ -27334,7 +27347,8 @@
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-                    }
+                    },
+                    "uniqueItems": true
                   },
                   "status": {
                     "type": "string",
@@ -27366,7 +27380,8 @@
                   "releaseDate",
                   "genreIds",
                   "status"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "title": "Mặt Trời",
@@ -27461,7 +27476,8 @@
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-                          }
+                          },
+                          "uniqueItems": true
                         },
                         "status": {
                           "type": "string",
@@ -27816,7 +27832,8 @@
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-                          }
+                          },
+                          "uniqueItems": true
                         },
                         "status": {
                           "type": "string",
@@ -28095,7 +28112,8 @@
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-                    }
+                    },
+                    "uniqueItems": true
                   },
                   "status": {
                     "type": "string",
@@ -28127,7 +28145,8 @@
                   "releaseDate",
                   "genreIds",
                   "status"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "title": "Mặt Trời",
@@ -28222,7 +28241,8 @@
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-                          }
+                          },
+                          "uniqueItems": true
                         },
                         "status": {
                           "type": "string",
@@ -29086,7 +29106,8 @@
                   "seatKind",
                   "amountVnd",
                   "active"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "cinemaId": "00000000-0000-4000-8000-000000000003",
@@ -29695,7 +29716,8 @@
                   "seatKind",
                   "amountVnd",
                   "active"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "cinemaId": "00000000-0000-4000-8000-000000000003",
@@ -30571,7 +30593,8 @@
                   "name",
                   "priceVnd",
                   "active"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "cinemaId": "00000000-0000-4000-8000-000000000003",
@@ -31141,7 +31164,8 @@
                   "name",
                   "priceVnd",
                   "active"
-                ]
+                ],
+                "additionalProperties": false
               },
               "example": {
                 "cinemaId": "00000000-0000-4000-8000-000000000003",

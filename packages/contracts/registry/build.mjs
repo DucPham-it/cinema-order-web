@@ -1,12 +1,31 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from "@asteasolutions/zod-to-openapi";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import {
+  auditoriumBody, cinemaBody, comboBody, genreBody, movieBody, priceRuleBody,
+  seatBody, showtimeBody, showtimeStatusBody,
+} from "../schemas/catalog.js";
 
 export const services = ["core", "payment", "notification"];
 const methods = new Set(["get", "post", "put", "patch", "delete", "options", "head"]);
 
+// The public input contract lists only accepted keys. Zod strips unknown
+// keys at runtime and therefore omits this constraint in input mode.
+const catalogBodies = new Set([
+  auditoriumBody, cinemaBody, comboBody, genreBody, movieBody, priceRuleBody,
+  seatBody, showtimeBody, showtimeStatusBody,
+]);
+
 function jsonSchema(schema, io) {
-  const { $schema, ...result } = z.toJSONSchema(schema, { io, target: "draft-2020-12" });
+  const { $schema, ...result } = z.toJSONSchema(schema, {
+    io, target: "draft-2020-12",
+    override({ zodSchema, jsonSchema }) {
+      // The same field is shared by movie writes, details and list items.
+      // Uniqueness is enforced by movie_genres_pkey, outside Zod.
+      if (zodSchema === movieBody.shape.genreIds) jsonSchema.uniqueItems ??= true;
+    },
+  });
+  if (io === "input" && catalogBodies.has(schema)) result.additionalProperties ??= false;
   return result;
 }
 
