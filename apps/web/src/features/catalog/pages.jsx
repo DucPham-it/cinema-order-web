@@ -86,13 +86,10 @@ function HeroCarousel({ movies }) {
                   className={`film-frame${active ? " active" : ""}`}
                   aria-hidden={!active}
                 >
-                  <div className="banner-art">
-                    {movie.posterUrl ? (
-                      <img className="banner-art-img" src={movie.posterUrl} alt="" />
-                    ) : (
-                      <div className="banner-art-fallback" />
-                    )}
-                  </div>
+                  <BannerArt
+                    key={JSON.stringify([movie.id, movie.posterUrl])}
+                    movie={movie}
+                  />
                   <div className="banner-shade" />
                   <div className="banner-content">
                     <div className="film-meta">
@@ -149,6 +146,37 @@ function HeroCarousel({ movies }) {
         )}
       </section>
     </>
+  );
+}
+
+function BannerArt({ movie }) {
+  const posterUrl = movie.posterUrl?.trim();
+  const [posterFailed, setPosterFailed] = useState(false);
+
+  if (!posterUrl || posterFailed) {
+    return (
+      <div className="banner-art">
+        <div className="banner-art-fallback" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="banner-art banner-art-portrait">
+      <img
+        className="banner-poster-bg"
+        src={posterUrl}
+        alt=""
+        aria-hidden="true"
+      />
+
+      <img
+        className="banner-poster-img"
+        src={posterUrl}
+        alt=""
+        onError={() => setPosterFailed(true)}
+      />
+    </div>
   );
 }
 
@@ -333,15 +361,17 @@ export function MoviePage() {
   const { movie } = useLoaderData();
   const info = details[movie.id] ?? {};
   const posterUrl = movie.posterUrl?.trim();
-  const hasGenreIds = !!movie.genreIds?.length;
+  const genreIds = Object.hasOwn(movie, "genreIds") ? (movie.genreIds ?? []) : null;
+  const shouldLoadGenres = !!genreIds?.length;
   const genres = useQuery({
     queryKey: ["public-genres"],
     queryFn: ({ signal }) => fetchAllItems("/genres", { signal, skipAuth: true }),
-    enabled: !info.genres && hasGenreIds,
+    enabled: shouldLoadGenres,
   });
   const missing = t("Chưa có thông tin");
-  const apiGenres = genres.data?.filter(genre => movie.genreIds?.includes(genre.id)).map(genre => genre.name).join(", ");
-  const genre = info.genres || apiGenres || (hasGenreIds && genres.isPending ? t("Đang tải thể loại…") : missing);
+  const apiGenres = genres.data?.filter(genre => genreIds?.includes(genre.id)).map(genre => genre.name).join(", ");
+  const genre = genreIds === null ? info.genres
+    : apiGenres || (shouldLoadGenres && genres.isPending ? t("Đang tải thể loại…") : missing);
   const facts = [
     ["Thể loại", genre], ["Đạo diễn", info.director], ["Diễn viên", info.actors],
     ["Khởi chiếu", info.release?.split("-").reverse().join("/")],

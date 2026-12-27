@@ -1583,3 +1583,112 @@ section[aria-label="Lịch chiếu"] summary { cursor: pointer; padding-block: .
   .search { padding: .65rem; gap: .5rem; }
   .search input { flex-basis: 7rem; }
 }
+/* =========================================================================
+   NOW SHOWING — Portrait Poster Banner
+   ========================================================================= */
+
+.film-frame .banner-art-portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #141530;
+}
+
+/* Blurred cinematic background */
+.film-frame .banner-poster-bg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+  filter: blur(32px) brightness(0.65) saturate(1.15);
+  transform: scale(1.15);
+  z-index: 0;
+}
+
+/* Original portrait poster */
+.film-frame .banner-poster-img {
+  position: absolute;
+  top: 5%;
+  right: 6%;
+  display: block;
+  width: 35%;
+  height: 90%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center;
+  filter: drop-shadow(0 12px 24px #0008);
+  z-index: 2;
+}
+
+/* Keep the title separate from the poster */
+.film-frame:has(.banner-art-portrait) .banner-content {
+  width: 52%;
+  max-width: 620px;
+  margin-right: 0;
+  z-index: 4;
+}
+
+/* Darken only the text area */
+.film-frame:has(.banner-art-portrait) .banner-shade {
+  background: linear-gradient(
+    90deg,
+    #100d23ed 0%,
+    #100d23b0 32%,
+    #100d2340 58%,
+    transparent 68%
+  );
+  pointer-events: none;
+}
+
+/* Tablet */
+@media (min-width: 561px) and (max-width: 860px) {
+  .film-frame .banner-poster-img {
+    right: 4%;
+    width: 36%;
+    height: 88%;
+    top: 6%;
+  }
+
+  .film-frame:has(.banner-art-portrait) .banner-content {
+    width: 52%;
+  }
+}
+
+/* Mobile — poster above, content below */
+@media (max-width: 560px) {
+  .film-frame:has(.banner-art-portrait) {
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: 220px;
+  }
+
+  .film-frame .banner-poster-img {
+    top: 12px;
+    left: 50%;
+    right: auto;
+    width: 150px;
+    height: 200px;
+    transform: translateX(-50%);
+  }
+
+  .film-frame:has(.banner-art-portrait) .banner-content {
+    width: auto;
+    max-width: none;
+    margin: 0 6% 1.25rem;
+  }
+
+  .film-frame:has(.banner-art-portrait) .banner-shade {
+    background: linear-gradient(
+      0deg,
+      #100d23 0%,
+      #100d23e0 40%,
+      transparent 70%
+    );
+  }
+}

@@ -12,7 +12,7 @@ import { loadMovie, MoviePage } from "./pages.jsx";
 const knownId = "18e3e546-8c47-4a9f-8a25-3dee9cf19efe";
 const movie = {
   id: "movie-fixture", title: "Phim kiểm thử", posterUrl: "https://example.test/poster.jpg",
-  genreIds: ["animation"], synopsis: "Nội dung từ API.", ageRating: "P", durationMinutes: 95,
+  synopsis: "Nội dung từ API.", ageRating: "P", durationMinutes: 95,
   trailerUrl: "https://www.youtube.com/watch?v=abcdefghijk",
 };
 const showtime = { id: "show-1", cinemaId: "cinema-1", startsAt: "2030-08-05T12:30:00Z", format: "2D" };
@@ -109,7 +109,7 @@ it("retries with the new poster URL when the same movie is revalidated", async (
   expect(await screen.findByRole("img", { name: `Poster phim ${movie.title}` })).toHaveAttribute("src", current.posterUrl);
 });
 
-it("uses Cinestar metadata for a matching ID and skips the API genre lookup", async () => {
+it("uses Cinestar genres when the API omits genreIds and skips the genre lookup", async () => {
   const { get } = renderMovie({ ...movie, id: knownId });
   const content = within(await screen.findByRole("article"));
   const { genres, director, actors, release, country, language, format } = details[knownId];
@@ -119,8 +119,24 @@ it("uses Cinestar metadata for a matching ID and skips the API genre lookup", as
   expect(get.mock.calls.some(([path]) => path === "/genres")).toBe(false);
 });
 
+it("uses API genres even when Cinestar has genres for the same movie", async () => {
+  renderMovie({ ...movie, id: knownId, genreIds: ["animation"] });
+  const content = within(await screen.findByRole("article"));
+  expect(await content.findByText("Hoạt hình API")).toBeVisible();
+  expect(content.queryByText(details[knownId].genres, { exact: true })).not.toBeInTheDocument();
+  expect(content.getByText(details[knownId].director)).toBeVisible();
+});
+
+it("shows missing genre information for an empty API list without using Cinestar genres", async () => {
+  const { get } = renderMovie({ ...movie, id: knownId, genreIds: [] });
+  const content = within(await screen.findByRole("article"));
+  expect(content.getByText("Thể loại").nextElementSibling).toHaveTextContent("Chưa có thông tin");
+  expect(content.queryByText(details[knownId].genres, { exact: true })).not.toBeInTheDocument();
+  expect(get.mock.calls.some(([path]) => path === "/genres")).toBe(false);
+});
+
 it("uses API genres, synopsis and trailer for an unmatched ID and keeps showtimes bookable", async () => {
-  const { get } = renderMovie(movie);
+  const { get } = renderMovie({ ...movie, genreIds: ["animation"] });
   expect(await screen.findByText("Hoạt hình API")).toBeVisible();
   expect(screen.queryByText("Thể loại khác")).not.toBeInTheDocument();
   expect(screen.getByText("Đạo diễn").nextElementSibling).toHaveTextContent("Chưa có thông tin");
