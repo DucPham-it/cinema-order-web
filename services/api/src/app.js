@@ -100,7 +100,7 @@ const authPaths = [
   "/auth/login",
   "/auth/refresh",
   "/auth/logout",
-  "/auth/logout",
+  "/auth/google",
   "/auth/google/challenge",
 ];
 
