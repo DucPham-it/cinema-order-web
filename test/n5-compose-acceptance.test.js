@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "yaml";
 import { chromium } from "@playwright/test";
-import { checkResources, expectStatus, failureSummary, checkFieldError, handleCheckIn, validRetryAfter } from "../scripts/n5-compose-acceptance.mjs";
+import { localEndpoint, loginStaff, axeStatus, checkResources, expectStatus, failureSummary, checkFieldError, handleCheckIn, validRetryAfter } from "../scripts/n5-compose-acceptance.mjs";
 
 const raw = " k7m9 - q3xa ";
 function submit(attempt, body, method = "POST") {
@@ -68,15 +68,29 @@ test("password errors require invalid state and the correct accessible descripti
 
 const project = "n5-accept-123-4";
 function inspectProject(phase, options = {}) {
-  const config = { name: project, volumes: { db: { name: project + "_db" } },
+  const services = { web: {}, initialize: {}, api: {} };
+  const ids = Object.keys(services).map((_, i) => String(i).repeat(64));
+  const config = { name: project, services, volumes: { db: { name: project + "_db" } },
     networks: { local: { name: project + "_local" } } };
   checkResources(project, phase, (...args) => {
     if (args.includes("config")) return JSON.stringify(config);
-    if (args.includes("ps")) return options.container ? "busy" : "";
+    if (args.includes("port")) return options.port ?? "127.0.0.1:4182";
+    if (args.includes("ps")) {
+      if (options.mismatch && args[0] === "compose") return "";
+      return options.container ? ids.join("\n") : "";
+    }
+    if (args[0] === "container") {
+      const id = args.at(-1);
+      const service = Object.keys(services)[ids.indexOf(id)];
+      return JSON.stringify([options.id ?? id, "/" + project + "-" + service + "-1", {
+        "com.docker.compose.project": options.project ?? project,
+        "com.docker.compose.service": options.service ?? service,
+      }, options.state ?? (service === "initialize" ? "exited" : "running"), 0]);
+    }
     const [kind, action] = args;
     if (options.fail === action) throw new Error("Docker unavailable");
     if (args.includes("--filter")) return options.label === kind ? "busy" : "";
-    if (options.kind !== kind) return "other_project_db";
+    if (!options.complete && options.kind !== kind) return "other_project_db";
     const key = kind === "volume" ? "db" : "local";
     if (action === "ls") return project + "_" + key;
     assert.equal(action, "inspect");
@@ -85,6 +99,54 @@ function inspectProject(phase, options = {}) {
     } : options.labels);
   });
 }
+
+test("pin local Docker socket, reject remote or ambiguous endpoints before touching resources", () => {
+  for (const host of ["unix:///var/run/docker.sock", "npipe:////./pipe/dockerDesktopLinuxEngine"]) {
+    assert.equal(localEndpoint({ DOCKER_CONTEXT: "desktop-linux" }, () => host), host);
+    assert.equal(localEndpoint({ DOCKER_HOST: host }, assert.fail), host);
+    assert.throws(() => localEndpoint({ DOCKER_HOST: host, DOCKER_CONTEXT: "other" }, assert.fail));
+  }
+  for (const host of ["tcp://localhost:2375", "ssh://remote", "unix:////server", "npipe:////other/pipe/docker",
+    "unix:///tmp/docker\nINJECT=1", ""]) {
+    assert.throws(() => localEndpoint({}, () => host), /local Docker/);
+  }
+});
+
+test("container IDs and project/service labels must match before testing or cleanup", () => {
+  const ready = { container: true, complete: true };
+  for (const phase of ["--check-live", "--check-cleanup"]) {
+    inspectProject(phase, ready);
+    for (const change of [{ id: "a".repeat(64) }, { mismatch: true }, { project: "other" },
+      { service: "other" }, { service: "api" }]) {
+      assert.throws(() => inspectProject(phase, { ...ready, ...change }), /container/);
+    }
+  }
+  for (const change of [{ container: false }, { complete: false }, { state: "paused" }, { port: "0.0.0.0:4182" }]) {
+    assert.throws(() => inspectProject("--check-live", { ...ready, ...change }), /sandbox/);
+  }
+});
+
+test("Staff login stops before filling credentials or submitting after a redirect", async () => {
+  const login = "http://localhost:4182/login";
+  for (const target of ["https://example.invalid/login", login + "?next=x", "http://localhost:4183/login"]) {
+    for (const redirectAfter of [0, 1, 2]) {
+      let fills = 0;
+      const page = {
+        url: () => fills === redirectAfter ? target : login,
+        getByLabel: () => ({ fill: async () => { fills++; } }),
+        getByRole: () => ({ click: assert.fail }),
+      };
+      await assert.rejects(loginStaff(page, "test-only"), { code: "ERR_ASSERTION" });
+      assert.equal(fills, redirectAfter);
+    }
+  }
+});
+
+test("axe cannot be reported as passed when disabled", () => {
+  assert.match(axeStatus(true), /PASSED/);
+  assert.match(axeStatus(false), /SKIPPED/);
+  assert.doesNotMatch(axeStatus(false), /PASSED/);
+});
 
 test("reject existing project containers, unlabeled names, foreign resources and Docker failures", () => {
   const start = "--preflight";
@@ -122,7 +184,7 @@ for (const ending of ["LF", "CRLF"]) test(ending + " README subshell cleans up o
   const readme = readFileSync(new URL("../tests/e2e/README.md", import.meta.url), "utf8");
   const source = readme.replace(/\r?\n/g, ending === "LF" ? "\n" : "\r\n");
   const block = source.replaceAll("\r\n", "\n").split("## N5 Compose acceptance")[1].split("```bash")[1].split("```")[0];
-  for (const mode of ["pass", "failure", "existing", "startup", "cleanup"]) {
+  for (const mode of ["pass", "failure", "existing", "startup", "cleanup", "endpoint", "live"]) {
     const result = spawnSync(process.env.N5_BASH || "bash", ["--noprofile", "--norc"], {
       encoding: "utf8",
       input: [
@@ -131,18 +193,21 @@ for (const ending of ["LF", "CRLF"]) test(ending + " README subshell cleans up o
         'rm() { echo "clean $*"; }',
         'python3() { if [[ $mode == failure ]]; then return 17; fi; }',
         'node() { if [[ $2 == --preflight && $mode == existing ]]; then return 1; fi;',
+        '  if [[ $2 == --endpoint ]]; then [[ $mode != endpoint ]] || return 3; echo unix:///var/run/docker.sock; fi;',
+        '  if [[ $2 == --check-live && $mode == live ]]; then return 4; fi;',
         '  if [[ $2 == --check-cleanup && $mode == cleanup ]]; then return 1; fi; }',
-        'docker() { case "$*" in',
+        'docker() { [[ $DOCKER_HOST == unix:///var/run/docker.sock && -z ${DOCKER_CONTEXT:-} ]] || return 8;',
+        '  case "$*" in',
         '  *" up "*) if [[ $mode == startup ]]; then return 9; fi ;;',
         '  *" down -v") echo "stop $*" ;; esac; }',
         block,
         'status=$?; echo "parent $status"; exit "$status"',
       ].join("\n"),
     });
-    const status = { pass: 0, failure: 17, existing: 1, startup: 9, cleanup: 1 }[mode];
+    const status = { pass: 0, failure: 17, existing: 1, startup: 9, cleanup: 1, endpoint: 3, live: 4 }[mode];
     assert.equal(result.status, status, result.stderr);
     assert.match(result.stdout, /clean -rf -- \/fake-tools\nparent /);
-    if (["existing", "cleanup"].includes(mode)) assert.doesNotMatch(result.stdout, /stop /);
+    if (["existing", "cleanup", "endpoint"].includes(mode)) assert.doesNotMatch(result.stdout, /stop /);
     else assert.match(result.stdout, /^stop compose -f compose\.yaml -p n5-accept-\d+-\d+ down -v\nclean /);
   }
 });
@@ -156,7 +221,8 @@ test("CI uses the README isolation guard before claiming the project and scans b
   const readme = readFileSync("tests/e2e/README.md", "utf8").replaceAll("\r\n", "\n");
   const guard = readme.split('export COMPOSE_PROJECT_NAME=')[1].split("\nstarted=1")[0];
   assert.ok(guard.includes("node scripts/n5-compose-acceptance.mjs --preflight"));
-  assert.ok(start.includes('export COMPOSE_PROJECT_NAME=' + guard + '\necho "owned=true" >> "$GITHUB_OUTPUT"\n'));
+  assert.match(start, /DOCKER_HOST=.*DOCKER_CONTEXT=.*GITHUB_ENV/);
+  assert.ok(start.replace(/^printf .*GITHUB_ENV.*\n/m, "").includes('export COMPOSE_PROJECT_NAME=' + guard + '\necho "owned=true" >> "$GITHUB_OUTPUT"\n'));
   assert.ok(start.indexOf("owned=true") < start.indexOf(" up -d"));
   const cleanup = job.steps.at(-1);
   assert.equal(cleanup.if, "always() && steps.start.outputs.owned == 'true'");
@@ -164,6 +230,7 @@ test("CI uses the README isolation guard before claiming the project and scans b
   assert.ok(cleanup.run.includes('-p "$N5_ACCEPTANCE_PROJECT" down -v'));
   const scanned = job.steps.filter(step => step.run?.includes("scripts/check-artifacts.py --run node "));
   assert.equal(scanned.length, 2);
-  assert.ok(scanned[0].run.includes("test/n5-sandbox.test.js"));
+  assert.match(scanned[0].run, /--check-live\npython3 .*test\/n5-sandbox.test.js/);
+  assert.match(readme, /--check-live\npython3 .*test\/n5-sandbox.test.js/);
   assert.ok(scanned[1].run.includes("scripts/n5-compose-acceptance.mjs"));
 });
