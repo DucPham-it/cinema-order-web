@@ -5,6 +5,120 @@ const movie = example("/movies", "get", 200).data.items[0];
 const cinema = example("/cinemas", "get", 200).data.items[0];
 const path = "/movies/" + movie.id;
 
+test("movie detail resolves paged genres in movie order and picks up changes on reload", async ({ page }) => {
+  const first = example("/genres", "get", 200).data.items[0];
+  const second = { id: "00000000-0000-4000-8000-000000000015", name: "N5 Drama" };
+  let genreIds = [second.id, first.id];
+  await page.route("**/api/v1" + path, route => route.fulfill({ json: { data: { ...movie, genreIds } } }));
+  await page.route("**/api/v1/genres?*", route => {
+    const number = Number(new URL(route.request().url()).searchParams.get("page"));
+    const items = [first, second].slice(number - 1, number);
+    return route.fulfill({ json: { data: { items, pagination: { page: number, pageSize: 1, total: 2 } } } });
+  });
+  await page.goto(path);
+  const value = page.locator(".film-detail dt").filter({ hasText: "Thể loại" }).locator("+ dd");
+  await expect(value).toHaveText(second.name + ", " + first.name);
+  genreIds = [first.id];
+  await page.reload();
+  await expect(value).toHaveText(first.name);
+  await page.getByRole("combobox", { name: "Ngôn ngữ" }).selectOption("en");
+  await expect(page.locator(".film-detail dt").filter({ hasText: "Genre" }).locator("+ dd")).toHaveText("Adventure");
+});
+
+test("opening detail refreshes cached genre names and skips unresolved IDs", async ({ page }) => {
+  const genre = example("/genres", "get", 200).data.items[0];
+  await page.route("**/api/v1/genres?*", route => {
+    const body = example("/genres", "get", 200);
+    body.data.items = [genre];
+    body.data.pagination.total = 1;
+    return route.fulfill({ json: body });
+  });
+  await page.route("**/api/v1" + path, route => route.fulfill({
+    json: { data: { ...movie, genreIds: [genre.id, "00000000-0000-4000-8000-000000000099"] } },
+  }));
+  await page.goto("/");
+  await expect(page.getByRole("combobox", { name: "Thể loại phim" })).toContainText(genre.name);
+  genre.name = "N5 Updated";
+  await page.getByRole("region", { name: "Kết quả tìm phim" }).getByRole("link", { name: movie.title }).click();
+  await expect(page.locator(".film-detail dt").filter({ hasText: "Thể loại" }).locator("+ dd")).toHaveText(genre.name);
+});
+
+test("a failed refresh does not present the previous genre name as current", async ({ page }) => {
+  const genre = example("/genres", "get", 200).data.items[0];
+  await page.route("**/api/v1" + path, route => route.fulfill({ json: { data: { ...movie, genreIds: [genre.id] } } }));
+  await page.goto("/");
+  await expect(page.getByRole("combobox", { name: "Thể loại phim" })).toContainText(genre.name);
+  await page.route("**/api/v1/genres?*", route => route.fulfill({ status: 503, json: {} }));
+  await page.getByRole("region", { name: "Kết quả tìm phim" }).getByRole("link", { name: movie.title }).click();
+  await expect(page.locator(".film-detail dt").filter({ hasText: "Thể loại" }).locator("+ dd")).toHaveText("Chưa tải được thể loại");
+});
+
+test("changing status refreshes a renamed genre without losing the filter", async ({ page }) => {
+  const body = example("/genres", "get", 200);
+  const genre = body.data.items[0];
+  await page.route("**/api/v1/genres?*", route => route.fulfill({ json: body }));
+  await page.goto("/?genreId=" + genre.id);
+  const filter = page.getByRole("combobox", { name: "Thể loại phim" });
+  await expect(filter).toContainText(genre.name);
+  genre.name = "Tên mới";
+  await page.getByRole("link", { name: "Phim sắp chiếu", exact: true }).click();
+  await expect(filter).toContainText(genre.name);
+  await expect(filter).toHaveValue(genre.id);
+});
+
+test("search keeps the selected genre when returning to a failed refresh", async ({ page }) => {
+  const genre = example("/genres", "get", 200).data.items[0];
+  await page.goto("/?genreId=" + genre.id);
+  const filter = page.getByRole("combobox", { name: "Thể loại phim" });
+  await expect(filter).toContainText(genre.name);
+  await page.getByRole("region", { name: "Kết quả tìm phim" }).getByRole("link", { name: movie.title }).click();
+  await expect(page.locator(".film-detail")).toBeVisible();
+  await page.route("**/api/v1/genres?*", route => route.fulfill({ status: 503, json: {} }));
+  await page.goBack();
+  await expect(filter).toBeDisabled();
+  await expect(filter.locator("option:checked")).toHaveText("Chưa tải được thể loại");
+  await expect(filter).not.toContainText(genre.name);
+  const search = page.getByRole("searchbox", { name: "Tên phim" });
+  await search.fill("abc");
+  await search.press("Enter");
+  await expect(page).toHaveURL(url => url.searchParams.get("q") === "abc" && url.searchParams.get("genreId") === genre.id);
+});
+
+test("a malformed genre list does not break the detail page or restore static genres", async ({ page }) => {
+  const id = "2d0ff8dc-7b2a-4b36-90f0-4c18bed87d99";
+  await page.route("**/api/v1/movies/" + id, route => route.fulfill({ json: { data: { ...movie, id, genreIds: "invalid" } } }));
+  await page.goto("/movies/" + id);
+  const detail = page.locator(".film-detail");
+  await expect(detail).toContainText("Anthony Russo");
+  await expect(detail.locator("dt").filter({ hasText: "Thể loại" }).locator("+ dd")).toHaveText("Chưa có thông tin");
+});
+
+test("movie detail respects cleared genres and keeps static credits if genre lookup fails", async ({ page }) => {
+  const id = "2d0ff8dc-7b2a-4b36-90f0-4c18bed87d99";
+  let genreIds;
+  await page.route("**/api/v1/movies/" + id, route => route.fulfill({ json: { data: { ...movie, id, genreIds } } }));
+  await page.route("**/api/v1/genres?*", route => route.fulfill({ status: 503, json: {} }));
+  await page.goto("/movies/" + id);
+  const detail = page.locator(".film-detail");
+  await expect(detail).toContainText(/Siêu anh hùng/i);
+  await page.getByRole("combobox", { name: "Ngôn ngữ" }).selectOption("en");
+  await expect(detail.locator("dt").filter({ hasText: "Genre" }).locator("+ dd"))
+    .toHaveText("Superhero, Action, Science fiction");
+  await page.getByRole("combobox", { name: "Language" }).selectOption("vi");
+  await expect(detail).toContainText(/Siêu anh hùng/i);
+  genreIds = [];
+  await page.reload();
+  await expect(detail).toContainText("Anthony Russo");
+  await expect(detail.locator("dt").filter({ hasText: "Thể loại" }).locator("+ dd")).toHaveText("Chưa có thông tin");
+  genreIds = [example("/genres", "get", 200).data.items[0].id];
+  const failed = page.waitForResponse(response => response.url().includes("/genres?") && response.status() === 503);
+  await page.reload();
+  await failed;
+  await expect(detail).toContainText("Anthony Russo");
+  await expect(detail).toContainText("Chưa tải được thể loại");
+  await expect(detail).not.toContainText(/Siêu anh hùng/i);
+});
+
 test("Now Showing pauses for keyboard focus, resumes on exit and books the visible movie", async ({ page }) => {
   const second = { ...movie, id: "00000000-0000-4000-8000-000000000015", title: "Phim chiếu tiếp theo" };
   await page.route("**/api/v1/movies?*", route => {
