@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { salesReportQuerySchema } from "../../../../../packages/contracts/schemas/operations.js";
 import { formField } from "../../lib/form-schema.js";
-import { Component, lazy, Suspense } from "react";
+import { Component, lazy, memo, Suspense } from "react";
 import { Button } from "../../components/ui/button.jsx";
 import { useSession } from "../../app/providers.jsx";
 import { LoadState, localDate, money, Results, useChoices, useFilteredList, WorkspaceHeading } from "./shared.jsx";
@@ -36,6 +36,10 @@ class ChartBoundary extends Component {
     </div>;
   }
 }
+
+const FilterOptions = memo(function FilterOptions({ items, labelKey }) {
+  return items.map(item => <option value={item.id} key={item.id} data-no-translate="">{item[labelKey]}</option>);
+});
 
 function Metrics({ totals }) {
   const { t, locale } = useLanguage();
@@ -123,11 +127,11 @@ export function SalesReport() {
       <label>{t("Từ ngày")}<input type="date" {...field("fromDate", dateOptions)} required /></label>
       <label>{t("Đến ngày")}<input type="date" {...field("toDate", dateOptions)} required /></label>
       <label>{scheduleMovieLabel[language]}<select {...field("movieId")} disabled={!admin && history.isPending}><option value="">{t("Tất cả phim")}</option>
-        {movies.map(m => <option value={m.id} key={m.id} data-no-translate="">{m.title}</option>)}</select></label>
+        <FilterOptions items={movies} labelKey="title" /></select></label>
       <label>{t("Nhóm theo")}<select {...field("groupBy")}>{Object.keys(groups).map(key =>
         <option key={key} value={key}>{groupLabel(key)}</option>)}</select></label>
       {admin && <label>{t("Rạp")}<select {...field("cinemaId")}><option value="">{t("Tất cả rạp")}</option>
-        {choices.lists.cinemas.map(c => <option value={c.id} key={c.id} data-no-translate="">{c.name}</option>)}</select></label>}
+        <FilterOptions items={choices.lists.cinemas} labelKey="name" /></select></label>}
       <Button disabled={query.isFetching}>{t("Xem báo cáo")}</Button>
     </form>
     {Object.entries(errors).map(([key, error]) => <p key={key} id={"report-error-" + key} role="alert" className="field-error">{t(error.message)}</p>)}
