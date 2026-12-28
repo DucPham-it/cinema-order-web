@@ -1,7 +1,7 @@
 import { catalogLabel, useLanguage } from "../../lib/i18n.js";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { auditoriumBody, cinemaBody, comboBody, genreBody, movieBody, priceRuleBody, seatBody } from "../../../../../packages/contracts/schemas/catalog.js";
@@ -42,9 +42,11 @@ const catalogs = {
 };
 
 function label(item, lists) {
+  if (item.auditoriumId) {
+    const room = lists.auditoriums?.find(a => a.id === item.auditoriumId);
+    return (room ? label(room, lists) : item.auditoriumId) + " · " + item.rowLabel + item.seatNumber;
+  }
   const cinemaName = lists.cinemas?.find(c => c.id === item.cinemaId)?.name;
-  const room = lists.auditoriums?.find(a => a.id === item.auditoriumId);
-  if (item.auditoriumId) return (room ? label(room, lists) : item.auditoriumId) + " · " + item.rowLabel + item.seatNumber;
   return [cinemaName, item.title ?? item.name ?? (item.format + " · " + kinds[item.seatKind])].filter(Boolean).join(" · ");
 }
 
@@ -65,6 +67,22 @@ function catalogValue(item, [key, , type], lists, t) {
   return (typeof type === "object" ? t(type[value]) : value) ?? "—";
 }
 
+function gridPositions(seats, axis) {
+  const values = [...new Set(seats.map(seat => seat[axis]))].sort((a, b) => a - b);
+  return new Map(values.map((value, index) => [value, index + 1]));
+}
+
+const SeatGrid = memo(function SeatGrid({ seats }) {
+  const columns = gridPositions(seats, "x");
+  const rows = gridPositions(seats, "y");
+  return <ul className="seat-map catalog-seat-map" style={{ gridTemplateColumns: `repeat(${columns.size}, 2.5rem)` }}>
+    {seats.map(seat => <li key={seat.id} className={`seat ${seat.isActive ? seat.kind : "inactive"}`}
+      style={{ gridColumn: columns.get(seat.x), gridRow: rows.get(seat.y) }}>
+      {seat.rowLabel}{seat.seatNumber}
+    </li>)}
+  </ul>;
+});
+
 function SeatLayoutPreview({ auditoriumId, onRoom, lists, disabled }) {
   const { t } = useLanguage();
   const { user, version } = useSession();
@@ -75,10 +93,6 @@ function SeatLayoutPreview({ auditoriumId, onRoom, lists, disabled }) {
     queryFn: ({ signal }) => fetchAllItems("/admin/seats", { signal, params: { auditoriumId } }),
   });
   const seats = query.data ?? [];
-  const columns = [...new Set(seats.map(seat => seat.x))].sort((a, b) => a - b);
-  const rows = [...new Set(seats.map(seat => seat.y))].sort((a, b) => a - b);
-  const columnPositions = new Map(columns.map((column, index) => [column, index + 1]));
-  const rowPositions = new Map(rows.map((row, index) => [row, index + 1]));
 
   return <section className="panel ops-list-panel">
     <div className="catalog-admin-heading">
@@ -94,12 +108,7 @@ function SeatLayoutPreview({ auditoriumId, onRoom, lists, disabled }) {
     {query.isSuccess && (seats.length ? <>
       <div className="screen">{t("MÀN HÌNH")}</div>
       <div className="seat-map-scroll" tabIndex={0} role="region" aria-label={t("Sơ đồ ghế")}>
-        <ul className="seat-map catalog-seat-map" style={{ gridTemplateColumns: `repeat(${columns.length}, 2.5rem)` }}>
-          {seats.map(seat => <li key={seat.id} className={`seat ${seat.isActive ? seat.kind : "inactive"}`}
-            style={{ gridColumn: columnPositions.get(seat.x), gridRow: rowPositions.get(seat.y) }}>
-            {seat.rowLabel}{seat.seatNumber}
-          </li>)}
-        </ul>
+        <SeatGrid seats={seats} />
       </div>
       <div className="seat-legend" aria-label={t("Chú giải ghế")}>
         <span><i className="seat-swatch" aria-hidden="true" />{t("Thường")}</span>
