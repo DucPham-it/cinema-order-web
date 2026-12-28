@@ -13,9 +13,9 @@ React/Vite trên Vercel, ba dịch vụ Express trên Render và PostgreSQL Supa
 
 Khách có thể mở trang phim mà không cần tài khoản. Để thử các vai trò Admin, Manager và Staff trên máy cá nhân, dùng [tài khoản seed của Compose](#n5-local-accounts). Với bản cloud, nhận tài khoản demo qua kênh riêng của nhóm. Không dùng mật khẩu sandbox trên cloud.
 
-[Kiểm tra sau #90](docs/evidence/release.md#n5-community-90) ghi cách đối chiếu migration 009 và 12 API Community trên Compose local. Cần xác minh riêng phiên bản đang chạy trên cloud.
+[Kiểm tra sau #90](docs/evidence/release.md#n5-community-90) ghi cách đối chiếu migration 009 và 12 API Community trên Compose local. [Kết quả CI và cloud ngày 28/12](docs/evidence/release.md#n5-handoff-2812) gồm 5/5 job trên main và 16/16 kiểm tra HTTPS. Cần xác minh riêng phiên bản đang chạy trên cloud.
 
-[Mã nguồn](https://github.com/DucPham-it/cinema-order-web) công khai. Trước khi chấm, thử mở repo, các URL trên và các báo cáo CI bằng tài khoản người xem. GitHub có thể yêu cầu đăng nhập để tải artifact. Nếu một dịch vụ trả lỗi, ghi lại giờ và mã HTTP rồi đối chiếu [kết quả bàn giao](docs/evidence/release.md#n5-handoff-2712) trước khi demo.
+[Mã nguồn](https://github.com/DucPham-it/cinema-order-web) công khai. Trước khi chấm, thử mở repo, các URL trên và các báo cáo CI bằng tài khoản người xem. GitHub có thể yêu cầu đăng nhập để tải artifact. Nếu một dịch vụ trả lỗi, ghi lại giờ và mã HTTP rồi đối chiếu [kết quả bàn giao](docs/evidence/release.md#n5-cloud-2812) trước khi demo.
 
 ## Chọn môi trường
 

@@ -85,7 +85,7 @@ export function createShowtimesRepository(db) {
       if (lock) query.forShare();
       return query.first({
         id: "a.id", cinemaId: "c.id", cinemaStatus: "c.status",
-        auditoriumStatus: "a.status",
+        auditoriumName: "a.name", auditoriumStatus: "a.status",
       });
     },
 

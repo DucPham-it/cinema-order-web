@@ -1,4 +1,4 @@
-import { useLanguage } from "../../lib/i18n.js";
+import { catalogLabel, useLanguage } from "../../lib/i18n.js";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
@@ -55,8 +55,8 @@ function catalogValue(item, [key, , type], lists, t) {
   </span>;
   if (key === "status") return <span className="state-chip" data-state={value}>{t(type[value] ?? "—")}</span>;
   if (key.endsWith("Vnd")) return money(value);
-  if (type === "genres") return <span data-no-translate="">{value?.map(id => lists.genres.find(genre => genre.id === id)?.name)
-    .filter(Boolean).join(", ") || "—"}</span>;
+  if (type === "genres") return <span>{value?.map(id => lists.genres.find(genre => genre.id === id)?.name)
+    .filter(Boolean).map(name => t(catalogLabel(name))).join(", ") || "—"}</span>;
   if (Array.isArray(lists[type])) {
     const entry = lists[type].find(row => row.id === value);
     return entry ? <span data-no-translate="">{label(entry, lists)}</span> : "—";
@@ -157,7 +157,9 @@ function Editor({ resource, fields, record, lists, save, close, busy, markDirty 
           {choices ? <select {...props} multiple={type === "genres"}>
             {type !== "genres" && <option value="">{t("Chọn…")}</option>}
             {Object.entries(choices).map(([value, text]) => <option value={value} key={value}
-              data-no-translate={lists[type] ? "" : undefined}>{lists[type] ? text : t(text)}</option>)}
+              data-no-translate={lists[type] && type !== "genres" ? "" : undefined}>
+              {type === "genres" ? t(catalogLabel(text)) : lists[type] ? text : t(text)}
+            </option>)}
           </select> : type === "textarea" ? <textarea {...props} maxLength={10000} />
             : <input {...props} type={type} min={type === "number" ? min : undefined} maxLength={type === "text" ? 500 : undefined} />}
           {errors[key] && <span id={errorId} role="alert" className="field-error">{t(errors[key].message)}</span>}

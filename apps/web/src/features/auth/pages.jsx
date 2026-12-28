@@ -324,15 +324,37 @@ function useGoogleAuthFlow({ session, navigate, authInFlight, otherBusy, mode })
   };
 }
 
+// Use the same width across the supported breakpoints. The React adapter calls
+// initialize and renderButton again on a width change, replacing Google's iframe.
+const preferredGoogleButtonWidth = 260;
+// The Google iframe extends 10px beyond the requested button width on each side.
+const googleFrameInlineGutter = 20;
+
 // The SDK reads locale when its provider mounts. Remount only the widget,
 // keeping the existing challenge and ignoring events from the replaced script.
 function GoogleButton({ google, isRegister, language }) {
   const { t } = useLanguage();
   const [ready, setReady] = useState(false);
+  const [buttonWidth, setButtonWidth] = useState(preferredGoogleButtonWidth);
+  const buttonWrap = useRef(null);
   const active = useRef(false);
   useLayoutEffect(() => {
     active.current = true;
     return () => { active.current = false; };
+  }, []);
+
+  useLayoutEffect(() => {
+    const wrap = buttonWrap.current;
+    if (!wrap) return;
+    const updateWidth = () => {
+      const available = Math.floor(wrap.getBoundingClientRect().width) - googleFrameInlineGutter;
+      if (available > 0) setButtonWidth(Math.min(available, preferredGoogleButtonWidth));
+    };
+    updateWidth();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(wrap);
+    return () => observer.disconnect();
   }, []);
 
   return (
@@ -356,13 +378,16 @@ function GoogleButton({ google, isRegister, language }) {
     >
       {!ready && <p role="status">{t("Đang tải Google Sign-In…")}</p>}
 
-      <div className="google-auth-button-wrap">
+      <div ref={buttonWrap} className="google-auth-button-wrap">
+        {/* Override the adapter's fixed 40px host height so the iframe can fit. */}
         <GoogleLogin
           nonce={google.challenge.nonce}
           text={isRegister ? "signup_with" : "signin_with"}
           theme="outline"
           size="large"
           shape="rectangular"
+          width={buttonWidth}
+          containerProps={{ className: "google-auth-button-host", style: { height: "auto" } }}
           onSuccess={response => active.current && google.handleGoogleSuccess(response, google.challenge)}
           onError={() =>
             active.current && google.rejectGoogleChallenge(
@@ -381,7 +406,7 @@ function GoogleAuthSection({ mode, session, otherBusy, google }) {
   if (!google.googleEnabled || session.user) return null;
 
   const isRegister = mode === "register";
-  const retryLabel = isRegister ? "Thử lại đăng ký Google" : "Thử lại Google Login";
+  const retryLabel = isRegister ? "Thử lại đăng ký Google" : "Thử lại đăng nhập Google";
   const busyLabel = isRegister ? "Đang xác thực tài khoản Google…" : "Đang đăng nhập Google…";
   const preparingLabel = isRegister ? "Đang chuẩn bị đăng ký Google…" : "Đang chuẩn bị đăng nhập Google…";
 

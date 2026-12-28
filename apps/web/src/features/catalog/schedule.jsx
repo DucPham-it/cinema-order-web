@@ -161,7 +161,7 @@ export function Schedule({ movieId, cinemaId }) {
       !items.length ? <p>{t("Chưa có suất chiếu mở bán.")}</p> : movieId ?
         <CinemaPicker cinemas={items} renderMatches={matches => matches.map((c, i) =>
           <details className="schedule-card" name="cinemas" key={date + c.id} open={i === 0}>
-            <summary><strong data-no-translate="">{c.name}</strong> · {groups.get(c.id).length}{t(" suất chiếu")}<span data-no-translate="">{c.address}</span></summary>
+            <summary><strong data-no-translate="">{c.name}</strong> · {t(groups.get(c.id).length === 1 ? "1 suất chiếu" : "{count} suất chiếu", { count: groups.get(c.id).length })}<span data-no-translate="">{c.address}</span></summary>
             <Slots shows={groups.get(c.id)} title={c.name} />
           </details>)} /> :
         <>
@@ -171,7 +171,7 @@ export function Schedule({ movieId, cinemaId }) {
           {movies.map(m => <article className="schedule-card schedule-film" key={m.id}>
             {m.posterUrl && <img width="90" alt="" loading="lazy" src={m.posterUrl} />}
             <div><Link to={'/movies/' + m.id + '?' + new URLSearchParams({ cinemaId, date })} data-no-translate="">{m.title}</Link>
-              <p>{groups.get(m.id).length}{t(" suất chiếu")}</p>
+              <p>{t(groups.get(m.id).length === 1 ? "1 suất chiếu" : "{count} suất chiếu", { count: groups.get(m.id).length })}</p>
               <Slots shows={groups.get(m.id)} title={m.title} />
             </div>
           </article>)}

@@ -1,11 +1,11 @@
 {
   "total": 99,
-  "metadata": 50,
-  "baseline": 49,
+  "metadata": 99,
+  "baseline": 0,
   "totals": {
     "core": {
-      "metadata": 46,
-      "baseline": 49
+      "metadata": 95,
+      "baseline": 0
     },
     "payment": {
       "metadata": 3,
@@ -22,20 +22,20 @@
       "baseline": 0
     },
     "core/admin": {
-      "metadata": 1,
-      "baseline": 35
+      "metadata": 36,
+      "baseline": 0
     },
     "core/catalog": {
-      "metadata": 0,
-      "baseline": 9
+      "metadata": 9,
+      "baseline": 0
     },
     "core/booking": {
       "metadata": 15,
       "baseline": 0
     },
     "core/operations": {
-      "metadata": 1,
-      "baseline": 5
+      "metadata": 6,
+      "baseline": 0
     },
     "core/internal": {
       "metadata": 1,
@@ -58,37 +58,37 @@
     {
       "key": "core DELETE /admin/auditoriums/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core DELETE /admin/cinemas/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core DELETE /admin/combos/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core DELETE /admin/genres/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core DELETE /admin/movies/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core DELETE /admin/price-rules/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core DELETE /admin/seats/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core DELETE /comments/{commentId}",
@@ -103,7 +103,7 @@
     {
       "key": "core DELETE /operations/showtimes/{showtimeId}",
       "module": "operations",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core DELETE /posts/{postId}",
@@ -118,72 +118,72 @@
     {
       "key": "core GET /admin/auditoriums",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/auditoriums/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/cinemas",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/cinemas/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/combos",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/combos/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/genres",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/genres/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/movies",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/movies/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/price-rules",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/price-rules/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/seats",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/seats/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /admin/users",
@@ -198,17 +198,17 @@
     {
       "key": "core GET /cinemas",
       "module": "catalog",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /cinemas/{cinemaId}/combos",
       "module": "catalog",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /genres",
       "module": "catalog",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /me",
@@ -223,17 +223,17 @@
     {
       "key": "core GET /movies",
       "module": "catalog",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /movies/suggestions",
       "module": "catalog",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /movies/{movieId}",
       "module": "catalog",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /operations/bookings",
@@ -253,7 +253,7 @@
     {
       "key": "core GET /operations/showtimes",
       "module": "operations",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /operations/showtimes/{showtimeId}/attendees",
@@ -278,17 +278,17 @@
     {
       "key": "core GET /showtimes",
       "module": "catalog",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /showtimes/{showtimeId}",
       "module": "catalog",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core GET /showtimes/{showtimeId}/seats",
       "module": "catalog",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core PATCH /comments/{commentId}",
@@ -308,37 +308,37 @@
     {
       "key": "core POST /admin/auditoriums",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core POST /admin/cinemas",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core POST /admin/combos",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core POST /admin/genres",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core POST /admin/movies",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core POST /admin/price-rules",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core POST /admin/seats",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core POST /admin/users",
@@ -433,7 +433,7 @@
     {
       "key": "core POST /operations/showtimes",
       "module": "operations",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core POST /posts",
@@ -463,37 +463,37 @@
     {
       "key": "core PUT /admin/auditoriums/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core PUT /admin/cinemas/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core PUT /admin/combos/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core PUT /admin/genres/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core PUT /admin/movies/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core PUT /admin/price-rules/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core PUT /admin/seats/{id}",
       "module": "admin",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core PUT /admin/users/{userId}/access",
@@ -518,12 +518,12 @@
     {
       "key": "core PUT /operations/showtimes/{showtimeId}",
       "module": "operations",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core PUT /operations/showtimes/{showtimeId}/status",
       "module": "operations",
-      "source": "baseline"
+      "source": "metadata"
     },
     {
       "key": "core PUT /posts/{postId}/reaction",

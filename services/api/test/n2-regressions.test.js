@@ -52,11 +52,15 @@ test("showtime writes recheck the locked cinema and prevent cross-cinema moves",
 test("showtime writes return the full DTO with seeded movie and auditorium IDs", async () => {
   const actor = { role: "manager", cinemaId };
   const auditoriumId = demoId("room");
+  const targetId = demoId("target-room");
   const startsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
   const endsAt = new Date(startsAt.getTime() + 90 * 60 * 1000);
   const draft = { movieId, auditoriumId, startsAt, endsAt, format: "2D", status: "draft" };
   const locked = {
-    getAuditorium: () => ({ cinemaId, cinemaStatus: "active", auditoriumStatus: "active" }),
+    getAuditorium: (id) => ({
+      cinemaId, auditoriumName: id === auditoriumId ? "Phòng A" : "Phòng B",
+      cinemaStatus: "active", auditoriumStatus: "active",
+    }),
     getMovie: () => ({ status: "now_showing", durationMinutes: 90 }),
     findOverlappingShowtime: () => null,
     insertShowtime: () => {},
@@ -68,9 +72,9 @@ test("showtime writes return the full DTO with seeded movie and auditorium IDs",
   });
   const body = { movieId, auditoriumId, startsAt: startsAt.toISOString(), format: "2D" };
   const created = await service.createShowtime(body, actor);
-  assert.deepEqual(created, { id: created.id, ...draft, cinemaId });
-  const saved = await service.updateShowtime(demoId("show"), body, actor);
-  assert.deepEqual(saved, { id: demoId("show"), ...draft, cinemaId });
+  assert.deepEqual(created, { id: created.id, ...draft, cinemaId, auditoriumName: "Phòng A" });
+  const saved = await service.updateShowtime(demoId("show"), { ...body, auditoriumId: targetId }, actor);
+  assert.deepEqual(saved, { id: demoId("show"), ...draft, cinemaId, auditoriumId: targetId, auditoriumName: "Phòng B" });
 });
 
 test("showtime status uses the database clock after locking the showtime", async () => {
@@ -78,13 +82,14 @@ test("showtime status uses the database clock after locking the showtime", async
   const endsAt = new Date("2035-01-01T13:30:00Z");
   const showtime = { id: demoId("show"), movieId, auditoriumId: demoId("room"), format: "2D", status: "on_sale", startsAt, endsAt };
   const actor = { role: "manager", cinemaId };
+  const auditoriumName = "Phòng A";
   let now = new Date(startsAt.getTime() - 1);
   const calls = [];
   const service = createShowtimesService({
     async withLockedShowtime(id, operation) {
       calls.push("lock");
       return operation(showtime, {
-        getAuditorium: () => ({ cinemaId, cinemaStatus: "active", auditoriumStatus: "active" }),
+        getAuditorium: () => ({ cinemaId, auditoriumName, cinemaStatus: "active", auditoriumStatus: "active" }),
         getCurrentTime() {
           calls.push("clock");
           return now;
@@ -102,8 +107,8 @@ test("showtime status uses the database clock after locking the showtime", async
     status: 409, code: "INVALID_SHOWTIME_TRANSITION",
   });
   now = startsAt;
-  assert.deepEqual(await service.changeStatus(showtime.id, "started", actor), { ...showtime, cinemaId, status: "started" });
-  assert.deepEqual(await service.changeStatus(showtime.id, "on_sale", actor), { ...showtime, cinemaId });
+  assert.deepEqual(await service.changeStatus(showtime.id, "started", actor), { ...showtime, cinemaId, auditoriumName, status: "started" });
+  assert.deepEqual(await service.changeStatus(showtime.id, "on_sale", actor), { ...showtime, cinemaId, auditoriumName });
   assert.deepEqual(calls, ["lock", "clock", "lock", "clock", "started", "lock"]);
 });
 

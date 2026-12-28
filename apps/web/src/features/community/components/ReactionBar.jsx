@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { useLanguage } from "../../../lib/i18n.js";
 import { REACTION_MAP, REACTIONS } from "../reactions.js";
 
 export function ReactionBar({
@@ -11,6 +12,7 @@ export function ReactionBar({
   onSelect,
   onRemove,
 }) {
+  const { t } = useLanguage();
   const [dockOpen, setDockOpen] = useState(false);
   const closeTimerRef = useRef(null);
 
@@ -75,14 +77,14 @@ export function ReactionBar({
           className={`community-reaction-main${activeMeta ? " is-active" : ""}`}
           aria-pressed={Boolean(activeMeta)}
           disabled={!canInteract || isPending}
-          title={canInteract ? "Rê chuột để chọn cảm xúc" : "Đăng nhập để thả cảm xúc"}
+          title={t(canInteract ? "Rê chuột để chọn cảm xúc" : "Đăng nhập để thả cảm xúc")}
           onClick={handleMainClick}
           onFocus={openDock}
         >
           <span className="community-reaction-emoji" aria-hidden="true">
             {activeMeta ? activeMeta.emoji : "👍"}
           </span>
-          <span>{activeMeta ? activeMeta.label : "Thích"}</span>
+          <span>{t(activeMeta?.label ?? "Thích")}</span>
         </button>
 
         {canInteract && (
@@ -94,7 +96,7 @@ export function ReactionBar({
             <div
               className="community-reaction-dock"
               role="group"
-              aria-label="Chọn cảm xúc"
+              aria-label={t("Chọn cảm xúc")}
             >
               {REACTIONS.map(({ type, emoji, label }) => {
                 const count = reactionCounts?.[type] ?? 0;
@@ -105,8 +107,8 @@ export function ReactionBar({
                     type="button"
                     className={`community-dock-item${active ? " is-active" : ""}`}
                     aria-pressed={active}
-                    aria-label={`${label} (${count})`}
-                    title={label}
+                    aria-label={`${t(label)} (${count})`}
+                    title={t(label)}
                     disabled={isPending}
                     onClick={(event) => handlePick(event, type)}
                   >
@@ -121,7 +123,7 @@ export function ReactionBar({
 
       {!canInteract && (
         <span className="community-timestamp">
-          <Link to="/login">Đăng nhập</Link> để thả cảm xúc
+          <Link to="/login">{t("Đăng nhập")}</Link>{t(" để thả cảm xúc")}
         </span>
       )}
     </div>

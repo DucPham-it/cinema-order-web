@@ -3,7 +3,7 @@
 `npm run contracts:generate`, `npm run contracts:lint`, `npm run contracts:check`.
 Generator writes three OpenAPI 3.1 JSON files; check exits 1 on drift. CI also regenerates and checks `git diff --exit-code -- contracts/`.
 
-The files under `baseline/` preserve the W1 contracts while module owners prepare Zod/metadata. They are a migration bridge, **not evidence that all specs derive from business schemas**. Do not edit generated files by hand. N1–N4 migrate their operations into modules under `schemas/`, then N5 adds the exports to `registry/modules.mjs`. A registered operation replaces the same method/path in the baseline. Duplicate module registrations fail.
+The files under `baseline/` preserve shared documentation, examples and compatibility checks for the registered modules. Do not edit generated files by hand. N1–N4 migrate their operations into modules under `schemas/`, then N5 adds the exports to `registry/modules.mjs`. A registered operation replaces the same method/path in the baseline. Duplicate module registrations fail.
 
 Module interface (illustrative only, no business endpoint):
 
@@ -23,9 +23,13 @@ Each service has its own @asteasolutions/zod-to-openapi registry. OpenApiGenerat
 
 Schemas must be representable by Zod 4 JSON Schema conversion (input and output modes); unsupported transforms fail rather than silently weakening a contract. Supply descriptions/examples/security/headers from the module contract. Include validation tests in the owner's module. N5 does not supply business schemas for N1–N4.
 
-The registry loads Auth (10 operations), Users (7) and Notification (1) from N1, Operations/Reporting (3) from N2, Booking/Tickets (13) from N3 and Payment (3) plus the Core webhook (1) from N4. For a matching method and path, the generator fills missing operation IDs, descriptions, permission and service-auth metadata, and security requirements from the baseline. An explicit empty security list stays public. Parameter examples match by location and name, ignoring case only for headers. Matching headers retain the public spelling from the baseline. Booking responses share the generated Ticket component when their item schemas match exactly. The Operations ticket DTO remains separate. The generator preserves missing response headers and error-code lists only for retained statuses. It never restores removed parameters or overrides the owner's Zod validation.
+The registry loads Auth (10 operations), Users (7) and Notification (1) from N1, Operations/Reporting (3) and Catalog (49) from N2, Booking/Tickets (13) and Community (12) from N3 and Payment (3) plus the Core webhook (1) from N4. For a matching method and path, the generator fills missing operation IDs, descriptions, permission and service-auth metadata, and security requirements from the baseline. An explicit empty security list stays public. Parameter examples match by location and name, ignoring case only for headers. Matching headers retain the public spelling from the baseline. Booking responses share the generated Ticket component when their item schemas match exactly. The Operations ticket DTO remains separate. The generator preserves missing response headers and error-code lists only for retained statuses. It never restores removed parameters or overrides the owner's Zod validation.
 
-The remaining 49 Core operations for Catalog, showtime management and Admin still use the W1 baseline.
+For Catalog, the registry preserves the published client constraints that Zod does not emit in input mode. Request bodies disallow extra keys in OpenAPI even though Zod strips them at runtime. The shared movie field requires unique genre IDs in requests and responses. PostgreSQL enforces this through `movie_genres_pkey`, and Core maps duplicates to HTTP 409. The [contract tests](../../test/contracts.test.js) compare all 49 operations with the pre-migration baseline independently of the Catalog preview.
+
+The default registry calls N2’s [catalogModule](schemas/catalog.metadata.js) with the Core baseline for Catalog, showtime management and Admin. All 99 operations are registered (95 Core, 3 Payment, 1 Notification). The inventory checks for fallback even when a removed registration would still leave a valid path in the generated JSON.
+
+Run `npm run contracts:generate -- --catalog-preview` to compare N2’s export with the registered module. Preview writes only to `packages/contracts/dist/catalog-preview`. Run `npm run contracts:check -- --catalog-preview` to check those files separately.
 
 ### Payment and webhook handoff
 

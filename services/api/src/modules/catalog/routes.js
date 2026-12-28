@@ -202,16 +202,18 @@ export function createShareRouter(catalog, webOrigin) {
   const router = Router();
   router.get("/share/movies/:movieId", async (req, res) => {
     const movie = requireResource(await catalog.movieById(uuid.parse(req.params.movieId)));
+    const language = req.query.lang === "en" ? "en" : "vi";
+    const linkLabel = language === "en" ? "View movie and showtimes" : "Xem phim và lịch chiếu";
     const title = escapeHtml(movie.title);
     const synopsis = escapeHtml(movie.synopsis);
     const href = escapeHtml(`${webOrigin ?? "http://localhost:5173"}/movies/${movie.id}`);
 
     return res.type("html").send(`<!doctype html>
-<html lang="vi">
+<html lang="${language}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title><meta name="description" content="${synopsis}">
 <meta property="og:title" content="${title}"><meta property="og:description" content="${synopsis}">
-</head><body><main><h1>${title}</h1><p>${synopsis}</p><a href="${href}">Xem phim và lịch chiếu</a></main></body></html>`);
+</head><body><main><h1>${title}</h1><p>${synopsis}</p><a href="${href}">${linkLabel}</a></main></body></html>`);
   });
   return router;
 }

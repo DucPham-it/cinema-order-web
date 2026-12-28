@@ -1,4 +1,21 @@
 import { api } from "../../api/client.js";
+import { requestMessage } from "../../components/form.jsx";
+
+const uploadTimeout = "Tải hình ảnh quá thời gian cho phép. Vui lòng thử lại.";
+const communityErrors = {
+  INVALID_COMMENT_PARENT: "Chỉ có thể trả lời bình luận gốc.",
+  UPLOAD_TOKEN_EXPIRED: "Phiên tải ảnh đã hết hạn. Vui lòng thử lại.",
+  INVALID_IMAGE_URL: "URL hình ảnh không hợp lệ.",
+};
+
+export function communityMessage(error, fallback) {
+  if (error?.message === uploadTimeout) return uploadTimeout;
+  const { status, data } = error?.response ?? {};
+  const code = data?.error?.code;
+  if (Object.hasOwn(communityErrors, code)) return communityErrors[code];
+  if (status === 404) return "Không tìm thấy nội dung.";
+  return [401, 403, 422, 429].includes(status) ? requestMessage(error) : fallback;
+}
 
 export async function listPosts({ page = 1, pageSize = 10, movieId, authorId } = {}) {
   const params = { page, pageSize };
@@ -95,7 +112,7 @@ export async function uploadPostImage(file, { timeoutMs = IMAGE_UPLOAD_TIMEOUT_M
     });
   } catch (err) {
     if (err?.name === "AbortError" || err?.name === "TimeoutError") {
-      throw new Error("Tải hình ảnh quá thời gian cho phép. Vui lòng thử lại.");
+      throw new Error(uploadTimeout);
     }
     throw new Error("Tải hình ảnh lên kho lưu trữ thất bại");
   } finally {

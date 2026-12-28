@@ -1,5 +1,48 @@
 # N5 · Kiểm tra tích hợp trước phát hành
 
+<a id="n5-handoff-2812"></a>
+## N5 · Bàn giao ngày 28/12/2026 sau [#96](https://github.com/DucPham-it/cinema-order-web/pull/96)
+
+[Main `e9efa2d`](https://github.com/DucPham-it/cinema-order-web/commit/e9efa2da6f921d5818804778dbb37f9d3ac5198c) đạt 5/5 job CI. Lúc 10:35:57 (UTC+7), 16/16 yêu cầu HTTPS đến [bản demo](../../README.md#truy-cập-bản-demo) trả 200. Hai kết quả này chưa xác nhận SHA đang chạy trên Render và Vercel.
+
+### CI của main
+
+[Run 52210409647](https://github.com/DucPham-it/cinema-order-web/actions/runs/52210409647) hoàn tất lúc 09:38:37 (UTC+7). Run này chưa bao gồm thay đổi của nhánh bàn giao. Bản sửa OpenAPI của [#99](https://github.com/DucPham-it/cinema-order-web/pull/99) tại `85db97c` cũng đã [qua CI](https://github.com/DucPham-it/cinema-order-web/actions/runs/52126202971).
+
+| Job | Kết quả | Artifact |
+|---|---|---|
+| [Contracts, unit, RTL và build](https://github.com/DucPham-it/cinema-order-web/actions/runs/52210409647/job/161452760190) | Bộ Vitest backend đạt 871/871 trên 50 file. Coverage dòng API đạt 2.738/3.078 (88,95%) trên 54 file, vượt ngưỡng 60%. Đã đối chiếu log với `total.lines` trong `coverage-summary.json`. | [Foundation](https://github.com/DucPham-it/cinema-order-web/actions/runs/52210409647/artifacts/18015967907) · [Coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/52210409647/artifacts/18015158576) · [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/52210409647/artifacts/18015133497) |
+| [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/52210409647/job/161452760142) | 196 ca mock và 24 ca bố cục nút Google đạt. | [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/52210409647/artifacts/18015354869) |
+| [Compose với Core thật](https://github.com/DucPham-it/cinema-order-web/actions/runs/52210409647/job/161452759701) | 46 đạt, 0 lỗi, 0 bỏ qua. Còn đối chiếu [năm luồng nghiệp vụ](#n5-handoff-e2e) trên bản chốt. | Log job |
+| [Migration, seed và HTTP](https://github.com/DucPham-it/cinema-order-web/actions/runs/52210409647/job/161452760151) | Hai lượt kiểm tra sandbox cùng đạt 22/22. | Log job |
+| [Kiểm tra phụ thuộc](https://github.com/DucPham-it/cinema-order-web/actions/runs/52210409647/job/161452760235) | Cả bốn lượt audit báo 0 lỗ hổng tại thời điểm chạy. | Log job |
+
+<a id="n5-cloud-2812"></a>
+### Kiểm tra cloud chỉ đọc
+
+Chạy trên cây làm việc ghép `69d6344` với `e9efa2d` trước khi tạo commit. Các lệnh sau chạy từ thư mục gốc sau khi cài hai lockfile. Bốn biến chỉ chứa địa chỉ công khai.
+
+```powershell
+$env:CORE_ORIGIN = 'https://cinema-core.onrender.com'
+$env:PAYMENT_ORIGIN = 'https://cinema-payment-1kqs.onrender.com'
+$env:NOTIFICATION_ORIGIN = 'https://cinema-notification-m5w6.onrender.com'
+$env:WEB_ORIGIN = 'https://cinema-order-web.vercel.app'
+node scripts/cloud-smoke.mjs blueprint
+node scripts/cloud-smoke.mjs origins
+node scripts/check-cloud.mjs web
+node scripts/cloud-smoke.mjs http
+```
+
+- **Cấu hình.** Ba lệnh đầu đạt khi kiểm tra Blueprint, các địa chỉ công khai và cấu hình web ngoại tuyến. Các lệnh này không đọc biến môi trường riêng trên Render.
+- **HTTPS.** Từ 10:35:57 đến 10:36:09 (UTC+7), cả ba `/health` báo đúng dịch vụ và DB sẵn sàng. Core và Payment mỗi dịch vụ đạt năm kiểm tra gồm Swagger UI, ba tệp JavaScript và OpenAPI JSON. SPA, danh sách phim qua proxy và HTML chia sẻ có Open Graph đều đạt.
+- **OpenAPI.** Đối chiếu riêng `/openapi.json` với `contracts/openapi.{core,payment}.json` trên main. Hai trường `paths` và `components` khớp cho từng dịch vụ, gồm 95 operation Core và 3 operation Payment. Kết quả so sánh đặc tả chưa xác nhận hành vi của từng API.
+
+### Thanh toán và email
+
+Đối chiếu chỉ đọc dữ liệu Core và Payment cho [#100](https://github.com/DucPham-it/cinema-order-web/issues/100) từ 22:00 ngày 27/12 đến trước 00:30 ngày 28/12 (UTC+7). Trong 17 tác vụ `payment.create`, 14 tác vụ thất bại sau bốn lượt xử lý (13 `PAYMENT_UNAVAILABLE`, 1 `PAYMENT_TIMEOUT`). Ba giao dịch tạo từ 00:16:56 đến 00:23:57 khớp với ba đơn đã xác nhận, có webhook đã gửi, sự kiện đã xử lý và vé đã phát hành. Ba tác vụ `notification.send` trong khoảng này báo HTTP 403. Một tác vụ khác tạo lúc 00:37:27 có trạng thái `sent`. Cần kiểm tra hộp thư demo để xác nhận thư đến.
+
+Các giao dịch trên có trước [#102](https://github.com/DucPham-it/cinema-order-web/pull/102). Chưa xác minh nguyên nhân 502, người thao tác hoặc lịch sử thay đổi cấu hình trên Render. Trước khi chốt AC23, cần đối chiếu log với SHA triển khai của từng dịch vụ và kiểm tra lại toàn bộ luồng trên bản phát hành.
+
 <a id="n5-catalog-7b85d60"></a>
 ## N5 · Kiểm tra Catalog sau cập nhật #93 ngày 27/12/2026
 

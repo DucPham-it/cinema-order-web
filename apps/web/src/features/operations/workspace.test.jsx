@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
+import { setLanguage } from "../../lib/i18n.js";
 import { usePanel } from "./shared.jsx";
 import { createMemoryRouter, RouterProvider, Link, useNavigate } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -94,6 +95,38 @@ it("sales displays server totals and keeps manager requests scoped by Core", asy
   expect(await screen.findByRole("alert")).toHaveTextContent("366");
   expect(screen.getByLabelText("Đến ngày")).toHaveAccessibleDescription(/366/);
   expect(api.get.mock.calls.length).toBe(count);
+});
+
+it.each([
+  [400, "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thông tin.", "Invalid request. Please check the information and try again."],
+  [413, "Dữ liệu gửi lên quá lớn. Vui lòng giảm dung lượng và thử lại.", "The request is too large. Reduce its size and try again."],
+  [415, "Định dạng dữ liệu không được hỗ trợ. Vui lòng kiểm tra lại.", "Unsupported data format. Please check the format and try again."],
+  [418, "Không thể xử lý yêu cầu. Vui lòng thử lại sau.", "Could not process the request. Please try again later."],
+  [500, "Máy chủ gặp lỗi. Vui lòng thử lại sau.", "The server encountered an error. Please try again later."],
+  [503, "Máy chủ gặp lỗi. Vui lòng thử lại sau.", "The server encountered an error. Please try again later."],
+  [409, "Dữ liệu đã thay đổi hoặc thao tác bị trùng. Vui lòng kiểm tra lại.", "The data changed or the action was already taken. Check again."],
+  [undefined, "Chưa kết nối được dịch vụ. Vui lòng thử lại.", "Could not reach the service. Try again."],
+])("Admin movie deletion distinguishes HTTP %s from a network failure in both languages", async (status, viText, enText) => {
+  const error = status
+    ? { response: { status, data: { error: { message: "private database details" } } } }
+    : new Error("private network details");
+  const write = vi.spyOn(api, "request").mockRejectedValue(error);
+  mount(<CatalogAdmin />, "admin");
+  await click("Phim");
+  await screen.findByText("Phim A");
+  await click("Xóa");
+  await click("Xác nhận xóa");
+  expect(await screen.findByRole("alert")).toHaveTextContent(viText);
+  expect(write).toHaveBeenCalledWith(expect.objectContaining({ method: "delete", url: "/admin/movies/" + show.movieId }));
+  expect(screen.queryByText(/private/)).toBeNull();
+  try {
+    act(() => setLanguage("en"));
+    expect(screen.getByRole("alert")).toHaveTextContent(enText);
+    expect(screen.queryByText(/private/)).toBeNull();
+    expect(write).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => setLanguage("vi"));
+  }
 });
 
 it("admin confirms deletion and closing the confirmation leaves data untouched", async () => {

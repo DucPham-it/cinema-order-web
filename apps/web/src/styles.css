@@ -206,7 +206,10 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
   --frame-w: min(84vw, 1140px);
   --frame-gap: 16px;
   position: relative;
-  --track-min: clamp(246px, 100svh - 35rem, 466px);
+  --track-min: 466px;
+  --track-padding: 24px;
+  --nav-height: 54px;
+  min-height: calc(var(--track-min) + var(--nav-height));
   background: var(--cream);
   overflow: hidden;
   isolation: isolate;
@@ -224,7 +227,7 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
   display: flex;
   align-items: stretch;
   gap: var(--frame-gap);
-  padding: 24px 0;
+  padding: var(--track-padding) 0;
   background: #101126;
   transform: translateX(calc(-0.5 * var(--frame-w) - (var(--frame-w) + var(--frame-gap)) * var(--position, 0)));
   transition: transform 700ms cubic-bezier(0.45, 0.07, 0.55, 0.93);
@@ -302,7 +305,7 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
   z-index: 4;
   min-width: 0;
   width: 86%;
-  margin: 0.5rem 8% 0.5rem 6%;
+  margin: 0.5rem 8% calc((var(--track-min) - 2 * var(--track-padding)) * 0.11) 6%;
   overflow-wrap: anywhere;
   color: #fff6e3;
   max-width: 720px;
@@ -324,13 +327,15 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
 .banner-content h3 {
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: clamp(1.45rem, 4vw, 2.85rem);
-  line-height: 1.2;
+  font-size: clamp(2.4rem, 5.8vw, 4.7rem);
+  line-height: 1.08;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: #fff6e3;
   text-shadow: 0 4px 24px #100c1abf;
-  margin: 0.35rem 0 0.6rem;
+  /* Allow for accents in fallback fonts without changing the title spacing. */
+  padding-block: 0.08em 0.14em;
+  margin: calc(0.55rem - 0.08em) 0 calc(1rem - 0.14em);
 }
 .banner-content .banner-actions {
   display: flex;
@@ -359,7 +364,7 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
 
 .hero-navigation {
   position: relative;
-  height: 54px;
+  height: var(--nav-height);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -501,11 +506,11 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
    ========================================================================= */
 .movies-section {
   width: min(77.5rem, calc(100% - 2rem));
-  padding-block: 0.75rem 2.75rem;
+  padding-block: 2rem 2.75rem;
 }
 .movies-section-head {
   text-align: center;
-  margin-bottom: 0.5rem;
+  margin-bottom: 1.35rem;
 }
 .movies-section-head h1 {
   display: flex;
@@ -513,7 +518,7 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
   align-items: center;
   gap: 0.55rem;
   font-size: clamp(1.9rem, 3.2vw, 2.7rem);
-  margin: 0;
+  margin: 0 0 1.1rem;
 }
 .movies-section-head img {
   width: clamp(2.4rem, 4vw, 3.3rem);
@@ -544,7 +549,7 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 1.35rem;
 }
 .movie-search-box { position: relative; min-width: 0; }
 .search :is(input, select) {
@@ -563,15 +568,11 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
   background: transparent;
   color: var(--muted-ink);
 }
-/* Keep the catalog in reach below the carousel and quick booking form. */
-@media (min-width: 700px) {
-  .movies-section-head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-  }
+@media (width <= 560px) {
+  .movies-section { padding-block-start: 1rem; }
+  .movies-section-head { margin-bottom: 0.75rem; }
+  .movies-section-head h1 { margin-bottom: 0.5rem; }
+  .search { gap: 0.5rem; margin-bottom: 0.75rem; }
 }
 @media (width < 360px) {
   .search { grid-template-columns: minmax(0, 1fr); }
@@ -1065,10 +1066,13 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 }
 .google-auth-button-wrap {
   display: flex;
+  align-items: center;
   justify-content: center;
   width: 100%;
   min-height: 44px;
+  padding-block: 2px; /* The Google iframe has a -2px vertical margin. */
 }
+.google-auth-button-host { flex: none; min-width: 0; max-width: 100%; }
 .google-auth-note {
   text-align: center;
   margin: 0;
@@ -1211,11 +1215,21 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   padding-block: 0.95rem;
 }
 .checkout-combo + .checkout-combo { border-top: 1px solid var(--line); }
+.checkout-combo-image {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+  border-radius: 0.5rem;
+  background: var(--muted);
+}
+.checkout-combo-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.checkout-combo-price { margin: 0.2rem 0 0; }
 .checkout-combo-icon {
   display: grid;
   place-items: center;
-  flex: 0 0 2.75rem;
-  height: 2.75rem;
+  flex: 0 0 3.5rem;
+  height: 3.5rem;
   border-radius: 0.5rem;
   background: var(--muted);
   font-size: 1.45rem;
@@ -1265,6 +1279,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .booking-review section { min-width: 0; padding-bottom: 0.55rem; border-bottom: 1px solid var(--line); margin-bottom: 0.45rem; }
 .booking-reference { color: var(--red); font-size: 0.83rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
 .booking-reference code { letter-spacing: normal; text-transform: none; overflow-wrap: anywhere; }
+.booking-reference-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.55rem; letter-spacing: normal; text-transform: none; }
+.booking-reference-copy code { min-width: 0; max-width: 100%; }
 .booking-status { border-radius: 0.25rem; padding: 0.35rem 0.6rem; background: var(--muted); font-weight: 750; }
 .booking-status-pending_payment { color: #754708; background: #fae6b2; }
 .booking-status-confirmed, .booking-confirmation { color: var(--green); background: color-mix(in srgb, var(--green) 14%, var(--white)); }
@@ -1476,7 +1492,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .quick-heading { grid-column: 1 / -1; }
 }
 @media (max-width: 860px) {
-  .hero-carousel { --frame-w: 88vw; --frame-gap: 12px; --track-min: clamp(226px, 100svh - 36rem, 386px); }
+  .hero-carousel { --frame-w: 88vw; --frame-gap: 12px; --track-min: 386px; }
   .quickbook { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quickbook .quick-submit { grid-column: 1 / -1; }
   .movie-detail-header { grid-template-columns: minmax(0, 1fr); }
@@ -1486,15 +1502,9 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .quickbook-wrap .quick-submit { grid-column: auto; }
 }
 @media (max-width: 560px) {
-  .hero-carousel { --frame-w: 90vw; --frame-gap: 9px; --track-min: clamp(196px, 100svh - 41rem, 302px); }
-  .hero-navigation { height: 48px; }
-  .film-track { padding: 18px 0; }
-  .quickbook-wrap .quickbook { gap: 0.35rem; padding-block: 0.5rem; }
-  .quickbook-wrap .quick-heading h2 { font-size: 1.15rem; }
-  .quickbook-wrap .field { gap: 0.1rem; }
-  .movies-section { padding-block-start: 0.5rem; }
-  .banner-content .banner-actions { gap: 0.4rem; }
-  .banner-content .banner-actions a { flex: 1; padding-inline: 0.25rem; font-size: 0.85rem; }
+  .hero-carousel { --frame-w: 90vw; --frame-gap: 9px; --track-min: 302px; --track-padding: 18px; --nav-height: 48px; }
+  .banner-content h3 { font-size: clamp(1.85rem, 8.5vw, 2.6rem); }
+  .quickbook-wrap .quickbook { gap: 0.5rem; padding-block: 0.5rem; }
   .timeline-dot { width: 32px; height: 32px; font-size: 0.78rem; }
   .booking-timeline .timeline-step:not(:first-child)::before { top: 15px; }
   .timeline-label { font-size: 0.68rem; }
@@ -1508,6 +1518,16 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 .film-detail { display:flex; align-items:flex-start; gap:clamp(1rem,4vw,3.5rem); margin-block:2rem; }
 .film-cover { width:32%; max-width:21rem; border-radius:1rem; box-shadow:var(--shadow); }
+.film-cover-placeholder {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  aspect-ratio: 2 / 3;
+  padding: 1rem;
+  background: var(--muted);
+  color: var(--muted-ink);
+  text-align: center;
+}
 .film-copy { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.65; }
 .film-copy h1 { margin-top:0; line-height:1.12; }
 .film-copy h2 { font-size:1.15rem; text-transform:uppercase; margin:1.4rem 0 .4rem; }
@@ -1560,6 +1580,147 @@ section[aria-label="Lịch chiếu"] summary { cursor: pointer; padding-block: .
 .slot-row { flex-wrap: wrap; margin-top: .75rem; }
 .slot-row a { font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 38rem) {
-  .search { gap: .5rem; }
+  .search { padding: .65rem; gap: .5rem; }
   .search input { flex-basis: 7rem; }
+}
+/* =========================================================================
+   NOW SHOWING — Portrait Poster Banner
+   ========================================================================= */
+
+.film-frame .banner-art-portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #141530;
+}
+
+/* Blurred cinematic background */
+.film-frame .banner-poster-bg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+  filter: blur(32px) brightness(0.65) saturate(1.15);
+  transform: scale(1.15);
+  z-index: 0;
+}
+
+/* Original portrait poster */
+.film-frame .banner-poster-img {
+  position: absolute;
+  top: 5%;
+  right: 6%;
+  display: block;
+  width: 35%;
+  height: 90%;
+  max-width: none;
+  object-fit: contain;
+  object-position: center;
+  filter: drop-shadow(0 12px 24px #0008);
+  z-index: 2;
+}
+
+/* Keep the title separate from the poster */
+.film-frame:has(.banner-art-portrait) .banner-content {
+  width: 52%;
+  max-width: 620px;
+  margin-right: 0;
+  z-index: 4;
+}
+
+/* Darken only the text area */
+.film-frame:has(.banner-art-portrait) .banner-shade {
+  background: linear-gradient(
+    90deg,
+    #100d23ed 0%,
+    #100d23b0 32%,
+    #100d2340 58%,
+    transparent 68%
+  );
+  pointer-events: none;
+}
+
+/* Tablet */
+@media (min-width: 561px) and (max-width: 860px) {
+  .film-frame .banner-poster-img {
+    right: 4%;
+    width: 36%;
+    height: 88%;
+    top: 6%;
+  }
+
+  .film-frame:has(.banner-art-portrait) .banner-content {
+    width: 52%;
+  }
+}
+
+/* Mobile — poster above, content below */
+@media (max-width: 560px) {
+  .film-frame:has(.banner-art-portrait) {
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: 220px;
+  }
+
+  .film-frame .banner-poster-img {
+    top: 12px;
+    left: 50%;
+    right: auto;
+    width: 150px;
+    height: 200px;
+    transform: translateX(-50%);
+  }
+
+  .film-frame:has(.banner-art-portrait) .banner-content {
+    width: auto;
+    max-width: none;
+    margin: 0 6% 1.25rem;
+  }
+
+  .film-frame:has(.banner-art-portrait) .banner-shade {
+    background: linear-gradient(
+      0deg,
+      #100d23 0%,
+      #100d23e0 40%,
+      transparent 70%
+    );
+  }
+}
+.booking-reference-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.booking-reference-copy code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.booking-reference-copy .booking-copy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--navy);
+  border-radius: 0.35rem;
+}
+
+.booking-reference-copy .booking-copy-button:hover {
+  background: var(--muted);
+  color: var(--red);
+  border-color: var(--red);
 }
