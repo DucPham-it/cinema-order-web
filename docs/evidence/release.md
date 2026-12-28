@@ -732,3 +732,127 @@ Cả 18 tổ hợp đều hiển thị biểu đồ. Bảy chỉ số tổng và
 2. Theo [runbook](../runbooks/n5-cloud-readiness.md), xác minh quyền DB, cấu hình riêng từng service và secret. Thay cả hai rewrite API và share trong [Vercel](../../apps/web/vercel.json) khi có origin Core thật. Kiểm tra lại origin SPA trước khi triển khai.
 3. Kiểm tra HTTPS, `/health` của cả ba dịch vụ, Swagger, SPA, SSR, webhook và email demo. Ghi URL thật, SHA, thời điểm, kết quả và quyền truy cập trong AC23. Chưa triển khai hoặc xác minh cloud ở lượt này.
 4. Lưu liên kết CI và artifact cuối trong AC18/19, ghép bằng chứng của từng chủ sở hữu ở AC24 và chờ reviewer xác nhận.
+
+<a id="n5-handoff-2712"></a>
+## W3-N5 · Bàn giao thử ngày 27/12/2026
+
+<a id="n5-community-90"></a>
+### AC22 · Nâng cấp Compose và kiểm tra Swagger local sau #90
+
+[Main 75eb130](https://github.com/DucPham-it/cinema-order-web/commit/75eb130344649444cfd50751c79bfe9069243838) đã nhận [#90](https://github.com/DucPham-it/cinema-order-web/pull/90). Trên clone sạch, bộ sandbox gốc đạt 26/26 ở từng lượt tạo mới, khởi động lại và nâng cấp từ `a105c02`. Chạy lại trên DB nâng cấp với [bộ kiểm thử N5](../../test/n5-sandbox.test.js) đạt 31/31 local, gồm ba ca mới về bảo mật, tham số cấp đường dẫn và mô tả. CI bên dưới chạy bản gốc.
+
+- **DB local.** Cùng cụm PostgreSQL, 8 migration tăng lên 9, có đúng một `009_community_posts.sql`. Các trường ổn định của 7 tài khoản và 5 phim khớp bản trước. Có đủ `posts`, `post_comments` và `post_reactions` trong `cinema_core`. Chưa kiểm tra migration 009 trên Supabase.
+- **OpenAPI.** So với `a105c02`, 83 operation Core cũ giữ nguyên. Swagger đang chạy khớp 95 cặp phương thức và đường dẫn. Đối chiếu 12 operation Community với [registry](../../contracts/openapi.core.json), gồm tham số ở cấp đường dẫn và operation, định nghĩa bảo mật được tham chiếu và schema. Cho phép thay đổi lời mô tả trong `summary` và `description`. Kiểm tra hợp đồng này không xác nhận hành vi nghiệp vụ của cả 12 API.
+- **Tái hiện nâng cấp.** Dùng clone thử riêng và điều kiện an toàn ở mục bên dưới. Bật bốn cờ sandbox như trong ví dụ PowerShell. Tại `a105c02`, chạy `docker compose up -d --build --wait`, đặt `N5_SAVE_SNAPSHOT` tới file tạm chưa tồn tại rồi chạy `node --test test/n5-sandbox.test.js`. Chỉ tiếp tục nếu đạt. Chạy `docker compose down` giữ volume, bỏ biến lưu và chuyển sang bản có kiểm thử mới trên nền `75eb130`. Dùng lại cùng project, chạy lại lệnh khởi động trên, đặt `N5_UPGRADE_FROM_V8` tới file vừa lưu rồi chạy lại bộ test. Để trống `N5_COMPARE_SNAPSHOT` vì chế độ khởi động lại yêu cầu cùng danh sách migration. Khôi phục biến môi trường sau thử nghiệm.
+
+### Clone sạch và khởi động lại
+
+Clone mới từ GitHub tại [f67a68c](https://github.com/DucPham-it/cinema-order-web/commit/f67a68c758052c19cbad06d139cdedc0e29ca3e9), Windows, Node 24.21.0, Docker Compose 5.5.1. Sau khi [#95](https://github.com/DucPham-it/cinema-order-web/pull/95) được merge, cập nhật clone bằng `git pull --ff-only origin main` đến [f0da1b6](https://github.com/DucPham-it/cinema-order-web/commit/f0da1b64bf7a1e8e11f5c9ff8f0d9f45a0764f0b) và chạy lại từ volume mới. Git sạch trước và sau. Dùng project mặc định `cinema-sandbox` sau khi kiểm tra cổng, container, network và volume. Từ thư mục gốc, chạy `npm ci` rồi `npx playwright install chromium` nếu máy chưa có Chromium của Playwright. Cần Python 3 với lệnh `python`.
+
+Chỉ chạy trên project mới theo [README](../../README.md#chạy-toàn-bộ-ứng-dụng-trên-máy-cá-nhân). Kiểm tra đúng Docker context local, không dùng `COMPOSE_FILE` hay `COMPOSE_PROJECT_NAME` của phiên khác. Sao chép cả khối vào PowerShell. Lượt hai hạ stack của lượt đầu nhưng giữ volume để so sánh dữ liệu. Khi kết thúc hoặc gặp lỗi, khối lệnh khôi phục bảy biến môi trường (bốn cờ sandbox cùng `N5_SAVE_SNAPSHOT`, `N5_COMPARE_SNAPSHOT` và `N5_UPGRADE_FROM_V8`) và xóa tệp đối chiếu tạm. Stack được giữ lại để kiểm tra. Sau khi xác nhận đúng project của mình, chạy `docker compose -f compose.yaml down` để dừng.
+
+```powershell
+& {
+  $ErrorActionPreference = "Stop"
+  $flags = "N5_SANDBOX_LIVE", "N5_SANDBOX_CONTRACT", "N5_SANDBOX_BROWSER", "N5_SANDBOX_DB"
+  $saved = @{}
+  foreach ($key in ($flags + @("N5_SAVE_SNAPSHOT", "N5_COMPARE_SNAPSHOT", "N5_UPGRADE_FROM_V8"))) {
+    $saved[$key] = [Environment]::GetEnvironmentVariable($key)
+  }
+  $snapshot = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+  try {
+    foreach ($key in $flags) { [Environment]::SetEnvironmentVariable($key, "1") }
+    $env:N5_UPGRADE_FROM_V8 = $null
+    $env:N5_SAVE_SNAPSHOT = $snapshot
+    $env:N5_COMPARE_SNAPSHOT = $null
+    foreach ($round in 1, 2) {
+      if ($round -eq 2) {
+        docker compose -f compose.yaml down
+        if ($LASTEXITCODE) { throw "Không hạ được stack" }
+        $env:N5_SAVE_SNAPSHOT = $null
+        $env:N5_COMPARE_SNAPSHOT = $snapshot
+      }
+      docker compose up -d --build --wait
+      if ($LASTEXITCODE) { throw "Không khởi động được stack" }
+      docker compose -f compose.yaml ps -a
+      if ($LASTEXITCODE) { throw "Không đọc được trạng thái stack" }
+      python -X utf8 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js
+      if ($LASTEXITCODE) { throw "Kiểm tra sandbox thất bại ở lượt $round" }
+    }
+  } finally {
+    foreach ($key in $saved.Keys) {
+      if ($null -eq $saved[$key]) {
+        Remove-Item -LiteralPath "Env:$key" -ErrorAction SilentlyContinue
+      } else {
+        [Environment]::SetEnvironmentVariable($key, $saved[$key])
+      }
+    }
+    if (Test-Path -LiteralPath $snapshot -PathType Leaf) { Remove-Item -LiteralPath $snapshot }
+  }
+}
+```
+
+Kết quả dưới đây giống nhau trên cả hai SHA, mỗi SHA dùng một bộ volume riêng.
+
+| Trích kết quả | Lần đầu | Dựng lại |
+|---|---|---|
+| web, api, payment, notification, db, mailpit | 6 healthy | 6 healthy |
+| guard, keys, initialize | 3 exit 0 | 3 exit 0 |
+| Test sandbox, gồm HTTP, Swagger và phiên trình duyệt | 26 đạt, 0 lỗi, 0 bỏ qua | 26 đạt, 0 lỗi, 0 bỏ qua |
+| Cụm PostgreSQL và dữ liệu mẫu | 8 migration, 7 tài khoản, 5 phim | Mã đối chiếu khớp |
+
+Chạy lại khối PowerShell trên clone tại `f0da1b6` đạt 26/26 ở cả hai lượt. Kiểm tra riêng khối lệnh hiện tại trên PowerShell 7.7 với Docker và lệnh chạy test được mô phỏng. Cả 7/7 biến trở về trạng thái ban đầu khi thành công và khi lượt hai báo lỗi. Đã dọn project thử sau khi kiểm tra quyền sở hữu. So sánh chỉ bao phủ định danh cụm, migration và trường seed ổn định trong [test sandbox](../../test/n5-sandbox.test.js).
+
+### Tích hợp tách biệt
+
+Ghép [#94 tại 1d660ac](https://github.com/DucPham-it/cinema-order-web/pull/94) với [#95 tại cd3e53a](https://github.com/DucPham-it/cinema-order-web/pull/95) ở thư mục tạm. Cây Git `a11fb478c3bcc7e5d5de881dd43b5e35bc188e6b` không có xung đột. Ghép thử #94 với main sau merge #95 cho đúng cây Git này.
+
+- Production preview với HTTP mô phỏng đạt 137/137, Chromium, hai worker, không retry. Dùng `npx playwright test --config playwright.n5-preview.config.js --retries=0 --workers=2` với `CI=true`. Bao gồm chuyển VI/EN, định dạng báo cáo và kiểm tra bố cục tại 360, 768, 1280 px.
+- Trên bản ghép, chạy [Compose acceptance](https://github.com/DucPham-it/cinema-order-web/blob/1d660ace28540db19a8a164f776fd14dcd263df4/tests/e2e/README.md#n5-compose-acceptance) với `N5_CATALOG_UI=1`, DB, browser, contract và axe. Hai bộ Node đạt 47/47. Runner riêng với Core thật ở ngôn ngữ mặc định đạt 27 lượt tải lại/focus/axe, 18 báo cáo theo ngày, rạp, phim và 3 lượt SSR. Đạt 6 ca bàn phím, 5 phản hồi 422, một 429 và đăng xuất. Không suy rộng kết quả VI/EN mô phỏng sang Core thật.
+
+<a id="n5-handoff-cloud"></a>
+### Cloud
+
+Kiểm tra [URL công khai](../../README.md#truy-cập-bản-demo) bằng `node scripts/cloud-smoke.mjs` lần lượt với `blueprint`, `origins`, `http` và `node scripts/check-cloud.mjs web`. Cài cả hai lockfile để có jsdom đọc Swagger. Các mốc dưới đây dùng UTC+7.
+
+- Một lượt gọi trực tiếp ngày 27/12 ghi nhận Notification health trả 502. Lần sau health trả 200 nhưng clone thiếu jsdom nên chưa kiểm tra hết Swagger.
+- Hai lượt đầy đủ bắt đầu lúc 17:02:34 và 17:04:04 đạt 16/16 HTTP 200. Ba health báo đúng service và DB ready. Core và Payment trả Swagger UI, ba tài nguyên JavaScript và OpenAPI JSON. SPA, proxy phim và HTML chia sẻ có Open Graph đều đạt.
+- GitHub ghi nhận ba triển khai Render ở `cdb96b7` trên `feat/supabase-integration` (ID Core `8863358478`, Payment `8863358486`, Notification `8863358521`). Chưa xác định SHA thực tế tại URL hay nguyên nhân 502. Không thay đổi cloud. Còn xác nhận cấu hình riêng, quyền DB của tiến trình, webhook, email và tài khoản demo. Repo công khai, cần thử quyền tải artifact của người chấm.
+
+<a id="n5-handoff-ci"></a>
+### CI và coverage
+
+Mỗi SHA đạt 5/5 job GitHub Actions. Theo `coverage-summary.json`, bản `75eb130` đạt 2.726/3.076 dòng trên 54 file (88,62%). Năm bản trước đều đạt 2.398/2.693 dòng trên 49 file (89,04%). Ngưỡng là 60%. Liên kết dẫn tới job và artifact của từng SHA nguồn.
+
+| Bản và run | Job | Artifact |
+|---|---|---|
+| [main 75eb130](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093598939) | [Build và drift](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093598939/job/161077883778) · [Audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093598939/job/161077883480) · [Compose](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093598939/job/161077883750) · [DB](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093598939/job/161077883693) · [Mock 187](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093598939/job/161077883824) | [Coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093598939/artifacts/17969473131) · [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093598939/artifacts/17970180629) · [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093598939/artifacts/17970415035) |
+| [main a105c02](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093196334) | [Build và drift](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093196334/job/161076565684) · [Audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093196334/job/161076565752) · [Compose](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093196334/job/161076565762) · [DB](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093196334/job/161076565432) · [Mock 184](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093196334/job/161076565784) | [Coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093196334/artifacts/17969851609) · [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093196334/artifacts/17970195482) · [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/52093196334/artifacts/17969582859) |
+| [main f0da1b6](https://github.com/DucPham-it/cinema-order-web/actions/runs/52092115550) | [Build và drift](https://github.com/DucPham-it/cinema-order-web/actions/runs/52092115550/job/161073095263) · [Audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52092115550/job/161073094644) · [Compose](https://github.com/DucPham-it/cinema-order-web/actions/runs/52092115550/job/161073094816) · [DB](https://github.com/DucPham-it/cinema-order-web/actions/runs/52092115550/job/161073094702) · [Mock 184](https://github.com/DucPham-it/cinema-order-web/actions/runs/52092115550/job/161073094828) | [Coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/52092115550/artifacts/17969580725) · [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/52092115550/artifacts/17969221984) · [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/52092115550/artifacts/17968798200) |
+| [main f67a68c](https://github.com/DucPham-it/cinema-order-web/actions/runs/52088174259) | [Build và drift](https://github.com/DucPham-it/cinema-order-web/actions/runs/52088174259/job/161060436197) · [Audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52088174259/job/161060436506) · [Compose](https://github.com/DucPham-it/cinema-order-web/actions/runs/52088174259/job/161060436528) · [DB](https://github.com/DucPham-it/cinema-order-web/actions/runs/52088174259/job/161060436476) · [Mock 180](https://github.com/DucPham-it/cinema-order-web/actions/runs/52088174259/job/161060436582) | [Coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/52088174259/artifacts/17967725950) · [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/52088174259/artifacts/17967312645) · [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/52088174259/artifacts/17967541481) |
+| [#94 1d660ac](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089189743) | [Build và drift](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089189743/job/161063669709) · [Audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089189743/job/161063669644) · [Compose](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089189743/job/161063669696) · [DB](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089189743/job/161063669421) · [Mock 180](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089189743/job/161063669659) | [Coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089189743/artifacts/17967614335) · [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089189743/artifacts/17968155881) · [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089189743/artifacts/17967639244) |
+| [#95 cd3e53a](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089764452) | [Build và drift](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089764452/job/161065539850) · [Audit](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089764452/job/161065540215) · [Compose](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089764452/job/161065540064) · [DB](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089764452/job/161065540079) · [Mock 184](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089764452/job/161065540099) | [Coverage](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089764452/artifacts/17968282588) · [Playwright](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089764452/artifacts/17967962364) · [API perf](https://github.com/DucPham-it/cinema-order-web/actions/runs/52089764452/artifacts/17968147355) |
+
+Sau khi #94 được merge, [main a105c02](https://github.com/DucPham-it/cinema-order-web/commit/a105c02f2f91e28d096c6acee372b42f1a20c4a5) có cùng cây Git với bản ghép thử. CI trong bảng kiểm tra các SHA nguồn và main, chưa gồm tài liệu và kiểm thử local của nhánh bàn giao. Khi chốt SHA phát hành, N5 đối chiếu lại CI, artifact, sơ đồ, báo cáo REP-01–07, kết quả hiệu năng web của N1 và số đo API trước/sau của N2. Chờ xác nhận reviewer trước khi chốt AC24. [Review chéo N5](https://github.com/DucPham-it/cinema-order-web/blob/1d660ace28540db19a8a164f776fd14dcd263df4/docs/evidence/release.md#n5-review-2712) nằm trên #94. #94 và #95 do N5 tạo, không tính vào review chéo của N5.
+
+<a id="n5-handoff-e2e"></a>
+### Năm luồng theo mục 2.2
+
+Đối chiếu [bảng AC của nhóm](../notes/ac-evidence.md) và kết quả do chủ sở hữu bàn giao, không chạy lại nghiệp vụ của từng thành viên. Các nhóm dùng chung báo cáo chỉ được tính một lần.
+
+| Luồng | Minh chứng hiện có | Còn cần xác nhận trên bản chốt |
+|---|---|---|
+| Thiết lập hệ thống | N2 AC11, [Admin](../../tests/e2e-compose/n2-admin.spec.js) tạo dữ liệu rạp, phòng, ghế, phim, giá, combo và suất nháp. [Nhóm Operations](w3-n2-operations.json) đạt 2/2 trên nền d6d9b1d có thay đổi local. | Spec dùng `genreIds: []`. Cần minh chứng tạo thể loại và hoàn thành lịch chiếu trên bản phát hành. |
+| Đăng ký | N1 AC13, [Auth Customer](../../tests/e2e-compose/auth-customer.spec.js) tại 37d3e67 đạt 1/1, đăng ký, Mailpit, xác thực, đăng nhập. | Nối bước xem lịch sử sau đăng nhập với minh chứng N4 trên cùng phiên. |
+| Đặt vé Customer | N4 AC13, [Booking](w3-n4.md#hồi-quy-n4-ngày-21122026) đạt 10/10 cho cả nhóm, gồm 6 ca N4. Có thanh toán, lịch sử, QR và từ chối sai chủ. | Chứng minh liên tục từ tìm suất, chọn ghế và combo tới nhận vé. |
+| Đặt vé Guest | N4 AC11, [cùng bộ Booking](../../tests/e2e-compose/booking-flow.spec.js) có thanh toán, tra cứu mã, QR và hủy sau 202. | Đối chiếu bước tìm suất, chọn combo và thông tin khách trước thanh toán. |
+| Vận hành suất | N2 AC12, [soát vé](../../tests/e2e-compose/n2-operations.spec.js) trong cùng nhóm Operations. Kiểm tra phạm vi rạp và 404/201/409. Xem riêng lượt 422/429 ngày 26/12 dưới bảng. | Cần chuỗi Manager tạo và mở bán, đặt vé, Staff soát vé, chuyển `started` rồi `completed` trên cùng suất. |
+
+<a id="n5-handoff-staff"></a>
+#### Tài khoản nhân viên và soát vé
+
+- **W3-N5-AC05 và AC09.** N1 báo cáo [W3-N1-AC14 tại 6c6936a](https://github.com/DucPham-it/cinema-order-web/blob/6c6936aac17371cfe50ed3f8834b7647b22f3b2d/tests/e2e-compose/auth-staff.spec.js) đạt 2/2 trên Compose local. Admin tạo Staff và Manager bằng mật khẩu ban đầu. Người dùng đăng nhập trực tiếp, làm mới phiên và giữ đúng vai trò, phạm vi rạp. Ca thứ hai kiểm tra Staff đổi mật khẩu, Admin đặt lại mật khẩu, thu hồi phiên cũ và khóa tài khoản. Đây là minh chứng bổ sung cho khâu thiết lập, không tính thành luồng thứ sáu.
+- **W3-N5-AC11, ngày 25/12.** [Báo cáo Operations](w3-n2-operations.json) ghi 2/2 ca đạt trên nền `d6d9b1d` có thay đổi local. Đây là tổng của cả nhóm Admin và Operations. Tệp chỉ ghi số ca, không liệt kê từng mã HTTP.
+- **W3-N5-AC11, ngày 26/12.** N2 bổ sung [kịch bản tại eddda44](https://github.com/DucPham-it/cinema-order-web/blob/eddda44a9746b24b21fb28c4977ab0455d2c7fc2/tests/e2e-compose/n2-operations.spec.js) và [ghi nhận tại W3-N2-AC12](https://github.com/DucPham-it/cinema-order-web/commit/eddda44a9746b24b21fb28c4977ab0455d2c7fc2). Staff02 nhận 422 qua HTTP, sau đó form hiển thị 429 từ Core và giữ mã đã nhập. JSON ngày 25/12 không chứng minh lượt này. Cần báo cáo gắn với SHA phát hành để xác nhận lại.
+
+Các khoảng trống trên mô tả giới hạn minh chứng. Chưa đủ căn cứ xác nhận 5/5 luồng trên cùng SHA.
