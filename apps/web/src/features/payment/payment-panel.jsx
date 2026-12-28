@@ -10,6 +10,8 @@ import { BookingSummary, formatVnd } from "../bookings/booking-summary.jsx";
 import { guestBookingRequestConfig } from "../bookings/booking-api.js";
 import { TicketList } from "../tickets/ticket-list.jsx";
 
+const paymentRequestTimeoutMs = 20_000;
+
 export function PaymentPanel({
   booking,
   showtimeId,
@@ -29,7 +31,9 @@ export function PaymentPanel({
   const [current, setCurrent] = useState(booking);
   const bookingCode = booking.bookingCode;
   const path = "/bookings/" + encodeURIComponent(booking.id) + "/payments";
-  const config = bookingCode ? guestBookingRequestConfig(bookingCode) : undefined;
+  const config = bookingCode
+    ? { ...guestBookingRequestConfig(bookingCode), timeout: paymentRequestTimeoutMs }
+    : { timeout: paymentRequestTimeoutMs };
   const pending = current.status === "pending_payment";
   const [localNow, setLocalNow] = useState(Date.now);
   const mounted = useRef(false);
@@ -84,11 +88,14 @@ export function PaymentPanel({
       if (failure.response?.status === 409 && ["BOOKING_NOT_PAYABLE", "PAYMENT_OUTCOME_CONFLICT"].includes(code)) {
         setPreparing(false);
         setProcessing(true);
-      } else setError(code === "PAYMENT_NOT_READY"
-        ? "Giao dịch thanh toán chưa sẵn sàng. Vui lòng thử lại."
-        : code === "PAYMENT_UNAVAILABLE"
-          ? "Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau."
-          : requestMessage(failure));
+      } else {
+        if (code === "PAYMENT_UNAVAILABLE") setPreparing(false);
+        setError(code === "PAYMENT_NOT_READY"
+          ? "Giao dịch thanh toán chưa sẵn sàng. Vui lòng thử lại."
+          : code === "PAYMENT_UNAVAILABLE"
+            ? "Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau."
+            : requestMessage(failure));
+      }
     } finally { if (mounted.current) setBusy(false); }
   }
 

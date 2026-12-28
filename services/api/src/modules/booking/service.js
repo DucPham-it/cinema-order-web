@@ -1071,13 +1071,18 @@ export function createBookingService({
               booking.id,
             );
             if (existingOutbox?.status === "failed") {
-              return {
-                shouldCallGateway: true,
-                retryingFailedOutbox: true,
-                attemptId: existingAttempt.id,
-                outboxId: existingOutbox.id,
-                booking,
-              };
+              const claimed = repository.claimFailedPaymentCreateOutbox
+                ? await repository.claimFailedPaymentCreateOutbox(trx, existingOutbox.id)
+                : true;
+              if (claimed) {
+                return {
+                  shouldCallGateway: true,
+                  retryingFailedOutbox: true,
+                  attemptId: existingAttempt.id,
+                  outboxId: existingOutbox.id,
+                  booking,
+                };
+              }
             }
             return {
               shouldCallGateway: false,
@@ -1165,6 +1170,9 @@ export function createBookingService({
           }
         } catch {
           if (txResult.retryingFailedOutbox) {
+            if (txResult.outboxId) {
+              await repository.markOutboxFailed?.(txResult.outboxId, "PAYMENT_UNAVAILABLE");
+            }
             throw new AppError(
               503,
               "PAYMENT_UNAVAILABLE",
@@ -1176,6 +1184,9 @@ export function createBookingService({
       }
 
       if (txResult.retryingFailedOutbox) {
+        if (txResult.outboxId) {
+          await repository.markOutboxFailed?.(txResult.outboxId, "PAYMENT_UNAVAILABLE");
+        }
         throw new AppError(
           503,
           "PAYMENT_UNAVAILABLE",

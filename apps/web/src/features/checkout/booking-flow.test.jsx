@@ -186,7 +186,7 @@ it.each(["confirmed", "payment_failed"])("waits for Core status %s after a 202",
   expect(screen.queryByText("Đã xác nhận")).toBeNull();
   await waitFor(() => expect(finish).toBeTypeOf("function"));
   expect(api.post).toHaveBeenCalledWith("/bookings/booking-1/payments/payment-1/simulations", { outcome },
-    { skipAuth: true, headers: { "X-Booking-Code": code } });
+    { skipAuth: true, headers: { "X-Booking-Code": code }, timeout: 20_000 });
   finish(response(dto({ status: terminal, totalVnd: 160_000, showtime: { startsAt: showtime.startsAt } })));
   expect(await screen.findByRole("heading", { level: 1, name: terminal === "confirmed" ? "Đặt vé thành công" : "Thanh toán thất bại" })).toBeVisible();
   if (terminal === "payment_failed") {
@@ -732,6 +732,7 @@ it("Guest resumes payment from booking lookup", async () => {
     {
       skipAuth: true,
       headers: { "X-Booking-Code": code },
+      timeout: 20_000,
     },
   );
 
@@ -786,7 +787,9 @@ it("Customer resumes payment from booking history", async () => {
   expect(api.post).toHaveBeenCalledWith(
     "/bookings/booking-1/payments",
     undefined,
-    undefined,
+    {
+      timeout: 20_000,
+    },
   );
 
   fireEvent.click(
@@ -1239,13 +1242,18 @@ it("completes checkout from 202 processing through payment ready, simulation, an
 
   expect(await screen.findByRole("heading", { level: 1, name: "Đặt vé thành công" })).toBeVisible();
   expect(api.post).toHaveBeenCalledWith(
+    "/bookings/booking-1/payments",
+    undefined,
+    { skipAuth: true, headers: { "X-Booking-Code": code }, timeout: 20_000 },
+  );
+  expect(api.post).toHaveBeenCalledWith(
     "/bookings/booking-1/payments/payment-1/simulations",
     { outcome: "succeeded" },
-    { skipAuth: true, headers: { "X-Booking-Code": code } },
+    { skipAuth: true, headers: { "X-Booking-Code": code }, timeout: 20_000 },
   );
 });
 
-it("shows an error alert when checking payment fails with 503 PAYMENT_UNAVAILABLE", async () => {
+it("shows an error alert and clears preparing state when checking payment fails with 503 PAYMENT_UNAVAILABLE", async () => {
   const pending = dto({ status: "pending_payment", paymentRequired: true, bookingCode: code, tickets: [] });
   api.post
     .mockResolvedValueOnce(response(pending))
@@ -1270,4 +1278,5 @@ it("shows an error alert when checking payment fails with 503 PAYMENT_UNAVAILABL
   expect(
     await screen.findByText("Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau."),
   ).toBeVisible();
+  expect(screen.queryByText("Đang chuẩn bị giao dịch…")).toBeNull();
 });

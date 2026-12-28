@@ -509,6 +509,7 @@ export const translations = {
   "Đang chờ máy chủ xác nhận kết quả…": "Waiting for the server to confirm the result…",
   "Đơn đã hết hạn thanh toán.": "The payment deadline has passed.",
   "Giao dịch thanh toán chưa sẵn sàng. Vui lòng thử lại.": "The payment is not ready yet. Try again.",
+  "Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau.": "Payment service is temporarily unavailable. Please try again later.",
   "Mô phỏng thành công": "Simulate success",
   "Mô phỏng thất bại": "Simulate failure",
   "Đang tạo giao dịch…": "Creating the transaction…",

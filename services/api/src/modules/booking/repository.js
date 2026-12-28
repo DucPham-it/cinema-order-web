@@ -814,6 +814,13 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
       };
     },
 
+    async claimFailedPaymentCreateOutbox(trx, outboxId) {
+      const updated = await from(trx, "outbox_events")
+        .where({ id: outboxId, status: "failed" })
+        .update({ status: "processing" });
+      return updated > 0;
+    },
+
     async recoverProcessingOutbox() {
       const result = await db.raw(
         `UPDATE cinema_core.outbox_events

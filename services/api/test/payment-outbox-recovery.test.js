@@ -70,6 +70,12 @@ describe("payment.create failed outbox recovery", () => {
           j => j.kind === "payment.create" && j.dedupKey === `payment_create:${id}`,
         ) ?? null;
       },
+      async claimFailedPaymentCreateOutbox(_trx, id) {
+        const job = outboxJobs.find(j => j.id === id && j.status === "failed");
+        if (!job) return false;
+        job.status = "processing";
+        return true;
+      },
       async claimNextDueOutbox() {
         const job = outboxJobs.find(j => j.status === "pending");
         if (!job) return null;
@@ -165,5 +171,114 @@ describe("payment.create failed outbox recovery", () => {
     expect(replay.statusCode).toBe(201);
     expect(replay.data.paymentId).toBe(attemptRef);
     expect(createPayment).toHaveBeenCalledTimes(7);
+  });
+
+  it("prevents concurrent downstream calls while a failed outbox retry is already in-flight", async () => {
+    const now = new Date("2026-12-28T04:00:00.000Z");
+    const expiresAt = "2026-12-28T04:15:00.000Z";
+    const attemptId = "66666666-6666-4666-8666-666666666666";
+    const booking = {
+      id: BOOKING_ID,
+      userId: USER_ID,
+      showtimeId: SHOWTIME_ID,
+      status: "pending_payment",
+      totalVnd: 160_000,
+      expiresAt,
+      bookingCodeHash: null,
+    };
+    const attempt = {
+      id: attemptId,
+      bookingId: BOOKING_ID,
+      externalPaymentId: null,
+      amountVnd: 160_000,
+      status: "pending",
+    };
+    const outboxJob = {
+      id: "outbox-payment-create-1",
+      kind: "payment.create",
+      dedupKey: `payment_create:${BOOKING_ID}`,
+      status: "failed",
+      attempts: 4,
+      lastErrorCode: "PAYMENT_UNAVAILABLE",
+    };
+
+    const repository = {
+      async findBookingShowtimeId(id) {
+        return id === BOOKING_ID ? SHOWTIME_ID : null;
+      },
+      async withLockedShowtime(_showtimeId, fn) {
+        return fn({ trx: {}, dbNow: now });
+      },
+      async lockBookingById(_trx, id) {
+        return id === BOOKING_ID ? booking : null;
+      },
+      async expireStaleForShowtime() {},
+      async lockPaymentAttemptByBookingId(_trx, id) {
+        return id === BOOKING_ID ? attempt : null;
+      },
+      async lockPaymentAttemptById(_trx, id) {
+        return id === attemptId ? attempt : null;
+      },
+      async updatePaymentAttempt(_trx, _id, patch) {
+        if (patch.external_payment_id) {
+          attempt.externalPaymentId = patch.external_payment_id;
+        }
+      },
+      async findPaymentCreateOutboxByBookingId(_trx, id) {
+        return id === BOOKING_ID ? { ...outboxJob } : null;
+      },
+      async claimFailedPaymentCreateOutbox(_trx, id) {
+        if (outboxJob.id !== id || outboxJob.status !== "failed") return false;
+        outboxJob.status = "processing";
+        return true;
+      },
+      async markOutboxFailed(id, lastErrorCode) {
+        if (outboxJob.id === id) {
+          outboxJob.status = "failed";
+          outboxJob.lastErrorCode = lastErrorCode;
+        }
+      },
+      async markOutboxSent(id) {
+        if (outboxJob.id === id) {
+          outboxJob.status = "sent";
+          outboxJob.lastErrorCode = null;
+        }
+      },
+    };
+
+    let finishFirstCall;
+    const createPayment = vi.fn(
+      () => new Promise((resolve, reject) => {
+        finishFirstCall = { resolve, reject };
+      }),
+    );
+
+    const service = createBookingService({
+      repository,
+      ticketsService: {},
+      credentials: {},
+      paymentClient: { createPayment },
+    });
+    const actor = { id: USER_ID, role: "customer" };
+
+    const first = service.initiatePayment({ actor, bookingId: BOOKING_ID });
+    await Promise.resolve();
+    const second = await service.initiatePayment({ actor, bookingId: BOOKING_ID });
+
+    // Second concurrent call sees processing and returns 202 without calling Payment
+    expect(second.statusCode).toBe(202);
+    expect(second.data.status).toBe("processing");
+    expect(createPayment).toHaveBeenCalledTimes(1);
+
+    // If first call fails, outbox returns to failed so a later retry can succeed
+    finishFirstCall.reject(new AppError(503, "PAYMENT_UNAVAILABLE", "down"));
+    await expect(first).rejects.toMatchObject({ status: 503, code: "PAYMENT_UNAVAILABLE" });
+    expect(outboxJob.status).toBe("failed");
+
+    createPayment.mockResolvedValueOnce({ status: 201, data: { paymentId: EXTERNAL_PAYMENT_ID } });
+    const third = await service.initiatePayment({ actor, bookingId: BOOKING_ID });
+    expect(third.statusCode).toBe(201);
+    expect(outboxJob.status).toBe("sent");
+    expect(createPayment).toHaveBeenCalledTimes(2);
   });
 });
