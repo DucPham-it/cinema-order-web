@@ -28,10 +28,21 @@ export function WorkspaceHeading({ title, description, action, headingProps }) {
 }
 
 export const money = formatVnd;
-export const localTime = (iso, locale = "vi-VN") => new Date(iso).toLocaleString(locale, {
-  timeZone: cinemaTimeZone, dateStyle: "short", timeStyle: "short",
-});
-export const localDate = (date = new Date()) => date.toLocaleDateString("sv-SE", { timeZone: cinemaTimeZone });
+const timeFormatters = new Map();
+const dateFormatter = new Intl.DateTimeFormat("sv-SE", { timeZone: cinemaTimeZone });
+
+export function localTime(iso, locale = "vi-VN") {
+  if (!timeFormatters.has(locale)) {
+    timeFormatters.set(locale, new Intl.DateTimeFormat(locale, {
+      timeZone: cinemaTimeZone, dateStyle: "short", timeStyle: "short",
+    }));
+  }
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? date.toString() : timeFormatters.get(locale).format(date);
+}
+
+export const localDate = (date = new Date()) =>
+  Number.isNaN(date.getTime()) ? date.toString() : dateFormatter.format(date);
 
 export function useList(path, params, options = {}) {
   const { user, version } = useSession();

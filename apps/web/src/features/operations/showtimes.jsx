@@ -6,7 +6,7 @@ import { showtimeBody } from "../../../../../packages/contracts/schemas/catalog.
 import { formField } from "../../lib/form-schema.js";
 import { invalidatePublicCatalog } from "../catalog/invalidate.js";
 import { cinemaTimeZone } from "../../lib/format.js";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { useSession } from "../../app/providers.jsx";
@@ -168,13 +168,16 @@ export function Showtimes() {
     setSearch("");
     apply(Object.fromEntries([...new FormData(event.currentTarget)].filter(([, value]) => value)));
   }
-  const movie = r => lists.movies.find(m => m.id === r.movieId)?.title ?? r.movieId;
-  const cinema = r => lists.cinemas.find(c => c.id === r.cinemaId)?.name || t("Chưa có tên rạp");
+  const titles = useMemo(() => new Map(lists.movies.map(m => [m.id, m.title])), [lists.movies]);
+  const cinemaNames = useMemo(() => new Map(lists.cinemas.map(c => [c.id, c.name])), [lists.cinemas]);
+  const movie = r => titles.get(r.movieId) ?? r.movieId;
+  const cinema = r => cinemaNames.get(r.cinemaId) || t("Chưa có tên rạp");
+  const term = search.trim().toLocaleLowerCase("vi");
   const auditorium = r => lists.auditoriums?.find(a => a.id === r.auditoriumId && a.cinemaId === r.cinemaId)?.name?.trim()
     || roomName(r) || t("Chưa có tên phòng");
   const place = r => cinema(r) + " · " + auditorium(r);
   const today = localDate();
-  const assignedCinema = lists.cinemas.find(c => c.id === user.cinemaId)?.name;
+  const assignedCinema = cinemaNames.get(user.cinemaId);
   return <>
     <WorkspaceHeading headingProps={panel.headingProps} title={t("Suất chiếu")}
       description={<>{t("Lịch vận hành · ")}{admin ? t("Tất cả rạp")
@@ -218,7 +221,7 @@ export function Showtimes() {
       {!admin && <label className="show-search">{t("Tìm phim trong trang này")}
         <input type="search" disabled={busy || !!action} value={search} onChange={e => setSearch(e.target.value)} />
       </label>}
-      <Results filterItem={search.trim() ? row => movie(row).toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi")) : null}
+      <Results filterItem={term ? row => movie(row).toLocaleLowerCase("vi").includes(term) : null}
         disabled={busy || query.isFetching} query={query} onPage={changePage}
         headings={admin ? ["Phim", "Rạp", "Phòng", "Định dạng", "Giờ Việt Nam", "Trạng thái", "Thao tác"]
           : ["Phim và phòng", "Giờ Việt Nam", "Trạng thái", "Thao tác"]} renderRow={r =>
