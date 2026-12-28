@@ -14,6 +14,7 @@ export const displayPrice = value => value == null ? "—" : formatVnd(value);
 export function BookingCodeBadge({ code, isLookupCode = true }) {
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState("");
   if (!code) return null;
 
   const label = isLookupCode ? t("Mã đặt chỗ") : t("Mã đơn hàng");
@@ -27,35 +28,44 @@ export function BookingCodeBadge({ code, isLookupCode = true }) {
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
+      setFeedback(isLookupCode ? "Đã sao chép mã đặt chỗ." : "Đã sao chép mã đơn hàng.");
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      setFeedback(
+        isLookupCode
+          ? "Hãy chọn và sao chép mã đặt chỗ ở trên."
+          : "Hãy chọn và sao chép mã đơn hàng ở trên."
+      );
     }
   }
 
   return (
-    <div className="booking-reference booking-code-row">
-      <span className="booking-code-label">{label}:</span>{" "}
-      <code className="select-all booking-code-value" aria-label={codeAriaLabel}>{code}</code>
-      <button
-        type="button"
-        className="booking-code-copy"
-        onClick={handleCopy}
-        aria-label={copyAriaLabel}
-        title={copyTitle}
-      >
-        {copied ? (
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        ) : (
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-          </svg>
-        )}
-      </button>
-    </div>
+    <>
+      <div className="booking-reference booking-code-row">
+        <span className="booking-code-label">{label}:</span>{" "}
+        <code className="select-all booking-code-value" aria-label={codeAriaLabel}>{code}</code>
+        <button
+          type="button"
+          className="booking-code-copy"
+          onClick={handleCopy}
+          aria-label={copyAriaLabel}
+          title={copyTitle}
+        >
+          {copied ? (
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          ) : (
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+          )}
+        </button>
+      </div>
+      {feedback && <p role="status" className="booking-code-feedback">{t(feedback)}</p>}
+    </>
   );
 }
 
