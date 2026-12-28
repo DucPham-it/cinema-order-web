@@ -111,6 +111,8 @@ describe("payment.create failed outbox recovery", () => {
 
     const service = createBookingService({
       repository,
+      ticketsService: {},
+      credentials: {},
       paymentClient: { createPayment },
     });
     const worker = createBookingOutboxWorker({
