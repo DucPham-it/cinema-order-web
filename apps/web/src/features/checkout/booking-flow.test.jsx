@@ -1220,7 +1220,7 @@ it.each(["guest", "customer"])(
 
 it("completes checkout from 202 processing through payment ready, simulation, and confirmation", async () => {
   const pending = dto({ status: "pending_payment", paymentRequired: true, bookingCode: code, tickets: [] });
-  const confirmed = dto({ status: "confirmed", totalVnd: 160_000, showtime: { startsAt: showtime.startsAt } });
+  const confirmed = dto({ status: "confirmed", totalVnd: 160_000 });
   api.post
     .mockResolvedValueOnce(response(pending))
     .mockResolvedValueOnce(response({ status: "processing", paymentId: "payment-1" }))

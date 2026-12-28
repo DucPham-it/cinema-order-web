@@ -86,7 +86,9 @@ export function PaymentPanel({
         setProcessing(true);
       } else setError(code === "PAYMENT_NOT_READY"
         ? "Giao dịch thanh toán chưa sẵn sàng. Vui lòng thử lại."
-        : requestMessage(failure));
+        : code === "PAYMENT_UNAVAILABLE"
+          ? "Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau."
+          : requestMessage(failure));
     } finally { if (mounted.current) setBusy(false); }
   }
 
