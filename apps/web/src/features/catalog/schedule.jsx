@@ -1,8 +1,7 @@
 import { useLanguage } from "../../lib/i18n.js";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { fetchAllItems } from "../../api/list-items.js";
+import { useCatalogList } from "./use-catalog-list.js";
 import { cinemaDateTime } from "./showtime-date.js";
 
 import { cinemaTimeZone } from "../../lib/format.js";
@@ -10,17 +9,8 @@ import { cinemaTimeZone } from "../../lib/format.js";
 const zone = { timeZone: cinemaTimeZone };
 const calendar = new Intl.DateTimeFormat("sv-SE", zone);
 
-function useList(path, params, enabled = true) {
-  return useQuery({
-    queryKey: ["public-catalog", path, params], enabled,
-    queryFn: ({ signal }) => fetchAllItems(path, { params, signal, skipAuth: true, timeout: 30000 }),
-    staleTime: path === "/showtimes" ? 15000 : 60000,
-    refetchInterval: path === "/showtimes" && params ? 60000 : false,
-  });
-}
-
 function useShows(params, locale) {
-  const result = useList("/showtimes", params);
+  const result = useCatalogList("/showtimes", { params });
   const shows = useMemo(() => {
     const clock = cinemaDateTime(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     return (result.data ?? []).map(show => {
@@ -72,12 +62,12 @@ function CinemaPicker({ cinemas, renderMatches }) {
 export function CinemasPage() {
   const { t } = useLanguage();
   const [params, setParams] = useSearchParams();
-  const cinemas = useList("/cinemas");
+  const cinemas = useCatalogList("/cinemas");
   const cinemaId = params.get("cinemaId");
   const current = cinemas.data?.find(c => c.id === cinemaId);
   // A direct link only needs the full inventory if its cinema is missing.
   const needsInventory = !cinemaId || (!!cinemas.data && !current);
-  const inventory = useList("/showtimes", undefined, needsInventory);
+  const inventory = useCatalogList("/showtimes", { enabled: needsInventory });
   if (cinemas.isError || (!current && inventory.isError)) return <p role="alert">{t("Không tải được danh sách rạp.")}</p>;
   if (!cinemas.data || (!current && !inventory.data)) return <p role="status">{t("Đang tải rạp…")}</p>;
   const available = new Set(inventory.data?.map(s => s.cinemaId));
@@ -114,7 +104,7 @@ export function Schedule({ movieId, cinemaId }) {
   const latestFilters = useRef(params);
   useLayoutEffect(() => { latestFilters.current = params; }, [params]);
   const [term, setTerm] = useState("");
-  const list = useList(movieId ? "/cinemas" : "/movies");
+  const list = useCatalogList(movieId ? "/cinemas" : "/movies");
   const result = useShows(movieId ? { movieId } : { cinemaId }, locale);
   if (list.isError || result.isError) return <p role="alert">{t("Không tải được lịch chiếu. Vui lòng tải lại trang.")}</p>;
   if (!list.data || !result.data) return <p role="status">{t("Đang tải suất chiếu…")}</p>;

@@ -1,8 +1,8 @@
 import { scheduleMovieLabel, useLanguage } from "../../lib/i18n.js";
 import { useMemo } from "react";
 import { Link, useLoaderData, useNavigation, useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { fetchAllItems, fetchListPage } from "../../api/list-items.js";
+import { useCatalogList } from "./use-catalog-list.js";
+import { fetchListPage } from "../../api/list-items.js";
 import { showtimeDateKey, showtimeDateLabel, showtimeTimeLabel } from "./showtime-date.js";
 
 export async function loadSchedule({ request }) {
@@ -30,18 +30,14 @@ export function SchedulePage() {
   const { items: showtimes, pagination, filters } = useLoaderData();
   const [, setParams] = useSearchParams();
   const navigation = useNavigation();
-  const catalog = useQuery({
-    queryKey: ["schedule-filter-options"],
-    queryFn: async ({ signal }) => {
-      const options = { signal, skipAuth: true, timeout: 20_000 };
-      const [movies, cinemas] = await Promise.all([
-        fetchAllItems("/movies", options),
-        fetchAllItems("/cinemas", options),
-      ]);
-      return { movies, cinemas };
-    },
-  });
-  const { movies, cinemas } = catalog.data ?? emptyCatalog;
+  const movieList = useCatalogList("/movies", filterOptions);
+  const cinemaList = useCatalogList("/cinemas", filterOptions);
+  const movies = movieList.data ?? emptyList;
+  const cinemas = cinemaList.data ?? emptyList;
+  function retryCatalog() {
+    if (movieList.isError) movieList.refetch();
+    if (cinemaList.isError) cinemaList.refetch();
+  }
   const hasPreviousPage = pagination.page > 1;
   const hasNextPage = pagination.page * pagination.pageSize < pagination.total;
   const { cinemaId = "", date = "", movieId = "", format = "" } = filters;
@@ -118,8 +114,8 @@ export function SchedulePage() {
           </label>
         </div>
 
-        {catalog.isPending ? <p role="status">{t("Đang tải dữ liệu…")}</p> :
-          catalog.isError ? <p role="alert">{t("Chưa tải được dữ liệu")} <button onClick={() => catalog.refetch()}>{t("Thử lại")}</button></p> :
+        {movieList.isPending || cinemaList.isPending ? <p role="status">{t("Đang tải dữ liệu…")}</p> :
+          movieList.isError || cinemaList.isError ? <p role="alert">{t("Chưa tải được dữ liệu")} <button onClick={retryCatalog}>{t("Thử lại")}</button></p> :
           grouped.length ? (
           <div>
             {grouped.map(({ movie, cinemas: movieCinemas }) => (
@@ -176,4 +172,5 @@ export function SchedulePage() {
   );
 }
 
-const emptyCatalog = { movies: [], cinemas: [] };
+const filterOptions = { timeout: 20_000, staleTime: 15_000 };
+const emptyList = [];
