@@ -1,0 +1,39 @@
+{
+  "services": {
+    "cinema-core": {
+      "root": ".",
+      "buildCommand": "npm ci --omit=dev"
+    },
+    "cinema-payment": {
+      "root": ".",
+      "buildCommand": "npm ci --omit=dev"
+    },
+    "cinema-notification": {
+      "root": ".",
+      "buildCommand": "npm ci --omit=dev"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/cinema-notification(/.*)?",
+      "destination": {
+        "type": "service",
+        "service": "cinema-notification"
+      }
+    },
+    {
+      "source": "/api/cinema-payment(/.*)?",
+      "destination": {
+        "type": "service",
+        "service": "cinema-payment"
+      }
+    },
+    {
+      "source": "/api/cinema-core(/.*)?",
+      "destination": {
+        "type": "service",
+        "service": "cinema-core"
+      }
+    }
+  ]
+}

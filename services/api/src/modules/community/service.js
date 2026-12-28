@@ -59,7 +59,9 @@ export function createCommunityService(repository, { assertAllowedImageUrl } = {
     },
 
     async deletePost(postId, actor) {
-      const existing = await repository.findActivePostMeta(postId);
+      const existing = await repository.findActivePostMeta(postId, {
+        includeHidden: actor.role === "admin",
+      });
       if (!existing) throw notFound("Không tìm thấy bài viết");
       if (existing.authorId !== actor.id && actor.role !== "admin") {
         throw forbidden("Chỉ tác giả hoặc quản trị viên mới có thể xóa bài viết");
@@ -148,7 +150,9 @@ export function createCommunityService(repository, { assertAllowedImageUrl } = {
     },
 
     async deleteComment(commentId, actor) {
-      const existing = await repository.findCommentMeta(commentId);
+      const existing = await repository.findCommentMeta(commentId, {
+        includeHidden: actor.role === "admin",
+      });
       if (!existing) throw notFound("Không tìm thấy bình luận");
       if (existing.authorId !== actor.id && actor.role !== "admin") {
         throw forbidden("Chỉ tác giả hoặc quản trị viên mới có thể xóa bình luận");
@@ -157,6 +161,56 @@ export function createCommunityService(repository, { assertAllowedImageUrl } = {
       const deleted = await repository.softDeleteComment(commentId);
       if (!deleted) throw notFound("Không tìm thấy bình luận");
       return { deleted: true };
+    },
+
+    async listAdminComments(query) {
+      return repository.listAdminComments(query);
+    },
+
+    async moderatePost(postId, input, actor) {
+      if (actor.role !== "admin") {
+        throw forbidden("Chỉ quản trị viên mới có quyền kiểm duyệt bình luận");
+      }
+      const moderated = await repository.moderatePost(postId, {
+        status: input.status,
+        reason: input.status === "hidden" ? (input.reason ?? null) : null,
+        moderatorId: actor.id,
+      });
+      if (!moderated) throw notFound("Không tìm thấy bình luận");
+      return moderated;
+    },
+
+    async moderateComment(commentId, input, actor) {
+      if (actor.role !== "admin") {
+        throw forbidden("Chỉ quản trị viên mới có quyền kiểm duyệt bình luận");
+      }
+      const moderated = await repository.moderateComment(commentId, {
+        status: input.status,
+        reason: input.status === "hidden" ? (input.reason ?? null) : null,
+        moderatorId: actor.id,
+      });
+      if (!moderated) throw notFound("Không tìm thấy phản hồi");
+      return moderated;
+    },
+
+    async bulkDeleteComments(input, actor) {
+      if (actor.role !== "admin") {
+        throw forbidden("Chỉ quản trị viên mới có quyền xóa hàng loạt bình luận");
+      }
+      return repository.bulkDeleteComments(input);
+    },
+
+    async bulkModerateComments(input, actor) {
+      if (actor.role !== "admin") {
+        throw forbidden("Chỉ quản trị viên mới có quyền kiểm duyệt hàng loạt bình luận");
+      }
+      return repository.bulkModerateComments(
+        {
+          ...input,
+          reason: input.targetStatus === "hidden" ? (input.reason ?? null) : null,
+        },
+        actor.id,
+      );
     },
   };
 }

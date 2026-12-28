@@ -1,10 +1,10 @@
 {
-  "total": 99,
-  "metadata": 99,
+  "total": 104,
+  "metadata": 104,
   "baseline": 0,
   "totals": {
     "core": {
-      "metadata": 95,
+      "metadata": 100,
       "baseline": 0
     },
     "payment": {
@@ -42,7 +42,7 @@
       "baseline": 0
     },
     "core/community": {
-      "metadata": 12,
+      "metadata": 17,
       "baseline": 0
     },
     "payment/internal": {
@@ -143,6 +143,11 @@
     {
       "key": "core GET /admin/combos/{id}",
       "module": "admin",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /admin/comments",
+      "module": "community",
       "source": "metadata"
     },
     {
@@ -291,6 +296,16 @@
       "source": "metadata"
     },
     {
+      "key": "core PATCH /admin/comments/{commentId}/moderation",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
+      "key": "core PATCH /admin/posts/{postId}/moderation",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
       "key": "core PATCH /comments/{commentId}",
       "module": "community",
       "source": "metadata"
@@ -318,6 +333,16 @@
     {
       "key": "core POST /admin/combos",
       "module": "admin",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /admin/comments/bulk-delete",
+      "module": "community",
+      "source": "metadata"
+    },
+    {
+      "key": "core POST /admin/comments/bulk-moderation",
+      "module": "community",
       "source": "metadata"
     },
     {

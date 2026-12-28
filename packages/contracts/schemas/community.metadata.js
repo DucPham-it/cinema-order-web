@@ -161,6 +161,88 @@ function authOp(operationId, summary, description, extra = {}) {
   };
 }
 
+const ADMIN_ID = "00000000-0000-4000-8000-000000000099";
+
+const DEMO_ADMIN_MODERATION_ITEM = {
+  id: POST_ID,
+  kind: "post",
+  postId: POST_ID,
+  parentCommentId: null,
+  author: {
+    ...DEMO_AUTHOR,
+    email: "minh.anh@example.com",
+  },
+  movie: DEMO_MOVIE,
+  content: "Phim quá mãn nhãn, âm thanh tuyệt vời!",
+  imageUrl: DEMO_POST.imageUrl,
+  moderationStatus: "hidden",
+  moderationReason: "Nội dung chứa ngôn từ không phù hợp",
+  moderatedBy: {
+    id: ADMIN_ID,
+    fullName: "Quản trị viên",
+  },
+  moderatedAt: "2026-12-28T09:00:00.000Z",
+  createdAt: "2026-12-26T12:00:00.000Z",
+  updatedAt: null,
+};
+
+const LIST_ADMIN_COMMENTS_PARAMETERS = [
+  {
+    name: "page",
+    in: "query",
+    required: false,
+    schema: { type: "integer", minimum: 1, default: 1 },
+    example: 1,
+  },
+  {
+    name: "pageSize",
+    in: "query",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+    example: 20,
+  },
+  {
+    name: "type",
+    in: "query",
+    required: false,
+    schema: { type: "string", enum: ["all", "post", "reply"], default: "all" },
+    example: "all",
+  },
+  {
+    name: "status",
+    in: "query",
+    required: false,
+    schema: { type: "string", enum: ["all", "approved", "hidden"], default: "all" },
+    example: "all",
+  },
+  {
+    name: "movieId",
+    in: "query",
+    required: false,
+    schema: { type: "string", format: "uuid" },
+    example: MOVIE_ID,
+  },
+  {
+    name: "search",
+    in: "query",
+    required: false,
+    schema: { type: "string", maxLength: 200 },
+    example: "mãn nhãn",
+  },
+];
+
+function adminOp(operationId, summary, description, extra = {}) {
+  return {
+    operationId,
+    summary,
+    tags: ["community"],
+    "x-permissions": "Admin",
+    security: [{ bearerAuth: [] }],
+    description,
+    ...extra,
+  };
+}
+
 export const communityModule = {
   service: "core",
   routes: [
@@ -423,6 +505,115 @@ export const communityModule = {
       responses: {
         200: successResponse(200, schemas.deletedResponseSchema, { deleted: true }),
         ...errorResponses([401, 403, 404, 422, 429, 500]),
+      },
+    },
+    {
+      method: "get",
+      path: "/admin/comments",
+      operation: adminOp(
+        "get_admin_comments",
+        "List user comments and replies for moderation",
+        "Return paginated user movie comments (posts) and replies (post_comments) for Admin moderation with filters by type, moderation status, movieId, and search query.",
+        { parameters: LIST_ADMIN_COMMENTS_PARAMETERS },
+      ),
+      responses: {
+        200: successResponse(200, schemas.listAdminCommentsResponseSchema, {
+          items: [DEMO_ADMIN_MODERATION_ITEM],
+          pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+          counts: { total: 1, approved: 0, hidden: 1 },
+        }),
+        ...errorResponses([401, 403, 422, 429, 500]),
+      },
+    },
+    {
+      method: "post",
+      path: "/admin/comments/bulk-delete",
+      operation: adminOp(
+        "post_admin_comments_bulk_delete",
+        "Bulk soft-delete comments and replies",
+        "Soft-delete either a list of selected posts/replies or every item matching the current moderation filters (type, status, movieId, search).",
+      ),
+      body: schemas.bulkDeleteCommentsBodySchema,
+      bodyExample: {
+        mode: "selected",
+        items: [{ id: POST_ID, kind: "post" }],
+      },
+      responses: {
+        200: successResponse(200, schemas.bulkDeleteCommentsResponseSchema, {
+          deletedPosts: 1,
+          deletedReplies: 0,
+          totalDeleted: 1,
+        }),
+        ...errorResponses([400, 401, 403, 422, 429, 500]),
+      },
+    },
+    {
+      method: "post",
+      path: "/admin/comments/bulk-moderation",
+      operation: adminOp(
+        "post_admin_comments_bulk_moderation",
+        "Bulk hide or restore comments and replies",
+        "Hide or restore either a list of selected posts/replies or every item matching the current moderation filters (type, status, movieId, search).",
+      ),
+      body: schemas.bulkModerateCommentsBodySchema,
+      bodyExample: {
+        mode: "selected",
+        targetStatus: "hidden",
+        reason: "Spam hoặc quảng cáo trái phép",
+        items: [{ id: POST_ID, kind: "post" }],
+      },
+      responses: {
+        200: successResponse(200, schemas.bulkModerateCommentsResponseSchema, {
+          updatedPosts: 1,
+          updatedReplies: 0,
+          totalUpdated: 1,
+        }),
+        ...errorResponses([400, 401, 403, 422, 429, 500]),
+      },
+    },
+    {
+      method: "patch",
+      path: "/admin/posts/{postId}/moderation",
+      operation: adminOp(
+        "patch_admin_posts_postId_moderation",
+        "Moderate a movie comment (post)",
+        "Hide or restore a user movie comment with an optional moderation reason.",
+        { parameters: [POST_ID_PARAMETER] },
+      ),
+      body: schemas.moderateContentBodySchema,
+      bodyExample: {
+        status: "hidden",
+        reason: "Nội dung chứa ngôn từ không phù hợp",
+      },
+      responses: {
+        200: successResponse(200, schemas.adminModerationItemSchema, DEMO_ADMIN_MODERATION_ITEM),
+        ...errorResponses([400, 401, 403, 404, 422, 429, 500]),
+      },
+    },
+    {
+      method: "patch",
+      path: "/admin/comments/{commentId}/moderation",
+      operation: adminOp(
+        "patch_admin_comments_commentId_moderation",
+        "Moderate a comment reply",
+        "Hide or restore a user reply with an optional moderation reason.",
+        { parameters: [COMMENT_ID_PARAMETER] },
+      ),
+      body: schemas.moderateContentBodySchema,
+      bodyExample: {
+        status: "hidden",
+        reason: "Nội dung chứa ngôn từ không phù hợp",
+      },
+      responses: {
+        200: successResponse(200, schemas.adminModerationItemSchema, {
+          ...DEMO_ADMIN_MODERATION_ITEM,
+          id: COMMENT_ID,
+          kind: "reply",
+          postId: POST_ID,
+          imageUrl: null,
+          content: "Đoạn cuối gây bất ngờ thật!",
+        }),
+        ...errorResponses([400, 401, 403, 404, 422, 429, 500]),
       },
     },
   ],

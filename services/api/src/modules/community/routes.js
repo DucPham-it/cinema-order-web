@@ -4,12 +4,16 @@ import { createCommunityRepository } from "./repository.js";
 import { createCommunityService } from "./service.js";
 import { createCommunityUploadService, MAX_IMAGE_BYTES } from "./uploads.js";
 import {
+  bulkDeleteCommentsBodySchema,
+  bulkModerateCommentsBodySchema,
   commentIdParamSchema,
   createCommentBodySchema,
   createPostBodySchema,
   createUploadUrlBodySchema,
+  listAdminCommentsQuerySchema,
   listCommentsQuerySchema,
   listPostsQuerySchema,
+  moderateContentBodySchema,
   postIdParamSchema,
   putReactionBodySchema,
   updateCommentBodySchema,
@@ -25,6 +29,14 @@ export const communityPaths = [
   "/posts/{postId}/reaction",
   "/posts/{postId}/comments",
   "/comments/{commentId}",
+];
+
+export const adminCommunityPaths = [
+  "/admin/comments",
+  "/admin/comments/bulk-delete",
+  "/admin/comments/bulk-moderation",
+  "/admin/posts/{postId}/moderation",
+  "/admin/comments/{commentId}/moderation",
 ];
 
 export function createCommunityRouter({
@@ -136,6 +148,43 @@ export function createCommunityRouter({
   router.delete("/comments/:commentId", writeLimiter, auth.authenticate, async (req, res) => {
     const { commentId } = commentIdParamSchema.parse(req.params);
     return send(res, 200, await service.deleteComment(commentId, req.user));
+  });
+
+  return router;
+}
+
+export function createCommunityAdminRouter({
+  db,
+  service = createCommunityService(createCommunityRepository(db)),
+  writeLimiter = passthrough,
+}) {
+  const router = Router();
+
+  router.get("/admin/comments", async (req, res) => {
+    const query = listAdminCommentsQuerySchema.parse(req.query);
+    return send(res, 200, await service.listAdminComments(query));
+  });
+
+  router.post("/admin/comments/bulk-delete", writeLimiter, async (req, res) => {
+    const body = bulkDeleteCommentsBodySchema.parse(req.body);
+    return send(res, 200, await service.bulkDeleteComments(body, req.user));
+  });
+
+  router.post("/admin/comments/bulk-moderation", writeLimiter, async (req, res) => {
+    const body = bulkModerateCommentsBodySchema.parse(req.body);
+    return send(res, 200, await service.bulkModerateComments(body, req.user));
+  });
+
+  router.patch("/admin/posts/:postId/moderation", writeLimiter, async (req, res) => {
+    const { postId } = postIdParamSchema.parse(req.params);
+    const body = moderateContentBodySchema.parse(req.body);
+    return send(res, 200, await service.moderatePost(postId, body, req.user));
+  });
+
+  router.patch("/admin/comments/:commentId/moderation", writeLimiter, async (req, res) => {
+    const { commentId } = commentIdParamSchema.parse(req.params);
+    const body = moderateContentBodySchema.parse(req.body);
+    return send(res, 200, await service.moderateComment(commentId, body, req.user));
   });
 
   return router;

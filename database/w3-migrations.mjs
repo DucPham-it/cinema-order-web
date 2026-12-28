@@ -10,6 +10,7 @@ const migrations = [
   "007_google_login_challenges.sql",
   "008_booking_showtime_snapshot.sql",
   "009_community_posts.sql",
+  "010_community_moderation.sql",
 ];
 
 export async function migrateWeek3(client) {

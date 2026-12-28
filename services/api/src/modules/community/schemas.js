@@ -1,6 +1,9 @@
 export {
   REACTION_TYPES,
   reactionTypeSchema,
+  MODERATION_STATUSES,
+  moderationStatusSchema,
+  moderationKindSchema,
   uuidSchema,
   safeImageUrlSchema,
   postIdParamSchema,
@@ -13,4 +16,9 @@ export {
   createCommentBodySchema,
   updateCommentBodySchema,
   createUploadUrlBodySchema,
+  listAdminCommentsQuerySchema,
+  moderateContentBodySchema,
+  bulkDeleteItemSchema,
+  bulkDeleteCommentsBodySchema,
+  bulkModerateCommentsBodySchema,
 } from "../../../../../packages/contracts/schemas/community.js";
