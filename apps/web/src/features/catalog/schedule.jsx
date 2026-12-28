@@ -1,9 +1,9 @@
 import { useLanguage } from "../../lib/i18n.js";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { fetchAllItems } from "../../api/list-items.js";
-import { cinemaDateTime, showtimeTimeLabel } from "./showtime-date.js";
+import { cinemaDateTime } from "./showtime-date.js";
 
 import { cinemaTimeZone } from "../../lib/format.js";
 
@@ -19,11 +19,15 @@ function useList(path, params, enabled = true) {
   });
 }
 
-function useShows(params, enabled = true) {
-  const result = useList("/showtimes", params, enabled);
-  const shows = (result.data ?? []).map(show => ({
-    ...show, day: calendar.format(new Date(show.startsAt)), time: showtimeTimeLabel(show.startsAt),
-  }));
+function useShows(params, locale) {
+  const result = useList("/showtimes", params);
+  const shows = useMemo(() => {
+    const clock = cinemaDateTime(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    return (result.data ?? []).map(show => {
+      const start = new Date(show.startsAt);
+      return { ...show, day: calendar.format(start), time: clock.format(start) };
+    });
+  }, [result.data, locale]);
   return { ...result, shows };
 }
 
@@ -46,8 +50,9 @@ function CinemaPicker({ cinemas, renderMatches }) {
   });
   const regions = [...new Set(cinemas.map(region).filter(Boolean))].sort();
   const selected = regions.includes(area) ? area : "";
+  const query = searchable(term);
   const matches = cinemas.filter(c => (!selected || region(c) === selected) &&
-    searchable([c.name, c.address, region(c)].join(" ")).includes(searchable(term)));
+    searchable([c.name, c.address, region(c)].join(" ")).includes(query));
   return <>
     <div className="show-filters">
       <label>{t("Khu vực")}<select value={selected} onChange={event => {
@@ -68,8 +73,11 @@ export function CinemasPage() {
   const { t } = useLanguage();
   const [params, setParams] = useSearchParams();
   const cinemas = useList("/cinemas");
-  const current = cinemas.data?.find(c => c.id === params.get("cinemaId"));
-  const inventory = useList("/showtimes", undefined, !current);
+  const cinemaId = params.get("cinemaId");
+  const current = cinemas.data?.find(c => c.id === cinemaId);
+  // A direct link only needs the full inventory if its cinema is missing.
+  const needsInventory = !cinemaId || (!!cinemas.data && !current);
+  const inventory = useList("/showtimes", undefined, needsInventory);
   if (cinemas.isError || (!current && inventory.isError)) return <p role="alert">{t("Không tải được danh sách rạp.")}</p>;
   if (!cinemas.data || (!current && !inventory.data)) return <p role="status">{t("Đang tải rạp…")}</p>;
   const available = new Set(inventory.data?.map(s => s.cinemaId));
@@ -90,12 +98,12 @@ export function CinemasPage() {
 }
 
 function Slots({ shows, title }) {
-  const { t, locale } = useLanguage();
+  const { t } = useLanguage();
   return [...new Set(shows.map(s => s.format))].map(format => <div className="slot-row" key={format}>
     <strong>{format}</strong>
     {shows.filter(s => s.format === format).map(s =>
-      <Link key={s.id} to={'/showtimes/' + s.id + '/seats'} aria-label={[title, showtimeTimeLabel(s.startsAt, locale), format, t("Chọn ghế")].join(" · ")}>
-        <time dateTime={s.startsAt}>{showtimeTimeLabel(s.startsAt, locale)}</time>
+      <Link key={s.id} to={'/showtimes/' + s.id + '/seats'} aria-label={[title, s.time, format, t("Chọn ghế")].join(" · ")}>
+        <time dateTime={s.startsAt}>{s.time}</time>
       </Link>)}
   </div>);
 }
@@ -107,13 +115,14 @@ export function Schedule({ movieId, cinemaId }) {
   useLayoutEffect(() => { latestFilters.current = params; }, [params]);
   const [term, setTerm] = useState("");
   const list = useList(movieId ? "/cinemas" : "/movies");
-  const result = useShows(movieId ? { movieId } : { cinemaId });
+  const result = useShows(movieId ? { movieId } : { cinemaId }, locale);
   if (list.isError || result.isError) return <p role="alert">{t("Không tải được lịch chiếu. Vui lòng tải lại trang.")}</p>;
   if (!list.data || !result.data) return <p role="status">{t("Đang tải suất chiếu…")}</p>;
   const pinned = movieId && params.get("cinemaId");
   const shows = pinned ? result.shows.filter(s => s.cinemaId === pinned) : result.shows;
   const week = Array.from({ length: 7 }, (_, i) => calendar.format(Date.now() + i * 86400000));
-  const days = [...new Set([...week, ...shows.map(s => s.day)])].sort();
+  const showDays = new Set(shows.map(s => s.day));
+  const days = [...new Set([...week, ...showDays])].sort();
   const date = params.get("date") || shows[0]?.day || week[0];
   const format = params.get("format") || "";
   const from = params.get("fromTime") || "";
@@ -134,13 +143,14 @@ export function Schedule({ movieId, cinemaId }) {
     groups.get(id).push(show);
   }
   const items = list.data.filter(item => groups.has(item.id));
-  const movies = cinemaId && items.filter(m => searchable(m.title).includes(searchable(term)));
+  const query = searchable(term);
+  const movies = cinemaId && items.filter(m => searchable(m.title).includes(query));
   const weekday = cinemaDateTime(locale, { weekday: "short" });
   const shortDate = cinemaDateTime(locale, { day: "2-digit", month: locale === "vi-VN" ? "2-digit" : "short" });
   return <section aria-label={t("Lịch chiếu")}>
     {pinned && <button onClick={() => change("cinemaId", "")}>{t("Xem tất cả rạp")}</button>}
     <div className="schedule-days" aria-label={t("Ngày chiếu")}>
-      {days.map(day => <button key={day} aria-pressed={day === date} disabled={!shows.some(s => s.day === day)}
+      {days.map(day => <button key={day} aria-pressed={day === date} disabled={!showDays.has(day)}
         onClick={() => change("date", day)}>
         {day === week[0] ? t("Hôm nay") : day === week[1] ? t("Ngày mai") : weekday.format(new Date(day))}
         <strong>{shortDate.format(new Date(day)).replace("-", "/")}</strong>
