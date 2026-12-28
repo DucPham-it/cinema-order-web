@@ -372,7 +372,7 @@ export function AdminComments() {
     if (lock.current || blocked || !session.isCurrent(session.version)) return;
     if (
       !window.confirm(
-        t("Xóa vĩnh viễn bình luận của {name}? Hành động này không thể hoàn tác.", {
+        t("Xóa bình luận của {name}? Bình luận sẽ bị gỡ khỏi giao diện người dùng.", {
           name: item.author.fullName,
         }),
       )
@@ -410,11 +410,11 @@ export function AdminComments() {
 
     const confirmText = isFilterMode
       ? hasActiveFilter
-        ? t("Xóa tất cả {count} bình luận khớp với bộ lọc hiện tại? Hành động này không thể hoàn tác.", {
+        ? t("Xóa tất cả {count} bình luận khớp với bộ lọc hiện tại? Các bình luận này sẽ bị gỡ khỏi giao diện người dùng.", {
             count,
           })
-        : t("Xóa tất cả {count} bình luận? Hành động này không thể hoàn tác.", { count })
-      : t("Xóa {count} bình luận đã chọn? Hành động này không thể hoàn tác.", { count });
+        : t("Xóa tất cả {count} bình luận? Các bình luận này sẽ bị gỡ khỏi giao diện người dùng.", { count })
+      : t("Xóa {count} bình luận đã chọn? Các bình luận này sẽ bị gỡ khỏi giao diện người dùng.", { count });
 
     if (!window.confirm(confirmText)) return;
 
