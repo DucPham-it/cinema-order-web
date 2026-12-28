@@ -32,7 +32,7 @@ After giảm 75.652 byte ở VI (28,9%) và 61.639 byte ở EN (23,6%). Before t
 | Median FCP | 923 ms | 915 ms |
 | Median LCP | 1.043 ms | 1.031 ms |
 
-Lighthouse 12.8.2 chạy preset Desktop với simulated throttling và chặn Google Fonts ở cả hai bản để so sánh ổn định. Median production 96/100 là mốc lịch sử. Đo bundle dùng trình duyệt có truy cập Google Fonts và quan sát được stylesheet trả về thành công ở cả hai bản. JSON từng lượt và danh sách tài nguyên nằm tại `perf-results/initial-bundle-before/` và `perf-results/initial-bundle-after/`.
+Lighthouse 12.8.2 chạy preset Desktop với simulated throttling và chặn Google Fonts ở cả hai bản để so sánh ổn định. Median production 96/100 là mốc lịch sử. Đo bundle dùng trình duyệt có truy cập Google Fonts và quan sát được stylesheet trả về thành công ở cả hai bản. JSON từng lượt và danh sách tài nguyên nằm tại [Before evidence](./before/) và [After evidence](./after/).
 
 ## Kiểm thử
 
@@ -58,3 +58,10 @@ Lighthouse 12.8.2 chạy preset Desktop với simulated throttling và chặn Go
 
 - Lần mở chi tiết phim và lần chuyển EN đầu tiên có thêm tải chunk. Nếu chunk EN lỗi khi tải, phiên hiện tại vẫn dùng được tiếng Việt. Người dùng đã chọn EN có thể phải tải lại ứng dụng sau khi kết nối hoặc triển khai ổn định.
 - Core, thanh toán và Google SDK trong kiểm thử dùng fixture hoặc mock. Docker engine cục bộ không hoạt động, nên chưa xác minh Compose/Core thật, Google OAuth bằng tài khoản thật hay giao dịch production. Kết luận ngân sách áp dụng cho production build đã đo qua preview.
+
+## Phiên bản mã nguồn
+
+- Before base SHA: `c9d5888f97942a55a68cc571225c8b1004bdd903`.
+- After implementation SHA: `933109f1af83deea59885b9a032ad21b0a41c98a`.
+- Các phép đo được thực hiện trên working tree trước khi commit. SHA trên dùng để đối chiếu phiên bản mã nguồn, không khẳng định phép đo được thực hiện từ clean checkout.
+- Raw evidence: [Before](./before/) và [After](./after/).
