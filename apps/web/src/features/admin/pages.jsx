@@ -6,7 +6,7 @@ import { adminResetPasswordSchema, userIdParamsSchema } from "../../../../../pac
 import { formField } from "../../lib/form-schema.js";
 import { api } from "../../api/client.js";
 import { fetchAllItems } from "../../api/list-items.js";
-import { AccountForm } from "../auth/pages.jsx";
+import { AccountForm } from "../auth/account-form.jsx";
 import { staffSchema, password } from "../auth/validation.js";
 import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";

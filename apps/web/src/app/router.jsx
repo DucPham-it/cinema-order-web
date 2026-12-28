@@ -22,7 +22,8 @@ function RequireSession({ roles }) {
   return <Outlet />;
 }
 
-const auth = name => async () => ({ Component: (await import("../features/auth/pages.jsx"))[name] });
+const signIn = name => async () => ({ Component: (await import("../features/auth/sign-in.jsx"))[name] });
+const account = name => async () => ({ Component: (await import("../features/auth/account-pages.jsx"))[name] });
 const admin = name => async () => ({ Component: (await import("../features/admin/pages.jsx"))[name] });
 
 function RouteLoading() {
@@ -58,20 +59,20 @@ export const router = createBrowserRouter([{
     { path: "movies/:movieId",
       shouldRevalidate: ({ currentParams, nextParams }) => currentParams.movieId !== nextParams.movieId,
       lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },
-    { path: "login", lazy: auth("LoginPage") },
-    { path: "register", lazy: auth("RegisterPage") },
-    { path: "verify-email", lazy: auth("VerifyPage") },
-    { path: "resend-verification", lazy: auth("ResendVerificationPage") },
-    { path: "forgot-password", lazy: auth("ForgotPasswordPage") },
-    { path: "reset-password", lazy: auth("ResetPasswordPage") },
+    { path: "login", lazy: signIn("LoginPage") },
+    { path: "register", lazy: signIn("RegisterPage") },
+    { path: "verify-email", lazy: account("VerifyPage") },
+    { path: "resend-verification", lazy: account("ResendVerificationPage") },
+    { path: "forgot-password", lazy: account("ForgotPasswordPage") },
+    { path: "reset-password", lazy: account("ResetPasswordPage") },
     ...bookingRoutes,
     { path: "showtimes/:showtimeId/seats", lazy: async () => {
       const { SeatMapPage } = await import("../features/seatmap/page.jsx");
       return { Component: () => <SeatMapPage checkoutEnabled={hasRoute("checkout")} /> };
     } },
     { Component: RequireSession, children: [
-      { path: "profile", lazy: auth("ProfilePage") },
-      { path: "account/password", lazy: auth("PasswordPage") },
+      { path: "profile", lazy: account("ProfilePage") },
+      { path: "account/password", lazy: account("PasswordPage") },
     ] },
     { Component: () => <RequireSession roles={["admin"]} />, children: [
       { path: "admin/users/new", lazy: admin("StaffCreatePage") },

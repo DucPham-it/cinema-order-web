@@ -1,0 +1,546 @@
+import { AccountForm, emailField } from "./account-form.jsx";
+import { useLanguage } from "../../lib/i18n.js";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { api } from "../../api/client.js";
+import { useSession, roleHome } from "../../app/providers.jsx";
+import { requestMessage } from "../../components/form.jsx";
+import { Button } from "../../components/ui/button.jsx";
+import { currentPassword, email, password, fullName } from "./validation.js";
+import {
+  loginSchema, registerSchema,
+} from "../../../../../packages/contracts/schemas/auth.js";
+import {
+  GoogleLogin,
+  GoogleOAuthProvider,
+} from "@react-oauth/google";
+
+const passwordField = { name: "password", label: "Mật khẩu", type: "password", autoComplete: "current-password" };
+
+function useGoogleAuthFlow({ session, navigate, authInFlight, otherBusy, mode }) {
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
+  const googleEnabled = Boolean(googleClientId);
+
+  const [googleError, setGoogleError] = useState("");
+  const [googleErrorCode, setGoogleErrorCode] = useState("");
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [challenge, setChallenge] = useState(null);
+  const [challengeLoading, setChallengeLoading] = useState(false);
+  const [challengeAttempt, setChallengeAttempt] = useState(0);
+  const [retryRequired, setRetryRequired] = useState(false);
+
+  // Quản lý vòng đời component chứa Google Sign-In.
+  const mounted = useRef(false);
+  // Challenge hiện tại được phép sử dụng.
+  const activeChallenge = useRef(null);
+  // Dùng chung request khi StrictMode chạy effect hai lần.
+  const challengeRequest = useRef(null);
+  // Đọc trạng thái session hiện hành thay vì closure cũ.
+  const latestSession = useRef(session);
+
+  useLayoutEffect(() => {
+    latestSession.current = session;
+  }, [session]);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      // Callback được lưu bởi Google SDK không còn hợp lệ sau khi unmount.
+      activeChallenge.current = null;
+    };
+  }, []);
+
+  const canPrepareChallenge =
+    googleEnabled &&
+    session.ready &&
+    !session.user &&
+    session.logoutStatus === "idle" &&
+    !otherBusy &&
+    !googleBusy &&
+    !retryRequired;
+
+  function invalidateChallenge() {
+    activeChallenge.current = null;
+    challengeRequest.current = null;
+    setChallenge(null);
+  }
+
+  function isCurrentChallenge(candidate) {
+    const currentSession = latestSession.current;
+    return (
+      mounted.current &&
+      candidate != null &&
+      activeChallenge.current === candidate &&
+      currentSession.isCurrent(candidate.version) &&
+      currentSession.ready &&
+      !currentSession.user &&
+      currentSession.logoutStatus === "idle" &&
+      Date.now() < candidate.expiresAt &&
+      !authInFlight.current
+    );
+  }
+
+  useEffect(() => {
+    if (!canPrepareChallenge) return;
+
+    let active = true;
+    let expiryTimer;
+    let issuedChallenge;
+
+    const version = session.version;
+    setChallengeLoading(true);
+
+    const cached = challengeRequest.current;
+    if (
+      !cached ||
+      cached.version !== version ||
+      cached.attempt !== challengeAttempt
+    ) {
+      const startedAt = Date.now();
+      const promise = api.post(
+        "/auth/google/challenge",
+        {},
+        {
+          skipAuth: true,
+          withCredentials: true,
+        },
+      ).then(({ data }) => {
+        const result = data?.data;
+        if (
+          typeof result?.nonce !== "string" ||
+          !/^[a-f0-9]{64}$/.test(result.nonce) ||
+          result.expiresIn !== 300
+        ) {
+          throw new Error("Invalid Google challenge");
+        }
+        return {
+          nonce: result.nonce,
+          expiresAt: startedAt + result.expiresIn * 1000,
+          version,
+        };
+      });
+
+      challengeRequest.current = {
+        version,
+        attempt: challengeAttempt,
+        promise,
+      };
+    }
+
+    challengeRequest.current.promise
+      .then(result => {
+        if (!active || !mounted.current || !session.isCurrent(version)) return;
+
+        const remaining = result.expiresAt - Date.now();
+        if (remaining <= 0) {
+          invalidateChallenge();
+          setRetryRequired(true);
+          setGoogleErrorCode("");
+          setGoogleError(
+            mode === "register"
+              ? "Phiên đăng ký Google đã hết hạn."
+              : "Phiên đăng nhập Google đã hết hạn.",
+          );
+          return;
+        }
+
+        issuedChallenge = result;
+        activeChallenge.current = result;
+        setChallenge(result);
+
+        expiryTimer = setTimeout(() => {
+          if (!active || activeChallenge.current !== result) return;
+          invalidateChallenge();
+          setRetryRequired(true);
+          setGoogleErrorCode("");
+          setGoogleError(
+            mode === "register"
+              ? "Phiên đăng ký Google đã hết hạn. Vui lòng thử lại."
+              : "Phiên đăng nhập Google đã hết hạn. Vui lòng thử lại.",
+          );
+        }, remaining);
+      })
+      .catch(error => {
+        if (!active || !mounted.current) return;
+        invalidateChallenge();
+        setRetryRequired(true);
+        setGoogleErrorCode("");
+        setGoogleError(requestMessage(error));
+      })
+      .finally(() => {
+        if (active && mounted.current) setChallengeLoading(false);
+      });
+
+    return () => {
+      active = false;
+      clearTimeout(expiryTimer);
+      if (activeChallenge.current === issuedChallenge) {
+        activeChallenge.current = null;
+      }
+    };
+  }, [canPrepareChallenge, challengeAttempt, session.version, mode]);
+
+  function retryGoogleChallenge() {
+    if (authInFlight.current || !mounted.current) return;
+    invalidateChallenge();
+    setGoogleError("");
+    setGoogleErrorCode("");
+    setRetryRequired(false);
+    setChallengeLoading(true);
+    setChallengeAttempt(previous => previous + 1);
+  }
+
+  function rejectGoogleChallenge(candidate, message) {
+    if (!isCurrentChallenge(candidate)) return;
+    invalidateChallenge();
+    setChallengeLoading(false);
+    setRetryRequired(true);
+    setGoogleErrorCode("");
+    setGoogleError(message);
+  }
+
+  function clearGoogleErrors() {
+    setGoogleError("");
+    setGoogleErrorCode("");
+    setRetryRequired(false);
+  }
+
+  async function handleGoogleSuccess(response, candidate) {
+    // Callback cũ, hết hạn, unmount, form submit hoặc thay đổi session đều bị bỏ qua.
+    if (!isCurrentChallenge(candidate)) return;
+
+    if (typeof response?.credential !== "string" || !response.credential) {
+      rejectGoogleChallenge(candidate, "Không nhận được thông tin từ Google.");
+      return;
+    }
+
+    authInFlight.current = true;
+    const expectedVersion = candidate.version + 1;
+    invalidateChallenge();
+
+    setGoogleError("");
+    setGoogleErrorCode("");
+    setGoogleBusy(true);
+
+    try {
+      const user = await session.signIn({ credential: response.credential }, "google");
+      if (!mounted.current || !session.isCurrent(expectedVersion)) return;
+      navigate(roleHome(user.role), { replace: true });
+    } catch (error) {
+      if (!mounted.current || !session.isCurrent(expectedVersion)) return;
+      setRetryRequired(true);
+      const code = error.response?.data?.error?.code ?? "";
+      setGoogleErrorCode(code);
+
+      if (code === "EMAIL_ALREADY_EXISTS") {
+        setGoogleError("Email đã có tài khoản. Vui lòng đăng nhập bằng mật khẩu.");
+      } else if (code === "GOOGLE_CHALLENGE_INVALID") {
+        setGoogleError(
+          mode === "register"
+            ? "Phiên đăng ký Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại."
+            : "Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.",
+        );
+      } else if (code === "INVALID_CREDENTIALS") {
+        setGoogleError("Không thể xác thực tài khoản Google.");
+      } else if (code === "FORBIDDEN") {
+        setGoogleError("Tài khoản này không hỗ trợ đăng nhập bằng Google.");
+      } else {
+        setGoogleError(requestMessage(error));
+      }
+    } finally {
+      authInFlight.current = false;
+      if (mounted.current) setGoogleBusy(false);
+    }
+  }
+
+  return {
+    googleEnabled,
+    googleClientId,
+    googleBusy,
+    googleError,
+    googleErrorCode,
+    challenge,
+    challengeLoading,
+    retryRequired,
+    isCurrentChallenge,
+    invalidateChallenge,
+    clearGoogleErrors,
+    retryGoogleChallenge,
+    rejectGoogleChallenge,
+    handleGoogleSuccess,
+  };
+}
+
+// Use the same width across the supported breakpoints. The React adapter calls
+// initialize and renderButton again on a width change, replacing Google's iframe.
+const preferredGoogleButtonWidth = 260;
+// The Google iframe extends 10px beyond the requested button width on each side.
+const googleFrameInlineGutter = 20;
+
+// The SDK reads locale when its provider mounts. Remount only the widget,
+// keeping the existing challenge and ignoring events from the replaced script.
+function GoogleButton({ google, isRegister, language }) {
+  const { t } = useLanguage();
+  const [ready, setReady] = useState(false);
+  const [buttonWidth, setButtonWidth] = useState(preferredGoogleButtonWidth);
+  const buttonWrap = useRef(null);
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
+  useLayoutEffect(() => {
+    const wrap = buttonWrap.current;
+    if (!wrap) return;
+    const updateWidth = () => {
+      const available = Math.floor(wrap.getBoundingClientRect().width) - googleFrameInlineGutter;
+      if (available > 0) setButtonWidth(Math.min(available, preferredGoogleButtonWidth));
+    };
+    updateWidth();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(wrap);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <GoogleOAuthProvider
+      locale={language}
+      clientId={google.googleClientId}
+      onScriptLoadSuccess={() => {
+        if (active.current && google.isCurrentChallenge(google.challenge)) {
+          setReady(true);
+        }
+      }}
+      onScriptLoadError={() => {
+        if (!active.current) return;
+        google.rejectGoogleChallenge(
+          google.challenge,
+          isRegister
+            ? "Không thể tải Google Sign-In. Vui lòng thử lại hoặc đăng ký bằng email."
+            : "Không thể tải Google Sign-In. Vui lòng thử lại hoặc đăng nhập bằng mật khẩu.",
+        );
+      }}
+    >
+      {!ready && <p role="status">{t("Đang tải Google Sign-In…")}</p>}
+
+      <div ref={buttonWrap} className="google-auth-button-wrap">
+        {/* Override the adapter's fixed 40px host height so the iframe can fit. */}
+        <GoogleLogin
+          nonce={google.challenge.nonce}
+          text={isRegister ? "signup_with" : "signin_with"}
+          theme="outline"
+          size="large"
+          shape="rectangular"
+          width={buttonWidth}
+          containerProps={{ className: "google-auth-button-host", style: { height: "auto" } }}
+          onSuccess={response => active.current && google.handleGoogleSuccess(response, google.challenge)}
+          onError={() =>
+            active.current && google.rejectGoogleChallenge(
+              google.challenge,
+              isRegister ? "Đăng ký Google thất bại." : "Đăng nhập Google thất bại.",
+            )
+          }
+        />
+      </div>
+    </GoogleOAuthProvider>
+  );
+}
+
+function GoogleAuthSection({ mode, session, otherBusy, google }) {
+  const { t, language } = useLanguage();
+  if (!google.googleEnabled || session.user) return null;
+
+  const isRegister = mode === "register";
+  const retryLabel = isRegister ? "Thử lại đăng ký Google" : "Thử lại đăng nhập Google";
+  const busyLabel = isRegister ? "Đang xác thực tài khoản Google…" : "Đang đăng nhập Google…";
+  const preparingLabel = isRegister ? "Đang chuẩn bị đăng ký Google…" : "Đang chuẩn bị đăng nhập Google…";
+
+  return (
+    <div className="google-auth google-sign-in">
+      <div className="google-divider login-divider">
+        <span>{t("hoặc")}</span>
+      </div>
+
+      {google.googleBusy ? (
+        <p role="status">{t(busyLabel)}</p>
+      ) : otherBusy || !session.ready ? (
+        <p role="status">{t("Đang xử lý phiên đăng nhập…")}</p>
+      ) : google.retryRequired ? (
+        <Button type="button" onClick={google.retryGoogleChallenge}>
+          {t(retryLabel)}
+        </Button>
+      ) : google.challengeLoading || !google.challenge ? (
+        <p role="status">{t(preparingLabel)}</p>
+      ) : google.challenge.version !== session.version ? (
+        <Button type="button" onClick={google.retryGoogleChallenge}>
+          {t(retryLabel)}
+        </Button>
+      ) : (
+        <GoogleButton key={google.challenge.nonce + ":" + language}
+          google={google} isRegister={isRegister} language={language} />
+      )}
+
+      {isRegister && <p className="google-auth-note muted">
+        {t("Lần đầu đăng ký bằng Google sẽ tạo tài khoản mới.")}
+      </p>}
+
+      {google.googleError && (
+        <p role="alert" className="field-error google-auth-error">
+          {t(google.googleError)}
+          {isRegister && google.googleErrorCode === "EMAIL_ALREADY_EXISTS" && (
+            <>
+              {" "}
+              <Link to="/login" className="google-text-button">
+                {t("Đăng nhập bằng mật khẩu")}
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function LoginPage() {
+  const { t } = useLanguage();
+  const session = useSession();
+  const navigate = useNavigate();
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const authInFlight = useRef(false);
+  const mounted = useRef(false);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  const google = useGoogleAuthFlow({
+    session,
+    navigate,
+    authInFlight,
+    otherBusy: passwordBusy,
+    mode: "login",
+  });
+
+  async function handlePasswordLogin(values) {
+    if (authInFlight.current) {
+      throw new Error("Đang thực hiện đăng nhập.");
+    }
+    authInFlight.current = true;
+    const expectedVersion = session.version + 1;
+    // Vô hiệu hóa toàn bộ Google callback cũ trước khi bắt đầu đăng nhập mật khẩu.
+    google.invalidateChallenge();
+    google.clearGoogleErrors();
+    setPasswordBusy(true);
+
+    try {
+      const user = await session.signIn(values);
+      if (mounted.current && session.isCurrent(expectedVersion)) {
+        navigate(roleHome(user.role), { replace: true });
+      }
+    } finally {
+      authInFlight.current = false;
+      if (mounted.current) setPasswordBusy(false);
+    }
+  }
+
+  return (
+    <AccountForm
+      title={t("Đăng nhập")}
+      subtitle={t("Chào mừng bạn trở lại Starlight.")}
+      schema={loginSchema.extend({
+        email,
+        password: currentPassword("Nhập mật khẩu."),
+      })}
+      fields={[emailField, { ...passwordField, showPasswordToggle: true }]}
+      defaults={{ email: "", password: "" }}
+      submitLabel={t("Đăng nhập")}
+      disabled={google.googleBusy || passwordBusy || !session.ready}
+      submit={handlePasswordLogin}
+      footer={
+        <>
+          {t("Chưa có tài khoản? ")}<Link to="/register">{t("Đăng ký")}</Link>
+          {" · "}
+          <Link to="/resend-verification">{t("Gửi lại xác thực")}</Link>
+          {" · "}
+          <Link to="/forgot-password">{t("Quên mật khẩu?")}</Link>
+        </>
+      }
+    >
+      <GoogleAuthSection
+        mode="login"
+        session={session}
+        otherBusy={passwordBusy}
+        google={google}
+      />
+    </AccountForm>
+  );
+}
+
+export function RegisterPage() {
+  const { t } = useLanguage();
+  const session = useSession();
+  const navigate = useNavigate();
+  const [registerBusy, setRegisterBusy] = useState(false);
+  const authInFlight = useRef(false);
+  const mounted = useRef(false);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  const google = useGoogleAuthFlow({
+    session,
+    navigate,
+    authInFlight,
+    otherBusy: registerBusy,
+    mode: "register",
+  });
+
+  async function handleRegister(values) {
+    if (authInFlight.current) {
+      throw new Error("Đang thực hiện đăng ký.");
+    }
+    authInFlight.current = true;
+    // Vô hiệu hóa Google callback cũ khi người dùng chọn đăng ký bằng email/mật khẩu.
+    google.invalidateChallenge();
+    google.clearGoogleErrors();
+    setRegisterBusy(true);
+
+    try {
+      await api.post("/auth/register", values, { skipAuth: true });
+    } finally {
+      authInFlight.current = false;
+      if (mounted.current) setRegisterBusy(false);
+    }
+  }
+
+  return (
+    <AccountForm
+      title={t("Đăng ký")}
+      subtitle={t("Tạo tài khoản mới")}
+      schema={registerSchema.extend({ fullName, email, password })}
+      fields={[
+        { name: "fullName", label: "Họ tên", autoComplete: "name" },
+        emailField,
+        { ...passwordField, autoComplete: "new-password" },
+      ]}
+      defaults={{ fullName: "", email: "", password: "" }}
+      disabled={google.googleBusy || registerBusy || !session.ready}
+      submit={handleRegister}
+      success={t("Yêu cầu đã được tiếp nhận. Kiểm tra email để xác thực tài khoản.")}
+      footer={<Link to="/login">{t("Quay lại đăng nhập")}</Link>}
+    >
+      <GoogleAuthSection
+        mode="register"
+        session={session}
+        otherBusy={registerBusy}
+        google={google}
+      />
+    </AccountForm>
+  );
+}
