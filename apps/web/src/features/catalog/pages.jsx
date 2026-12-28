@@ -1,5 +1,5 @@
 import { MovieCommentsSection } from "../community/MovieCommentsSection.jsx";
-import { catalogLabel, useLanguage } from "../../lib/i18n.js";
+import { catalogLabel, genreLabel, useLanguage } from "../../lib/i18n.js";
 import { Schedule } from "./schedule.jsx";
 import details from "./cinestar-details.json";
 import { BookingTimeline } from "../../components/booking-timeline.jsx";
@@ -149,6 +149,16 @@ function HeroCarousel({ movies }) {
   );
 }
 
+function usePublicGenres(enabled = true) {
+  return useQuery({
+    queryKey: ["public-genres"],
+    queryFn: ({ signal }) => fetchAllItems("/genres", { signal, skipAuth: true }),
+    enabled,
+    // Refresh on navigation even if another session just renamed a genre.
+    staleTime: 0,
+  });
+}
+
 function BannerArt({ movie }) {
   const posterUrl = movie.posterUrl?.trim();
   const [posterFailed, setPosterFailed] = useState(false);
@@ -186,10 +196,10 @@ function MovieSearch({ initial, status, genreId }) {
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const submit = useSubmit();
-  const genres = useQuery({
-    queryKey: ["public-genres"],
-    queryFn: ({ signal }) => fetchAllItems("/genres", { signal, skipAuth: true }),
-  });
+  const genres = usePublicGenres();
+  const loading = genres.isPending || (!genres.isFetchedAfterMount && genres.isFetching);
+  const unavailable = loading || genres.isError;
+  const options = unavailable ? [] : genres.data ?? [];
   useEffect(() => {
     const timer = setTimeout(() => setTerm(text.trim()), 250);
     return () => clearTimeout(timer);
@@ -219,12 +229,14 @@ function MovieSearch({ initial, status, genreId }) {
         <ul>{suggestions.data?.items.map(item => <li key={item.id}><Link to={"/movies/" + item.id} data-no-translate="">{item.title}</Link></li>)}</ul>
       </div>}
     </div>
-    <select name="genreId" aria-label={t("Thể loại phim")} value={genreId} disabled={genres.isPending || genres.isError}
+    {/* Disabled controls are omitted from form submissions. */}
+    {unavailable && genreId && <input type="hidden" name="genreId" value={genreId} />}
+    <select name="genreId" aria-label={t("Thể loại phim")} value={unavailable ? "" : genreId} disabled={unavailable}
       onChange={event => { setOpen(false); void submit(event.currentTarget.form); }}>
-      <option value="">{genres.isPending ? t("Đang tải thể loại…") : genres.isError ? t("Chưa tải được thể loại") : t("Tất cả thể loại")}</option>
-      {genreId && !genres.data?.some(genre => genre.id === genreId) &&
+      <option value="">{loading ? t("Đang tải thể loại…") : genres.isError ? t("Chưa tải được thể loại") : t("Tất cả thể loại")}</option>
+      {!unavailable && genreId && !options.some(genre => genre.id === genreId) &&
         <option value={genreId}>{t("Thể loại không có trong danh sách")}</option>}
-      {genres.data?.map(genre => <option key={genre.id} value={genre.id}>{t(catalogLabel(genre.name))}</option>)}
+      {options.map(genre => <option key={genre.id} value={genre.id} data-no-translate="">{genreLabel(genre.name, t)}</option>)}
     </select>
   </Form>;
 }
@@ -264,7 +276,7 @@ export function MoviesPage() {
           </nav>
         </div>
 
-        <MovieSearch key={q} initial={q} status={status} genreId={genreId} />
+        <MovieSearch key={JSON.stringify([q, status])} initial={q} status={status} genreId={genreId} />
 
         <section aria-label={t("Kết quả tìm phim")} aria-busy={navigation.state !== "idle"}>
           {items.length ? (
@@ -361,20 +373,20 @@ export function MoviePage() {
   const { movie } = useLoaderData();
   const info = details[movie.id] ?? {};
   const posterUrl = movie.posterUrl?.trim();
-  const genreIds = Object.hasOwn(movie, "genreIds") ? (movie.genreIds ?? []) : null;
-  const shouldLoadGenres = !!genreIds?.length;
-  const genres = useQuery({
-    queryKey: ["public-genres"],
-    queryFn: ({ signal }) => fetchAllItems("/genres", { signal, skipAuth: true }),
-    enabled: shouldLoadGenres,
-  });
+  const genreIds = !Object.hasOwn(movie, "genreIds") ? null
+    : Array.isArray(movie.genreIds) ? movie.genreIds : [];
+  const shouldLoadGenres = Boolean(genreIds?.length);
+  const genres = usePublicGenres(shouldLoadGenres);
   const missing = t("Chưa có thông tin");
-  const genreName = name => t(catalogLabel(name));
-  const apiGenres = genres.data?.filter(genre => genreIds?.includes(genre.id)).map(genre => genreName(genre.name)).join(", ");
-  const genre = genreIds === null ? info.genres?.split(",").map(name => genreName(name.trim())).join(", ")
-    : apiGenres || (shouldLoadGenres && genres.isPending ? t("Đang tải thể loại…") : missing);
+  // Preserve movie order. Only older responses without genreIds use static metadata.
+  const apiGenres = genreIds?.map(id => genres.data?.find(genre => genre.id === id)?.name)
+    .filter(Boolean).map(name => genreLabel(name, t)).join(", ");
+  const genreNames = genreIds === null ? info.genres?.split(",").map(name => genreLabel(name.trim(), t)).join(", ")
+    : shouldLoadGenres && genres.isError ? t("Chưa tải được thể loại")
+    : shouldLoadGenres && !genres.isFetchedAfterMount && genres.isFetching ? t("Đang tải thể loại…")
+    : apiGenres || missing;
   const facts = [
-    ["Thể loại", genre], ["Đạo diễn", info.director], ["Diễn viên", info.actors],
+    ["Thể loại", genreNames], ["Đạo diễn", info.director], ["Diễn viên", info.actors],
     ["Khởi chiếu", info.release?.split("-").reverse().join("/")],
     ...(!info.format ? [["Định dạng"]] : []),
     ...(!info.country ? [["Quốc gia"]] : []),
@@ -387,7 +399,7 @@ export function MoviePage() {
         <MoviePoster key={JSON.stringify([movie.id, posterUrl])} title={movie.title} url={posterUrl} />
         <div className="film-copy">
           <h1 data-no-translate="">{movie.title}</h1>
-          <p className="film-tags">{[info.format, movie.ageRating, movie.durationMinutes && t("{minutes} phút", { minutes: movie.durationMinutes }), genreName(info.country), genreName(info.language)]
+          <p className="film-tags">{[info.format, movie.ageRating, movie.durationMinutes && t("{minutes} phút", { minutes: movie.durationMinutes }), t(catalogLabel(info.country)), t(catalogLabel(info.language))]
             .filter(Boolean).map(tag => <span key={tag}>{tag}</span>)}</p>
           <h2>{t("Mô tả")}</h2>
           <dl>{facts.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd data-no-translate="">{value || missing}</dd></div>)}</dl>

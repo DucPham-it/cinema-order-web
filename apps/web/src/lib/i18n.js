@@ -103,6 +103,8 @@ export const translations = {
   "Đã bán": "Sold",
   "Đang chọn": "Selected",
   "Giữ ghế": "Hold seats",
+  "Ghế mới không còn trống. Bạn vẫn đang giữ các ghế trước đó.": "The new seats are unavailable. Your previous seats are still held.",
+  "Ghế đã chọn không còn khả dụng. Vui lòng chọn ghế khác.": "Your seat selection is no longer available. Please choose other seats.",
   "Đang giữ ghế…": "Holding seats…",
   "Đổi ghế": "Change seats",
   "Đang đổi ghế…": "Changing seats…",
@@ -845,6 +847,18 @@ const subscribe = listener => {
   return () => { listeners.delete(listener); };
 };
 export const getLanguage = () => currentLanguage;
+
+// Only normalize known genre names. Custom labels are not UI translation keys.
+const genreLabels = new Map([
+  "Siêu anh hùng", "Hành động", "Khoa học viễn tưởng", "Hoạt hình", "Hài", "Phiêu lưu",
+  "Kinh dị", "Tình cảm", "Thần thoại", "Hồi hộp", "Gia đình", "Tâm lý", "Phim ca nhạc", "Sử thi",
+].map(label => [label.toLowerCase(), label]));
+genreLabels.set("drama", "Tâm lý");
+
+export function genreLabel(name, t) {
+  const label = genreLabels.get(name.trim().toLowerCase());
+  return label ? t(label) : name;
+}
 
 export function translateText(key, language = currentLanguage, values) {
   if (typeof key !== "string") return key;
