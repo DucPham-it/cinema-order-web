@@ -56,6 +56,8 @@ function createInMemoryCommunityRepo() {
   const posts = new Map();
   const reactions = new Map(); // key: `${postId}:${userId}` -> type
   const comments = new Map();
+  const ratings = new Map(); // key: `${movieId}:${userId}` -> rating
+  const watched = new Set(); // key: `${userId}:${movieId}`
 
   let seq = 1;
   const nextUuid = () => {
@@ -95,6 +97,8 @@ function createInMemoryCommunityRepo() {
   return {
     posts,
     comments,
+    ratings,
+    watched,
     async listPosts({ page, pageSize, movieId: mId, authorId: aId, viewerUserId }) {
       let list = Array.from(posts.values()).filter((p) => !p.deletedAt);
       if (mId) list = list.filter((p) => p.movieId === mId);
@@ -242,6 +246,30 @@ function createInMemoryCommunityRepo() {
       if (!row || row.deletedAt) return false;
       row.deletedAt = new Date().toISOString();
       return true;
+    },
+    async hasUserWatchedMovie(userId, mId) {
+      return watched.has(`${userId}:${mId}`);
+    },
+    async getMovieRatingSummary(mId, viewerUserId = null) {
+      const values = [];
+      for (const [key, score] of ratings.entries()) {
+        if (key.startsWith(`${mId}:`)) values.push(score);
+      }
+      const ratingCount = values.length;
+      const averageRating = ratingCount
+        ? Math.round((values.reduce((sum, n) => sum + n, 0) / ratingCount) * 10) / 10
+        : null;
+      return {
+        movieId: mId,
+        averageRating,
+        ratingCount,
+        viewerRating: viewerUserId ? (ratings.get(`${mId}:${viewerUserId}`) ?? null) : null,
+        canRate: viewerUserId ? watched.has(`${viewerUserId}:${mId}`) : false,
+      };
+    },
+    async upsertMovieRating({ movieId: mId, userId, rating }) {
+      ratings.set(`${mId}:${userId}`, rating);
+      return this.getMovieRatingSummary(mId, userId);
     },
   };
 }
@@ -787,5 +815,99 @@ describe("Community Signed Image Upload (Option A)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("Movie ratings API", () => {
+  test("requires login and watched showtime to rate, validates 1..5 stars, and updates average", async () => {
+    const { api, repo } = buildTestClient();
+
+    // Guest sees empty summary and cannot rate
+    const guestGet = await api.get(`/api/v1/movies/${movieId}/rating`).expect(200);
+    expect(guestGet.body.data).toEqual({
+      movieId,
+      averageRating: null,
+      ratingCount: 0,
+      viewerRating: null,
+      canRate: false,
+    });
+    await api.put(`/api/v1/movies/${movieId}/rating`).send({ rating: 5 }).expect(401);
+
+    // Logged-in user who has not watched the movie is rejected with 403 RATING_NOT_ELIGIBLE
+    const notWatchedGet = await api
+      .get(`/api/v1/movies/${movieId}/rating`)
+      .set("x-test-user", "author")
+      .expect(200);
+    expect(notWatchedGet.body.data.canRate).toBe(false);
+
+    const notWatchedPut = await api
+      .put(`/api/v1/movies/${movieId}/rating`)
+      .set("x-test-user", "author")
+      .send({ rating: 5 })
+      .expect(403);
+    expect(notWatchedPut.body.error.code).toBe("RATING_NOT_ELIGIBLE");
+
+    // Mark author and other as having watched the movie
+    repo.watched.add(`${authorId}:${movieId}`);
+    repo.watched.add(`${otherUserId}:${movieId}`);
+
+    // Out-of-range ratings rejected with 422
+    await api
+      .put(`/api/v1/movies/${movieId}/rating`)
+      .set("x-test-user", "author")
+      .send({ rating: 0 })
+      .expect(422);
+    await api
+      .put(`/api/v1/movies/${movieId}/rating`)
+      .set("x-test-user", "author")
+      .send({ rating: 6 })
+      .expect(422);
+
+    // Author rates 5 stars
+    const firstRate = await api
+      .put(`/api/v1/movies/${movieId}/rating`)
+      .set("x-test-user", "author")
+      .send({ rating: 5 })
+      .expect(200);
+    expect(firstRate.body.data).toEqual({
+      movieId,
+      averageRating: 5,
+      ratingCount: 1,
+      viewerRating: 5,
+      canRate: true,
+    });
+
+    // Other user rates 4 stars -> average 4.5, count 2
+    const secondRate = await api
+      .put(`/api/v1/movies/${movieId}/rating`)
+      .set("x-test-user", "other")
+      .send({ rating: 4 })
+      .expect(200);
+    expect(secondRate.body.data).toEqual({
+      movieId,
+      averageRating: 4.5,
+      ratingCount: 2,
+      viewerRating: 4,
+      canRate: true,
+    });
+
+    // Author updates rating to 3 stars -> average 3.5, count stays 2
+    const updatedRate = await api
+      .put(`/api/v1/movies/${movieId}/rating`)
+      .set("x-test-user", "author")
+      .send({ rating: 3 })
+      .expect(200);
+    expect(updatedRate.body.data).toEqual({
+      movieId,
+      averageRating: 3.5,
+      ratingCount: 2,
+      viewerRating: 3,
+      canRate: true,
+    });
+
+    // Unknown movie returns 404
+    await api
+      .get("/api/v1/movies/99999999-9999-4999-8999-999999999999/rating")
+      .expect(404);
   });
 });

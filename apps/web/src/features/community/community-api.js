@@ -6,6 +6,7 @@ const communityErrors = {
   INVALID_COMMENT_PARENT: "Chỉ có thể trả lời bình luận gốc.",
   UPLOAD_TOKEN_EXPIRED: "Phiên tải ảnh đã hết hạn. Vui lòng thử lại.",
   INVALID_IMAGE_URL: "URL hình ảnh không hợp lệ.",
+  RATING_NOT_ELIGIBLE: "Bạn chỉ có thể đánh giá sau khi đã xem phim này (đã qua giờ chiếu).",
 };
 
 export function communityMessage(error, fallback) {
@@ -132,4 +133,22 @@ export async function listMoviesForTagging() {
     skipAuth: true,
   });
   return data?.data?.items ?? [];
+}
+
+export async function getMovieRating(movieId) {
+  const { data } = await api.get(`/movies/${encodeURIComponent(movieId)}/rating`);
+  return (
+    data?.data ?? {
+      movieId,
+      averageRating: null,
+      ratingCount: 0,
+      viewerRating: null,
+      canRate: false,
+    }
+  );
+}
+
+export async function rateMovie(movieId, rating) {
+  const { data } = await api.put(`/movies/${encodeURIComponent(movieId)}/rating`, { rating });
+  return data.data;
 }

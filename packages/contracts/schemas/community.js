@@ -39,6 +39,14 @@ export const commentIdParamSchema = z.object({
   commentId: uuidSchema,
 });
 
+export const movieIdParamSchema = z.object({
+  movieId: uuidSchema,
+});
+
+export const putMovieRatingBodySchema = z.object({
+  rating: z.number().int().min(1).max(5),
+});
+
 export const listPostsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -176,4 +184,12 @@ export const signedUploadResponseSchema = z.strictObject({
     "Content-Type": z.enum(["image/jpeg", "image/png", "image/webp"]),
   }),
   expiresInSeconds: z.number().int().min(1),
+});
+
+export const movieRatingSummarySchema = z.strictObject({
+  movieId: uuidSchema,
+  averageRating: z.number().min(1).max(5).nullable(),
+  ratingCount: z.number().int().min(0),
+  viewerRating: z.number().int().min(1).max(5).nullable(),
+  canRate: z.boolean(),
 });

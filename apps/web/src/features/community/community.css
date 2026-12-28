@@ -834,3 +834,121 @@
 .community-dialog-confirm-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--red, #c83535) 88%, #000);
 }
+
+.movie-rating-summary {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.movie-rating-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.movie-rating-stars-static {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.movie-rating-star-svg.is-full {
+  fill: #f5b301;
+  stroke: #d49400;
+  stroke-width: 1.2;
+}
+
+.movie-rating-star-svg.is-empty {
+  fill: transparent;
+  stroke: var(--muted-ink, #7a7388);
+  stroke-width: 1.5;
+}
+
+.movie-rating-score {
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.movie-rating-count,
+.movie-rating-meta {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--muted-ink);
+}
+
+.movie-rating-box {
+  padding: 1rem 1.15rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--white);
+  display: grid;
+  gap: 0.55rem;
+}
+
+.movie-rating-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.movie-rating-your-score {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #b87e00;
+}
+
+:root[data-theme="dark"] .movie-rating-your-score {
+  color: #f5c242;
+}
+
+.movie-rating-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.movie-rating-star-btn {
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0;
+  border: none;
+  border-radius: 0.45rem;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.movie-rating-star-btn:hover:not(:disabled),
+.movie-rating-star-btn:focus-visible:not(:disabled) {
+  transform: scale(1.14);
+  background: var(--muted);
+}
+
+.movie-rating-star-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.movie-rating-hint {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted-ink);
+}
+
+.movie-rating-status {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #1c7c45;
+}
+
+:root[data-theme="dark"] .movie-rating-status {
+  color: #5ee092;
+}

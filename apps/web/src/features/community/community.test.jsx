@@ -67,7 +67,10 @@ afterEach(() => {
 
 it("shows empty message when movie has no comments yet", async () => {
   useSession.mockReturnValue({ ready: true, user: null });
-  api.get.mockResolvedValueOnce(envelope({ items: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 0 } }));
+  api.get.mockImplementation(async (path) => {
+    if (path === "/posts") return envelope({ items: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 0 } });
+    return envelope({});
+  });
   mount();
 
   expect(await screen.findByText("Chưa có bình luận nào.")).toBeInTheDocument();

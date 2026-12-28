@@ -1,10 +1,10 @@
 {
-  "total": 99,
-  "metadata": 99,
+  "total": 101,
+  "metadata": 101,
   "baseline": 0,
   "totals": {
     "core": {
-      "metadata": 95,
+      "metadata": 97,
       "baseline": 0
     },
     "payment": {
@@ -42,7 +42,7 @@
       "baseline": 0
     },
     "core/community": {
-      "metadata": 12,
+      "metadata": 14,
       "baseline": 0
     },
     "payment/internal": {
@@ -233,6 +233,11 @@
     {
       "key": "core GET /movies/{movieId}",
       "module": "catalog",
+      "source": "metadata"
+    },
+    {
+      "key": "core GET /movies/{movieId}/rating",
+      "module": "community",
       "source": "metadata"
     },
     {
@@ -513,6 +518,11 @@
     {
       "key": "core PUT /me/password",
       "module": "auth",
+      "source": "metadata"
+    },
+    {
+      "key": "core PUT /movies/{movieId}/rating",
+      "module": "community",
       "source": "metadata"
     },
     {

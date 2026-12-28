@@ -10,7 +10,9 @@ import {
   createUploadUrlBodySchema,
   listCommentsQuerySchema,
   listPostsQuerySchema,
+  movieIdParamSchema,
   postIdParamSchema,
+  putMovieRatingBodySchema,
   putReactionBodySchema,
   updateCommentBodySchema,
   updatePostBodySchema,
@@ -25,6 +27,7 @@ export const communityPaths = [
   "/posts/{postId}/reaction",
   "/posts/{postId}/comments",
   "/comments/{commentId}",
+  "/movies/{movieId}/rating",
 ];
 
 export function createCommunityRouter({
@@ -136,6 +139,17 @@ export function createCommunityRouter({
   router.delete("/comments/:commentId", writeLimiter, auth.authenticate, async (req, res) => {
     const { commentId } = commentIdParamSchema.parse(req.params);
     return send(res, 200, await service.deleteComment(commentId, req.user));
+  });
+
+  router.get("/movies/:movieId/rating", optionalAuth, async (req, res) => {
+    const { movieId } = movieIdParamSchema.parse(req.params);
+    return send(res, 200, await service.getMovieRating(movieId, req.user ?? null));
+  });
+
+  router.put("/movies/:movieId/rating", writeLimiter, auth.authenticate, async (req, res) => {
+    const { movieId } = movieIdParamSchema.parse(req.params);
+    const { rating } = putMovieRatingBodySchema.parse(req.body);
+    return send(res, 200, await service.rateMovie(movieId, rating, req.user));
   });
 
   return router;

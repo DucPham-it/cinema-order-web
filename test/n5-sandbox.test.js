@@ -291,6 +291,7 @@ const migrations = [
   "007_google_login_challenges.sql",
   "008_booking_showtime_snapshot.sql",
   "009_community_posts.sql",
+  "010_movie_ratings.sql",
 ];
 
 function verifyDatabase(snapshot) {

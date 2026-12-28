@@ -15,6 +15,7 @@ import {
 } from "./community-api.js";
 import { PostCard } from "./components/PostCard.jsx";
 import { PostComposer } from "./components/PostComposer.jsx";
+import { MovieRatingInput } from "./MovieRating.jsx";
 import "./community.css";
 
 export function MovieCommentsSection({ movieId }) {
@@ -115,6 +116,8 @@ export function MovieCommentsSection({ movieId }) {
           <span className="community-timestamp">{t(pagination.total === 1 ? "1 bình luận" : "{count} bình luận", { count: pagination.total })}</span>
         )}
       </div>
+
+      <MovieRatingInput movieId={movieId} />
 
       {ready && user ? (
         <PostComposer

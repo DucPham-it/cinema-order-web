@@ -5,6 +5,8 @@ export {
   safeImageUrlSchema,
   postIdParamSchema,
   commentIdParamSchema,
+  movieIdParamSchema,
+  putMovieRatingBodySchema,
   listPostsQuerySchema,
   createPostBodySchema,
   updatePostBodySchema,

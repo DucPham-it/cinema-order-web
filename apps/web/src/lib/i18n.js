@@ -802,6 +802,22 @@ export const translations = {
   "Không thể cập nhật bình luận.": "Could not update the comment.",
   "Không thể xóa bình luận.": "Could not delete the comment.",
   "Không thể cập nhật cảm xúc.": "Could not update the reaction.",
+  "Đánh giá": "Rating",
+  "Đang tải đánh giá…": "Loading rating…",
+  "{average} trên 5 sao": "{average} out of 5 stars",
+  "Chưa có đánh giá": "No ratings yet",
+  "1 lượt đánh giá": "1 rating",
+  "{count} lượt đánh giá": "{count} ratings",
+  "Đánh giá phim của bạn": "Your movie rating",
+  "Đánh giá phim này": "Rate this movie",
+  "Đánh giá của bạn: {rating}/5 sao": "Your rating: {rating}/5 stars",
+  "Chọn số sao đánh giá": "Choose star rating",
+  "Đánh giá {count} sao": "Rate {count} stars",
+  " để đánh giá phim sau khi xem.": " to rate this movie after watching.",
+  "Bạn chỉ có thể đánh giá sau khi đã xem phim này (đã qua giờ chiếu).": "You can only rate this movie after watching it (after showtime).",
+  "Chọn từ 1 đến 5 sao để đánh giá bộ phim này.": "Select 1 to 5 stars to rate this movie.",
+  "Đã lưu đánh giá {rating}/5 sao.": "Saved your {rating}/5 star rating.",
+  "Không thể gửi đánh giá. Vui lòng thử lại.": "Could not submit your rating. Please try again.",
 };
 
 // Normalize known catalog vocabulary while leaving names and unrecognized data intact.

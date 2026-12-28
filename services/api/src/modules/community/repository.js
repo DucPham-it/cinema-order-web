@@ -454,5 +454,75 @@ export function createCommunityRepository(db) {
 
       return updated > 0;
     },
+
+    async hasUserWatchedMovie(userId, movieId) {
+      const row = await db
+        .withSchema(SCHEMA)
+        .from("bookings as b")
+        .join("showtimes as s", "s.id", "b.showtime_id")
+        .where({
+          "b.user_id": userId,
+          "b.status": "confirmed",
+          "s.movie_id": movieId,
+        })
+        .whereNot("s.status", "cancelled")
+        .where(function () {
+          this.where("s.ends_at", "<=", db.fn.now()).orWhere("s.status", "completed");
+        })
+        .first("b.id");
+      return Boolean(row);
+    },
+
+    async getMovieRatingSummary(movieId, viewerUserId = null) {
+      const [stats, viewerRow, canRate] = await Promise.all([
+        db
+          .withSchema(SCHEMA)
+          .from("movie_ratings")
+          .where({ movie_id: movieId })
+          .select(
+            db.raw("count(*)::int as rating_count"),
+            db.raw("round(avg(rating)::numeric, 1) as average_rating"),
+          )
+          .first(),
+        viewerUserId
+          ? db
+              .withSchema(SCHEMA)
+              .from("movie_ratings")
+              .where({ movie_id: movieId, user_id: viewerUserId })
+              .first("rating")
+          : Promise.resolve(null),
+        viewerUserId
+          ? this.hasUserWatchedMovie(viewerUserId, movieId)
+          : Promise.resolve(false),
+      ]);
+
+      const ratingCount = Number(stats?.rating_count ?? 0);
+      return {
+        movieId,
+        averageRating: ratingCount > 0 ? Number(stats.average_rating) : null,
+        ratingCount,
+        viewerRating: viewerRow ? Number(viewerRow.rating) : null,
+        canRate: Boolean(canRate),
+      };
+    },
+
+    async upsertMovieRating({ movieId, userId, rating }) {
+      await db
+        .withSchema(SCHEMA)
+        .from("movie_ratings")
+        .insert({
+          movie_id: movieId,
+          user_id: userId,
+          rating,
+          updated_at: db.fn.now(),
+        })
+        .onConflict(["movie_id", "user_id"])
+        .merge({
+          rating,
+          updated_at: db.fn.now(),
+        });
+
+      return this.getMovieRatingSummary(movieId, userId);
+    },
   };
 }

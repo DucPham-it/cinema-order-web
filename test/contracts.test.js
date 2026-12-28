@@ -148,7 +148,7 @@ test("default registry publishes all 49 N2 Catalog operations and matches the re
   const published = buildSpecs(baselines, modules);
   const report = inventory(baselines, modules, published, snapshot.operations);
   assert.equal(report.baseline, 0);
-  assert.equal(report.metadata, 99);
+  assert.equal(report.metadata, 101);
   assert.deepEqual(report, snapshot);
   const key = route => route.method.toUpperCase() + " " + route.path;
   const keys = new Set(catalog.routes.map(key));

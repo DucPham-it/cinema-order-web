@@ -88,6 +88,22 @@ const COMMENT_ID_PARAMETER = {
   example: COMMENT_ID,
 };
 
+const MOVIE_ID_PARAMETER = {
+  name: "movieId",
+  in: "path",
+  required: true,
+  schema: { type: "string", format: "uuid" },
+  example: MOVIE_ID,
+};
+
+const DEMO_MOVIE_RATING_SUMMARY = {
+  movieId: MOVIE_ID,
+  averageRating: 4.5,
+  ratingCount: 12,
+  viewerRating: 5,
+  canRate: true,
+};
+
 const LIST_POSTS_PARAMETERS = [
   {
     name: "page",
@@ -423,6 +439,48 @@ export const communityModule = {
       responses: {
         200: successResponse(200, schemas.deletedResponseSchema, { deleted: true }),
         ...errorResponses([401, 403, 404, 422, 429, 500]),
+      },
+    },
+    {
+      method: "get",
+      path: "/movies/{movieId}/rating",
+      operation: publicOp(
+        "get_movies_movieId_rating",
+        "Get movie rating summary and viewer eligibility",
+        "Return average star rating (1-5), total rating count, and for authenticated viewers their current rating and whether they have watched the movie (confirmed booking whose showtime has ended).",
+        { parameters: [MOVIE_ID_PARAMETER] },
+      ),
+      responses: {
+        200: successResponse(200, schemas.movieRatingSummarySchema, DEMO_MOVIE_RATING_SUMMARY),
+        ...errorResponses(PUBLIC_READ_ERRORS),
+      },
+    },
+    {
+      method: "put",
+      path: "/movies/{movieId}/rating",
+      operation: authOp(
+        "put_movies_movieId_rating",
+        "Create or update movie star rating",
+        "Set or update the authenticated user's star rating (1 to 5) for a movie. Requires a confirmed booking for that movie whose showtime has already ended.",
+        {
+          parameters: [MOVIE_ID_PARAMETER],
+          "x-error-codes": {
+            403: ["RATING_NOT_ELIGIBLE"],
+            404: ["NOT_FOUND"],
+            422: ["VALIDATION_ERROR"],
+          },
+        },
+      ),
+      body: schemas.putMovieRatingBodySchema,
+      bodyExample: { rating: 5 },
+      responses: {
+        200: successResponse(200, schemas.movieRatingSummarySchema, DEMO_MOVIE_RATING_SUMMARY),
+        ...errorResponses(AUTH_WRITE_ERRORS, {
+          403: {
+            code: "RATING_NOT_ELIGIBLE",
+            message: "Bạn chỉ có thể đánh giá sau khi đã xem phim này (đã qua giờ chiếu).",
+          },
+        }),
       },
     },
   ],

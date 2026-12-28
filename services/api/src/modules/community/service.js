@@ -158,5 +158,31 @@ export function createCommunityService(repository, { assertAllowedImageUrl } = {
       if (!deleted) throw notFound("Không tìm thấy bình luận");
       return { deleted: true };
     },
+
+    async getMovieRating(movieId, viewer = null) {
+      const exists = await repository.movieExists(movieId);
+      if (!exists) throw notFound("Không tìm thấy phim");
+      return repository.getMovieRatingSummary(movieId, viewer?.id ?? null);
+    },
+
+    async rateMovie(movieId, rating, actor) {
+      const exists = await repository.movieExists(movieId);
+      if (!exists) throw notFound("Không tìm thấy phim");
+
+      const watched = await repository.hasUserWatchedMovie(actor.id, movieId);
+      if (!watched) {
+        throw new AppError(
+          403,
+          "RATING_NOT_ELIGIBLE",
+          "Bạn chỉ có thể đánh giá sau khi đã xem phim này (đã qua giờ chiếu).",
+        );
+      }
+
+      return repository.upsertMovieRating({
+        movieId,
+        userId: actor.id,
+        rating,
+      });
+    },
   };
 }

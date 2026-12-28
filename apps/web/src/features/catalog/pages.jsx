@@ -1,4 +1,5 @@
 import { MovieCommentsSection } from "../community/MovieCommentsSection.jsx";
+import { MovieRatingSummary } from "../community/MovieRating.jsx";
 import { catalogLabel, useLanguage } from "../../lib/i18n.js";
 import { Schedule } from "./schedule.jsx";
 import details from "./cinestar-details.json";
@@ -392,6 +393,7 @@ export function MoviePage() {
           <h2>{t("Mô tả")}</h2>
           <dl>{facts.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd data-no-translate="">{value || missing}</dd></div>)}</dl>
           {movie.synopsis && <><h2>{t("Nội dung phim")}</h2><p data-no-translate="">{movie.synopsis}</p></>}
+          <MovieRatingSummary key={`rating-${movie.id}`} movieId={movie.id} />
           <Trailer key={movie.id} title={movie.title} url={movie.trailerUrl} />
         </div>
       </article>

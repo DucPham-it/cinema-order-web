@@ -5,9 +5,9 @@ import { baselines, modules } from "../registry/modules.mjs";
 import { communityModule } from "../schemas/community.metadata.js";
 
 describe("Community OpenAPI schemas and metadata", () => {
-  test("documents all 12 Community endpoints with valid examples matching Zod schemas", () => {
+  test("documents all 14 Community endpoints with valid examples matching Zod schemas", () => {
     expect(communityModule.service).toBe("core");
-    expect(communityModule.routes).toHaveLength(12);
+    expect(communityModule.routes).toHaveLength(14);
 
     const expectedOperations = [
       "POST /posts/upload-url",
@@ -22,6 +22,8 @@ describe("Community OpenAPI schemas and metadata", () => {
       "POST /posts/{postId}/comments",
       "PATCH /comments/{commentId}",
       "DELETE /comments/{commentId}",
+      "GET /movies/{movieId}/rating",
+      "PUT /movies/{movieId}/rating",
     ];
 
     const actualOperations = communityModule.routes.map(
