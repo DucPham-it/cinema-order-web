@@ -4,6 +4,10 @@ Nguồn yêu cầu: [TECH/DB/API/SEC/QA/REP và FR](../design/yeu-cau-bat-buoc-v
 
 ## Đối chiếu giao diện N5 tuần 3
 
+Ngày 28/12, [CI main `e9efa2d`](../evidence/release.md#n5-handoff-2812) đạt 5/5 job và coverage dòng API 88,95% (TECH-11, QA-05). [Kiểm tra cloud](../evidence/release.md#n5-cloud-2812) ghi kết quả HTTPS, OpenAPI và phần còn thiếu khi xác minh email, SHA triển khai và sự cố #100 (API-12, REP-07). QA-04 vẫn cần đủ năm luồng trên bản chốt.
+
+Ngày 27/12, [W3-N5](ac-evidence.md#w3-n5-evidence) đối chiếu QA-04 với [năm luồng API thật](../evidence/release.md#n5-handoff-e2e), QA-05 với [coverage của sáu SHA](../evidence/release.md#n5-handoff-ci), TECH-11 và REP-07 với [clone sạch, kiểm tra cloud](../evidence/release.md#n5-handoff-2712) và [URL bàn giao](../../README.md#truy-cập-bản-demo). QA-04 còn có [tạo tài khoản và soát vé](../evidence/release.md#n5-handoff-staff) theo từng lượt của N1 và N2. [Kiểm tra HTTPS](../evidence/release.md#n5-handoff-cloud) tách riêng với nghiệm thu webhook và email. AC22 có [kiểm tra nâng cấp DB và Swagger sau #90](../evidence/release.md#n5-community-90) trên Compose local tại `75eb130`. AC23 dùng [minh chứng triển khai cloud](../evidence/release.md#n5-handoff-cloud) riêng. Các kết quả tích hợp thử của #94 và #95 được ghi riêng với kết quả trên main.
+
 FR-GUEST, FR-CUSTOMER, FR-STAFF, FR-MANAGER và FR-ADMIN dùng chung [sơ đồ điều hướng, quyền và trạng thái](../design/kien-truc-nen-tang-n5.md). [Kết quả kiểm tra theo vai trò](../evidence/release.md#n5-role-ui) liên kết AC03, AC13, AC15, AC16, AC20 và AC25 với [bảng nghiệm thu](ac-evidence.md#w3-n5-evidence). Giữ riêng kết quả mock và nghiệm thu Core thật.
 
 [Đối chiếu trước phát hành](../evidence/release.md#n5-w3-readiness) liên kết QA-07 với kiểm tra điều hướng, bàn phím và zoom. AC18 và AC21 tách kiểm tra cấu trúc minh chứng Compose khỏi kết quả chạy trên SHA phát hành.

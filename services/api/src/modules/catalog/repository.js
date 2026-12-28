@@ -60,11 +60,17 @@ async function writeCatalog(operation) {
     }
 
     const references = [
+      "auditoriums_cinema_id_fkey",
       "booking_combos_combo_id_fkey",
+      "combos_cinema_id_fkey",
       "movie_genres_genre_id_fkey",
+      "movie_genres_movie_id_fkey",
+      "posts_movie_id_fkey",
+      "price_rules_cinema_id_fkey",
       "showtimes_movie_id_fkey",
       "showtimes_auditorium_id_fkey",
       "seats_auditorium_id_fkey",
+      "users_cinema_id_fkey",
     ];
 
     if (
@@ -267,10 +273,7 @@ async function writeCatalog(operation) {
       });
     },
     async deleteCinema(cinemaId) {
-      const exists = await from("cinemas").where({ id: cinemaId }).first("id");
-      if (!exists) return false;
-      await from("cinemas").where({ id: cinemaId }).del();
-      return true;
+      return writeCatalog(async () => Boolean(await from("cinemas").where({ id: cinemaId }).del()));
     },
 
     /* ---------------- admin CRUD: auditoriums ---------------- */
@@ -315,10 +318,7 @@ async function writeCatalog(operation) {
       }
     },
     async deleteAuditorium(auditoriumId) {
-      const exists = await from("auditoriums").where({ id: auditoriumId }).first("id");
-      if (!exists) return false;
-      await from("auditoriums").where({ id: auditoriumId }).del();
-      return true;
+      return writeCatalog(async () => Boolean(await from("auditoriums").where({ id: auditoriumId }).del()));
     },
 
     /* ---------------- admin CRUD: seats ---------------- */
@@ -384,10 +384,7 @@ async function writeCatalog(operation) {
       return { id: genreId, name };
     },
     async deleteGenre(genreId) {
-      const exists = await from("genres").where({ id: genreId }).first("id");
-      if (!exists) return false;
-      await from("genres").where({ id: genreId }).del();
-      return true;
+      return writeCatalog(async () => Boolean(await from("genres").where({ id: genreId }).del()));
     },
 
     /* ---------------- admin CRUD: movies ---------------- */
@@ -440,10 +437,7 @@ async function writeCatalog(operation) {
       });
     },
     async deleteMovie(movieId) {
-      const exists = await from("movies").where({ id: movieId }).first("id");
-      if (!exists) return false;
-      await from("movies").where({ id: movieId }).del();
-      return true;
+      return writeCatalog(async () => Boolean(await from("movies").where({ id: movieId }).del()));
     },
 
     /* ---------------- admin CRUD: price rules ---------------- */

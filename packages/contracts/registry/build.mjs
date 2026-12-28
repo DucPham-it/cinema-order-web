@@ -156,6 +156,12 @@ export function buildSpecs(baselines, modules) {
         ? Object.fromEntries(Object.entries(result[module.service].paths[route.path][method].responses)
           .filter(([code]) => /^[45]/.test(code)))
         : {};
+      // A baseline response may be shared by several operations. Isolate each override.
+      for (const [status, code] of Object.entries(route.errorExampleCodes ?? {})) {
+        const response = structuredClone(operation.responses[status]);
+        response.content["application/json"].example.error.code = code;
+        operation.responses[status] = response;
+      }
       for (const [status, response] of Object.entries(route.responses ?? {})) {
         operation.responses[status] = {
           description: response.description,

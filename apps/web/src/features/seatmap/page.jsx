@@ -204,9 +204,15 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
           setError(requestMessage(failure));
         } else {
           if (updating) booking.dispatch({ type: "confirmed", hold });
-          setError(status === 409 && code === "ORPHAN_SEAT"
-            ? "Lựa chọn ghế chưa hợp lệ. Không để lại một ghế trống mới giữa các ghế trong cùng đoạn; ghế sát mép vẫn có thể chọn."
-            : requestMessage(failure));
+          if (status === 409 && code === "SEAT_UNAVAILABLE") {
+            setError(updating
+              ? "Ghế mới không còn trống. Bạn vẫn đang giữ các ghế trước đó."
+              : "Ghế đã chọn không còn khả dụng. Vui lòng chọn ghế khác.");
+          } else if (status === 409 && code === "ORPHAN_SEAT") {
+            setError("Lựa chọn ghế chưa hợp lệ. Không để lại một ghế trống mới giữa các ghế trong cùng đoạn; ghế sát mép vẫn có thể chọn.");
+          } else {
+            setError(requestMessage(failure));
+          }
           setSelected(updating ? hold.seatIds : []);
         }
       }
