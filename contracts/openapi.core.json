@@ -16417,6 +16417,9 @@
           "409": [
             "BOOKING_NOT_PAYABLE",
             "PAYMENT_ALREADY_PENDING"
+          ],
+          "503": [
+            "PAYMENT_UNAVAILABLE"
           ]
         },
         "parameters": [

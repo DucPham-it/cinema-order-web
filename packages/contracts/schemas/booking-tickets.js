@@ -547,6 +547,7 @@ export const bookingTicketRoutes = Object.freeze([
     },
     errorCodes: {
       409: ["BOOKING_NOT_PAYABLE", "PAYMENT_ALREADY_PENDING"],
+      503: ["PAYMENT_UNAVAILABLE"],
     },
   },
   {

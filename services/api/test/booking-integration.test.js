@@ -547,6 +547,28 @@ function createTestHarness({
         ) ?? null
       );
     },
+    async findPaymentCreateOutboxByBookingId(trx, bookingId) {
+      return (
+        trx.outboxEvents.find(
+          (e) => e.kind === "payment.create" && e.dedupKey === `payment_create:${bookingId}`,
+        ) ?? null
+      );
+    },
+    async claimFailedPaymentCreateOutbox(trx, outboxId) {
+      const ev = trx.outboxEvents.find(
+        (e) => e.id === outboxId && e.status === "failed",
+      );
+      if (!ev) return false;
+      ev.status = "processing";
+      return true;
+    },
+    async markOutboxFailed(outboxId, lastErrorCode) {
+      const ev = state.outboxEvents.find((e) => e.id === outboxId);
+      if (ev) {
+        ev.status = "failed";
+        ev.lastErrorCode = lastErrorCode ?? "DELIVERY_FAILED";
+      }
+    },
     async markOutboxSent(outboxId) {
       const ev = state.outboxEvents.find((e) => e.id === outboxId);
       if (ev) ev.status = "sent";
@@ -2028,5 +2050,70 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
         occurredAt: "2026-12-20T10:02:10.000Z",
       }),
     ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+  });
+
+  it("returns HTTP 503 PAYMENT_UNAVAILABLE after payment.create outbox fails, then 201 with same paymentId on recovery", async () => {
+    let paymentAvailable = false;
+    const extPaymentId = randomUUID();
+    const { app, getState } = createTestHarness({
+      paymentClient: {
+        async createPayment() {
+          if (!paymentAvailable) {
+            throw new Error("Payment Service down");
+          }
+          return { status: 201, data: { paymentId: extPaymentId } };
+        },
+      },
+    });
+
+    const hold = await request(app)
+      .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .set("Idempotency-Key", "w3-http-503-payment-hold")
+      .send({ seatIds: [SEAT_1] });
+    const booking = await request(app)
+      .post("/api/v1/bookings")
+      .set("Authorization", bearer("customer", CUSTOMER_1))
+      .send({ holdId: hold.body.data.id, holdVersion: 1, combos: [], contact: VALID_CONTACT });
+    const bookingId = booking.body.data.id;
+
+    // 1. Initial call while Payment is down -> 202 processing
+    const init = await request(app)
+      .post(`/api/v1/bookings/${bookingId}/payments`)
+      .set("Authorization", bearer("customer", CUSTOMER_1));
+    expect(init.status).toBe(202);
+    expect(init.body.data.status).toBe("processing");
+    const paymentId = init.body.data.paymentId;
+
+    // 2. Simulate outbox reaching failed state after worker retries
+    const outbox = getState().outboxEvents.find(
+      (e) => e.kind === "payment.create" && e.dedupKey === `payment_create:${bookingId}`,
+    );
+    expect(outbox).toBeDefined();
+    outbox.status = "failed";
+
+    // 3. Checking payment while Payment is still down -> HTTP 503 PAYMENT_UNAVAILABLE
+    const unavailable = await request(app)
+      .post(`/api/v1/bookings/${bookingId}/payments`)
+      .set("Authorization", bearer("customer", CUSTOMER_1));
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.body).toMatchObject({
+      success: false,
+      statusCode: 503,
+      error: { code: "PAYMENT_UNAVAILABLE" },
+    });
+    expect(getState().paymentAttempts).toHaveLength(1);
+
+    // 4. Payment recovers -> HTTP 201 with the same paymentId, single attempt
+    paymentAvailable = true;
+    const recovered = await request(app)
+      .post(`/api/v1/bookings/${bookingId}/payments`)
+      .set("Authorization", bearer("customer", CUSTOMER_1));
+    expect(recovered.status).toBe(201);
+    expect(recovered.body.data).toMatchObject({
+      paymentId,
+      status: "pending",
+    });
+    expect(getState().paymentAttempts).toHaveLength(1);
   });
 });
