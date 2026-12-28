@@ -27,6 +27,18 @@ N5 nhận `operationsModule` từ `packages/contracts/schemas/operations.metadat
 
 Chạy hai spec Compose với `W3_N2_E2E=1` và cùng `W3_SEED_PASSWORD` đã dùng khi seed. Ca Operations cần `W3_N2_CHECK_IN_CODE` của một vé valid tại rạp 1, trong cửa sổ soát vé. Harness cục bộ dùng fixture N3 `cinema-booking-seed:ticket:free-customer`, đặt lại lịch hai suất liên quan trong DB test riêng và dựng mã bằng helper N1 từ public code trong DB. Chỉ truyền mã qua môi trường của tiến trình test.
 
+<a id="n2-release-check-2812"></a>
+
+## Đối chiếu N2 trước phát hành ngày 28/12/2026
+
+Bản kiểm tra dựa trên `main e9efa2d` cùng thay đổi của nhánh này. Chạy `node scripts/w2-compose-check.mjs operations` với Chromium và Core thật trên Compose. [Kết quả runner](w3-n2-operations-2812.json) ghi 2/2 đạt, không có ca bỏ qua hoặc chạy lại. Hai nhóm Vitest [N2 regressions](../../services/api/test/n2-regressions.test.js) và [N2 PostgreSQL](../../services/api/test/week3-n2.postgres.test.js) đạt 21/21 trên PostgreSQL 17 tạm sau khi chạy migration 001–009.
+
+- **W2-N2-AC12.** Trên bản gốc, xóa phim có thể loại nhưng chưa có suất trả `500 INTERNAL_ERROR`. Sau sửa, API trả `409 RESOURCE_REFERENCED` khi phim được thể loại, suất chiếu hoặc bài đăng tham chiếu. Các yêu cầu xóa rạp, phòng và thể loại đang được tham chiếu cũng trả 409. Phim không còn liên kết xóa được với 200, gọi lại trả 404.
+- **W3-N2-AC11.** [Admin spec](../../tests/e2e-compose/n2-admin.spec.js) tạo rạp, phòng, ghế, thể loại, phim có thể loại, giá, combo, suất nháp và mở báo cáo. HTTP kiểm tra liên kết thể loại giữ nguyên sau khi từ chối xóa và sửa tên. [Catalog smoke trên PostgreSQL](../../services/api/test/week3-n2.postgres.test.js) kiểm thêm Admin mở bán và đọc snapshot ghế/giá.
+- **W3-N2-AC12.** Bộ PostgreSQL kiểm cùng một suất qua HTTP thật. Manager tạo và mở bán, Customer giữ ghế và đặt vé 0 VND, Staff xem tên đã che và soát vé. Manager bị chặn khi bắt đầu hoặc kết thúc sớm, rồi chuyển `started` và `completed` đúng điều kiện. Test điều chỉnh giờ của đúng suất thử trong DB tạm để kiểm tra hai lần chuyển trạng thái theo đồng hồ DB. [Operations spec](../../tests/e2e-compose/n2-operations.spec.js) kiểm giao diện Staff và các phản hồi 404, 201, 409, 422 và 429.
+
+**Phạm vi bàn giao.** Đây là kết quả local. Chuỗi Manager, Customer và Staff trên cùng suất đã chạy qua HTTP, còn bản ghi thao tác trình duyệt liên tục và xác nhận trên SHA phát hành cần bổ sung khi nhóm chốt bản. Quyền của ba tài khoản dịch vụ trên Supabase đã được N5 xác nhận qua TLS và 9/9 cặp quyền trong [PR #87](https://github.com/DucPham-it/cinema-order-web/pull/87). Cấu hình runtime Render và dữ liệu seed lịch sử Refund/Webhook cần đối chiếu với N4/N5. Phần giao diện Catalog và biểu đồ đã được N5 tích hợp về sau trong [PR #93](https://github.com/DucPham-it/cinema-order-web/pull/93). Chưa có xác nhận bàn giao tại đúng mốc W1.
+
 ## Quan hệ DB và chỉ mục
 
 ```mermaid
