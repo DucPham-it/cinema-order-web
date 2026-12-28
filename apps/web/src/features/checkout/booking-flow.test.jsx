@@ -1217,3 +1217,57 @@ it.each(["guest", "customer"])(
     });
   },
 );
+
+it("completes checkout from 202 processing through payment ready, simulation, and confirmation", async () => {
+  const pending = dto({ status: "pending_payment", paymentRequired: true, bookingCode: code, tickets: [] });
+  const confirmed = dto({ status: "confirmed", totalVnd: 160_000, showtime: { startsAt: showtime.startsAt } });
+  api.post
+    .mockResolvedValueOnce(response(pending))
+    .mockResolvedValueOnce(response({ status: "processing", paymentId: "payment-1" }))
+    .mockResolvedValueOnce(response({ status: "pending", paymentId: "payment-1" }))
+    .mockResolvedValueOnce(response({ status: "processing", paymentId: "payment-1" }))
+    .mockResolvedValueOnce(response(confirmed));
+
+  show(<CheckoutPage />);
+  fillCheckout();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Thanh toán thành công" }));
+  expect(await screen.findByText("Đang chuẩn bị giao dịch…")).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: "Kiểm tra giao dịch" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Thanh toán thành công" }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Đặt vé thành công" })).toBeVisible();
+  expect(api.post).toHaveBeenCalledWith(
+    "/bookings/booking-1/payments/payment-1/simulations",
+    { outcome: "succeeded" },
+    { skipAuth: true, headers: { "X-Booking-Code": code } },
+  );
+});
+
+it("shows an error alert when checking payment fails with 503 PAYMENT_UNAVAILABLE", async () => {
+  const pending = dto({ status: "pending_payment", paymentRequired: true, bookingCode: code, tickets: [] });
+  api.post
+    .mockResolvedValueOnce(response(pending))
+    .mockResolvedValueOnce(response({ status: "processing", paymentId: "payment-1" }))
+    .mockRejectedValueOnce({
+      response: {
+        status: 503,
+        data: {
+          message: "Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau.",
+          error: { code: "PAYMENT_UNAVAILABLE" },
+        },
+      },
+    });
+
+  show(<CheckoutPage />);
+  fillCheckout();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Thanh toán thành công" }));
+  expect(await screen.findByText("Đang chuẩn bị giao dịch…")).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: "Kiểm tra giao dịch" }));
+  expect(
+    await screen.findByText("Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau."),
+  ).toBeVisible();
+});

@@ -1066,6 +1066,19 @@ export function createBookingService({
                 },
               };
             }
+            const existingOutbox = await repository.findPaymentCreateOutboxByBookingId?.(
+              trx,
+              booking.id,
+            );
+            if (existingOutbox?.status === "failed") {
+              return {
+                shouldCallGateway: true,
+                retryingFailedOutbox: true,
+                attemptId: existingAttempt.id,
+                outboxId: existingOutbox.id,
+                booking,
+              };
+            }
             return {
               shouldCallGateway: false,
               statusCode: 202,
@@ -1151,8 +1164,23 @@ export function createBookingService({
             };
           }
         } catch {
+          if (txResult.retryingFailedOutbox) {
+            throw new AppError(
+              503,
+              "PAYMENT_UNAVAILABLE",
+              "Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau.",
+            );
+          }
           // Leave outbox `pending` for worker retry; caller receives 202 processing.
         }
+      }
+
+      if (txResult.retryingFailedOutbox) {
+        throw new AppError(
+          503,
+          "PAYMENT_UNAVAILABLE",
+          "Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau.",
+        );
       }
 
       return {

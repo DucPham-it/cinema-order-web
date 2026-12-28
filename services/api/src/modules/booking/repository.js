@@ -798,6 +798,22 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
       };
     },
 
+    async findPaymentCreateOutboxByBookingId(trx, bookingId) {
+      const row = await from(trx, "outbox_events")
+        .where({ kind: "payment.create", dedup_key: `payment_create:${bookingId}` })
+        .first();
+      if (!row) return null;
+      return {
+        id: row.id,
+        kind: row.kind,
+        dedupKey: row.dedup_key,
+        payload: row.payload,
+        status: row.status,
+        attempts: Number(row.attempts),
+        lastErrorCode: row.last_error_code,
+      };
+    },
+
     async recoverProcessingOutbox() {
       const result = await db.raw(
         `UPDATE cinema_core.outbox_events
