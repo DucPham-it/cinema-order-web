@@ -343,6 +343,73 @@ describe.skipIf(!databaseUrl)("Week 3 N2 on PostgreSQL and HTTP", () => {
     expect(scoped.totals).toMatchObject({ netRevenueVnd: 100000, activeTicketCount: 1, capacity: 1 });
   });
 
+  test("Manager opens a screening, Customer books, Staff checks in and Manager completes the same screening", async () => {
+    const room = await insert("auditoriums", { cinema_id: cinema.id, name: "Lifecycle " + suffix });
+    const seat = await insert("seats", {
+      auditorium_id: room.id, row_label: "A", seat_number: 1, kind: "standard", x: 1, y: 1,
+    });
+    const film = await insert("movies", {
+      title: "Lifecycle", slug: "lifecycle-" + suffix, synopsis: "", duration_minutes: 90,
+      age_rating: "P", release_date: "2026-01-01", status: "now_showing",
+    });
+    await insert("price_rules", { cinema_id: cinema.id, format: "IMAX", seat_kind: "standard", amount_vnd: 0 });
+    const filmPath = "/admin/movies/" + film.id;
+    const post = await insert("posts", { author_id: actors.customer.row.id, movie_id: film.id, content: "Test review" });
+    const referencedPost = await call("delete", filmPath, "admin").expect(409);
+    expect(referencedPost.body.error.code).toBe("RESOURCE_REFERENCED");
+    await table("posts").where({ id: post.id }).delete();
+
+    const { data: draft } = (await call("post", "/operations/showtimes", "manager").send({
+      movieId: film.id, auditoriumId: room.id, format: "IMAX",
+      startsAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    }).expect(201)).body;
+    expect(draft).toMatchObject({ status: "draft", cinemaId: cinema.id, auditoriumName: room.name });
+    const showtimeId = draft.id;
+    const showtimePath = "/operations/showtimes/" + showtimeId;
+    seeded.push({ name: "showtimes", where: { id: showtimeId } });
+    for (const name of ["seat_holds", "bookings", "showtime_seats", "booking_seats"]) {
+      seeded.push({ name, where: { showtime_id: showtimeId } });
+    }
+
+    const changeStatus = (status) => call("put", showtimePath + "/status", "manager").send({ status });
+    const published = await changeStatus("on_sale").expect(200);
+    expect(published.body.data).toMatchObject({ id: showtimeId, status: "on_sale" });
+    const blocked = await call("delete", filmPath, "admin").expect(409);
+    expect(blocked.body.error.code).toBe("RESOURCE_REFERENCED");
+
+    const { data: hold } = (await call("post", `/showtimes/${showtimeId}/holds`, "customer")
+      .set("Idempotency-Key", randomUUID()).send({ seatIds: [seat.id] }).expect(201)).body;
+    const { data: booking } = (await call("post", "/bookings", "customer").send({
+      holdId: hold.id, holdVersion: hold.version, combos: [],
+      contact: { name: "Khách Demo", email: actors.customer.row.email, phone: "0900000000" },
+    }).expect(201)).body;
+    seeded.push({ name: "outbox_events", where: { dedup_key: "ticket_issued:" + booking.id } });
+    const issued = await table("tickets").where({ booking_id: booking.id }).first("id");
+    if (issued) seeded.push({ name: "tickets", where: { id: issued.id } });
+    expect(booking).toMatchObject({ status: "confirmed", paymentRequired: false, totalVnd: 0 });
+    expect(booking.tickets).toHaveLength(1);
+    expect(booking.tickets[0]).toMatchObject({ id: issued?.id, status: "valid", qrToken: expect.any(String) });
+
+    const before = await call("get", showtimePath + "/attendees", "staff").expect(200);
+    expect(before.body.data.items).toMatchObject([{ contactNameMasked: "Khách D***", status: "valid" }]);
+    await call("post", "/ticket-check-ins", "staff").send({ qrToken: booking.tickets[0].qrToken }).expect(201);
+    const after = await call("get", showtimePath + "/attendees", "staff").expect(200);
+    expect(after.body.data.items).toMatchObject([{ status: "checked_in" }]);
+
+    await changeStatus("started").expect(409);
+    // Move only this test screening's time window so the real database clock can drive both transitions.
+    const screening = table("showtimes").where({ id: showtimeId });
+    await screening.clone().update({
+      starts_at: db.raw("now() - interval '1 minute'"), ends_at: db.raw("now() + interval '89 minutes'"),
+    });
+    expect((await changeStatus("started").expect(200)).body.data).toMatchObject({ id: showtimeId, status: "started" });
+    await changeStatus("completed").expect(409);
+    await screening.update({
+      starts_at: db.raw("now() - interval '91 minutes'"), ends_at: db.raw("now() - interval '1 minute'"),
+    });
+    expect((await changeStatus("completed").expect(200)).body.data).toMatchObject({ id: showtimeId, status: "completed" });
+  });
+
   test("JWT check-in scope, signatures, window, concurrency and rate limits", async () => {
     const path = "/ticket-check-ins";
     const submit = (actor, qrToken) => call("post", path, actor).send({ qrToken });
