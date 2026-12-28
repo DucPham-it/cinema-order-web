@@ -2,6 +2,21 @@
 
 React/Vite trên Vercel, ba dịch vụ Express trên Render và PostgreSQL Supabase. Xem [mục lục dự án](docs/README.md) để mở bản thiết kế, audit và phiếu giao việc ba tuần. Dùng [runbook Free và demo email](docs/runbooks/deploy-free-and-email.md) khi cấu hình cloud. Hướng dẫn dưới đây áp dụng cho mã trong gói này.
 
+## Truy cập bản demo
+
+| Thành phần | Địa chỉ công khai | Cách kiểm tra |
+|---|---|---|
+| SPA trên Vercel | [Trang chủ](https://cinema-order-web.vercel.app/) | Mở danh sách phim và [API qua proxy](https://cinema-order-web.vercel.app/api/v1/movies) |
+| Core trên Render | [Health](https://cinema-core.onrender.com/health) · [Swagger](https://cinema-core.onrender.com/docs/) | Xem `GET /api/v1/movies` |
+| Payment trên Render | [Health](https://cinema-payment-1kqs.onrender.com/health) · [Swagger](https://cinema-payment-1kqs.onrender.com/docs/) | Xem tài liệu, không gửi giao dịch thử trên cloud |
+| Notification trên Render | [Health](https://cinema-notification-m5w6.onrender.com/health) | Kiểm tra tên dịch vụ và trạng thái DB |
+
+Khách có thể mở trang phim mà không cần tài khoản. Để thử các vai trò Admin, Manager và Staff trên máy cá nhân, dùng [tài khoản seed của Compose](#n5-local-accounts). Với bản cloud, nhận tài khoản demo qua kênh riêng của nhóm. Không dùng mật khẩu sandbox trên cloud.
+
+[Kiểm tra sau #90](docs/evidence/release.md#n5-community-90) ghi cách đối chiếu migration 009 và 12 API Community trên Compose local. [Kết quả CI và cloud ngày 28/12](docs/evidence/release.md#n5-handoff-2812) gồm 5/5 job trên main và 16/16 kiểm tra HTTPS. Cần xác minh riêng phiên bản đang chạy trên cloud.
+
+[Mã nguồn](https://github.com/DucPham-it/cinema-order-web) công khai. Trước khi chấm, thử mở repo, các URL trên và các báo cáo CI bằng tài khoản người xem. GitHub có thể yêu cầu đăng nhập để tải artifact. Nếu một dịch vụ trả lỗi, ghi lại giờ và mã HTTP rồi đối chiếu [kết quả bàn giao](docs/evidence/release.md#n5-cloud-2812) trước khi demo.
+
 ## Chọn môi trường
 
 | Mục đích | Cách chạy | Dữ liệu |
@@ -80,9 +95,11 @@ Nếu DB còn dữ liệu nhưng mất khóa gốc, hoặc các volume chứa c�
 
 Ca kiểm tra trực tiếp đọc health, Swagger, phim đã seed, trang chia sẻ SSR và đường dẫn SPA. Chỉ chạy khi cổng 4182 thuộc stack vừa dựng. Xem [kết quả tích hợp và giới hạn Swagger](docs/evidence/release.md#n5-stack-77).
 
-Cấu hình mặc định chạy migration 001–007, gồm các bảng và cột phục vụ Google OAuth. Google Sign-In và WebSocket ghế mặc định tắt trong stack này. Dùng đăng nhập bằng mật khẩu. SeatMap vẫn cập nhật qua HTTP. Không đưa khóa cloud hoặc URI Supabase vào sandbox. Xem [cấu hình OAuth](docs/runbooks/n5-cloud-readiness.md) và [WebSocket](docs/runbooks/seat-websocket.md) khi kiểm tra các tính năng tùy chọn.
+Cấu hình mặc định chạy [danh sách migration của phiên bản đang dùng](database/w3-migrations.mjs), gồm các bảng và cột phục vụ Google OAuth. Google Sign-In và WebSocket ghế mặc định tắt trong stack này. Dùng đăng nhập bằng mật khẩu. SeatMap vẫn cập nhật qua HTTP. Không đưa khóa cloud hoặc URI Supabase vào sandbox. Xem [cấu hình OAuth](docs/runbooks/n5-cloud-readiness.md) và [WebSocket](docs/runbooks/seat-websocket.md) khi kiểm tra các tính năng tùy chọn.
 
 Stack này dùng chế độ test, thanh toán mô phỏng và SMTP Mailpit. PostgreSQL dùng volume riêng, runner tuần 3 chạy migration rồi seed. Chỉ dùng tài khoản thử. Khi khởi động lại, seed có thể cập nhật dữ liệu mẫu. Không dùng stack này cho môi trường công khai hoặc lưu dữ liệu thật.
+
+<a id="n5-local-accounts"></a>
 
 Đăng nhập bằng `admin@cinema.example`, `manager@cinema.example` hoặc `staff@cinema.example`. Trên PowerShell cá nhân, lệnh dưới đây sao chép mật khẩu seed cục bộ vào clipboard. Tắt đồng bộ và lịch sử clipboard trước khi dùng, xóa clipboard sau khi dán. Không đưa giá trị vào video, ảnh, log hoặc báo cáo.
 
@@ -275,7 +292,8 @@ Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã
 - Điền `DATABASE_URL` **riêng** cho từng dịch vụ theo ba role, điền nhóm biến email cho Notification theo runbook và `WEB_ORIGIN=https://<tên-frontend>.vercel.app` cho Core. Có thể giữ tên `CORE_DATABASE_URL`, `PAYMENT_DATABASE_URL`, `NOTIFICATION_DATABASE_URL` nếu đã cấu hình; tên riêng của service được ưu tiên.
 - TLS production mặc định `verify-full`. Nếu cần CA riêng từ endpoint, tạo file CA trên Render rồi đặt `DB_SSL_CA_FILE` trỏ đến file đó. Khi dùng cấu hình TLS này, bỏ tham số `sslmode` hoặc `sslrootcert` khỏi URI.
 - Build dùng `npm ci --omit=dev`. Start lần lượt `npm start`, `npm run start:payment`, `npm run start:notification`. Cả ba bind `0.0.0.0` vào biến `PORT` do Render cấp. Nếu `/health` trả 503, kiểm tra URI, SSL, quyền truy cập bảng và phần schema đã chạy khớp dịch vụ.
-- Mở `https://<core>.onrender.com/docs/` và kiểm tra `GET /api/v1/movies` trước khi nối frontend.
+- Dùng URL mà Render cấp cho **Core vừa triển khai**. Ví dụ, với `https://<ten-dich-vu-core>.onrender.com`, mở `/health`, `/docs/` và kiểm tra `GET /api/v1/movies` trên cùng máy chủ trước khi nối frontend. Hai rewrite của Vercel phải trỏ về máy chủ này.
+- [Swagger demo của nhóm](https://cinema-core.onrender.com/docs/) chỉ dùng để kiểm tra bản demo hiện có. Khi triển khai riêng, thay địa chỉ demo bằng URL của bạn.
 
 ### 3. Vercel
 
