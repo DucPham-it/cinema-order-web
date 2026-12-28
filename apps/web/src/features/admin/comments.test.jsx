@@ -285,3 +285,75 @@ it("hides selected items with a shared reason", async () => {
     { skipRefresh: true },
   );
 });
+
+it("closes filter bulk-hide confirmation when selection is cleared and re-selected to one item", async () => {
+  api.get.mockImplementation(async (url, { params } = {}) => {
+    if (url === "/admin/movies") {
+      return response({ items: movies, pagination: { page: 1, pageSize: 100, total: movies.length } });
+    }
+    return response({
+      items,
+      pagination: { page: params?.page ?? 1, pageSize: 12, total: 24 },
+      counts: { total: 24, approved: 12, hidden: 12 },
+    });
+  });
+
+  mount();
+  await screen.findByText("Phim rất hay!");
+
+  fireEvent.click(screen.getByRole("checkbox", { name: "Chọn tất cả" }));
+  fireEvent.click(screen.getByRole("button", { name: "Chọn tất cả 24 mục theo bộ lọc" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ẩn tất cả (24)" }));
+  await screen.findByRole("heading", { name: "Ẩn tất cả (24)" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Bỏ chọn tất cả" }));
+  expect(screen.queryByRole("heading", { name: "Ẩn tất cả (24)" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("checkbox", { name: "Chọn bình luận của Minh Anh" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ẩn đã chọn (1)" }));
+  await screen.findByRole("heading", { name: "Ẩn các bình luận đã chọn (1)" });
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận ẩn" }));
+
+  await screen.findByText("Đã ẩn 1 bình luận.");
+  expect(api.post).toHaveBeenCalledWith(
+    "/admin/comments/bulk-moderation",
+    {
+      mode: "selected",
+      targetStatus: "hidden",
+      reason: null,
+      items: [{ id: postId, kind: "post" }],
+    },
+    { skipRefresh: true },
+  );
+});
+
+it("closes selected bulk-hide confirmation when selection changes before confirming", async () => {
+  mount();
+  await screen.findByText("Phim rất hay!");
+
+  fireEvent.click(screen.getByRole("checkbox", { name: "Chọn bình luận của Minh Anh" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ẩn đã chọn (1)" }));
+  await screen.findByRole("heading", { name: "Ẩn các bình luận đã chọn (1)" });
+
+  fireEvent.click(screen.getByRole("checkbox", { name: "Chọn bình luận của Hoàng Nam" }));
+  expect(screen.queryByRole("heading", { name: "Ẩn các bình luận đã chọn (1)" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Ẩn đã chọn (2)" }));
+  await screen.findByRole("heading", { name: "Ẩn các bình luận đã chọn (2)" });
+  fireEvent.click(screen.getByRole("button", { name: "Xác nhận ẩn" }));
+
+  await screen.findByText("Đã ẩn 1 bình luận.");
+  expect(api.post).toHaveBeenCalledWith(
+    "/admin/comments/bulk-moderation",
+    {
+      mode: "selected",
+      targetStatus: "hidden",
+      reason: null,
+      items: [
+        { id: postId, kind: "post" },
+        { id: replyId, kind: "reply" },
+      ],
+    },
+    { skipRefresh: true },
+  );
+});

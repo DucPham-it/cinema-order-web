@@ -198,7 +198,14 @@ export function AdminComments() {
     }
   }, [somePageSelected]);
 
+  function closeBulkPanel() {
+    if (panel.action?.mode === "bulk-filter" || panel.action?.mode === "bulk-selected") {
+      panel.clear();
+    }
+  }
+
   function clearSelection() {
+    closeBulkPanel();
     setSelectedMap(new Map());
     setSelectAllMatching(false);
   }
@@ -229,6 +236,7 @@ export function AdminComments() {
 
   function toggleSelectAllPage() {
     if (!rows.length) return;
+    closeBulkPanel();
     if (allPageSelected) {
       clearSelection();
       return;
@@ -242,6 +250,7 @@ export function AdminComments() {
   }
 
   function toggleRow(row) {
+    closeBulkPanel();
     const key = itemKey(row);
     if (selectAllMatching) {
       const next = new Map();
@@ -317,10 +326,11 @@ export function AdminComments() {
     }
   }
 
-  async function bulkHide(mode, reason = null) {
+  async function bulkHide(action, reason = null) {
     if (lock.current || !session.isCurrent(session.version)) return;
-    const isFilterMode = mode === "bulk-filter";
-    const count = isFilterMode ? totalMatching : selectedMap.size;
+    const isFilterMode = action.mode === "bulk-filter";
+    const items = action.items ?? [];
+    const count = isFilterMode ? action.count : items.length;
     if (!count) return;
 
     lock.current = true;
@@ -329,8 +339,8 @@ export function AdminComments() {
     setNotice("");
     try {
       const body = isFilterMode
-        ? { ...buildFilterPayload(), targetStatus: "hidden", reason }
-        : { mode: "selected", targetStatus: "hidden", reason, items: Array.from(selectedMap.values()) };
+        ? { ...action.filterPayload, targetStatus: "hidden", reason }
+        : { mode: "selected", targetStatus: "hidden", reason, items };
       const { data: payload } = await api.post("/admin/comments/bulk-moderation", body, {
         skipRefresh: true,
       });
@@ -355,7 +365,7 @@ export function AdminComments() {
       await moderateItem(action.item, "hidden", reason);
       return;
     }
-    await bulkHide(action.mode, reason);
+    await bulkHide(action, reason);
   }
 
   async function removeItem(item) {
@@ -571,7 +581,10 @@ export function AdminComments() {
                         type="button"
                         className="moderation-link-btn"
                         disabled={blocked}
-                        onClick={() => setSelectAllMatching(true)}
+                        onClick={() => {
+                          closeBulkPanel();
+                          setSelectAllMatching(true);
+                        }}
                       >
                         {t("Chọn tất cả {count} mục theo bộ lọc", { count: totalMatching })}
                       </button>
@@ -597,7 +610,12 @@ export function AdminComments() {
                     onClick={(event) => {
                       if (
                         panel.change(
-                          { mode: "bulk-filter", count: totalMatching, hasActiveFilter },
+                          {
+                            mode: "bulk-filter",
+                            count: totalMatching,
+                            hasActiveFilter,
+                            filterPayload: buildFilterPayload(),
+                          },
                           event.currentTarget,
                         )
                       ) {
@@ -615,15 +633,21 @@ export function AdminComments() {
                       variant="outline"
                       disabled={blocked || panel.action?.mode === "bulk-selected"}
                       onClick={(event) => {
-                        if (
-                          panel.change(
-                            { mode: "bulk-selected", count: selectedMap.size, hasActiveFilter },
-                            event.currentTarget,
-                          )
-                        ) {
-                          setNotice("");
-                          setActionError("");
-                        }
+                          const selectedItems = Array.from(selectedMap.values());
+                          if (
+                            panel.change(
+                              {
+                                mode: "bulk-selected",
+                                count: selectedItems.length,
+                                hasActiveFilter,
+                                items: selectedItems,
+                              },
+                              event.currentTarget,
+                            )
+                          ) {
+                            setNotice("");
+                            setActionError("");
+                          }
                       }}
                     >
                       {t("Ẩn đã chọn ({count})", { count: selectedMap.size })}
