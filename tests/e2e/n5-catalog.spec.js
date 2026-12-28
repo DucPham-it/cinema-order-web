@@ -119,6 +119,48 @@ test("movie detail respects cleared genres and keeps static credits if genre loo
   await expect(detail).not.toContainText(/Siêu anh hùng/i);
 });
 
+test("movie detail decodes a valid poster and keeps the detail layout when the image fails", async ({ page }, testInfo) => {
+  const body = example("/movies/{movieId}", "get", 200);
+  const posterUrl = "https://example.test/ui-regression-poster.png";
+  body.data.posterUrl = posterUrl;
+  await page.route(`**/api/v1${path}`, route => route.fulfill({ json: body }));
+  await page.route(posterUrl, route => route.fulfill({ path: "apps/web/src/features/catalog/popcorn.png" }));
+  const response = page.waitForResponse(res => new URL(res.url()).pathname === `/api/v1${path}` && res.ok());
+  await page.goto(path);
+  expect((await (await response).json()).data.posterUrl).toBe(posterUrl);
+  const poster = page.locator("img.film-cover");
+  await expect.poll(() => poster.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  await page.unroute(posterUrl);
+  await page.route(posterUrl, route => route.abort());
+  await page.reload();
+  const fallback = page.locator(".film-cover-placeholder");
+  await expect(fallback).toHaveText("Chưa có poster");
+  await expect(poster).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Cinema Quận 1.*19:30.*Chọn ghế/ })).toBeVisible();
+
+  for (const width of [360, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const language of ["vi", "en"]) {
+      await page.locator(".language-select").selectOption(language);
+      for (const theme of ["light", "dark"]) {
+        const toggle = page.locator(".theme-toggle-btn");
+        const dark = String(theme === "dark");
+        if (await toggle.getAttribute("aria-pressed") !== dark) await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-pressed", dark);
+        await expect(fallback).toHaveText(language === "vi" ? "Chưa có poster" : "Poster unavailable");
+        expect(await fallback.evaluate(el => {
+          const bounds = el.getBoundingClientRect();
+          return bounds.width > 0 && bounds.height > bounds.width && document.documentElement.scrollWidth <= innerWidth;
+        })).toBe(true);
+        if ((language === "vi") === (theme === "light")) {
+          const name = `movie-${width}-${language}-${theme}`;
+          await page.locator(".film-detail").screenshot({ path: testInfo.outputPath(`${name}.png`) });
+        }
+      }
+    }
+  }
+});
+
 test("Now Showing pauses for keyboard focus, resumes on exit and books the visible movie", async ({ page }) => {
   const second = { ...movie, id: "00000000-0000-4000-8000-000000000015", title: "Phim chiếu tiếp theo" };
   await page.route("**/api/v1/movies?*", route => {
@@ -129,7 +171,9 @@ test("Now Showing pauses for keyboard focus, resumes on exit and books the visib
   });
   await page.clock.install();
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "PHIM ĐANG CHIẾU", exact: true })).toBeVisible();
+  const heading = page.getByRole("heading", { name: "PHIM ĐANG CHIẾU", exact: true });
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveText("PHIM ĐANG CHIẾU");
   const carousel = page.getByRole("region", { name: "Phim nổi bật đang chiếu" });
   await expect(carousel.getByRole("button", { name: movie.title, exact: true })).toHaveAttribute("aria-pressed", "true");
   const book = carousel.locator(".film-frame.active a").first();
@@ -352,11 +396,17 @@ for (const width of [360, 768, 1280]) {
     };
     await page.goto("/");
     const language = page.getByRole("combobox", { name: "Ngôn ngữ" });
+    const featuredHeading = page.locator(".now-showing-title h2");
+    await expect(featuredHeading).toHaveText("PHIM ĐANG CHIẾU");
     await expect(page.getByText("Trang 1/2", { exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Thể loại phim" }).getByRole("option", { name: "Phiêu lưu", exact: true })).toBeAttached();
     await language.focus();
     await language.selectOption("en");
     await expect(page.getByRole("combobox", { name: "Language" })).toBeFocused();
+    await expect(page).toHaveTitle("Starlight Cinema | Movies and showtimes");
+    await expect(page.getByRole("combobox", { name: "Movie genre" }).getByRole("option", { name: "Adventure", exact: true })).toBeAttached();
     await expect(page.getByRole("heading", { name: "NOW SHOWING", exact: true })).toBeVisible();
+    await expect(featuredHeading).toHaveText("NOW SHOWING");
     const banner = page.locator(".film-frame.active");
     const card = page.locator(".movie-grid li").filter({ hasText: movie.title }).first();
     const checkDuration = async (expected, previous) => {
@@ -373,6 +423,8 @@ for (const width of [360, 768, 1280]) {
     await fits();
 
     await page.getByRole("combobox", { name: "Language" }).selectOption("vi");
+    await expect(page).toHaveTitle("Starlight Cinema | Phim và lịch chiếu");
+    await expect(featuredHeading).toHaveText("PHIM ĐANG CHIẾU");
     await checkDuration("123 phút", "123 min");
     await expect(page.getByText("Trang 1/2", { exact: true })).toBeVisible();
     await language.selectOption("en");

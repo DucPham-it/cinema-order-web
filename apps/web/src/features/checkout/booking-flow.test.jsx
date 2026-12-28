@@ -86,6 +86,8 @@ it("validates contact, sends hold version and Guest credential, skips payment fo
   expect(api.post).not.toHaveBeenCalled();
   fillCheckout();
   expect(await screen.findByText("Đã xác nhận")).toBeVisible();
+  expect(screen.getByLabelText("Mã dùng để tra cứu đặt chỗ")).toHaveTextContent(code);
+  expect(screen.getByRole("button", { name: "Sao chép mã đặt chỗ" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Thanh toán thành công" })).toBeNull();
   expect(api.post).toHaveBeenCalledWith("/bookings", expect.objectContaining({ holdId: "hold-1", holdVersion: 4 }),
     { skipAuth: true, headers: { "X-Hold-Token": "hold-token" } });
@@ -468,7 +470,17 @@ it.each([31, 513])("rejects a booking code with %s characters before calling Cor
   fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), { target: { value: "B".repeat(length) } });
   fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
 
-  expect(await screen.findByText("Mã đặt chỗ phải có từ 32 đến 512 ký tự.")).toBeVisible();
+  expect(await screen.findByText("Hãy sao chép đầy đủ mã tra cứu trong email xác nhận hoặc phần tổng kết đơn.")).toBeVisible();
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it("explains the difference between a ticket code and a Guest lookup code", async () => {
+  show(<LookupPage />);
+  expect(screen.getByText(/Mã XXXX-XXXX trên vé dùng để soát vé/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), { target: { value: "K7M9-Q3XA" } });
+  fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
+
+  expect(await screen.findByText("Hãy sao chép đầy đủ mã tra cứu trong email xác nhận hoặc phần tổng kết đơn.")).toBeVisible();
   expect(api.post).not.toHaveBeenCalled();
 });
 

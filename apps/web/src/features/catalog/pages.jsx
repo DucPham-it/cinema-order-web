@@ -1,5 +1,5 @@
 import { MovieCommentsSection } from "../community/MovieCommentsSection.jsx";
-import { genreLabel, useLanguage } from "../../lib/i18n.js";
+import { catalogLabel, genreLabel, useLanguage } from "../../lib/i18n.js";
 import { Schedule } from "./schedule.jsx";
 import details from "./cinestar-details.json";
 import { BookingTimeline } from "../../components/booking-timeline.jsx";
@@ -70,7 +70,7 @@ function HeroCarousel({ movies }) {
       <div className="now-showing-title">
         <h2>{t("Phim đang chiếu").toUpperCase()}</h2>
       </div>
-      <section className="hero-carousel" aria-roledescription="carousel" aria-label={t("Phim nổi bật đang chiếu")}
+      <section className="hero-carousel" aria-roledescription={t("Băng chuyền")} aria-label={t("Phim nổi bật đang chiếu")}
         onFocus={() => setFocusWithin(true)}
         onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false);
@@ -86,13 +86,10 @@ function HeroCarousel({ movies }) {
                   className={`film-frame${active ? " active" : ""}`}
                   aria-hidden={!active}
                 >
-                  <div className="banner-art">
-                    {movie.posterUrl ? (
-                      <img className="banner-art-img" src={movie.posterUrl} alt="" />
-                    ) : (
-                      <div className="banner-art-fallback" />
-                    )}
-                  </div>
+                  <BannerArt
+                    key={JSON.stringify([movie.id, movie.posterUrl])}
+                    movie={movie}
+                  />
                   <div className="banner-shade" />
                   <div className="banner-content">
                     <div className="film-meta">
@@ -160,6 +157,37 @@ function usePublicGenres(enabled = true) {
     // Refresh on navigation even if another session just renamed a genre.
     staleTime: 0,
   });
+}
+
+function BannerArt({ movie }) {
+  const posterUrl = movie.posterUrl?.trim();
+  const [posterFailed, setPosterFailed] = useState(false);
+
+  if (!posterUrl || posterFailed) {
+    return (
+      <div className="banner-art">
+        <div className="banner-art-fallback" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="banner-art banner-art-portrait">
+      <img
+        className="banner-poster-bg"
+        src={posterUrl}
+        alt=""
+        aria-hidden="true"
+      />
+
+      <img
+        className="banner-poster-img"
+        src={posterUrl}
+        alt=""
+        onError={() => setPosterFailed(true)}
+      />
+    </div>
+  );
 }
 
 function MovieSearch({ initial, status, genreId }) {
@@ -330,10 +358,21 @@ function Trailer({ title, url }) {
   );
 }
 
-export function MoviePage() {
+function MoviePoster({ title, url }) {
   const { t } = useLanguage();
+  const [failed, setFailed] = useState(false);
+  return url && !failed
+    ? <img className="film-cover" src={url} alt={t("Poster phim {title}", { title })} onError={() => setFailed(true)} />
+    : <div className="film-cover film-cover-placeholder" role="img" aria-label={t("Chưa có poster cho phim {title}", { title })}>
+      {t("Chưa có poster")}
+    </div>;
+}
+
+export function MoviePage() {
+  const { t, language } = useLanguage();
   const { movie } = useLoaderData();
   const info = details[movie.id] ?? {};
+  const posterUrl = movie.posterUrl?.trim();
   const genreIds = !Object.hasOwn(movie, "genreIds") ? null
     : Array.isArray(movie.genreIds) ? movie.genreIds : [];
   const shouldLoadGenres = Boolean(genreIds?.length);
@@ -349,30 +388,30 @@ export function MoviePage() {
   const facts = [
     ["Thể loại", genreNames], ["Đạo diễn", info.director], ["Diễn viên", info.actors],
     ["Khởi chiếu", info.release?.split("-").reverse().join("/")],
+    ...(!info.format ? [["Định dạng"]] : []),
+    ...(!info.country ? [["Quốc gia"]] : []),
+    ...(!info.language ? [["Ngôn ngữ"]] : []),
   ];
   return (
     <>
       <Link to="/">{t("← Danh sách phim")}</Link>
       <article className="film-detail">
-        {movie.posterUrl && <img className="film-cover" src={movie.posterUrl} alt=""
-          onError={event => { event.currentTarget.hidden = true; }} key={movie.posterUrl} />}
+        <MoviePoster key={JSON.stringify([movie.id, posterUrl])} title={movie.title} url={posterUrl} />
         <div className="film-copy">
           <h1 data-no-translate="">{movie.title}</h1>
-          <p className="film-tags">{[info.format, movie.ageRating, t("{minutes} phút", { minutes: movie.durationMinutes }), info.country, info.language]
+          <p className="film-tags">{[info.format, movie.ageRating, movie.durationMinutes && t("{minutes} phút", { minutes: movie.durationMinutes }), t(catalogLabel(info.country)), t(catalogLabel(info.language))]
             .filter(Boolean).map(tag => <span key={tag}>{tag}</span>)}</p>
-          {facts.some(([, value]) => value) && <>
-            <h2>{t("Mô tả")}</h2>
-            <dl>{facts.map(([label, value]) => value && <div key={label}><dt>{t(label)}</dt><dd data-no-translate="">{value}</dd></div>)}</dl>
-          </>}
+          <h2>{t("Mô tả")}</h2>
+          <dl>{facts.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd data-no-translate="">{value || missing}</dd></div>)}</dl>
           {movie.synopsis && <><h2>{t("Nội dung phim")}</h2><p data-no-translate="">{movie.synopsis}</p></>}
           <Trailer key={movie.id} title={movie.title} url={movie.trailerUrl} />
         </div>
       </article>
       <BookingTimeline />
       <h2>{t("Suất chiếu mở bán")}</h2>
-      <Schedule key={movie.id} movieId={movie.id} />
-      <MovieCommentsSection key={movie.id} movieId={movie.id} />
-      <a href={`/share/movies/${movie.id}`}>{t("Trang chia sẻ phim")}</a>
+      <Schedule key={`schedule-${movie.id}`} movieId={movie.id} />
+      <MovieCommentsSection key={`comments-${movie.id}`} movieId={movie.id} />
+      <a href={`/share/movies/${movie.id}${language === "en" ? "?lang=en" : ""}`}>{t("Trang chia sẻ phim")}</a>
     </>
   );
 }
