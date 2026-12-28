@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Form, Link, useLoaderData, useNavigation, useSubmit } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { genreLabel, useLanguage } from "../../lib/i18n.js";
 import { read, usePublicGenres } from "./movie-data.js";
 import { QuickBookForm } from "./quick-book.jsx";
@@ -161,6 +161,9 @@ function BannerArt({ movie }) {
   );
 }
 
+const suggestionKey = term => ["movie-suggestions", term];
+const suggestionFreshMs = 15_000;
+
 function MovieSearch({ initial, status, genreId }) {
   const { t } = useLanguage();
   const [text, setText] = useState(initial);
@@ -171,13 +174,23 @@ function MovieSearch({ initial, status, genreId }) {
   const loading = genres.isPending || (!genres.isFetchedAfterMount && genres.isFetching);
   const unavailable = loading || genres.isError;
   const options = unavailable ? [] : genres.data ?? [];
+  const client = useQueryClient();
+  const input = open ? text.trim() : "";
   useEffect(() => {
-    const timer = setTimeout(() => setTerm(text.trim()), 250);
+    const cached = client.getQueryState(suggestionKey(input));
+    // Only debounce searches that need a network request.
+    if (!input || (cached?.status === "success" && !cached.isInvalidated &&
+      Date.now() - cached.dataUpdatedAt < suggestionFreshMs)) {
+      setTerm(input);
+      return;
+    }
+    setTerm("");
+    const timer = setTimeout(() => setTerm(input), 250);
     return () => clearTimeout(timer);
-  }, [text]);
-  const enabled = open && !!term && term === text.trim();
+  }, [client, input]);
+  const enabled = !!input && term === input;
   const suggestions = useQuery({
-    queryKey: ["movie-suggestions", term], enabled,
+    queryKey: suggestionKey(enabled ? term : ""), enabled, staleTime: suggestionFreshMs,
     queryFn: ({ signal }) => read("/movies/suggestions", { signal, params: { q: term, pageSize: 5 } }),
   });
   return <Form className="search" aria-label={t("Tìm phim")} onSubmit={() => setOpen(false)}
