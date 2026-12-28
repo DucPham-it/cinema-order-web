@@ -39,9 +39,13 @@ node scripts/cloud-smoke.mjs http
 
 ### Thanh toán và email
 
-Đối chiếu chỉ đọc dữ liệu Core và Payment cho [#100](https://github.com/DucPham-it/cinema-order-web/issues/100) từ 22:00 ngày 27/12 đến trước 00:30 ngày 28/12 (UTC+7). Trong 17 tác vụ `payment.create`, 14 tác vụ thất bại sau bốn lượt xử lý (13 `PAYMENT_UNAVAILABLE`, 1 `PAYMENT_TIMEOUT`). Ba giao dịch tạo từ 00:16:56 đến 00:23:57 khớp với ba đơn đã xác nhận, có webhook đã gửi, sự kiện đã xử lý và vé đã phát hành. Ba tác vụ `notification.send` trong khoảng này báo HTTP 403. Một tác vụ khác tạo lúc 00:37:27 có trạng thái `sent`. Cần kiểm tra hộp thư demo để xác nhận thư đến.
+**Khôi phục thanh toán cho đơn mới.** [Đức (N4) xác nhận qua cập nhật ở #100](https://github.com/DucPham-it/cinema-order-web/issues/100#issuecomment-8138434689) đã sửa `PAYMENT_BASE_URL` và triển khai lại Core sáng 28/12/2026. GitHub ghi nhận hai lần triển khai Core thành công lúc 00:13:21 và 00:15:33 (UTC+7). N5 đối chiếu dữ liệu Core và Payment trên Supabase từ 22:00 ngày 27/12 đến trước 00:30 ngày 28/12. Ba giao dịch mới lúc 00:16:56, 00:23:47 và 00:23:57 đều thành công. Payment đã gửi webhook, Core đã xử lý sự kiện, xác nhận đơn và phát hành vé. Cả ba giao dịch đều có trước khi mở [#102](https://github.com/DucPham-it/cinema-order-web/pull/102).
 
-Các giao dịch trên có trước [#102](https://github.com/DucPham-it/cinema-order-web/pull/102). Chưa xác minh nguyên nhân 502, người thao tác hoặc lịch sử thay đổi cấu hình trên Render. Trước khi chốt AC23, cần đối chiếu log với SHA triển khai của từng dịch vụ và kiểm tra lại toàn bộ luồng trên bản phát hành.
+**HTTP 502 của Payment.** Việc sửa URL ở Core chưa giải thích được phản hồi HTTP 502 khi gọi trực tiếp `/health` của Payment. Chưa xác minh nguyên nhân gốc. Trước khi chốt AC23, cần đối chiếu log lúc xảy ra lỗi với SHA triển khai của từng dịch vụ và kiểm tra lại toàn bộ luồng trên bản phát hành.
+
+**Đơn cũ.** Trong 17 tác vụ `payment.create` ở khoảng thời gian trên, 14 tác vụ thất bại sau bốn lượt xử lý (13 `PAYMENT_UNAVAILABLE`, 1 `PAYMENT_TIMEOUT`). Trường hợp đơn cũ tiếp tục nhận HTTP 202 khi tác vụ outbox đã ở trạng thái `failed` vẫn được theo dõi tại [#102](https://github.com/DucPham-it/cinema-order-web/pull/102). Chưa xác minh các đơn này đã phục hồi.
+
+**Email.** Ba tác vụ `notification.send` trong khoảng đối chiếu báo HTTP 403. Một tác vụ khác tạo lúc 00:37:27 có trạng thái `sent`. Chưa xác minh thư đã đến hộp thư demo.
 
 <a id="n5-catalog-7b85d60"></a>
 ## N5 · Kiểm tra Catalog sau cập nhật #93 ngày 27/12/2026

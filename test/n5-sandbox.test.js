@@ -447,6 +447,7 @@ function contractShape(value) {
 }
 
 function verifyCommunity(registry, live) {
+  assert.deepEqual(live.security, registry.security, "Document security");
   const schemes = new Set();
   for (const [path, methods] of Object.entries(communityRoutes)) {
     const expectedPath = registry.paths[path];
@@ -492,6 +493,20 @@ test("Community requires all twelve routes and detects changes beyond HTTP metho
     const changed = structuredClone(registry);
     mutate(changed.paths["/posts"].get);
     assert.throws(() => verifyCommunity(registry, changed), /GET \/posts/);
+  }
+});
+
+test("Community detects added, removed or weakened document security with unchanged operations", () => {
+  const registry = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+  const secured = { ...registry, security: [{ bearerAuth: [] }] };
+  const absent = { ...registry };
+  delete absent.security;
+
+  verifyCommunity(secured, structuredClone(secured));
+  assert.throws(() => verifyCommunity(absent, secured), /Document security/);
+  assert.throws(() => verifyCommunity(secured, absent), /Document security/);
+  for (const security of [[], [{ bearerAuth: [] }, {}]]) {
+    assert.throws(() => verifyCommunity(secured, { ...secured, security }), /Document security/);
   }
 });
 
