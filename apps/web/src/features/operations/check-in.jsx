@@ -1,6 +1,6 @@
 import { useLanguage } from "../../lib/i18n.js";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useFetcher } from "react-router";
@@ -50,7 +50,14 @@ export function CheckInPage() {
   const fetcher = useFetcher();
   const [copyMessage, setCopyMessage] = useState("");
   const form = useForm({ resolver, defaultValues: { qrToken: "" } });
-  const canonical = normalizeQrToken(form.watch("qrToken"));
+  const canonical = useWatch({
+    control: form.control, name: "qrToken",
+    compute: raw => {
+      const code = normalizeQrToken(raw);
+      return code.length === 8 ? code : "";
+    },
+  });
+  const displayCode = canonical && canonical.slice(0, 4) + "-" + canonical.slice(4);
   const submitting = form.formState.isSubmitting || fetcher.state !== "idle";
   const response = submitting ? undefined : fetcher.data;
   function clearResult() {
@@ -61,7 +68,7 @@ export function CheckInPage() {
     const raw = form.getValues("qrToken");
     let message;
     try {
-      await navigator.clipboard.writeText(canonical.slice(0, 4) + "-" + canonical.slice(4));
+      await navigator.clipboard.writeText(displayCode);
       message = "Đã sao chép mã vé.";
     } catch {
       message = "Chưa sao chép được. Bạn có thể chọn và sao chép mã ở trên.";
@@ -80,8 +87,8 @@ export function CheckInPage() {
     <form onChange={clearResult} onSubmit={form.handleSubmit(submit, clearResult)} noValidate>
       <fieldset disabled={submitting}>
         <Field name="qrToken" label={t("Mã vé")} register={form.register} errors={form.formState.errors} autoComplete="off" spellCheck={false} maxLength={64} />
-        {canonical.length === 8 && <p>{t("Mã chuẩn: ")}<strong>{canonical.slice(0, 4)}-{canonical.slice(4)}</strong></p>}
-        {canonicalQrTokenSchema.safeParse(canonical).success && <Button type="button" variant="outline" onClick={copyCode}>{t("Sao chép mã")}</Button>}
+        {displayCode && <p>{t("Mã chuẩn: ")}<strong>{displayCode}</strong></p>}
+        {displayCode && canonicalQrTokenSchema.safeParse(canonical).success && <Button type="button" variant="outline" onClick={copyCode}>{t("Sao chép mã")}</Button>}
         <Button type="submit">{submitting ? t("Đang kiểm tra…") : t("Kiểm tra vé")}</Button>
       </fieldset>
       {response?.error && <p role="alert" className="field-error">{t(response.error)}</p>}
