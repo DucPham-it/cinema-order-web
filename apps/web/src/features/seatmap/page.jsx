@@ -35,6 +35,44 @@ function validHoldResponse(data, showtimeId, requested, hold, user) {
     (data.version > hold.version || (data.version === hold.version && sameSeats(hold.seatIds, requested)));
 }
 
+// AppProviders expires the hold. Only the countdown needs to render every second.
+function SeatPanelHeading({ expiresAt }) {
+  const { t } = useLanguage();
+  const [now, setNow] = useState(Date.now);
+  const deadline = expiresAt ? Date.parse(expiresAt) : null;
+
+  useLayoutEffect(() => {
+    if (deadline === null) return;
+    let timer;
+    function sync() {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const current = Date.now();
+      setNow(current);
+      const left = deadline - current;
+      if (left > 0) timer = setTimeout(sync, left % 1000 || 1000);
+    }
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [deadline]);
+
+  const remaining = deadline === null ? null : Math.max(0, Math.ceil((deadline - now) / 1000));
+  return <>
+    <div className="seat-panel-heading">
+      <h2>{t("Sơ đồ phòng chiếu")}</h2>
+      <p>{t("Giữ ghế: ")}<strong className="checkout-countdown">{remaining === null ? "05:00" :
+        `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`}</strong></p>
+    </div>
+    {remaining > 0 && <span role="status" className="sr-only">
+      {t("Còn {time} giữ ghế", { time: `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` })}
+    </span>}
+  </>;
+}
+
 function SeatMap({ showtimeId, checkoutEnabled }) {
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -44,7 +82,6 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   const change = booking.change;
   const hold = change?.hold ?? booking.hold;
   const [selected, setSelected] = useState(change?.seatIds ?? hold?.seatIds ?? []);
-  const [now, setNow] = useState(Date.now());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const mounted = useRef(false);
@@ -88,14 +125,10 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   });
   const connection = useSeatWebSocket(showtimeId);
   const { detail, movieTitle, cinemaName } = useBookingShowtime(showtimeId);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const remaining = hold ? Math.max(0, Math.ceil((new Date(hold.expiresAt).getTime() - now) / 1000)) : null;
+  const holdActive = !!hold && Date.parse(hold.expiresAt) > Date.now();
   const seats = stock.isFetchedAfterMount && !stock.isError ? stock.data?.seats : undefined;
   function selectable(seat) {
-    return seat.status === "available" || (seat.status === "held" && remaining > 0 && hold.seatIds.includes(seat.id));
+    return seat.status === "available" || (seat.status === "held" && holdActive && hold.seatIds.includes(seat.id));
   }
   // An ambiguous POST may itself have put these seats on hold. Only allow
   // replay of that exact operation until the user changes their selection.
@@ -111,7 +144,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       setSelected(valid.filter(id => selectable(seats.find(seat => seat.id === id))));
       setError("Một số ghế không còn trống. Vui lòng kiểm tra lại lựa chọn.");
     }
-  }, [seats, selected, pending, change, hold, remaining > 0]);
+  }, [seats, selected, pending, change, hold, holdActive]);
 
   function toggle(id) {
     attempt.current = null;
@@ -177,7 +210,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
         return;
       }
       booking.dispatch({ type: "confirmed", hold: next });
-      setSelected(next.seatIds); setNow(Date.now());
+      setSelected(next.seatIds);
       stock.refetch();
       if (checkoutEnabled) void navigate("/checkout", { state: { showtimeId } });
     } catch (failure) {
@@ -238,20 +271,13 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     ? selectedSeats.reduce((total, seat) => total + seat.priceVnd, 0) : undefined;
   const operational = user && user.role !== "customer";
   const canCheckout = checkoutEnabled && session.ready && !operational && !pending && !change &&
-    remaining > 0 && hold.id && Number.isInteger(hold.version) && (user || hold.holdToken) &&
+    holdActive && hold.id && Number.isInteger(hold.version) && (user || hold.holdToken) &&
     selected.length > 0 && sameSeats(hold.seatIds, selected);
   return <div className="booking-flow">
     <BookingHeading step={1} title={t("Chọn ghế")} description={t("Chọn tối đa 8 ghế. Thời hạn giữ ghế là 5 phút.")} />
     <div className="booking-seat-layout">
       <section className="panel">
-        <div className="seat-panel-heading">
-          <h2>{t("Sơ đồ phòng chiếu")}</h2>
-          <p>{t("Giữ ghế: ")}<strong className="checkout-countdown">{remaining === null ? "05:00" :
-            `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`}</strong></p>
-        </div>
-        {remaining > 0 && <span role="status" className="sr-only">
-          {t("Còn {time} giữ ghế", { time: `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` })}
-        </span>}
+        <SeatPanelHeading expiresAt={hold?.expiresAt} />
         {!seats.length ? <p>{t("Chưa có ghế cho suất này.")}</p> : <>
           <div className="screen" aria-hidden="true">{t("MÀN HÌNH")}</div>
           <div className="seat-map-scroll"><div className="seat-map" aria-label={t("Sơ đồ ghế")}
@@ -302,11 +328,11 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
             : <Button disabled={pending || !selected.length} onClick={save}>
               {checkoutEnabled
                 ? (pending ? t("Đang xử lý…") : t("Tiếp tục →"))
-                : pending ? t("Đang giữ ghế…") : change ? t("Thử lại đổi ghế") : hold && remaining > 0 ? t("Đổi ghế") : t("Giữ ghế")}
+                : pending ? t("Đang giữ ghế…") : change ? t("Thử lại đổi ghế") : hold && holdActive ? t("Đổi ghế") : t("Giữ ghế")}
             </Button>)}
         </div>
         <p className="booking-muted">{t("Thời hạn không đặt lại khi đổi ghế.")}</p>
-        {hold && !(remaining > 0) && <p role="status">{t("Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại.")}</p>}
+        {hold && !holdActive && <p role="status">{t("Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại.")}</p>}
         {change && !pending && <p role="alert" className="field-error">
           {error && `${t(error)} `}{t("Chưa xác nhận được kết quả đổi ghế. Vui lòng thử lại cùng lựa chọn trước khi đặt vé.")}
         </p>}

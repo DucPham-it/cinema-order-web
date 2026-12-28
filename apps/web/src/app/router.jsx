@@ -49,7 +49,7 @@ export const router = createBrowserRouter([{
   ErrorBoundary: RouteError,
   HydrateFallback: RouteLoading,
   children: [
-    { index: true, lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovies, Component: module.MoviesPage }; } },
+    { index: true, lazy: async () => { const module = await import("../features/catalog/home-page.jsx"); return { loader: module.loadMovies, Component: module.MoviesPage }; } },
     { path: "schedule", lazy: async () => { const module = await import("../features/catalog/schedule-page.jsx"); return { loader: module.loadSchedule, Component: module.SchedulePage }; } },
     { path: "book", lazy: async () => ({ Component: (await import("../features/catalog/book-page.jsx")).BookPage }) },
     { path: "book/:movieId", lazy: async () => ({ Component: (await import("../features/catalog/book-page.jsx")).BookPage }) },
