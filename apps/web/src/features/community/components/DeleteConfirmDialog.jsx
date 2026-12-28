@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../../components/ui/button.jsx";
+import { useLanguage } from "../../../lib/i18n.js";
 
 export function DeleteConfirmDialog({
   open,
@@ -12,6 +13,7 @@ export function DeleteConfirmDialog({
   onConfirm,
   onCancel,
 }) {
+  const { t } = useLanguage();
   const titleId = useId();
   const messageId = useId();
   const cancelBtnRef = useRef(null);
@@ -50,10 +52,10 @@ export function DeleteConfirmDialog({
         aria-describedby={messageId}
       >
         <h3 id={titleId} className="community-dialog-title">
-          {title}
+          {t(title)}
         </h3>
         <p id={messageId} className="community-dialog-message">
-          {message}
+          {t(message)}
         </p>
         <div className="community-dialog-actions">
           <Button
@@ -63,7 +65,7 @@ export function DeleteConfirmDialog({
             disabled={isPending}
             onClick={onCancel}
           >
-            {cancelLabel}
+            {t(cancelLabel)}
           </Button>
           <Button
             type="button"
@@ -71,7 +73,7 @@ export function DeleteConfirmDialog({
             disabled={isPending}
             onClick={onConfirm}
           >
-            {isPending ? "Đang xóa…" : confirmLabel}
+            {t(isPending ? "Đang xóa…" : confirmLabel)}
           </Button>
         </div>
       </div>

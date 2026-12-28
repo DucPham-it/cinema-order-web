@@ -81,7 +81,7 @@ for (const width of [360, 768, 1280]) {
     await expect(section).toBeVisible();
     await expect(section.getByText("Phim rất đáng xem trên màn hình lớn!")).toBeVisible();
 
-    const commentBtn = section.getByRole("button", { name: "Comment (1)" });
+    const commentBtn = section.getByRole("button", { name: "Phản hồi (1)" });
     await expect(commentBtn).toHaveAttribute("aria-expanded", "false");
     await commentBtn.click();
     await expect(commentBtn).toHaveAttribute("aria-expanded", "true");
@@ -89,9 +89,19 @@ for (const width of [360, 768, 1280]) {
     await expect(section.getByText("Bình luận này đã bị xóa.")).toBeVisible();
     await expect(section.getByText("Phản hồi vẫn giữ nguyên sau khi bình luận cha bị xóa.")).toBeVisible();
 
-    const noHorizontalOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-    );
-    expect(noHorizontalOverflow).toBe(true);
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+    expect(await fits()).toBe(true);
+
+    await page.getByRole("combobox", { name: "Ngôn ngữ" }).selectOption("en");
+    const english = page.getByRole("region", { name: "Movie comments" });
+    await expect(english.getByRole("button", { name: "Replies (1)" })).toHaveAttribute("aria-expanded", "true");
+    await expect(english.getByText("This comment was deleted.")).toBeVisible();
+    await expect(english.getByText("Phản hồi vẫn giữ nguyên sau khi bình luận cha bị xóa.")).toBeVisible();
+    await expect(english.getByRole("button", { name: "Like", exact: true })).toBeVisible();
+    expect(await fits()).toBe(true);
+
+    await page.getByRole("combobox", { name: "Language" }).selectOption("vi");
+    await expect(commentBtn).toHaveAttribute("aria-expanded", "true");
+    await expect(section.getByText("Bình luận này đã bị xóa.")).toBeVisible();
   });
 }

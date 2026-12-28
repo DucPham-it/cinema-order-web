@@ -107,7 +107,7 @@ function ShowForm({ row, lists, save, markDirty }) {
           {lists.cinemas.find(c => c.id === room.cinemaId)?.name} · {room.name}
         </option>)}
       </select>{error("auditoriumId")}</label> : <label>{t("Mã phòng của rạp")}
-        <input {...field("auditoriumId")} required list="room-ids" title={t("Nhập UUID phòng do Admin cung cấp")} />
+        <input {...field("auditoriumId")} required list="room-ids" title={t("Nhập UUID phòng do quản trị viên cung cấp")} />
         <datalist id="room-ids">{rooms.data?.map(([id, name]) => <option key={id} value={id} label={name || undefined} />)}</datalist>
         {error("auditoriumId")}
       </label>}
@@ -115,7 +115,7 @@ function ShowForm({ row, lists, save, markDirty }) {
       <label>{t("Định dạng")}<select {...field("format")}>{["2D","3D","IMAX"].map(f => <option key={f}>{f}</option>)}</select>{error("format")}</label>
     </div>
     {!lists.auditoriums && <>
-      <p>{t("Gợi ý từ lịch của rạp. Với phòng mới, nhập UUID do Admin cung cấp.")}</p>
+      <p>{t("Gợi ý từ lịch của rạp. Với phòng mới, nhập UUID do quản trị viên cung cấp.")}</p>
       <LoadState query={rooms} />
     </>}
     <p>{t("Hai suất cùng phòng cần cách nhau ít nhất 15 phút sau khi phim kết thúc.")}</p>

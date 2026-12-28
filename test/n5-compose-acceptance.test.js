@@ -143,17 +143,27 @@ test("Staff login stops before filling credentials or submitting after a redirec
   }
 });
 
-test("keyboard login supports direct submit and the password visibility toggle", {
+test("check-in and login support direct submit and login verifies both password visibility states", {
   skip: process.env.N5_SANDBOX_LIVE !== "1",
 }, async t => {
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
   t.after(() => browser.close());
   const page = await browser.newPage();
-  for (const toggle of ["", '<button type="button">Hiện mật khẩu</button>']) {
-    await page.setContent('<form><input type="password">' + toggle + '<button>Đăng nhập</button></form>');
+  for (const [submit, requireToggle] of [["Kiểm tra vé", false], ["Đăng nhập", false], ["Đăng nhập", true]]) {
+    const toggle = requireToggle ? '<button type="button">Hiện mật khẩu</button>' : "";
+    await page.setContent('<form><label>Mật khẩu<input type="password"></label>' + toggle + `<button>${submit}</button></form>`);
+    if (toggle) await page.evaluate(() => {
+      const button = document.querySelector('button[type="button"]');
+      const field = document.querySelector("input");
+      button.addEventListener("click", () => {
+        const reveal = field.type === "password";
+        field.type = reveal ? "text" : "password";
+        button.textContent = reveal ? "Ẩn mật khẩu" : "Hiện mật khẩu";
+      });
+    });
     await page.locator("input").focus();
     await page.keyboard.press("Tab");
-    await checkSubmitFocus(page, "Đăng nhập");
+    await checkSubmitFocus(page, submit, { requireToggle });
     assert.ok(await page.locator("button:not([type])").evaluate(el => el === document.activeElement));
   }
 });

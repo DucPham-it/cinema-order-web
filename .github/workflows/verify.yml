@@ -135,6 +135,8 @@ jobs:
       - run: npm --prefix apps/web ci
       - run: npx playwright install --with-deps chromium
       - run: python3 scripts/check-artifacts.py --run npm run test:e2e
+      - name: Verify Google button layout in Chromium
+        run: python3 scripts/check-artifacts.py --run npx --no-install playwright test --config playwright.google.config.js
       - name: Scan browser artifacts
         id: scan_browser
         if: always()

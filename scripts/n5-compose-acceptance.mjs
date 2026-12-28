@@ -123,12 +123,19 @@ export async function checkFieldError(control, message, timeout = 5000) {
   await expect(control.page().getByText(message, { exact: true })).toBeVisible({ timeout });
 }
 
-export async function checkSubmitFocus(page, button) {
-  // Newer login forms expose a password toggle between the field and submit.
+export async function checkSubmitFocus(page, button, { requireToggle = false } = {}) {
   const toggle = page.getByRole("button", { name: "Hiện mật khẩu", exact: true });
-  if (button === "Đăng nhập" && await toggle.count()) {
+  if (button === "Đăng nhập" && (requireToggle || await toggle.count())) {
     await expect(toggle).toBeFocused();
     await expect(toggle).toBeInViewport({ ratio: 1 });
+    const password = page.getByLabel("Mật khẩu", { exact: true });
+    await expect(password).toHaveAttribute("type", "password");
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("button", { name: "Ẩn mật khẩu", exact: true })).toBeFocused();
+    await expect(password).toHaveAttribute("type", "text");
+    await page.keyboard.press("Space");
+    await expect(toggle).toBeFocused();
+    await expect(password).toHaveAttribute("type", "password");
     await page.keyboard.press("Tab");
   }
   await expect(page.getByRole("button", { name: button, exact: true })).toBeFocused();
@@ -154,7 +161,7 @@ async function checkForm(page, fields, button, axe) {
       await page.keyboard.press("Tab");
     }
     stage = keyboard + " submit";
-    await checkSubmitFocus(page, button);
+    await checkSubmitFocus(page, button, { requireToggle: button === "Đăng nhập" });
     await page.keyboard.press("Enter");
     await expect(controls[0]).toBeFocused();
     for (const [index, control] of controls.entries()) {
@@ -241,7 +248,10 @@ export async function loginStaff(page, password) {
   assert.equal(page.url(), login);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   assert.equal(page.url(), login);
-  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await page.keyboard.press("Tab");
+  await checkSubmitFocus(page, "Đăng nhập", { requireToggle: true });
+  assert.equal(page.url(), login);
+  await page.keyboard.press("Enter");
 }
 
 // The original header signs out directly to login. The account menu returns home.

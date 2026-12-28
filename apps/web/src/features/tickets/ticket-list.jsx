@@ -48,7 +48,7 @@ export function TicketList({ booking, movieTitle, cinemaName, auditoriumName, st
     <ul className="ticket-card-list">
       {booking.tickets.map(ticket => <li key={ticket.id} className="ticket-card">
         <div className="ticket-card-top">
-          <p className="ticket-card-brand">Starlight · Admit one</p>
+          <p className="ticket-card-brand">Starlight · {t("Dành cho 1 khách")}</p>
           {ticket.status === "valid" && <span className="booking-status booking-status-confirmed">{t("Hợp lệ")}</span>}
         </div>
         {movieTitle && <h3 data-no-translate="">{movieTitle}</h3>}

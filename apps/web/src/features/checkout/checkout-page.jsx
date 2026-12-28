@@ -1,4 +1,4 @@
-import { useLanguage } from "../../lib/i18n.js";
+import { localizeComboName, useLanguage } from "../../lib/i18n.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -23,9 +23,16 @@ import { useBookingShowtime } from "../bookings/booking-showtime.js";
 const millisecondsPerSecond = 1_000;
 const maxComboQuantity = MAX_INT32;
 const bookingsPath = "/bookings";
+const comboImageBase =
+  "https://api-website.cinestar.com.vn/media/.thumbswysiwyg/pictures/HINHQRORDER/";
+const comboImages = {
+  "Combo Gấu": "Combo_G_u_k_m_Snack_Th_i_.jpg?rand=1788947004",
+  "Combo Có Gấu": "Combo_C_G_u_k_m_Snack_Th_i_.jpg?rand=1785204020",
+  "Combo Nhà Gấu": "Combo_Nh_G_u_k_m_Snack_Th_i_.jpg?rand=1785204020",
+};
 const contactSchema = contactContract.extend({
-  name: z.string().trim().pipe(formField(contactContract.shape.name, issue => issue.code === "too_small" ? "Nhập họ tên." : issue.message)),
-  email: formField(contactContract.shape.email, issue => issue.code === "too_big" ? issue.message : "Nhập email hợp lệ."),
+  name: z.string().trim().pipe(formField(contactContract.shape.name, issue => issue.code === "too_big" ? "Họ tên tối đa 100 ký tự." : "Nhập họ tên.")),
+  email: formField(contactContract.shape.email, issue => issue.code === "too_big" ? "Email tối đa 254 ký tự." : "Nhập email hợp lệ."),
   phone: z.string().trim().pipe(formField(contactContract.shape.phone, "Nhập số điện thoại hợp lệ.")),
 });
 
@@ -151,7 +158,7 @@ function CheckoutResult({ booking, showtimeId, entry }) {
       ? <BookingDetails booking={current} code={current.bookingCode} onCancelled={setResolved} showtimeInfo={showtimeInfo} inCheckout />
       : <section className="panel booking-receipt">
         {failed && <h2 className="payment-summary-heading">{t("Tổng kết đơn hàng")}</h2>}
-        <BookingSummary booking={current} showtimeInfo={showtimeInfo} />
+        <BookingSummary booking={current} showtimeInfo={showtimeInfo} copyBookingCode={confirmed} />
         {confirmed && <p className="booking-confirmation">{t("Đơn đã xác nhận. Bạn có thể xem vé điện tử bên dưới.")}</p>}
         {failed && <p className="payment-notice payment-notice-error" role="status">
           {t("Thanh toán không thành công.")}
@@ -169,6 +176,15 @@ function CheckoutResult({ booking, showtimeId, entry }) {
       <Button asChild variant="outline"><Link to="/">{t("Về trang chủ")}</Link></Button>
     </div>}
   </div>;
+}
+
+function ComboImage({ image, name }) {
+  const [failed, setFailed] = useState(false);
+  if (image && !failed) {
+    return <img className="checkout-combo-image" src={comboImageBase + image} alt="" onError={() => setFailed(true)} />;
+  }
+  const icon = /nước suối|water/i.test(name) ? "💧" : /combo|drink|nước/i.test(name) ? "🥤" : "🍿";
+  return <span aria-hidden="true" className="checkout-combo-icon">{icon}</span>;
 }
 
 function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBooked }) {
@@ -279,17 +295,24 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
             {combos.data?.length === 0 && <p>{t("Rạp chưa có combo.")}</p>}
             {combos.data?.map(combo => {
               const quantity = quantities[combo.id] ?? 0;
-              const icon = /nước suối|water/i.test(combo.name) ? "💧" : /combo|drink|nước/i.test(combo.name) ? "🥤" : "🍿";
+              const [title, ...parts] = combo.name.split(" · ");
+              const description = localizeComboName(parts.join(" · "), t);
+              const displayName = localizeComboName(combo.name, t);
+              const image = Object.hasOwn(comboImages, title) ? comboImages[title] : undefined;
               return <div key={combo.id} className="checkout-combo">
-                <span aria-hidden="true" className="checkout-combo-icon">{icon}</span>
-                <div><strong data-no-translate="">{combo.name}</strong><p className="booking-muted">{formatVnd(combo.priceVnd)}</p></div>
+                <ComboImage key={image} image={image} name={combo.name} />
+                <div className="checkout-combo-copy">
+                  <strong data-no-translate="">{t(title)}</strong>
+                  {description && <p className="booking-muted" data-no-translate="">{description}</p>}
+                  <p className="checkout-combo-price">{formatVnd(combo.priceVnd)}</p>
+                </div>
                 <div className="checkout-quantity">
-                  <button type="button" aria-label={t("Giảm {combo}", { combo: combo.name })} disabled={!quantity}
+                  <button type="button" aria-label={t("Giảm {combo}", { combo: displayName })} disabled={!quantity}
                     onClick={() => setQuantity(combo.id, quantity - 1)}>−</button>
                   <input type="number" min="0" max={maxComboQuantity} step="1" value={quantity}
-                    aria-label={t("Số lượng {combo}", { combo: combo.name })} style={{ width: `${String(quantity).length + 1}ch` }}
+                    aria-label={t("Số lượng {combo}", { combo: displayName })} style={{ width: `${String(quantity).length + 1}ch` }}
                     onChange={event => setQuantity(combo.id, event.target.valueAsNumber)} />
-                  <button type="button" aria-label={t("Thêm {combo}", { combo: combo.name })} disabled={quantity === maxComboQuantity}
+                  <button type="button" aria-label={t("Thêm {combo}", { combo: displayName })} disabled={quantity === maxComboQuantity}
                     onClick={() => setQuantity(combo.id, quantity + 1)}>+</button>
                 </div>
               </div>;
@@ -302,7 +325,9 @@ function CheckoutForm({ hold, remaining, session, onSubmitting, onSettled, onBoo
         <BookingSummary booking={draft} showStatus={false} showtimeInfo={showtimeInfo} />
         {error && <p role="alert" className="field-error">{t(error)}</p>}
         <div className="checkout-summary-footer">
-          {remaining > 0 ? <p className="checkout-countdown">{t("Còn ")}{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}{t(" giữ ghế")}</p>
+          {remaining > 0 ? <p className="checkout-countdown">{t("Còn {time} giữ ghế", {
+            time: `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`,
+          })}</p>
             : <p role="status">{t("Đang chờ kết quả đặt vé…")}</p>}
           <Button disabled={isSubmitting}>{isSubmitting ? t("Đang tạo đơn…") : t("Tiếp tục thanh toán →")}</Button>
         </div>

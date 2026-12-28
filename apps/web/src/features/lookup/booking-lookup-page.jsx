@@ -12,7 +12,8 @@ import { BookingDetails } from "../bookings/booking-details.jsx";
 import { fetchBookingDetails } from "../bookings/booking-api.js";
 
 const schema = lookupBookingBodySchema.extend({
-  bookingCode: z.string().trim().pipe(formField(lookupBookingBodySchema.shape.bookingCode, "Mã đặt chỗ phải có từ 32 đến 512 ký tự.")),
+  bookingCode: z.string().trim().pipe(formField(lookupBookingBodySchema.shape.bookingCode,
+    "Hãy sao chép đầy đủ mã tra cứu trong email xác nhận hoặc phần tổng kết đơn.")),
 });
 
 export function LookupPage() {
@@ -47,7 +48,7 @@ function BookingLookupForm({ session }) {
   return <div className="lookup-page">
     <section className="panel lookup-form-panel">
       <h1>{t("Tra cứu đặt chỗ")}</h1>
-      <p className="lookup-help">{t("Nhập mã đặt chỗ đã nhận qua email để xem đơn.")}</p>
+      <p className="lookup-help">{t("Dùng mã tra cứu trong email xác nhận hoặc phần tổng kết đơn. Mã XXXX-XXXX trên vé dùng để soát vé.")}</p>
       <form noValidate onSubmit={handleSubmit(lookup)}>
         <Field name="bookingCode" label={t("Mã đặt chỗ")} register={register} errors={errors}
           autoComplete="off" spellCheck={false} maxLength={512} disabled={isSubmitting} />
