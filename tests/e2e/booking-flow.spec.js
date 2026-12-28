@@ -267,7 +267,7 @@ for (const width of [360, 768, 1280]) {
     await checkScreen(page, testInfo, "payment-confirmed");
 
     await page.getByRole("link", { name: "Tra cứu", exact: true }).click();
-    await page.getByLabel("Mã đặt chỗ").fill(code);
+    await page.getByRole("textbox", { name: "Mã đặt chỗ", exact: true }).fill(code);
     await page.getByRole("button", { name: "Tra cứu" }).click();
     await expectTicketText(page, booking.tickets[0].qrToken);
     await page.getByRole("button", { name: "Sao chép mã vé" }).click();
@@ -282,7 +282,7 @@ for (const width of [360, 768, 1280]) {
     await fillGuestContact(page);
     await page.getByRole("button", { name: "Tiếp tục thanh toán →" }).click();
     await page.getByRole("link", { name: "Tra cứu", exact: true }).click();
-    await page.getByLabel("Mã đặt chỗ").fill(code);
+    await page.getByRole("textbox", { name: "Mã đặt chỗ", exact: true }).fill(code);
     await page.getByRole("button", { name: "Tra cứu" }).click();
     await page.getByRole("button", { name: "Hủy đặt chỗ" }).click();
     await page.getByRole("button", { name: "Xác nhận hủy" }).click();
@@ -490,7 +490,7 @@ for (const signedIn of [false, true]) {
         exact: true,
       }).click();
 
-      await page.getByLabel("Mã đặt chỗ").fill(code);
+      await page.getByRole("textbox", { name: "Mã đặt chỗ", exact: true }).fill(code);
 
       await page.getByRole("button", {
         name: "Tra cứu",

@@ -203,10 +203,10 @@ button:disabled { cursor: default; opacity: 0.52; transform: none; }
 }
 
 .hero-carousel {
-  --frame-w: min(88vw, 1240px);
+  --frame-w: min(84vw, 1140px);
   --frame-gap: 16px;
   position: relative;
-  --track-min: clamp(420px, 62svh, 580px);
+  --track-min: clamp(246px, 100svh - 35rem, 466px);
   background: var(--cream);
   overflow: hidden;
   isolation: isolate;
@@ -1482,7 +1482,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .quick-heading { grid-column: 1 / -1; }
 }
 @media (max-width: 860px) {
-  .hero-carousel { --frame-w: 92vw; --frame-gap: 12px; --track-min: clamp(340px, 52svh, 460px); }
+  .hero-carousel { --frame-w: 88vw; --frame-gap: 12px; --track-min: clamp(226px, 100svh - 36rem, 386px); }
   .quickbook { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quickbook .quick-submit { grid-column: 1 / -1; }
   .movie-detail-header { grid-template-columns: minmax(0, 1fr); }
@@ -1492,7 +1492,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .quickbook-wrap .quick-submit { grid-column: auto; }
 }
 @media (max-width: 560px) {
-  .hero-carousel { --frame-w: 94vw; --frame-gap: 9px; --track-min: clamp(280px, 46svh, 380px); }
+  .hero-carousel { --frame-w: 90vw; --frame-gap: 9px; --track-min: clamp(196px, 100svh - 41rem, 302px); }
   .hero-navigation { height: 48px; }
   .film-track { padding: 18px 0; }
   .quickbook-wrap .quickbook { gap: 0.35rem; padding-block: 0.5rem; }

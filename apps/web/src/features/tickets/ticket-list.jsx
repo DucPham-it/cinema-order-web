@@ -54,7 +54,7 @@ export function TicketList({ booking, movieTitle, cinemaName, auditoriumName, st
           {ticket.status === "valid" && <span className="booking-status booking-status-confirmed">{t("Hợp lệ")}</span>}
         </div>
         {movieTitle && <h3 data-no-translate="">{movieTitle}</h3>}
-        <BookingCodeBadge code={referenceCode} />
+        <BookingCodeBadge code={referenceCode} isLookupCode={Boolean(booking.bookingCode)} />
         <p className="ticket-seat">{t("Ghế ")}<strong data-no-translate="">{ticket.seatLabel}</strong></p>
         {(cinemaName || auditoriumName) && <p className="booking-muted" data-no-translate="">{[cinemaName, auditoriumName].filter(Boolean).join(" · ")}</p>}
         {Number.isFinite(showtime) && <time dateTime={startsAt}>{showtimeDate.format(showtime)}</time>}

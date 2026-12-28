@@ -11,10 +11,17 @@ export const bookingStatus = {
 const seatKinds = { standard: "Thường", regular: "Thường", vip: "VIP", couple: "Đôi" };
 export const displayPrice = value => value == null ? "—" : formatVnd(value);
 
-export function BookingCodeBadge({ code }) {
+export function BookingCodeBadge({ code, isLookupCode = true }) {
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
   if (!code) return null;
+
+  const label = isLookupCode ? t("Mã đặt chỗ") : t("Mã đơn hàng");
+  const codeAriaLabel = isLookupCode ? t("Mã dùng để tra cứu đặt chỗ") : t("Mã đơn hàng");
+  const copyAriaLabel = isLookupCode
+    ? (copied ? t("Đã sao chép mã đặt chỗ") : t("Sao chép mã đặt chỗ"))
+    : (copied ? t("Đã sao chép mã đơn hàng") : t("Sao chép mã đơn hàng"));
+  const copyTitle = copied ? t("Đã sao chép") : (isLookupCode ? t("Sao chép mã đặt chỗ") : t("Sao chép mã đơn hàng"));
 
   async function handleCopy() {
     try {
@@ -28,14 +35,14 @@ export function BookingCodeBadge({ code }) {
 
   return (
     <div className="booking-reference booking-code-row">
-      <span className="booking-code-label">{t("Mã đặt chỗ")}:</span>{" "}
-      <code className="select-all booking-code-value" aria-label={t("Mã dùng để tra cứu đặt chỗ")}>{code}</code>
+      <span className="booking-code-label">{label}:</span>{" "}
+      <code className="select-all booking-code-value" aria-label={codeAriaLabel}>{code}</code>
       <button
         type="button"
         className="booking-code-copy"
         onClick={handleCopy}
-        aria-label={copied ? t("Đã sao chép mã đặt chỗ") : t("Sao chép mã đặt chỗ")}
-        title={copied ? t("Đã sao chép") : t("Sao chép mã đặt chỗ")}
+        aria-label={copyAriaLabel}
+        title={copyTitle}
       >
         {copied ? (
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -91,7 +98,7 @@ export function BookingSummary({ booking, showStatus = true, showtimeInfo }) {
   return <div className="booking-review">
     <div className="booking-review-top">
       <div>
-        {!shownOnTicket && <BookingCodeBadge code={referenceCode} />}
+        {!shownOnTicket && <BookingCodeBadge code={referenceCode} isLookupCode={Boolean(booking.bookingCode)} />}
         <h3>{movieTitle ? <span data-no-translate="">{movieTitle}</span> : t("Đơn đặt vé")}</h3>
       </div>
       {showStatus && booking.status && <span className={`booking-status booking-status-${booking.status}`}>
