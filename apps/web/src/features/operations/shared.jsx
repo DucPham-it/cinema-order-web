@@ -1,5 +1,5 @@
 import { useLanguage } from "../../lib/i18n.js";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useBeforeUnload, useBlocker } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Outlet } from "react-router";
@@ -77,6 +77,10 @@ export function useChoices(names) {
     failed: results.find(q => q.isError),
   };
 }
+
+export const ListOptions = memo(function ListOptions({ items, labelKey }) {
+  return items.map(item => <option value={item.id} key={item.id} data-no-translate="">{item[labelKey]}</option>);
+});
 
 export function LoadState({ query }) {
   const { t } = useLanguage();

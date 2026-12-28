@@ -6,10 +6,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { salesReportQuerySchema } from "../../../../../packages/contracts/schemas/operations.js";
 import { formField } from "../../lib/form-schema.js";
-import { Component, lazy, memo, Suspense } from "react";
+import { Component, lazy, Suspense } from "react";
 import { Button } from "../../components/ui/button.jsx";
 import { useSession } from "../../app/providers.jsx";
-import { LoadState, localDate, money, Results, useChoices, useFilteredList, WorkspaceHeading } from "./shared.jsx";
+import { ListOptions, LoadState, localDate, money, Results, useChoices, useFilteredList, WorkspaceHeading } from "./shared.jsx";
 
 const groups = { day: "Ngày", cinema: "Rạp", movie: "Phim" };
 const percent = (n, locale) => n.toLocaleString(locale, { style: "percent", maximumFractionDigits: 1 });
@@ -36,10 +36,6 @@ class ChartBoundary extends Component {
     </div>;
   }
 }
-
-const FilterOptions = memo(function FilterOptions({ items, labelKey }) {
-  return items.map(item => <option value={item.id} key={item.id} data-no-translate="">{item[labelKey]}</option>);
-});
 
 function Metrics({ totals }) {
   const { t, locale } = useLanguage();
@@ -127,11 +123,11 @@ export function SalesReport() {
       <label>{t("Từ ngày")}<input type="date" {...field("fromDate", dateOptions)} required /></label>
       <label>{t("Đến ngày")}<input type="date" {...field("toDate", dateOptions)} required /></label>
       <label>{scheduleMovieLabel[language]}<select {...field("movieId")} disabled={!admin && history.isPending}><option value="">{t("Tất cả phim")}</option>
-        <FilterOptions items={movies} labelKey="title" /></select></label>
+        <ListOptions items={movies} labelKey="title" /></select></label>
       <label>{t("Nhóm theo")}<select {...field("groupBy")}>{Object.keys(groups).map(key =>
         <option key={key} value={key}>{groupLabel(key)}</option>)}</select></label>
       {admin && <label>{t("Rạp")}<select {...field("cinemaId")}><option value="">{t("Tất cả rạp")}</option>
-        <FilterOptions items={choices.lists.cinemas} labelKey="name" /></select></label>}
+        <ListOptions items={choices.lists.cinemas} labelKey="name" /></select></label>}
       <Button disabled={query.isFetching}>{t("Xem báo cáo")}</Button>
     </form>
     {Object.entries(errors).map(([key, error]) => <p key={key} id={"report-error-" + key} role="alert" className="field-error">{t(error.message)}</p>)}

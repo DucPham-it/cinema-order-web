@@ -1,5 +1,5 @@
 import { useLanguage } from "../../lib/i18n.js";
-import { useId, useRef, useState } from "react";
+import { memo, useId, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,7 +10,7 @@ import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { LoadState, Results, useChoices, useFilteredList, usePanel, WorkspaceHeading } from "../operations/shared.jsx";
+import { ListOptions, LoadState, Results, useChoices, useFilteredList, usePanel, WorkspaceHeading } from "../operations/shared.jsx";
 
 const roles = { customer: "Khách hàng", staff: "Nhân viên", manager: "Quản lý rạp", admin: "Quản trị viên" };
 const employee = role => role === "staff" || role === "manager";
@@ -23,6 +23,15 @@ const accessSchema = z.preprocess(values => ({
 const passwordError = error => error?.type === "too_small"
   ? "Mật khẩu cần ít nhất 8 ký tự."
   : "Mật khẩu tối đa 72 byte UTF-8.";
+
+const CinemaAssignment = memo(function CinemaAssignment({ register, cinemas, value, invalid, errorId }) {
+  const { t } = useLanguage();
+  return <label>{t("Rạp phân công")}<select {...register("cinemaId")} required value={value}
+    data-user-editor-validation="" aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined}>
+    <option value="">{t("Chọn rạp đang hoạt động")}</option>
+    <ListOptions items={cinemas} labelKey="name" />
+  </select></label>;
+});
 
 function UserEditor({ action, panel, cinemas, busy, save, stale }) {
   const { t } = useLanguage();
@@ -39,7 +48,7 @@ function UserEditor({ action, panel, cinemas, busy, save, stale }) {
   });
   const [role, cinemaId, disabled] = form.watch(["role", "cinemaId", "disabled"]);
   const changed = role !== row.role || cinemaId !== (row.cinemaId ?? "") || disabled !== row.disabled;
-  const active = cinemas.filter(c => c.status === "active");
+  const active = useMemo(() => cinemas.filter(c => c.status === "active"), [cinemas]);
   const assigned = active.some(c => c.id === cinemaId);
 
   async function submit(body) {
@@ -81,12 +90,8 @@ function UserEditor({ action, panel, cinemas, busy, save, stale }) {
             <label>{t("Vai trò mới")}<select {...form.register("role")} value={role}>
               <option value="staff">{t("Nhân viên")}</option><option value="manager">{t("Quản lý rạp")}</option>
             </select></label>
-            <label>{t("Rạp phân công")}<select {...form.register("cinemaId")} required value={assigned ? cinemaId : ""}
-              data-user-editor-validation="" aria-invalid={invalidField === "cinemaId"}
-              aria-describedby={error && invalidField === "cinemaId" ? errorId : undefined}>
-              <option value="">{t("Chọn rạp đang hoạt động")}</option>
-              {active.map(c => <option key={c.id} value={c.id} data-no-translate="">{c.name}</option>)}
-            </select></label>
+            <CinemaAssignment register={form.register} cinemas={active} value={assigned ? cinemaId : ""}
+              invalid={invalidField === "cinemaId"} errorId={errorId} />
           </>}
           <label>{t("Trạng thái tài khoản")}<Controller control={form.control} name="disabled" render={({ field }) =>
             <select {...field} value={field.value ? "locked" : "active"} onChange={e => field.onChange(e.target.value === "locked")}>
@@ -116,7 +121,7 @@ export function AdminUsers() {
   const { query, apply, setPage } = useFilteredList(path, {});
   const choices = useChoices(["cinemas"]);
   const { cinemas } = choices.lists;
-  const cinemaNames = new Map(cinemas.map(cinema => [cinema.id, cinema.name]));
+  const cinemaNames = useMemo(() => new Map(cinemas.map(c => [c.id, c.name])), [cinemas]);
   const { action } = panel;
   const blocked = busy || query.isFetching;
   // Access PUT replaces the full assignment. Never overwrite a newer row after a refetch.
@@ -171,7 +176,7 @@ export function AdminUsers() {
         </select></label>
         <label><span className="sr-only">{t("Rạp")}</span><select name="cinemaId" disabled={busy || choices.pending}>
           <option value="">{t("Tất cả rạp")}</option>
-          {cinemas.map(c => <option key={c.id} value={c.id} data-no-translate="">{c.name}</option>)}
+          <ListOptions items={cinemas} labelKey="name" />
         </select></label>
         <Button disabled={blocked} type="submit" aria-label={t("Lọc tài khoản")}>{t("Lọc")}</Button>
       </form>
