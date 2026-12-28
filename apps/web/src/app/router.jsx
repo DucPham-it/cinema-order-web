@@ -57,7 +57,7 @@ export const router = createBrowserRouter([{
     { path: "cinemas", loader: ({ request }) => redirect("/cinema" + new URL(request.url).search) },
     { path: "movies/:movieId",
       shouldRevalidate: ({ currentParams, nextParams }) => currentParams.movieId !== nextParams.movieId,
-      lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },
+      lazy: async () => { const module = await import("../features/catalog/movie-page.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },
     { path: "login", lazy: auth("LoginPage") },
     { path: "register", lazy: auth("RegisterPage") },
     { path: "verify-email", lazy: auth("VerifyPage") },

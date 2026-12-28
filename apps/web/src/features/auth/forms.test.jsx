@@ -39,7 +39,7 @@ describe("N5 mock forms", () => {
     await user.click(await screen.findByRole("button", { name: "Xác nhận" }));
     expect(await screen.findByText("Họ tên tối đa 100 ký tự.")).toBeVisible();
     try {
-      act(() => setLanguage("en"));
+      await act(() => setLanguage("en"));
       const name = screen.getByLabelText("Full name");
       expect(name).toHaveValue(enteredName);
       expect(name).toHaveAccessibleDescription("Full name must be at most 100 characters.");

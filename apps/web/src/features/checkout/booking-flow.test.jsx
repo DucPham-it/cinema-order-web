@@ -137,7 +137,7 @@ it("displays checkout loading and handles a stale hold", async () => {
 
 it("translates Core's hold expiry when Checkout is in English", async () => {
   try {
-    setLanguage("en");
+    await setLanguage("en");
     api.post.mockRejectedValue({ response: { status: 409, data: { error: { code: "HOLD_EXPIRED" } } } });
     show(<CheckoutPage />);
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Nguyen Linh" } });
@@ -160,7 +160,7 @@ it("translates an unavailable payment and keeps both mock outcomes available", a
   fireEvent.click(await screen.findByRole("button", { name: "Thanh toán thành công" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Giao dịch thanh toán chưa sẵn sàng. Vui lòng thử lại.");
   try {
-    act(() => setLanguage("en"));
+    await act(() => setLanguage("en"));
     expect(screen.getByRole("alert")).toHaveTextContent("The payment is not ready yet. Try again.");
     expect(screen.getByRole("button", { name: "Payment successful" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Payment failed" })).toBeEnabled();
