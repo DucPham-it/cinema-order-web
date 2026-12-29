@@ -1,4 +1,5 @@
 // No network by default. Only emit fixed labels and numeric HTTP statuses.
+import { createVercelConfig } from "../apps/web/vercel-config.mjs";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -112,7 +113,7 @@ function validSuccessResponses(spec, operation, expected) {
   });
 }
 
-export function checkOrigins(env, config = JSON.parse(file("apps/web/vercel.json"))) {
+export function checkOrigins(env, config = createVercelConfig(env.CORE_API_ORIGIN)) {
   const targets = ["CORE", "PAYMENT", "NOTIFICATION", "WEB"].map(key => {
     const value = env[key + "_ORIGIN"];
     const url = URL.parse(value ?? "");
@@ -144,7 +145,7 @@ export function checkOrigins(env, config = JSON.parse(file("apps/web/vercel.json
   return targets;
 }
 
-export async function httpSmoke(env, request = fetch, config = JSON.parse(file("apps/web/vercel.json"))) {
+export async function httpSmoke(env, request = fetch, config = createVercelConfig(env.CORE_API_ORIGIN)) {
   const targets = checkOrigins(env, config);
   const [core, , , web] = targets;
   const statuses = {};
