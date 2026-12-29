@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
 import { fetchAllItems, fetchListPage } from "../../api/list-items.js";
+import { useCatalogList } from "./use-catalog-list.js";
 import { showtimeDateOptions, showtimeTimeLabel } from "./showtime-date.js";
 
 const emptyItems = [];
@@ -53,10 +54,8 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
   const movieOptions = extraMovie ? [...listedMovies, extraMovie] : listedMovies;
   const movieId = selectedMovieId ?? (listedInitial || extraMovie ? initialMovieId : centered && !initialMovieId ? listedMovies[0]?.id ?? "" : "");
 
-  const cinemasQuery = useQuery({
-    queryKey: ["quickbook-cinemas"],
-    enabled: Boolean(movieId),
-    queryFn: ({ signal }) => fetchPublicItems("/cinemas", signal),
+  const cinemasQuery = useCatalogList("/cinemas", {
+    enabled: Boolean(movieId), timeout: 20_000, staleTime: 15_000,
   });
 
   const showtimesQuery = useQuickBookPages("/showtimes", { movieId }, Boolean(movieId));
