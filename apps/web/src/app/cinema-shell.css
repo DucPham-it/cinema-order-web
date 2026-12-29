@@ -7,7 +7,7 @@
   z-index: 30;
   box-shadow: 0 2px 14px #16152e33;
 }
-.cinema-bar, .work-layout, .cinema-footer-inner {
+.cinema-bar, .cinema-language-error, .work-layout, .cinema-footer-inner {
   width: min(86rem, calc(100% - 2rem));
   margin-inline: auto;
 }
@@ -17,6 +17,10 @@
   gap: 0.5rem;
 }
 .cinema-bar { min-height: 4.4rem; }
+.cinema-language-error {
+  padding-block: 0.5rem;
+  font-size: 0.875rem;
+}
 .cinema-bar a, .work-rail a {
   padding: 0.5rem 0.7rem;
   min-height: 44px;

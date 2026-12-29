@@ -1,6 +1,6 @@
 # Tối ưu initial frontend bundle
 
-Production build chạy qua Vite preview với Mock Core đạt ngân sách JS/CSS của W3-N1-AC21 và QA-06 ở cả hai ngôn ngữ. Lần mở trang chủ tải 185.929 byte gzip ở VI và 199.942 byte ở EN. Các số liệu dưới đây bao gồm stylesheet Google Fonts đã tải trong trình duyệt.
+Production build chạy qua Vite preview với Mock Core đạt ngân sách JS/CSS của W3-N1-AC21 và QA-06 ở cả hai ngôn ngữ. Lần mở trang chủ tải 185.929 byte gzip ở VI và 199.942 byte ở EN. Bảng chính dùng các file `observed-network-*.json`, bao gồm stylesheet Google Fonts đã tải trong trình duyệt.
 
 | Tài nguyên tải khi mở `/` | Before (byte gzip) | After VI (byte gzip) | After EN đã lưu (byte gzip) |
 | --- | ---: | ---: | ---: |
@@ -12,6 +12,10 @@ Production build chạy qua Vite preview với Mock Core đạt ngân sách JS/C
 | Dưới mục tiêu 230.000 byte | Vượt 31.581 | Còn 44.071 | Còn 30.058 |
 
 After giảm 75.652 byte ở VI (28,9%) và 61.639 byte ở EN (23,6%). Before tải cùng các tài nguyên ở VI và EN. Số tổng tính riêng tài nguyên của ứng dụng là 260.717 → 185.065 byte ở VI và 199.078 byte ở EN.
+
+- Google Fonts tải thành công: [Before VI](./before/observed-network-vi.json), [Before EN](./before/observed-network-en.json), [After VI](./after/observed-network-vi.json), [After EN](./after/observed-network-en.json).
+- Google Fonts bị chặn (`observed-vi.json` và `observed-en.json`): [Before VI](./before/observed-vi.json), [Before EN](./before/observed-en.json), [After VI](./after/observed-vi.json), [After EN](./after/observed-en.json).
+- Lượt Before bị timeout khi chờ heading (`completed: false`) đã được loại khỏi bộ minh chứng nghiệm thu.
 
 ## Import graph
 
@@ -25,14 +29,18 @@ After giảm 75.652 byte ở VI (28,9%) và 61.639 byte ở EN (23,6%). Before t
 
 Đo trên Node 24.22.0, Vite 7.3.8 và Chromium 159.0.8154.6. Mỗi profile bắt đầu với cache trống, mở `/` không tương tác, chờ danh sách và carousel hiển thị, rồi quan sát thêm 1,5 giây. Đối chiếu body của mỗi JS/CSS nội bộ với file build và tính `gzipSync` một lần trên mỗi URL. Body stylesheet ngoài origin cũng được tính gzip. Font nhị phân, HTML, ảnh và API JSON nằm ngoài ngân sách JS/CSS.
 
-| Lighthouse Desktop, 3 lượt cold | Before | After |
+### Benchmark
+
+| Lighthouse 12.8.2 Desktop, 3 lượt cold | Before | After |
 | --- | ---: | ---: |
 | Performance từng lượt | 95, 97, 97 | 97, 97, 96 |
 | **Median Performance** | **97/100** | **97/100** |
 | Median FCP | 923 ms | 915 ms |
 | Median LCP | 1.043 ms | 1.031 ms |
 
-Lighthouse 12.8.2 chạy preset Desktop với simulated throttling và chặn Google Fonts ở cả hai bản để so sánh ổn định. Median production 96/100 là mốc lịch sử. Đo bundle dùng trình duyệt có truy cập Google Fonts và quan sát được stylesheet trả về thành công ở cả hai bản. JSON từng lượt và danh sách tài nguyên nằm tại [Before evidence](./before/) và [After evidence](./after/).
+Benchmark dùng preset Desktop với simulated throttling và chặn Google Fonts ở cả hai bản. Minh chứng Before: [lượt 1](./before/lighthouse-1.json), [lượt 2](./before/lighthouse-2.json), [lượt 3](./before/lighthouse-3.json). Minh chứng After: [lượt 1](./after/lighthouse-1.json), [lượt 2](./after/lighthouse-2.json), [lượt 3](./after/lighthouse-3.json).
+
+Median Desktop 96/100 từ [đợt đo production ngày 28/12](../readme.md#42-kết-quả-điểm-lighthouse) là mốc lịch sử trên Vercel.
 
 ## Kiểm thử
 
@@ -57,7 +65,7 @@ Lighthouse 12.8.2 chạy preset Desktop với simulated throttling và chặn Go
 ## Rủi ro và giới hạn
 
 - Lần mở chi tiết phim và lần chuyển EN đầu tiên có thêm tải chunk. Nếu chunk EN lỗi khi tải, phiên hiện tại vẫn dùng được tiếng Việt. Người dùng đã chọn EN có thể phải tải lại ứng dụng sau khi kết nối hoặc triển khai ổn định.
-- Core, thanh toán và Google SDK trong kiểm thử dùng fixture hoặc mock. Docker engine cục bộ không hoạt động, nên chưa xác minh Compose/Core thật, Google OAuth bằng tài khoản thật hay giao dịch production. Kết luận ngân sách áp dụng cho production build đã đo qua preview.
+- Core, thanh toán và Google SDK trong kiểm thử dùng fixture hoặc mock. Docker engine cục bộ không hoạt động, nên chưa xác minh Compose/Core thật, Google OAuth bằng tài khoản thật hay giao dịch production. Kết luận ngân sách áp dụng cho production build đã đo qua preview với Mock Core. Nghiệm thu cuối trên Vercel cần phép đo riêng.
 
 ## Phiên bản mã nguồn
 
@@ -65,3 +73,14 @@ Lighthouse 12.8.2 chạy preset Desktop với simulated throttling và chặn Go
 - After implementation SHA: `933109f1af83deea59885b9a032ad21b0a41c98a`.
 - Các phép đo được thực hiện trên working tree trước khi commit. SHA trên dùng để đối chiếu phiên bản mã nguồn, không khẳng định phép đo được thực hiện từ clean checkout.
 - Raw evidence: [Before](./before/) và [After](./after/).
+
+### Lighthouse Desktop sau tối ưu
+
+- Production build + Mock Core (Lighthouse 12.8.2):
+  median 97/100.
+- Production build + Core thật trên Render (Lighthouse 13.6.0):
+  median 96/100.
+
+Minh chứng:
+- [Mock Core](./after/)
+- [Real Core](./lighthouse-real-core/)
