@@ -49,15 +49,16 @@ function HeroCarousel({ movies }) {
             {slides.map((movie, idx) => {
               const active = idx === safeIndex;
               const posterKey = posterKeys[idx];
+              const posterUrl = movie.posterUrl?.trim();
               return (
                 <article
                   key={movie.id}
-                  className={`film-frame${active ? " active" : ""}`}
+                  className={`film-frame${posterUrl ? " film-frame-portrait" : ""}${active ? " active" : ""}`}
                   aria-hidden={!active}
                 >
                   <BannerArt
                     key={posterKey}
-                    url={movie.posterUrl?.trim()}
+                    url={posterUrl}
                     active={active}
                     requested={active || idx === nextIndex || loaded.has(posterKey)}
                     loaded={loaded.has(posterKey)}
