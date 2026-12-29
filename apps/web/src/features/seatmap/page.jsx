@@ -11,6 +11,8 @@ import { BookingPair, displayPrice, SeatPriceLines, ShowtimeRows } from "../book
 import { useBookingShowtime } from "../bookings/booking-showtime.js";
 import { useSeatWebSocket } from "./use-seat-websocket.js";
 
+const HOLD_DURATION_MS = 5 * 60 * 1000;
+
 const connectionLabels = {
   live: "Cập nhật trực tiếp",
   reconnecting: "Đang kết nối lại",
@@ -44,6 +46,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   const change = booking.change;
   const hold = change?.hold ?? booking.hold;
   const [selected, setSelected] = useState(change?.seatIds ?? hold?.seatIds ?? []);
+  const [selectionDeadline, setSelectionDeadline] = useState(null);
   const [now, setNow] = useState(Date.now());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -78,6 +81,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     attempt.current = null;
     setPending(false);
     setSelected(change?.seatIds ?? hold?.seatIds ?? []);
+    setSelectionDeadline(null);
     setError("");
   }, [session.version]);
   const stock = useQuery({ queryKey: ["seatmap", showtimeId],
@@ -93,6 +97,23 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     return () => clearInterval(timer);
   }, []);
   const remaining = hold ? Math.max(0, Math.ceil((new Date(hold.expiresAt).getTime() - now) / 1000)) : null;
+  const displayRemaining = hold
+    ? remaining
+    : selectionDeadline !== null
+      ? Math.max(0, Math.ceil((selectionDeadline - now) / 1000))
+      : null;
+  useEffect(() => {
+    if (hold || selected.length === 0) {
+      if (selectionDeadline !== null) setSelectionDeadline(null);
+      return;
+    }
+    if (selectionDeadline !== null && now >= selectionDeadline) {
+      attempt.current = null;
+      setSelectionDeadline(null);
+      setSelected([]);
+      setError("Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại.");
+    }
+  }, [hold, selected.length, selectionDeadline, now]);
   const seats = stock.isFetchedAfterMount && !stock.isError ? stock.data?.seats : undefined;
   function selectable(seat) {
     return seat.status === "available" || (seat.status === "held" && remaining > 0 && hold.seatIds.includes(seat.id));
@@ -116,7 +137,19 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
   function toggle(id) {
     attempt.current = null;
     setError("");
-    setSelected(current => current.includes(id) ? current.filter(item => item !== id) : current.length < 8 ? [...current, id] : current);
+    const next = selected.includes(id)
+      ? selected.filter(item => item !== id)
+      : selected.length < 8 ? [...selected, id] : selected;
+    setSelected(next);
+    if (!hold) {
+      if (next.length > 0 && selectionDeadline === null) {
+        const startedAt = Date.now();
+        setSelectionDeadline(startedAt + HOLD_DURATION_MS);
+        setNow(startedAt);
+      } else if (next.length === 0) {
+        setSelectionDeadline(null);
+      }
+    }
   }
   async function save() {
     if (!session.ready || pending || mutation.current || !selected.length || (!change && !selected.every(validSelection))) return;
@@ -246,11 +279,11 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       <section className="panel">
         <div className="seat-panel-heading">
           <h2>{t("Sơ đồ phòng chiếu")}</h2>
-          <p>{t("Giữ ghế: ")}<strong className="checkout-countdown">{remaining === null ? "05:00" :
-            `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`}</strong></p>
+          <p>{t("Giữ ghế: ")}<strong className="checkout-countdown">{displayRemaining === null ? "05:00" :
+            `${String(Math.floor(displayRemaining / 60)).padStart(2, "0")}:${String(displayRemaining % 60).padStart(2, "0")}`}</strong></p>
         </div>
-        {remaining > 0 && <span role="status" className="sr-only">
-          {t("Còn {time} giữ ghế", { time: `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` })}
+        {displayRemaining > 0 && <span role="status" className="sr-only">
+          {t("Còn {time} giữ ghế", { time: `${Math.floor(displayRemaining / 60)}:${String(displayRemaining % 60).padStart(2, "0")}` })}
         </span>}
         {!seats.length ? <p>{t("Chưa có ghế cho suất này.")}</p> : <>
           <div className="screen" aria-hidden="true">{t("MÀN HÌNH")}</div>

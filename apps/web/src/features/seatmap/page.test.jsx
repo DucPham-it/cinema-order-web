@@ -636,3 +636,35 @@ it.each([200, 404])("keeps a replacement hold on the same SeatMap after a late P
   expect(current.hold).toMatchObject({ id: "replacement", seatIds: [seatId(3)], version: 1 });
   expect(current.hold.holdToken === "replacement-fixture").toBe(true);
 });
+
+it("starts countdown immediately when selecting a seat and resets when deselected or expired", async () => {
+  vi.useFakeTimers();
+  let view;
+  try {
+    stock();
+    view = mount();
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByRole("button", { name: "A1", exact: true })).toBeEnabled();
+    expect(screen.getByText("05:00")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "A1", exact: true }));
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(screen.getByText("04:55")).toBeVisible();
+    // Selecting another seat does not reset the countdown.
+    fireEvent.click(screen.getByRole("button", { name: "A2", exact: true }));
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.getByText("04:53")).toBeVisible();
+    // Deselecting all seats resets the countdown to 05:00.
+    fireEvent.click(screen.getByRole("button", { name: "A1", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "A2", exact: true }));
+    expect(screen.getByText("05:00")).toBeVisible();
+    // Letting the 5-minute selection timer expire clears selected seats and alerts the user.
+    fireEvent.click(screen.getByRole("button", { name: "A1", exact: true }));
+    await act(async () => vi.advanceTimersByTimeAsync(5 * 60 * 1000));
+    expect(screen.getByRole("alert")).toHaveTextContent("Đã hết thời gian giữ ghế");
+    expect(screen.getByRole("button", { name: "A1", exact: true })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("05:00")).toBeVisible();
+  } finally {
+    view?.unmount();
+    vi.useRealTimers();
+  }
+});
