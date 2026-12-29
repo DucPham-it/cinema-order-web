@@ -38,11 +38,20 @@ function CinemaPicker({ cinemas, renderMatches }) {
   const [area, setArea] = useState(() => {
     try { return localStorage.getItem("cinema-region") || ""; } catch { return ""; }
   });
-  const regions = [...new Set(cinemas.map(region).filter(Boolean))].sort();
+  const { regions, entries } = useMemo(() => {
+    const areas = new Set();
+    const entries = cinemas.map(cinema => {
+      const area = region(cinema);
+      if (area) areas.add(area);
+      return { cinema, area, text: searchable([cinema.name, cinema.address, area].join(" ")) };
+    });
+    return { regions: [...areas].sort(), entries };
+  }, [cinemas]);
   const selected = regions.includes(area) ? area : "";
   const query = searchable(term);
-  const matches = cinemas.filter(c => (!selected || region(c) === selected) &&
-    searchable([c.name, c.address, region(c)].join(" ")).includes(query));
+  const matches = entries
+    .filter(entry => (!selected || entry.area === selected) && entry.text.includes(query))
+    .map(entry => entry.cinema);
   return <>
     <div className="show-filters">
       <label>{t("Khu vực")}<select value={selected} onChange={event => {
