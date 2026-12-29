@@ -107,12 +107,31 @@ function Slots({ shows, title }) {
   </div>);
 }
 
+function CinemaMovies({ items, groups, date, cinemaId, invalid }) {
+  const { t } = useLanguage();
+  const [term, setTerm] = useState("");
+  if (invalid || !items.length) return null;
+  const query = searchable(term);
+  const movies = items.filter(m => searchable(m.title).includes(query));
+  return <>
+    <div className="show-filters"><label>{t("Tìm phim tại rạp")}<input type="search" value={term}
+      onChange={e => setTerm(e.target.value)} /></label></div>
+    {!movies.length && <p>{t("Không có phim phù hợp.")}</p>}
+    {movies.map(m => <article className="schedule-card schedule-film" key={m.id}>
+      {m.posterUrl && <img width="90" alt="" loading="lazy" src={m.posterUrl} />}
+      <div><Link to={'/movies/' + m.id + '?' + new URLSearchParams({ cinemaId, date })} data-no-translate="">{m.title}</Link>
+        <p>{t(groups.get(m.id).length === 1 ? "1 suất chiếu" : "{count} suất chiếu", { count: groups.get(m.id).length })}</p>
+        <Slots shows={groups.get(m.id)} title={m.title} />
+      </div>
+    </article>)}
+  </>;
+}
+
 export function Schedule({ movieId, cinemaId }) {
   const { t, locale } = useLanguage();
   const [params, setParams] = useSearchParams();
   const latestFilters = useRef(params);
   useLayoutEffect(() => { latestFilters.current = params; }, [params]);
-  const [term, setTerm] = useState("");
   const list = useCatalogList(movieId ? "/cinemas" : "/movies");
   const result = useShows(movieId ? { movieId } : { cinemaId }, locale);
   if (list.isError || result.isError) return <p role="alert">{t("Không tải được lịch chiếu. Vui lòng tải lại trang.")}</p>;
@@ -142,8 +161,6 @@ export function Schedule({ movieId, cinemaId }) {
     groups.get(id).push(show);
   }
   const items = list.data.filter(item => groups.has(item.id));
-  const query = searchable(term);
-  const movies = cinemaId && items.filter(m => searchable(m.title).includes(query));
   const weekday = cinemaDateTime(locale, { weekday: "short" });
   const shortDate = cinemaDateTime(locale, { day: "2-digit", month: locale === "vi-VN" ? "2-digit" : "short" });
   return <section aria-label={t("Lịch chiếu")}>
@@ -167,23 +184,12 @@ export function Schedule({ movieId, cinemaId }) {
       </div>
     </details>
     {invalid ? <p role="alert">{t("Giờ kết thúc phải sau giờ bắt đầu.")}</p> :
-      !items.length ? <p>{t("Chưa có suất chiếu mở bán.")}</p> : movieId ?
+      !items.length ? <p>{t("Chưa có suất chiếu mở bán.")}</p> : movieId &&
         <CinemaPicker cinemas={items} renderMatches={matches => matches.map((c, i) =>
           <details className="schedule-card" name="cinemas" key={date + c.id} open={i === 0}>
             <summary><strong data-no-translate="">{c.name}</strong> · {t(groups.get(c.id).length === 1 ? "1 suất chiếu" : "{count} suất chiếu", { count: groups.get(c.id).length })}<span data-no-translate="">{c.address}</span></summary>
             <Slots shows={groups.get(c.id)} title={c.name} />
-          </details>)} /> :
-        <>
-          <div className="show-filters"><label>{t("Tìm phim tại rạp")}<input type="search" value={term}
-            onChange={e => setTerm(e.target.value)} /></label></div>
-          {!movies.length && <p>{t("Không có phim phù hợp.")}</p>}
-          {movies.map(m => <article className="schedule-card schedule-film" key={m.id}>
-            {m.posterUrl && <img width="90" alt="" loading="lazy" src={m.posterUrl} />}
-            <div><Link to={'/movies/' + m.id + '?' + new URLSearchParams({ cinemaId, date })} data-no-translate="">{m.title}</Link>
-              <p>{t(groups.get(m.id).length === 1 ? "1 suất chiếu" : "{count} suất chiếu", { count: groups.get(m.id).length })}</p>
-              <Slots shows={groups.get(m.id)} title={m.title} />
-            </div>
-          </article>)}
-        </>}
+          </details>)} />}
+    {cinemaId && <CinemaMovies items={items} groups={groups} date={date} cinemaId={cinemaId} invalid={invalid} />}
   </section>;
 }
