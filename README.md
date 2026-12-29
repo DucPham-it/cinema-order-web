@@ -136,7 +136,7 @@ Dùng Node 22 và Docker Compose. Sau khi clone, chạy `npm ci`, `npm --prefix 
 | [Payment](services/payment/README.md) | [Thanh toán và mô phỏng](services/payment/src/modules/payments/README.md), [hoàn tiền](services/payment/src/modules/refunds/README.md) và [webhook](services/payment/src/modules/webhooks/README.md). |
 | [Notification](services/notification/README.md) | [Xử lý hàng đợi](services/notification/src/modules/jobs/README.md), email và QR. |
 | [Web](apps/web/README.md) | Điều hướng theo vai trò, đăng nhập, tra cứu phim, SeatMap, checkout, tra cứu vé, Admin và Operations. |
-| Hạ tầng | [Compose phát triển](docker-compose.yml), [Compose test](docker-compose.w2-test.yml), [Supabase](supabase/README.md), [Render](render.yaml), [Vercel](apps/web/vercel.json) và [CI](.github/workflows/verify.yml). |
+| Hạ tầng | [Compose phát triển](docker-compose.yml), [Compose test](docker-compose.w2-test.yml), [Supabase](supabase/README.md), [Render](render.yaml), [Vercel](apps/web/vercel.ts) và [CI](.github/workflows/verify.yml). |
 
 Đối chiếu [bảng nghiệm thu N5](docs/notes/ac-evidence.md#w3-n5-evidence) với [kết quả kiểm thử](docs/evidence/release.md#n5-ac-26-12) trước khi bàn giao. Playwright mock và preview dùng API mô phỏng cùng phông hệ thống. Kiểm tra riêng các luồng Compose với API thật, phông web trên bản triển khai, URL công khai và quyền truy cập của người chấm.
 
@@ -297,7 +297,7 @@ Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã
 
 ### 3. Vercel
 
-- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Trong **Build and Deployment**, bật **Include source files outside of the Root Directory in the Build Step** để Vite đọc schema từ `packages/contracts/schemas`. Hai rewrite trong [vercel.json](apps/web/vercel.json) hiện trỏ đến `cinema-core.onrender.com`. Đối chiếu cả API và share với origin Render Core được cấp trước khi deploy. Giữ fallback SPA ở cuối.
+- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Trong **Build and Deployment**, bật **Include source files outside of the Root Directory in the Build Step** để Vite đọc schema từ `packages/contracts/schemas`. Đặt `CORE_API_ORIGIN` trên Vercel cho Production và Preview theo từng môi trường. Dùng origin HTTPS của Core, không thêm đường dẫn hay dấu `/` cuối. [vercel.ts](apps/web/vercel.ts) dùng biến này khi build cho cả API và share. Thiếu biến sẽ làm build thất bại. Sau khi đổi biến, deploy lại. Giữ fallback SPA ở cuối.
 - Khi bật Google Sign-In, cấu hình cùng Web Client ID cho `GOOGLE_CLIENT_ID` trên Core và `VITE_GOOGLE_CLIENT_ID` trên Vercel. Kiểm tra bằng profile `google` trong [runbook N5](docs/runbooks/n5-cloud-readiness.md), sau đó kiểm tra đăng nhập trên origin HTTPS đã đăng ký. Không đưa client secret vào SPA.
 - Frontend mặc định gọi `/api/v1` cùng origin. Giữ rewrite cho `/api/v1` và `/share` trước fallback `/index.html`. Khi Vercel cấp URL production khác URL dự kiến, cập nhật `WEB_ORIGIN` trên Render rồi deploy lại Core.
 - Thử URL frontend `/api/v1/movies`, điều hướng vào phim rồi reload URL chi tiết, mở trang chia sẻ và kiểm tra dữ liệu. Biến DB, JWT và khóa liên dịch vụ chỉ đặt ở backend. Với bản demo Vercel, để trống `VITE_API_BASE_URL` hoặc dùng `/api/v1`. Đặt hai rewrite API và share trỏ cùng Core trước quy tắc trả về SPA. Xem [kiểm tra trước triển khai](docs/runbooks/n5-cloud-readiness.md).

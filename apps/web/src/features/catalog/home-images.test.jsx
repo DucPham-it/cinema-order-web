@@ -7,7 +7,7 @@ import { readCatalog } from "./read-catalog.js";
 import { loadMovies } from "./home-loader.js";
 import { MoviesPage } from "./pages.jsx";
 import { posterImage } from "./poster-image.js";
-import { images } from "../../../vercel.json";
+import { createVercelConfig } from "../../../vercel-config.mjs";
 
 vi.mock("react-dom", async importOriginal => ({ ...await importOriginal(), preload: vi.fn() }));
 vi.mock("./read-catalog.js", () => ({ readCatalog: vi.fn() }));
@@ -15,6 +15,7 @@ vi.mock("./quick-book.jsx", () => ({ QuickBookForm: () => null }));
 vi.mock("./catalog-data.js", () => ({ readCatalog: vi.fn(), usePublicGenres: () => ({ data: [] }) }));
 
 const source = "https://api-website.cinestar.com.vn/media/wysiwyg/Posters/";
+const { images } = createVercelConfig("https://example.test");
 const movies = ["first", "second", "third", "fourth"].map(id => ({
   id, title: id, posterUrl: source + id + ".jpg",
 }));
