@@ -76,6 +76,15 @@ test("bundle checks catch known backend values and private VITE names without re
     assert.equal(hasPrivateFrontendVariable({ [key]: "fixture" }), true);
 });
 
+test("allows only boolean strings for the public image optimization flag", () => {
+  for (const VITE_VERCEL_IMAGE_OPTIMIZATION of ["true", "false"]) {
+    assert.equal(hasPrivateFrontendVariable({ VITE_VERCEL_IMAGE_OPTIMIZATION }), false);
+  }
+  for (const VITE_VERCEL_IMAGE_OPTIMIZATION of ["", "fixture", "TRUE", "true "]) {
+    assert.equal(hasPrivateFrontendVariable({ VITE_VERCEL_IMAGE_OPTIMIZATION }), true);
+  }
+});
+
 test("allows the public seat WebSocket endpoint and rejects embedded credentials", () => {
   for (const VITE_SEAT_WS_URL of ["", "ws://localhost:3000/ws/seats", "wss://cinema.onrender.com/ws/seats"]) {
     assert.equal(hasPrivateFrontendVariable({ VITE_SEAT_WS_URL }), false);
