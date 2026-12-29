@@ -62,21 +62,32 @@ function roomName(row) {
   return typeof row.auditoriumName === "string" ? row.auditoriumName.trim() : "";
 }
 
-function useManagerRooms() {
+function useManagerRooms(schedule) {
   const { user, version } = useSession();
+  function collect(items, rooms = new Map()) {
+    for (const item of items) {
+      if (item.cinemaId !== user.cinemaId) continue;
+      const name = roomName(item);
+      if (name || !rooms.has(item.auditoriumId)) rooms.set(item.auditoriumId, name);
+    }
+    return rooms;
+  }
+
   return useQuery({
     queryKey: ["cinema-ops", user.id, user.role, user.cinemaId, version, path, "rooms"],
     enabled: user.role === "manager", retry: false,
+    initialData: () => {
+      if (user.role !== "manager" || !schedule?.isSuccess || schedule.fetchStatus !== "idle") return;
+      const { items, pagination } = schedule.data;
+      if (items.length && items.length === pagination.total) return [...collect(items)];
+    },
+    initialDataUpdatedAt: schedule?.dataUpdatedAt,
     queryFn: async ({ signal }) => {
       const rooms = new Map();
       let count = 0;
       for (let page = 1; ; page++) {
         const { items, pagination } = (await api.get(path, { params: { page, pageSize: 100 }, signal })).data.data;
-        for (const item of items) {
-          if (item.cinemaId === user.cinemaId && (roomName(item) || !rooms.has(item.auditoriumId))) {
-            rooms.set(item.auditoriumId, roomName(item));
-          }
-        }
+        collect(items, rooms);
         count += items.length;
         if (!items.length || count >= pagination.total) return [...rooms];
       }
@@ -84,9 +95,9 @@ function useManagerRooms() {
   });
 }
 
-function ShowForm({ row, lists, save, markDirty }) {
+function ShowForm({ row, lists, schedule, save, markDirty }) {
   const { t } = useLanguage();
-  const rooms = useManagerRooms();
+  const rooms = useManagerRooms(schedule);
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(showSchema),
     defaultValues: { movieId: row.movieId ?? "", auditoriumId: row.auditoriumId ?? "",
@@ -129,7 +140,7 @@ export function Showtimes() {
   const admin = user.role === "admin";
   const manage = admin || user.role === "manager";
   const [search, setSearch] = useState("");
-  const { query, page, setPage, apply } = useFilteredList(path, {});
+  const { query, page, setPage, apply, matches } = useFilteredList(path, {});
   const choices = useChoices(admin ? ["movies", "cinemas", "auditoriums"] : ["movies", "cinemas"]);
   const { lists } = choices;
   const client = useQueryClient();
@@ -211,7 +222,8 @@ export function Showtimes() {
           : t(action.mode === "delete" ? "Xóa suất nháp" : verbs[next[action.row.status]]) + "?"}</h2>
         {action.row.id && <p data-no-translate="">{movie(action.row)} · {place(action.row)} · {localTime(action.row.startsAt, locale)}</p>}
         <fieldset disabled={busy}>
-          {action.mode === "edit" ? <ShowForm row={action.row} lists={lists} markDirty={panel.markDirty} save={body => mutation.mutate({ ...action, body })} />
+          {action.mode === "edit" ? <ShowForm row={action.row} lists={lists} schedule={page === 1 && matches({}) ? query : undefined}
+            markDirty={panel.markDirty} save={body => mutation.mutate({ ...action, body })} />
             : <Button onClick={() => mutation.mutate(action)}>{t("Xác nhận")}</Button>}
           <Button variant="outline" onClick={() => open(null)}>{t("Đóng")}</Button>
         </fieldset>
