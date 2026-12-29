@@ -102,6 +102,8 @@ export function AppProviders({ children }) {
       restoreFlight.current = (async () => {
         const profile = await restoreSession();
         if (!profile || epoch !== sessionEpoch.current) return null;
+        // Session restoration already fetched /me for this session.
+        if (profile.id) queryClient.setQueryData(["me"], profile);
         setUser(profile);
         return profile;
       })().finally(() => { restoreFlight.current = null; });

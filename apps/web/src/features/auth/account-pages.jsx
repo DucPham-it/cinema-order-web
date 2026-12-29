@@ -89,7 +89,8 @@ export function ProfilePage() {
   const { t } = useLanguage();
   const session = useSession();
   const profile = useQuery({ queryKey: ["me"], queryFn: async ({ signal }) => (await api.get("/me", { signal })).data.data });
-  if (profile.isPending) return <p role="status">{t("Đang tải hồ sơ…")}</p>;
+  // Initialize the editable fields only after a stale profile has been refreshed.
+  if (profile.isPending || (profile.isFetching && !profile.isFetchedAfterMount)) return <p role="status">{t("Đang tải hồ sơ…")}</p>;
   if (profile.isError) return <p role="alert">{t(requestMessage(profile.error))} <Button onClick={() => profile.refetch()}>{t("Thử lại")}</Button></p>;
   return <ProfileForm key={`${session.version}:${profile.data.id}`} profile={profile.data} session={session} />;
 }
