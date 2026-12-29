@@ -186,8 +186,9 @@ function Resource({ resource, setResource }) {
   const path = "/admin/" + resource;
   const [page, setPage] = useState(1);
   const [auditoriumId, setAuditoriumId] = useState("");
-  const query = useList(path, { page, pageSize: 15, ...(auditoriumId && { auditoriumId }) });
-  const { lists, pending, failed } = useChoices(refs);
+  const pageSize = 15;
+  const query = useList(path, { page, pageSize, ...(auditoriumId && { auditoriumId }) });
+  const { lists, pending, failed } = useChoices(refs, pageSize);
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: ({ method, record, body }) => api.request({ method, url: path + (record.id ? "/" + record.id : ""), data: body }),
