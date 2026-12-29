@@ -249,10 +249,7 @@ export function CinemaShell({ hasRoute, children }) {
         <div className="cinema-footer-brand">STARLIGHT CINEMA</div>
         <p>{workspace ? t("Hệ thống vận hành rạp chiếu phim") : t("Trải nghiệm điện ảnh, theo cách của bạn.")}</p>
       </div>
-      <div className="cinema-footer-links">
-        {!workspace && hasRoute("lookup") && <Link to="/lookup">{t("Tra cứu đặt chỗ")}</Link>}
-        <span>© 2026 Starlight</span>
-      </div>
+      <span className="cinema-footer-copyright">© 2026 Starlight</span>
     </div>
   </footer>;
   return <>
