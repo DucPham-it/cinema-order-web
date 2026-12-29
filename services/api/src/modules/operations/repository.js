@@ -46,15 +46,15 @@ export function createOperationsRepository(db) {
         }).forUpdate().first("id", "seat_id", "status");
         if (!room || !booking || !ticket) return operation();
 
-        const seat = await table("booking_seats")
-          .where({ booking_id: target.bookingId, seat_id: ticket.seat_id }).first("seat_label");
-        const { rows: [{ now }] } = await trx.raw("SELECT clock_timestamp() AS now");
+        const { seatLabel, now } = await table("booking_seats")
+          .where({ booking_id: target.bookingId, seat_id: ticket.seat_id })
+          .first({ seatLabel: "seat_label", now: trx.raw("clock_timestamp()") });
         return operation({
-          ticket, booking, showtime, cinemaId: room.cinema_id, now, seatLabel: seat.seat_label,
+          ticket, booking, showtime, cinemaId: room.cinema_id, now, seatLabel,
         }, async (staffId) => {
           await table("ticket_check_ins").insert({ ticket_id: ticket.id, staff_id: staffId, checked_in_at: now });
           await table("tickets").where({ id: ticket.id }).update({ status: "checked_in" });
-          return { ticketId: ticket.id, seatLabel: seat.seat_label, checkedInAt: now };
+          return { ticketId: ticket.id, seatLabel, checkedInAt: now };
         });
       });
     },
