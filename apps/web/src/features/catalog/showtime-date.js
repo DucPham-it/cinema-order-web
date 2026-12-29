@@ -10,12 +10,20 @@ export function showtimeDateKey(startsAt) {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-export const showtimeDateLabel = (startsAt, locale = "vi-VN") => cinemaDateTime(locale, {
+function showtimeLabel(options) {
+  const formats = new Map();
+  return (startsAt, locale = "vi-VN") => {
+    if (!formats.has(locale)) formats.set(locale, cinemaDateTime(locale, options));
+    return formats.get(locale).format(new Date(startsAt));
+  };
+}
+
+export const showtimeDateLabel = showtimeLabel({
   weekday: "short", day: "2-digit", month: "2-digit", year: "numeric",
-}).format(new Date(startsAt));
-export const showtimeTimeLabel = (startsAt, locale = "vi-VN") => cinemaDateTime(locale, {
+});
+export const showtimeTimeLabel = showtimeLabel({
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-}).format(new Date(startsAt));
+});
 
 export function showtimeDateOptions(showtimes, locale) {
   const dates = new Map();
