@@ -13,9 +13,10 @@ function fetchPublicItems(path, signal, params) {
   return fetchAllItems(path, { signal, params, skipAuth: true, timeout: 20_000 });
 }
 
-function useQuickBookPages(path, params, enabled) {
+function useQuickBookPages(path, params, enabled, firstPage) {
   return useInfiniteQuery({
     queryKey: ["quickbook", path, params], enabled, initialPageParam: 1,
+    initialData: firstPage ? { pages: [firstPage], pageParams: [1] } : undefined,
     queryFn: ({ signal, pageParam }) => fetchListPage(path, {
       signal, skipAuth: true, timeout: 20_000, params: { ...params, page: pageParam, pageSize: 100 },
     }),
@@ -25,7 +26,7 @@ function useQuickBookPages(path, params, enabled) {
   });
 }
 
-export function QuickBookForm({ initialMovieId = "", centered = false }) {
+export function QuickBookForm({ initialMovies, initialMovieId = "", centered = false }) {
   const { t, locale } = useLanguage();
   const navigate = useNavigate();
   const form = useForm({
@@ -39,7 +40,7 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
   const setDate = value => form.setValue("date", value);
   const setShowtimeId = value => form.setValue("showtimeId", value);
 
-  const moviesQuery = useQuickBookPages("/movies", { status: "now_showing" }, true);
+  const moviesQuery = useQuickBookPages("/movies", { status: "now_showing" }, true, initialMovies);
   const listedMovies = useMemo(() => moviesQuery.data?.pages.flatMap(page => page.items) ?? emptyItems, [moviesQuery.data]);
   const listedInitial = listedMovies.some(movie => movie.id === initialMovieId);
   const needsInitialMovie = Boolean(initialMovieId) && selectedMovieId === null && moviesQuery.isSuccess && !listedInitial;

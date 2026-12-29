@@ -25,7 +25,7 @@ export async function loadMovies({ request }) {
   const featured = q ? null : status === "now_showing" && !genreId && page === 1 ? listing
     : read("/movies", { signal, params: { status: "now_showing", page: 1 } }).catch(() => null);
   const [data, featuredData] = await Promise.all([listing, featured]);
-  return { ...data, q, status, genreId, featured: featuredData?.items ?? [] };
+  return { ...data, q, status, genreId, featuredData };
 }
 
 function HeroCarousel({ movies }) {
@@ -236,7 +236,8 @@ function resultsHref({ q, page, status, genreId }) {
 
 export function MoviesPage() {
   const { t } = useLanguage();
-  const { items, pagination, q, status, genreId, featured } = useLoaderData();
+  const { items, pagination, q, status, genreId, featuredData } = useLoaderData();
+  const featured = featuredData?.items ?? [];
   const navigation = useNavigation();
   const pages = Math.ceil(pagination.total / pagination.pageSize);
 
@@ -245,7 +246,7 @@ export function MoviesPage() {
       {featured.length > 0 && <HeroCarousel movies={featured} />}
       {featured.length > 0 && (
         <div className="quickbook-wrap">
-          <QuickBookForm />
+          <QuickBookForm initialMovies={featured.length === featuredData.pagination.total ? featuredData : undefined} />
         </div>
       )}
 
