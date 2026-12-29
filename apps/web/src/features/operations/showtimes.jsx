@@ -12,7 +12,7 @@ import { Link } from "react-router";
 import { useSession } from "../../app/providers.jsx";
 import { api } from "../../api/client.js";
 import { Button } from "../../components/ui/button.jsx";
-import { isFreshChoiceList, LoadState, operationMessage, useFilteredList, usePanel, localDate, localTime, Results, useChoices, useList, WorkspaceHeading } from "./shared.jsx";
+import { isFreshChoiceList, ListOptions, LoadState, operationMessage, useFilteredList, usePanel, localDate, localTime, Results, useChoices, useList, WorkspaceHeading } from "./shared.jsx";
 
 const path = "/operations/showtimes";
 const statuses = { draft: "Nháp", on_sale: "Đang bán", started: "Đang chiếu", completed: "Đã kết thúc", cancelled: "Đã hủy" };
@@ -95,9 +95,12 @@ function useManagerRooms(schedule) {
   });
 }
 
-function ShowForm({ row, lists, schedule, save, markDirty }) {
+function ShowForm({ row, lists, cinemaNames, schedule, save, markDirty }) {
   const { t } = useLanguage();
   const rooms = useManagerRooms(schedule);
+  const roomOptions = useMemo(() => lists.auditoriums?.map(room =>
+    <option key={room.id} value={room.id} data-no-translate="">{cinemaNames.get(room.cinemaId)} · {room.name}</option>
+  ), [lists.auditoriums, cinemaNames]);
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(showSchema),
     defaultValues: { movieId: row.movieId ?? "", auditoriumId: row.auditoriumId ?? "",
@@ -110,13 +113,11 @@ function ShowForm({ row, lists, schedule, save, markDirty }) {
     <div className="ops-grid">
       <label>{t("Phim")}<select required {...field("movieId")}>
         <option value="">{t("Chọn phim")}</option>
-        {lists.movies.map(movie => <option value={movie.id} key={movie.id} data-no-translate="">{movie.title}</option>)}
+        <ListOptions items={lists.movies} labelKey="title" />
       </select>{error("movieId")}</label>
       {lists.auditoriums ? <label>{t("Phòng")}<select required {...field("auditoriumId")}>
         <option value="">{t("Chọn phòng")}</option>
-        {lists.auditoriums.map(room => <option key={room.id} value={room.id} data-no-translate="">
-          {lists.cinemas.find(c => c.id === room.cinemaId)?.name} · {room.name}
-        </option>)}
+        {roomOptions}
       </select>{error("auditoriumId")}</label> : <label>{t("Mã phòng của rạp")}
         <input {...field("auditoriumId")} required list="room-ids" title={t("Nhập UUID phòng do quản trị viên cung cấp")} />
         <datalist id="room-ids">{rooms.data?.map(([id, name]) => <option key={id} value={id} label={name || undefined} />)}</datalist>
@@ -222,7 +223,8 @@ export function Showtimes() {
           : t(action.mode === "delete" ? "Xóa suất nháp" : verbs[next[action.row.status]]) + "?"}</h2>
         {action.row.id && <p data-no-translate="">{movie(action.row)} · {place(action.row)} · {localTime(action.row.startsAt, locale)}</p>}
         <fieldset disabled={busy}>
-          {action.mode === "edit" ? <ShowForm row={action.row} lists={lists} schedule={page === 1 && matches({}) ? query : undefined}
+          {action.mode === "edit" ? <ShowForm row={action.row} lists={lists} cinemaNames={cinemaNames}
+            schedule={page === 1 && matches({}) ? query : undefined}
             markDirty={panel.markDirty} save={body => mutation.mutate({ ...action, body })} />
             : <Button onClick={() => mutation.mutate(action)}>{t("Xác nhận")}</Button>}
           <Button variant="outline" onClick={() => open(null)}>{t("Đóng")}</Button>
