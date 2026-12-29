@@ -14,12 +14,14 @@ export function hasPrivateFrontendVariable(values) {
     "VITE_DATA_SOURCE",
     "VITE_GOOGLE_CLIENT_ID",
     "VITE_SEAT_WS_URL",
+    "VITE_VERCEL_IMAGE_OPTIMIZATION",
   ];
 
+  const imageOptimization = values.VITE_VERCEL_IMAGE_OPTIMIZATION;
   return Object.keys(values).some(
     name => /^VITE_/i.test(name) && !publicNames.includes(name)
   ) || Boolean(
     values.VITE_SEAT_WS_URL &&
     !parseSeatWebSocketUrl(values.VITE_SEAT_WS_URL)
-  );
+  ) || (imageOptimization !== undefined && !["true", "false"].includes(imageOptimization));
 }

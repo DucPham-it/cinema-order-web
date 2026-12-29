@@ -27,7 +27,7 @@ it.each([
   const post = vi.spyOn(client.api, "post").mockReturnValueOnce(challenge.promise)
     .mockResolvedValue({ data: { data: { nonce: "a".repeat(64), expiresIn: 300 } } });
   const login = vi.spyOn(client, "login").mockReturnValue(new Promise(() => {}));
-  setLanguage("en");
+  await setLanguage("en");
   render(<MemoryRouter><AppProviders><Page /></AppProviders></MemoryRouter>);
 
   expect(await screen.findByText(preparing)).toBeVisible();
@@ -52,13 +52,13 @@ it.each([
   fireEvent.load(vietnamese);
   expect(renderButton).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ locale: "vi" }));
   const oldVietnameseCredential = initialize.mock.lastCall[0].callback;
-  act(() => setLanguage("en"));
+  await act(() => setLanguage("en"));
   const replaced = script("en");
   expect(screen.getByText("Loading Google Sign-In…")).toBeVisible();
   act(() => setLanguage("vi"));
   fireEvent.error(replaced);
   expect(screen.getByText("Đang tải Google Sign-In…")).toBeVisible();
-  act(() => setLanguage("en"));
+  await act(() => setLanguage("en"));
   await act(async () => oldVietnameseCredential({ credential: "stale-fixture" }));
   expect(login).not.toHaveBeenCalled();
   expect(screen.getByText("Loading Google Sign-In…")).toBeVisible();
@@ -119,7 +119,7 @@ it.each([
 it("retranslates the confirmation after a password reset request without resubmitting", async () => {
   vi.mocked(client.restoreSession).mockResolvedValueOnce(null);
   const post = vi.spyOn(client.api, "post").mockResolvedValue({});
-  setLanguage("en");
+  await setLanguage("en");
   render(<MemoryRouter><AppProviders><ForgotPasswordPage /></AppProviders></MemoryRouter>);
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "viewer@example.test" } });
   fireEvent.click(screen.getByRole("button", { name: "Confirm" }));

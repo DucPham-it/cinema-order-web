@@ -1,0 +1,82 @@
+{
+  "language": "en",
+  "version": "159.0.8154.6",
+  "files": [
+    {
+      "path": "/assets/index-DbfZlo15.css",
+      "type": "stylesheet",
+      "bytes": 65519,
+      "gzipBytes": 14615
+    },
+    {
+      "path": "/assets/index-DLPTl2mP.js",
+      "type": "script",
+      "bytes": 445084,
+      "gzipBytes": 145534
+    },
+    {
+      "path": "https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap",
+      "type": "stylesheet",
+      "bytes": 14815,
+      "gzipBytes": 864
+    },
+    {
+      "path": "/assets/pages-DRk6Owxf.js",
+      "type": "script",
+      "bytes": 8929,
+      "gzipBytes": 3413
+    },
+    {
+      "path": "/assets/catalog-data-Bn6l8RJP.js",
+      "type": "script",
+      "bytes": 486,
+      "gzipBytes": 337
+    },
+    {
+      "path": "/assets/list-items-CP4_fY9W.js",
+      "type": "script",
+      "bytes": 359,
+      "gzipBytes": 255
+    },
+    {
+      "path": "/assets/quick-book-DS7RpfEw.js",
+      "type": "script",
+      "bytes": 6415,
+      "gzipBytes": 2533
+    },
+    {
+      "path": "/assets/useQuery-SQJevf9W.js",
+      "type": "script",
+      "bytes": 8058,
+      "gzipBytes": 2968
+    },
+    {
+      "path": "/assets/index.esm-1oE-c6kZ.js",
+      "type": "script",
+      "bytes": 41742,
+      "gzipBytes": 14854
+    },
+    {
+      "path": "/assets/showtime-date-D_Zq3Vrg.js",
+      "type": "script",
+      "bytes": 719,
+      "gzipBytes": 415
+    },
+    {
+      "path": "/assets/format-Dv5gfAn0.js",
+      "type": "script",
+      "bytes": 134,
+      "gzipBytes": 141
+    },
+    {
+      "path": "/assets/i18n-en-DLo2-nm0.js",
+      "type": "script",
+      "bytes": 46094,
+      "gzipBytes": 14013
+    }
+  ],
+  "failed": [],
+  "js": 184463,
+  "css": 15479,
+  "total": 199942
+}

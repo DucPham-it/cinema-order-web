@@ -10,6 +10,21 @@ export function createVercelConfig(origin) {
     installCommand: "npm ci",
     buildCommand: "npm run build",
     outputDirectory: "dist",
+    images: {
+      sizes: [256, 384, 640, 960],
+      qualities: [75],
+      remotePatterns: [{
+        protocol: "https",
+        hostname: "api-website.cinestar.com.vn",
+        port: "",
+        pathname: "^/media/wysiwyg/Posters/[A-Za-z0-9_/-]+\\.(?:[jJ][pP][eE]?[gG]|[pP][nN][gG]|[wW][eE][bB][pP])$",
+        search: "",
+      }],
+      localPatterns: [],
+      formats: ["image/webp"],
+      minimumCacheTTL: 86400,
+      dangerouslyAllowSVG: false,
+    },
     rewrites: [
       { source: "/api/v1/:path*", destination: origin + "/api/v1/:path*" },
       { source: "/share/:path*", destination: origin + "/share/:path*" },

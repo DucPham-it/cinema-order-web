@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { AppProviders, useSession } from "./providers.jsx";
 import { CinemaShell } from "./cinema-shell.jsx";
 import * as client from "../api/client.js";
+import * as i18n from "../lib/i18n.js";
 
 function LocationProbe() {
   const { user } = useSession();
@@ -62,6 +63,34 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+it("ignores an English load error after the user switches back to Vietnamese", async () => {
+  i18n.setLanguage("vi");
+  const { promise, reject } = Promise.withResolvers();
+  const useLanguage = i18n.useLanguage;
+  const changeLanguage = vi.fn(next => next === "en" ? promise : i18n.setLanguage(next));
+  vi.spyOn(i18n, "useLanguage").mockImplementation(() => ({
+    ...useLanguage(),
+    setLanguage: changeLanguage,
+  }));
+  vi.spyOn(client, "restoreSession").mockResolvedValueOnce(null);
+  const user = userEvent.setup();
+  mount("/");
+  await screen.findByRole("link", { name: "Đăng nhập" });
+  const select = screen.getByRole("combobox", { name: "Ngôn ngữ" });
+
+  await user.selectOptions(select, "en");
+  expect(select).toHaveValue("en");
+  expect(document.documentElement.lang).toBe("vi");
+  await user.selectOptions(select, "vi");
+  await act(async () => reject(new Error("English dictionary unavailable")));
+
+  expect(changeLanguage.mock.calls).toEqual([["en"], ["vi"]]);
+  expect(select).toHaveValue("vi");
+  expect(document.documentElement.lang).toBe("vi");
+  expect(localStorage.getItem("starlight-language")).toBe("vi");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 describe("CinemaShell logout redirect", () => {

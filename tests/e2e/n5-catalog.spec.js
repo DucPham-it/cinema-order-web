@@ -5,6 +5,36 @@ const movie = example("/movies", "get", 200).data.items[0];
 const cinema = example("/cinemas", "get", 200).data.items[0];
 const path = "/movies/" + movie.id;
 
+test("home requests and preloads the hero while its route component is still downloading", async ({ page }) => {
+  const homeChunk = Promise.withResolvers();
+  const posterPath = "/catalog-test-hero.svg";
+  await page.route("**/src/features/catalog/pages.jsx*", async route => {
+    await homeChunk.promise;
+    await route.continue();
+  });
+  await page.route("**/api/v1/movies?*", route => {
+    const body = example("/movies", "get", 200);
+    body.data.items = [{ ...movie, posterUrl: posterPath }];
+    body.data.pagination.total = 1;
+    return route.fulfill({ json: body });
+  });
+  await page.route("**" + posterPath, route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="230"/>',
+  }));
+
+  try {
+    const requested = page.waitForRequest("**" + posterPath, { timeout: 10_000 });
+    await page.goto("/", { waitUntil: "commit" });
+    await requested;
+    await expect(page.locator(`link[rel="preload"][href="${posterPath}"]`)).toHaveAttribute("fetchpriority", "high");
+    await expect(page.locator(".film-frame")).toHaveCount(0);
+  } finally {
+    homeChunk.resolve();
+  }
+  await expect(page.locator(".film-frame.active .banner-poster-img")).toHaveAttribute("src", posterPath);
+});
+
 test("movie detail resolves paged genres in movie order and picks up changes on reload", async ({ page }) => {
   const first = example("/genres", "get", 200).data.items[0];
   const second = { id: "00000000-0000-4000-8000-000000000015", name: "N5 Drama" };

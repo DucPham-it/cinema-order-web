@@ -7,7 +7,7 @@ import { CinemaShell } from "../../app/cinema-shell.jsx";
 import { AppProviders } from "../../app/providers.jsx";
 import { setLanguage } from "../../lib/i18n.js";
 import details from "./cinestar-details.json";
-import { loadMovie, MoviePage } from "./pages.jsx";
+import { loadMovie, MoviePage } from "./movie-page.jsx";
 
 const knownId = "18e3e546-8c47-4a9f-8a25-3dee9cf19efe";
 const movie = {

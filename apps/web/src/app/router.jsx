@@ -2,6 +2,7 @@ import { useLanguage } from "../lib/i18n.js";
 import { CinemaShell } from "./cinema-shell.jsx";
 import { createBrowserRouter, isRouteErrorResponse, Link, Navigate, Outlet, redirect, useRouteError } from "react-router";
 import { useSession } from "./providers.jsx";
+import { loadMovies } from "../features/catalog/home-loader.js";
 
 // N4 ships the route manifest separately. Keep its pages lazy and omit links
 // when building the shared SPA without the manifest.
@@ -49,7 +50,7 @@ export const router = createBrowserRouter([{
   ErrorBoundary: RouteError,
   HydrateFallback: RouteLoading,
   children: [
-    { index: true, lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovies, Component: module.MoviesPage }; } },
+    { index: true, loader: loadMovies, lazy: { Component: async () => (await import("../features/catalog/pages.jsx")).MoviesPage } },
     { path: "schedule", lazy: async () => { const module = await import("../features/catalog/schedule-page.jsx"); return { loader: module.loadSchedule, Component: module.SchedulePage }; } },
     { path: "book", lazy: async () => ({ Component: (await import("../features/catalog/book-page.jsx")).BookPage }) },
     { path: "book/:movieId", lazy: async () => ({ Component: (await import("../features/catalog/book-page.jsx")).BookPage }) },
@@ -57,7 +58,7 @@ export const router = createBrowserRouter([{
     { path: "cinemas", loader: ({ request }) => redirect("/cinema" + new URL(request.url).search) },
     { path: "movies/:movieId",
       shouldRevalidate: ({ currentParams, nextParams }) => currentParams.movieId !== nextParams.movieId,
-      lazy: async () => { const module = await import("../features/catalog/pages.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },
+      lazy: async () => { const module = await import("../features/catalog/movie-page.jsx"); return { loader: module.loadMovie, Component: module.MoviePage }; } },
     { path: "login", lazy: auth("LoginPage") },
     { path: "register", lazy: auth("RegisterPage") },
     { path: "verify-email", lazy: auth("VerifyPage") },
