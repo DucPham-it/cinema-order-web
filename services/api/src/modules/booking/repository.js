@@ -660,10 +660,12 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
           .orderBy([{ column: "created_at", order: "desc" }, { column: "id", order: "desc" }])
           .limit(pageSize)
           .offset((page - 1) * pageSize);
-        const bookedSeats = await from(trx, "booking_seats")
-          .whereIn("booking_id", rows.map(row => row.id))
-          .orderBy("seat_label")
-          .select("booking_id", "seat_label");
+        const bookedSeats = rows.length > 0
+          ? await from(trx, "booking_seats")
+            .whereIn("booking_id", rows.map(row => row.id))
+            .orderBy("seat_label")
+            .select("booking_id", "seat_label")
+          : [];
         const seatsByBooking = Map.groupBy(bookedSeats, seat => seat.booking_id);
 
         return {
@@ -681,6 +683,9 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
           })),
           pagination: { page, pageSize, total: Number(count) },
         };
+      }, {
+        isolationLevel: "repeatable read",
+        readOnly: true,
       });
     },
 

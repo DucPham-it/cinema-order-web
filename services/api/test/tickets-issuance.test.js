@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { createCredentialCrypto } from "../src/modules/credentials/crypto.js";
 import { createBookingOutboxWorker } from "../src/modules/booking/outbox-worker.js";
 import { createTicketsRepository } from "../src/modules/tickets/repository.js";
+import { createTicketsRouter, ticketsPaths } from "../src/modules/tickets/routes.js";
 import { createTicketsService } from "../src/modules/tickets/service.js";
 
 const env = {
@@ -545,5 +546,16 @@ describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and
     expect(createRefund).toHaveBeenCalledTimes(2);
     expect(createRefund.mock.calls[0][0].refundRef).toBe(OUTBOX_ID);
     expect(createRefund.mock.calls[1][0].refundRef).toBe(OUTBOX_ID);
+  });
+});
+
+describe("Tickets module route exports", () => {
+  it("exports frozen empty ticketsPaths and a valid Express router", () => {
+    expect(ticketsPaths).toEqual([]);
+    expect(Object.isFrozen(ticketsPaths)).toBe(true);
+    const router = createTicketsRouter();
+    expect(typeof router).toBe("function");
+    expect(Array.isArray(router.stack)).toBe(true);
+    expect(router.stack).toHaveLength(0);
   });
 });
