@@ -2,7 +2,6 @@ import { useLanguage } from "../../lib/i18n.js";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { useFetcher } from "react-router";
 import { canonicalQrTokenSchema } from "../../../../../packages/contracts/schemas/booking-tickets.js";
 import { checkInBodySchema } from "../../../../../packages/contracts/schemas/operations.js";

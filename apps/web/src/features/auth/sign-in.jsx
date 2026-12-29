@@ -404,8 +404,7 @@ function GoogleAuthSection({ mode, session, otherBusy, google }) {
   );
 }
 
-export function LoginPage() {
-  const { t } = useLanguage();
+function AuthForm({ mode, ...props }) {
   const session = useSession();
   const navigate = useNavigate();
   const [passwordBusy, setPasswordBusy] = useState(false);
@@ -417,26 +416,24 @@ export function LoginPage() {
     return () => { mounted.current = false; };
   }, []);
 
-  const google = useGoogleAuthFlow({
-    session,
-    navigate,
-    authInFlight,
-    otherBusy: passwordBusy,
-    mode: "login",
-  });
+  const google = useGoogleAuthFlow({ session, navigate, authInFlight, otherBusy: passwordBusy, mode });
 
-  async function handlePasswordLogin(values) {
+  async function submit(values) {
     if (authInFlight.current) {
-      throw new Error("Đang thực hiện đăng nhập.");
+      throw new Error(mode === "login" ? "Đang thực hiện đăng nhập." : "Đang thực hiện đăng ký.");
     }
     authInFlight.current = true;
     const expectedVersion = session.version + 1;
-    // Vô hiệu hóa toàn bộ Google callback cũ trước khi bắt đầu đăng nhập mật khẩu.
+    // Vô hiệu hóa callback Google cũ trước khi gửi biểu mẫu bằng mật khẩu.
     google.invalidateChallenge();
     google.clearGoogleErrors();
     setPasswordBusy(true);
 
     try {
+      if (mode === "register") {
+        await api.post("/auth/register", values, { skipAuth: true });
+        return;
+      }
       const user = await session.signIn(values);
       if (mounted.current && session.isCurrent(expectedVersion)) {
         navigate(roleHome(user.role), { replace: true });
@@ -448,7 +445,17 @@ export function LoginPage() {
   }
 
   return (
-    <AccountForm
+    <AccountForm {...props} submit={submit} disabled={google.googleBusy || passwordBusy || !session.ready}>
+      <GoogleAuthSection mode={mode} session={session} otherBusy={passwordBusy} google={google} />
+    </AccountForm>
+  );
+}
+
+export function LoginPage() {
+  const { t } = useLanguage();
+  return (
+    <AuthForm
+      mode="login"
       title={t("Đăng nhập")}
       subtitle={t("Chào mừng bạn trở lại Starlight.")}
       schema={loginSchema.extend({
@@ -458,8 +465,6 @@ export function LoginPage() {
       fields={[emailField, { ...passwordField, showPasswordToggle: true }]}
       defaults={{ email: "", password: "" }}
       submitLabel={t("Đăng nhập")}
-      disabled={google.googleBusy || passwordBusy || !session.ready}
-      submit={handlePasswordLogin}
       footer={
         <>
           {t("Chưa có tài khoản? ")}<Link to="/register">{t("Đăng ký")}</Link>
@@ -469,58 +474,15 @@ export function LoginPage() {
           <Link to="/forgot-password">{t("Quên mật khẩu?")}</Link>
         </>
       }
-    >
-      <GoogleAuthSection
-        mode="login"
-        session={session}
-        otherBusy={passwordBusy}
-        google={google}
-      />
-    </AccountForm>
+    />
   );
 }
 
 export function RegisterPage() {
   const { t } = useLanguage();
-  const session = useSession();
-  const navigate = useNavigate();
-  const [registerBusy, setRegisterBusy] = useState(false);
-  const authInFlight = useRef(false);
-  const mounted = useRef(false);
-
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-
-  const google = useGoogleAuthFlow({
-    session,
-    navigate,
-    authInFlight,
-    otherBusy: registerBusy,
-    mode: "register",
-  });
-
-  async function handleRegister(values) {
-    if (authInFlight.current) {
-      throw new Error("Đang thực hiện đăng ký.");
-    }
-    authInFlight.current = true;
-    // Vô hiệu hóa Google callback cũ khi người dùng chọn đăng ký bằng email/mật khẩu.
-    google.invalidateChallenge();
-    google.clearGoogleErrors();
-    setRegisterBusy(true);
-
-    try {
-      await api.post("/auth/register", values, { skipAuth: true });
-    } finally {
-      authInFlight.current = false;
-      if (mounted.current) setRegisterBusy(false);
-    }
-  }
-
   return (
-    <AccountForm
+    <AuthForm
+      mode="register"
       title={t("Đăng ký")}
       subtitle={t("Tạo tài khoản mới")}
       schema={registerSchema.extend({ fullName, email, password })}
@@ -530,17 +492,8 @@ export function RegisterPage() {
         { ...passwordField, autoComplete: "new-password" },
       ]}
       defaults={{ fullName: "", email: "", password: "" }}
-      disabled={google.googleBusy || registerBusy || !session.ready}
-      submit={handleRegister}
       success={t("Yêu cầu đã được tiếp nhận. Kiểm tra email để xác thực tài khoản.")}
       footer={<Link to="/login">{t("Quay lại đăng nhập")}</Link>}
-    >
-      <GoogleAuthSection
-        mode="register"
-        session={session}
-        otherBusy={registerBusy}
-        google={google}
-      />
-    </AccountForm>
+    />
   );
 }

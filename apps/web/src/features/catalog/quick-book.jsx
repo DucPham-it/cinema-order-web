@@ -9,9 +9,6 @@ import { useCatalogList } from "./use-catalog-list.js";
 import { showtimeDateOptions, showtimeTimeLabel } from "./showtime-date.js";
 
 const emptyItems = [];
-function fetchPublicItems(path, signal, params) {
-  return fetchAllItems(path, { signal, params, skipAuth: true, timeout: 20_000 });
-}
 
 function useQuickBookPages(path, params, enabled, firstPage) {
   return useInfiniteQuery({
@@ -35,10 +32,12 @@ export function QuickBookForm({ initialMovies, initialMovieId = "", centered = f
     defaultValues: { selectedMovieId: null, cinemaId: "", date: "", showtimeId: "" },
   });
   const { selectedMovieId, cinemaId, date, showtimeId } = form.watch();
-  const setMovieId = value => form.setValue("selectedMovieId", value);
-  const setCinemaId = value => form.setValue("cinemaId", value);
-  const setDate = value => form.setValue("date", value);
-  const setShowtimeId = value => form.setValue("showtimeId", value);
+  function changeSelection(field, ...dependentFields) {
+    return event => {
+      form.setValue(field, event.target.value);
+      for (const name of dependentFields) form.setValue(name, "");
+    };
+  }
 
   const moviesQuery = useQuickBookPages("/movies", { status: "now_showing" }, true, initialMovies);
   const listedMovies = useMemo(() => moviesQuery.data?.pages.flatMap(page => page.items) ?? emptyItems, [moviesQuery.data]);
@@ -92,8 +91,9 @@ export function QuickBookForm({ initialMovies, initialMovieId = "", centered = f
   const times = useQuery({
     queryKey: ["quickbook-times", movieId, effectiveCinemaId, effectiveDate],
     enabled: !!effectiveDate,
-    queryFn: ({ signal }) => fetchPublicItems("/showtimes", signal, {
-      movieId, cinemaId: effectiveCinemaId, date: effectiveDate,
+    queryFn: ({ signal }) => fetchAllItems("/showtimes", {
+      signal, skipAuth: true, timeout: 20_000,
+      params: { movieId, cinemaId: effectiveCinemaId, date: effectiveDate },
     }),
   });
   if (times.isError) failedQueries.push(times);
@@ -128,12 +128,7 @@ export function QuickBookForm({ initialMovies, initialMovieId = "", centered = f
         <select
           value={movieId}
           disabled={moviesQuery.isPending || (!listedMovies.length && moviesQuery.isError)}
-          onChange={event => {
-            setMovieId(event.target.value);
-            setCinemaId("");
-            setDate("");
-            setShowtimeId("");
-          }}
+          onChange={changeSelection("selectedMovieId", "cinemaId", "date", "showtimeId")}
         >
           <option value="">{loadingMovies ? t("Đang tải phim…") : t("Chọn phim")}</option>
           {movieOptions}
@@ -145,11 +140,7 @@ export function QuickBookForm({ initialMovies, initialMovieId = "", centered = f
         <select
           value={effectiveCinemaId}
           disabled={hasError || loadingAvailability || !availableCinemas.length}
-          onChange={event => {
-            setCinemaId(event.target.value);
-            setDate("");
-            setShowtimeId("");
-          }}
+          onChange={changeSelection("cinemaId", "date", "showtimeId")}
         >
           <option value="">{loadingAvailability && !hasError ? t("Đang tải suất chiếu…") : t("Chọn rạp")}</option>
           {availableCinemas.map(cinema => (
@@ -163,10 +154,7 @@ export function QuickBookForm({ initialMovies, initialMovieId = "", centered = f
         <select
           value={effectiveDate}
           disabled={hasError || !effectiveCinemaId || !availableDates.length}
-          onChange={event => {
-            setDate(event.target.value);
-            setShowtimeId("");
-          }}
+          onChange={changeSelection("date", "showtimeId")}
         >
           <option value="">{t("Chọn ngày")}</option>
           {availableDates.map(([key, label]) => (
@@ -180,7 +168,7 @@ export function QuickBookForm({ initialMovies, initialMovieId = "", centered = f
         <select
           value={effectiveShowtimeId}
           disabled={hasError || times.isError || !availableTimes.length}
-          onChange={event => setShowtimeId(event.target.value)}
+          onChange={changeSelection("showtimeId")}
         >
           <option value="">{effectiveDate && times.isPending ? t("Đang tải suất chiếu…") : t("Chọn giờ")}</option>
           {timeOptions}
