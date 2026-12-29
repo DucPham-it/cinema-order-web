@@ -125,10 +125,23 @@ async function writeCatalog(operation) {
     });
   }
 
-  async function paginate(query, columns, sort, page, pageSize) {
-    const [{ count }] = await query.clone().count({ count: "*" });
-    const items = await query.select(columns).orderBy(sort).limit(pageSize).offset((page - 1) * pageSize);
-    return { items, pagination: { page, pageSize, total: Number(count) } };
+  async function paginate(query, columns, sort, page, pageSize, scope) {
+    const count = query.clone().count({ total: "*" });
+    if (scope) count.havingRaw("exists (?)", [scope]);
+    const items = query.select(columns).orderBy(sort).limit(pageSize).offset((page - 1) * pageSize);
+
+    // The count anchors the result even when OFFSET leaves no page rows.
+    // Separate subqueries let PostgreSQL plan the count and bounded page independently.
+    const rows = await db.from(count.as("page_count"))
+      .leftJoin(items.as("page_items"), function () { this.on(db.raw("true")); })
+      .select("page_items.*", "page_count.total")
+      .orderBy(sort);
+    if (!rows.length) return null;
+
+    return {
+      items: rows.filter(row => row.id !== null).map(({ total, ...item }) => item),
+      pagination: { page, pageSize, total: Number(rows[0].total) },
+    };
   }
 
   async function editLayout(roomIds, operation) {
@@ -206,15 +219,15 @@ async function writeCatalog(operation) {
         ["id", "name", "address"], ["name", "id"], page, pageSize);
     },
     async listCombos(cinemaId, { page, pageSize }) {
-      const cinema = await from("cinemas").where({ id: cinemaId, status: "active" }).first("id");
-      if (!cinema) return null;
+      const cinema = from("cinemas").where({ id: cinemaId, status: "active" }).select("id");
       const result = await paginate(from("combos").where({ cinema_id: cinemaId, active: true }),
-        { id: "id", name: "name", priceVnd: "price_vnd" }, ["name", "id"], page, pageSize);
+        { id: "id", name: "name", priceVnd: "price_vnd" }, ["name", "id"], page, pageSize, cinema);
+      if (!result) return null;
       result.items = result.items.map(({ priceVnd, ...combo }) => ({ ...combo, priceVnd: Number(priceVnd) }));
       return result;
     },
     listShowtimes(filters) {
-      return paginate(showtimesQuery(filters), showtimeColumns, ["s.starts_at", "s.id"], filters.page, filters.pageSize);
+      return paginate(showtimesQuery(filters), showtimeColumns, ["startsAt", "id"], filters.page, filters.pageSize);
     },
     showtimeById(id) {
       return showtimesQuery().where("s.id", id).first({ ...showtimeColumns, auditoriumName: "a.name" });
@@ -329,7 +342,7 @@ async function writeCatalog(operation) {
       if (kind) query.where("kind", kind);
       if (isActive !== undefined) query.where("is_active", isActive);
       return paginate(query, ["id", "auditorium_id as auditoriumId", "row_label as rowLabel", "seat_number as seatNumber", "segment_no as segmentNo", "kind", "x", "y", "is_active as isActive"],
-        ["row_label", "seat_number", "id"], page, pageSize);
+        ["rowLabel", "seatNumber", "id"], page, pageSize);
     },
     async getSeatAdmin(seatId) {
       return from("seats").where({ id: seatId }).first([
@@ -448,7 +461,7 @@ async function writeCatalog(operation) {
       if (format) query.where("format", format);
       if (seatKind) query.where("seat_kind", seatKind);
       if (active !== undefined) query.where("active", active);
-      const result = await paginate(query, ["id", "cinema_id as cinemaId", "format", "seat_kind as seatKind", "amount_vnd as amountVnd", "active"], ["format", "seat_kind", "id"], page, pageSize);
+      const result = await paginate(query, ["id", "cinema_id as cinemaId", "format", "seat_kind as seatKind", "amount_vnd as amountVnd", "active"], ["format", "seatKind", "id"], page, pageSize);
       return { ...result, items: result.items.map(row => moneyRow(row, "amountVnd")) };
     },
     async getPriceRuleAdmin(priceRuleId) {
