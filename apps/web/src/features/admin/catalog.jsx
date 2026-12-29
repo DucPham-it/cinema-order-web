@@ -11,7 +11,7 @@ import { api } from "../../api/client.js";
 import { fetchAllItems } from "../../api/list-items.js";
 import { useSession } from "../../app/providers.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { LoadState, operationMessage, usePanel, money, Results, useChoices, useList, WorkspaceHeading } from "../operations/shared.jsx";
+import { isFreshChoiceList, LoadState, operationMessage, usePanel, money, Results, useChoices, useList, WorkspaceHeading } from "../operations/shared.jsx";
 
 const name = ["name", "Tên"];
 const status = ["status", "Trạng thái", { active: "Hoạt động", inactive: "Tạm dừng" }];
@@ -195,7 +195,11 @@ function Resource({ resource, setResource }) {
       panel.clear();
       if (method === "delete" && page > 1 && query.data?.items.length === 1) setPage(page - 1);
       await Promise.all([
-        client.invalidateQueries({ queryKey: ["cinema-ops"] }),
+        client.invalidateQueries({
+          queryKey: ["cinema-ops"],
+          // Keep only fresh lookup lists referenced by this form, never the edited catalog.
+          predicate: q => !isFreshChoiceList(q) || !refs.some(name => q.queryKey.at(-2) === "/admin/" + name),
+        }),
         invalidatePublicCatalog(client),
       ]);
     },
