@@ -1,5 +1,5 @@
 import { useLanguage } from "../../lib/i18n.js";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client.js";
@@ -72,6 +72,16 @@ function SeatPanelHeading({ expiresAt }) {
     </span>}
   </>;
 }
+
+const SeatButton = memo(function SeatButton({ seat, column, row, selected, disabled, toggle }) {
+  const kind = seat.seatKind ?? seat.seatType ?? seat.kind;
+  const kindClass = kind === "vip" ? " vip" : kind === "couple" ? " couple" : "";
+  return <Button variant="outline" aria-pressed={selected} disabled={disabled}
+    style={{ gridColumn: column, gridRow: row }}
+    className={`seat${kindClass}${selected ? " selected" : ""}`} onClick={() => toggle(seat.id)}>
+    {seat.label ?? `${seat.rowLabel}${seat.seatNumber}`}
+  </Button>;
+});
 
 function SeatMap({ showtimeId, checkoutEnabled }) {
   const { t } = useLanguage();
@@ -146,11 +156,11 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
     }
   }, [seats, selected, pending, change, hold, holdActive]);
 
-  function toggle(id) {
+  const toggle = useCallback(id => {
     attempt.current = null;
     setError("");
     setSelected(current => current.includes(id) ? current.filter(item => item !== id) : current.length < 8 ? [...current, id] : current);
-  }
+  }, []);
   async function save() {
     if (!session.ready || pending || mutation.current || !selected.length || (!change && !selected.every(validSelection))) return;
     if (hold && Date.parse(hold.expiresAt) <= Date.now()) {
@@ -287,14 +297,12 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
               <span style={{ gridColumn: columns + 2, gridRow: y + offsetY }}>{label}</span>
             </div>)}
             {seats.map((seat, index) => {
-              const seatKind = seat.seatKind ?? seat.seatType ?? seat.kind;
-              const kindClass = seatKind === "vip" ? " vip" : seatKind === "couple" ? " couple" : "";
-              return <Button key={seat.id} variant="outline" aria-pressed={selected.includes(seat.id)}
-                style={{ gridColumn: (seat.x ?? seat.seatNumber ?? index + 1) + offsetX, gridRow: seat.y == null ? 1 : seat.y + offsetY }}
-                disabled={!session.ready || pending || !!change || operational || (!selectable(seat) && !selected.includes(seat.id)) || (!selected.includes(seat.id) && selected.length >= 8)}
-                className={selected.includes(seat.id) ? `seat${kindClass} selected` : `seat${kindClass}`} onClick={() => toggle(seat.id)}>
-                {seat.label ?? `${seat.rowLabel}${seat.seatNumber}`}
-              </Button>;
+              const chosen = selected.includes(seat.id);
+              return <SeatButton key={seat.id} seat={seat} selected={chosen} toggle={toggle}
+                column={(seat.x ?? seat.seatNumber ?? index + 1) + offsetX}
+                row={seat.y == null ? 1 : seat.y + offsetY}
+                disabled={!session.ready || pending || !!change || operational ||
+                  (!chosen && (!selectable(seat) || selected.length >= 8))} />;
             })}
           </div></div>
           <div className="seat-legend" aria-label={t("Chú giải ghế")} role="group">
