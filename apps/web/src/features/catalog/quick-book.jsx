@@ -40,7 +40,7 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
   const setShowtimeId = value => form.setValue("showtimeId", value);
 
   const moviesQuery = useQuickBookPages("/movies", { status: "now_showing" }, true);
-  const listedMovies = moviesQuery.data?.pages.flatMap(page => page.items) ?? emptyItems;
+  const listedMovies = useMemo(() => moviesQuery.data?.pages.flatMap(page => page.items) ?? emptyItems, [moviesQuery.data]);
   const listedInitial = listedMovies.some(movie => movie.id === initialMovieId);
   const needsInitialMovie = Boolean(initialMovieId) && selectedMovieId === null && moviesQuery.isSuccess && !listedInitial;
   const initialMovie = useQuery({
@@ -51,7 +51,9 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
     })).data.data,
   });
   const extraMovie = !listedInitial && initialMovie.data?.status === "now_showing" ? initialMovie.data : null;
-  const movieOptions = extraMovie ? [...listedMovies, extraMovie] : listedMovies;
+  const movieOptions = useMemo(() => (extraMovie ? [...listedMovies, extraMovie] : listedMovies).map(movie => (
+    <option key={movie.id} value={movie.id} data-no-translate="">{movie.title}</option>
+  )), [listedMovies, extraMovie]);
   const movieId = selectedMovieId ?? (listedInitial || extraMovie ? initialMovieId : centered && !initialMovieId ? listedMovies[0]?.id ?? "" : "");
 
   const cinemasQuery = useCatalogList("/cinemas", {
@@ -97,6 +99,12 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
 
   const availableTimes = times.data ?? emptyItems;
 
+  const timeOptions = useMemo(() => availableTimes.map(st => (
+    <option key={st.id} value={st.id} data-no-translate="">
+      {showtimeTimeLabel(st.startsAt, locale)} · {st.format}
+    </option>
+  )), [availableTimes, locale]);
+
   const effectiveShowtimeId = showtimeId && availableTimes.some(s => s.id === showtimeId) ? showtimeId : "";
 
   function book() {
@@ -127,9 +135,7 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
           }}
         >
           <option value="">{loadingMovies ? t("Đang tải phim…") : t("Chọn phim")}</option>
-          {movieOptions.map(movie => (
-            <option key={movie.id} value={movie.id} data-no-translate="">{movie.title}</option>
-          ))}
+          {movieOptions}
         </select>
       </label>
 
@@ -176,11 +182,7 @@ export function QuickBookForm({ initialMovieId = "", centered = false }) {
           onChange={event => setShowtimeId(event.target.value)}
         >
           <option value="">{effectiveDate && times.isPending ? t("Đang tải suất chiếu…") : t("Chọn giờ")}</option>
-          {availableTimes.map(st => (
-            <option key={st.id} value={st.id} data-no-translate="">
-              {showtimeTimeLabel(st.startsAt, locale)} · {st.format}
-            </option>
-          ))}
+          {timeOptions}
         </select>
       </label>
 
