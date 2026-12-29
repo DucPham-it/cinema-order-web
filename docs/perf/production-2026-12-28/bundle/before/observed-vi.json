@@ -1,0 +1,107 @@
+{
+  "language": "vi",
+  "version": "159.0.8154.6",
+  "files": [
+    {
+      "path": "/assets/index-DbfZlo15.css",
+      "type": "stylesheet",
+      "bytes": 65519,
+      "gzipBytes": 14615
+    },
+    {
+      "path": "/assets/index-CC07ao1e.js",
+      "type": "script",
+      "bytes": 524292,
+      "gzipBytes": 170046
+    },
+    {
+      "path": "/assets/pages-B8G-GxIZ.css",
+      "type": "stylesheet",
+      "bytes": 12794,
+      "gzipBytes": 2601
+    },
+    {
+      "path": "/assets/pages-Cn_hHxo6.js",
+      "type": "script",
+      "bytes": 59893,
+      "gzipBytes": 19805
+    },
+    {
+      "path": "/assets/format-Dv5gfAn0.js",
+      "type": "script",
+      "bytes": 134,
+      "gzipBytes": 141
+    },
+    {
+      "path": "/assets/useMutation-nK2xmEem.js",
+      "type": "script",
+      "bytes": 2286,
+      "gzipBytes": 936
+    },
+    {
+      "path": "/assets/useQuery-Dgi5xaG_.js",
+      "type": "script",
+      "bytes": 8057,
+      "gzipBytes": 2968
+    },
+    {
+      "path": "/assets/form-D9z3h6Jj.js",
+      "type": "script",
+      "bytes": 3050,
+      "gzipBytes": 1588
+    },
+    {
+      "path": "/assets/index.esm-FrAzDn_V.js",
+      "type": "script",
+      "bytes": 41742,
+      "gzipBytes": 14857
+    },
+    {
+      "path": "/assets/list-items-DWGhCmvK.js",
+      "type": "script",
+      "bytes": 359,
+      "gzipBytes": 252
+    },
+    {
+      "path": "/assets/showtime-date-D_Zq3Vrg.js",
+      "type": "script",
+      "bytes": 719,
+      "gzipBytes": 415
+    },
+    {
+      "path": "/assets/schedule-BYSvX47o.js",
+      "type": "script",
+      "bytes": 7390,
+      "gzipBytes": 3002
+    },
+    {
+      "path": "/assets/booking-timeline-B6o3hGIb.js",
+      "type": "script",
+      "bytes": 1131,
+      "gzipBytes": 620
+    },
+    {
+      "path": "/assets/quick-book-D6knrGr4.js",
+      "type": "script",
+      "bytes": 6415,
+      "gzipBytes": 2534
+    },
+    {
+      "path": "/assets/schemas-BfayL-TF.js",
+      "type": "script",
+      "bytes": 91742,
+      "gzipBytes": 26337
+    }
+  ],
+  "failed": [
+    {
+      "url": "https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap",
+      "error": {
+        "errorText": "net::ERR_NETWORK_ACCESS_DENIED"
+      }
+    }
+  ],
+  "js": 243501,
+  "css": 17216,
+  "total": 260717
+}

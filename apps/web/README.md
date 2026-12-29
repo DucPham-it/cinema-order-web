@@ -279,7 +279,7 @@ Frontend được triển khai trên Vercel.
 - Root Directory: apps/web.
 - Cài dependency từ package-lock.json.
 - Build bằng npm run build.
-- Sử dụng cấu hình apps/web/vercel.json.
+- Đặt `CORE_API_ORIGIN` cho từng môi trường Vercel trước khi build. `apps/web/vercel.ts` cần origin HTTPS của Core không có đường dẫn hoặc dấu `/` cuối.
 - Giữ same-origin routing cho /api/v1.
 - Cấu hình VITE_GOOGLE_CLIENT_ID nếu bật Google Sign-In.
 - Rebuild frontend sau khi thay đổi biến môi trường.

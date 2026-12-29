@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, matchPath, NavLink, useLocation, useNavigate } from "react-router";
 import { AccountAvatar } from "../components/account-avatar.jsx";
-import { Button } from "../components/ui/button.jsx";
+import { buttonVariants } from "../components/ui/button-variants.js";
 import { useLanguage } from "../lib/i18n.js";
 import { useSession } from "./providers.jsx";
 import "./cinema-shell.css";
@@ -75,7 +75,7 @@ function AccountLinks({ signOut, tickets = false }) {
     <NavLink to="/profile">{t("Hồ sơ")}</NavLink>
     {tickets && <NavLink to="/me/bookings">{t("Vé của tôi")}</NavLink>}
     <NavLink to="/account/password">{t("Đổi mật khẩu")}</NavLink>
-    <Button variant="outline" onClick={signOut}>{t("Đăng xuất")}</Button>
+    <button type="button" className={buttonVariants({ variant: "outline" })} onClick={signOut}>{t("Đăng xuất")}</button>
   </>;
 }
 
@@ -92,6 +92,9 @@ function Navigation({ session, hasRoute, links, operator, workspace, adminWorksp
   const role = user?.role;
   const { dark, toggleTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
+  const [languageError, setLanguageError] = useState(false);
+  const [pendingLanguage, setPendingLanguage] = useState(null);
+  const languageRequest = useRef(0);
   const hasTickets = ready && role === "customer" && hasRoute("me/bookings");
   useNavigationFocus(toggle, header, setDisclosure);
 
@@ -127,7 +130,21 @@ function Navigation({ session, hasRoute, links, operator, workspace, adminWorksp
   function togglePanel(panel) {
     setDisclosure(current => current?.panel === panel ? null : { key, panel });
   }
-  return <header ref={header} className={adminWorkspace ? "cinema-header admin-workspace-header" : "cinema-header"} onKeyDown={handleKey}>
+  async function changeLanguage(event) {
+    const next = event.target.value;
+    const request = ++languageRequest.current;
+    setPendingLanguage(next);
+    setLanguageError(false);
+    try {
+      await setLanguage(next);
+    } catch {
+      if (request === languageRequest.current) setLanguageError(true);
+    } finally {
+      if (request === languageRequest.current) setPendingLanguage(null);
+    }
+  }
+
+  return <><header ref={header} className={adminWorkspace ? "cinema-header admin-workspace-header" : "cinema-header"} onKeyDown={handleKey}>
     <div className="cinema-bar">
       <Link className="cinema-brand" to={operator ? "/operations/showtimes" : "/"}>
         <span className="logo-wordmark">
@@ -144,8 +161,8 @@ function Navigation({ session, hasRoute, links, operator, workspace, adminWorksp
           data-no-translate=""
           aria-label={t("Ngôn ngữ")}
           title={t("Ngôn ngữ")}
-          value={language}
-          onChange={event => setLanguage(event.target.value)}
+          value={pendingLanguage ?? language}
+          onChange={changeLanguage}
         >
           <option value="vi">VI</option>
           <option value="en">EN</option>
@@ -197,7 +214,9 @@ function Navigation({ session, hasRoute, links, operator, workspace, adminWorksp
           <NavLink className="nav-auth-gold" to="/register">{t("Đăng ký")}</NavLink>
         </div>}
     </div>
-  </header>;
+  </header>
+    {languageError && <p className="cinema-language-error" role="alert">Chưa tải được tiếng Anh. Vui lòng thử lại.</p>}
+  </>;
 }
 
 function WorkLinks({ links }) {
@@ -243,7 +262,7 @@ export function CinemaShell({ hasRoute, children }) {
     {session.logoutStatus === "pending" && <p className="container" role="status">{t("Đang đăng xuất…")}</p>}
     {session.ready && session.logoutStatus === "failed" && <div className="container">
       <p role="alert">{t("Đã xóa phiên trên thiết bị, nhưng chưa xác nhận đăng xuất với máy chủ.")}</p>
-      <Button variant="outline" onClick={session.signOut}>{t("Thử lại đăng xuất")}</Button>
+      <button type="button" className={buttonVariants({ variant: "outline" })} onClick={session.signOut}>{t("Thử lại đăng xuất")}</button>
     </div>}
     <div className={workspace ? `work-layout${adminWorkspace ? " admin-workspace" : ""}` : undefined}>
       {workspace && <nav className="work-rail" aria-label={t("Nghiệp vụ rạp")}>

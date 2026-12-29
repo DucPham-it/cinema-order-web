@@ -26,7 +26,7 @@ test("N2 Admin provisions catalog and schedules a draft against the real API", a
   const resources = [];
 
   async function write(path, data) {
-    const tabs = { cinemas: "Rạp", auditoriums: "Phòng", seats: "Ghế", movies: "Phim",
+    const tabs = { cinemas: "Rạp", auditoriums: "Phòng", seats: "Ghế", genres: "Thể loại", movies: "Phim",
       "price-rules": "Giá vé", combos: "Combo" };
     const schedule = path === "/operations/showtimes";
     if (schedule) await page.goto(path);
@@ -56,10 +56,22 @@ test("N2 Admin provisions catalog and schedules a draft against the real API", a
     await write("/admin/seats", {
       auditoriumId: room.id, rowLabel: "A", seatNumber: 1, segmentNo: 1, kind: "standard", x: 1, y: 1, isActive: true,
     });
-    const movie = await write("/admin/movies", {
+    const genre = await write("/admin/genres", { name: "E2E genre " + suffix });
+    const movieBody = {
       title: "E2E movie " + suffix, slug: suffix, synopsis: "", posterUrl: null,
-      durationMinutes: 90, ageRating: "P", releaseDate: "2026-01-01", status: "now_showing", genreIds: [],
-    });
+      durationMinutes: 90, ageRating: "P", releaseDate: "2026-01-01", status: "now_showing", genreIds: [genre.id],
+    };
+    const movie = await write("/admin/movies", movieBody);
+    const moviePath = `/api/v1/admin/movies/${movie.id}`;
+    for (const path of [
+      moviePath, `/api/v1/admin/genres/${genre.id}`, `/api/v1/admin/auditoriums/${room.id}`,
+      `/api/v1/admin/cinemas/${cinema.id}`,
+    ]) {
+      const blocked = await request.delete(path, { headers });
+      expect(blocked.status(), path).toBe(409);
+      expect((await blocked.json()).error.code).toBe("RESOURCE_REFERENCED");
+    }
+    expect((await (await request.get(moviePath, { headers })).json()).data.genreIds).toEqual([genre.id]);
     const price = await write("/admin/price-rules", { cinemaId: cinema.id, amountVnd: 0, seatKind: "standard", format: "2D", active: true });
     expect(price.amountVnd).toBe(0);
     await write("/admin/combos", { cinemaId: cinema.id, name: "Popcorn", priceVnd: 10_000, active: true });
@@ -77,7 +89,7 @@ test("N2 Admin provisions catalog and schedules a draft against the real API", a
     await page.getByRole("button", { name: "Xem báo cáo" }).click();
     await expect(page.getByRole("heading", { name: /Tổng kỳ.*theo rạp/ })).toBeVisible();
     const detail = await request.get(`/api/v1/admin/movies/${movie.id}`, { headers });
-    expect((await detail.json()).data.title).toBe("E2E movie updated");
+    expect((await detail.json()).data).toMatchObject({ title: "E2E movie updated", genreIds: [genre.id] });
     const localDay = (date) => date.toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
     const day = localDay(new Date(startsAt));
     const reportPath = `/api/v1/operations/reports/sales?fromDate=${day}&toDate=${day}`;
@@ -115,9 +127,24 @@ test("N2 Admin provisions catalog and schedules a draft against the real API", a
     await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
     await expect(draft).toHaveCount(0);
     resources.pop(); // The UI deleted the last resource (the draft).
+
+    const detach = await request.put(moviePath, { headers, data: { ...movieBody, genreIds: [] } });
+    expect(detach.status()).toBe(200);
+    const repeatDelete = await request.delete(moviePath, { headers });
+    expect(repeatDelete.status()).toBe(200);
+    resources.splice(resources.indexOf(`/admin/movies/${movie.id}`), 1);
+    expect((await request.delete(moviePath, { headers })).status()).toBe(404);
   } finally {
     for (const resource of resources.reverse()) {
-      const deleted = await request.delete("/api/v1" + resource, { headers });
+      const path = "/api/v1" + resource;
+      if (resource.startsWith("/admin/movies/")) {
+        const detail = await request.get(path, { headers });
+        if (detail.ok()) {
+          const { id, ...movie } = (await detail.json()).data;
+          await request.put(path, { headers, data: { ...movie, genreIds: [] } });
+        }
+      }
+      const deleted = await request.delete(path, { headers });
       expect.soft(deleted.status(), resource).toBe(200);
     }
   }

@@ -18,6 +18,33 @@ async function checkReachableLink(page, link) {
 }
 
 for (const width of [360, 768, 1280]) {
+  test(`English dictionary failure keeps the header usable and can be retried at ${width}px`, async ({ page }) => {
+    const dictionary = /\/i18n-en(?:-[^/]+)?\.js(?:\?.*)?$/;
+    await page.route(dictionary, route => route.abort(), { times: 1 });
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/login");
+
+    const header = page.getByRole("banner");
+    const language = header.getByRole("combobox", { name: "Ngôn ngữ" });
+    const theme = header.getByRole("button", { name: "Giao diện tối" });
+    const alert = page.getByRole("alert").filter({ hasText: "Chưa tải được tiếng Anh. Vui lòng thử lại." });
+    await expect(page.getByRole("button", { name: "Đăng nhập", exact: true })).toBeEnabled();
+    const initialHeader = await header.boundingBox();
+
+    await language.selectOption("en");
+    await expect(alert).toBeVisible();
+    await expect(header.getByRole("alert")).toHaveCount(0);
+    await expect(language).toHaveValue("vi");
+    await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+    expect(await header.boundingBox()).toEqual(initialHeader);
+    for (const control of [language, theme, alert]) await checkViewport(page, control);
+
+    await language.selectOption("en");
+    await expect(header.getByRole("combobox", { name: "Language" })).toHaveValue("en");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(alert).toHaveCount(0);
+  });
+
   test("N5 mock catalog, login and SeatMap at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/");

@@ -46,6 +46,20 @@ export function MovieRatingSummary({ movieId }) {
         <p className="movie-rating-meta" role="status">
           {t("Đang tải đánh giá…")}
         </p>
+      ) : ratingQuery.isError ? (
+        <div className="movie-rating-error-row" role="alert">
+          <span className="community-error">
+            {t("Chưa tải được đánh giá. Vui lòng thử lại.")}
+          </span>
+          <button
+            type="button"
+            className="community-btn-ghost"
+            disabled={ratingQuery.isFetching}
+            onClick={() => ratingQuery.refetch()}
+          >
+            {t("Thử lại")}
+          </button>
+        </div>
       ) : (
         <div className="movie-rating-summary-row">
           <span
@@ -83,7 +97,7 @@ export function MovieRatingInput({ movieId }) {
   const ratingQuery = useMovieRating(movieId);
   const data = ratingQuery.data;
   const viewerRating = data?.viewerRating ?? null;
-  const canRate = Boolean(user && data?.canRate);
+  const canRate = Boolean(user && !ratingQuery.isError && data?.canRate);
 
   const rateMutation = useMutation({
     mutationFn: (stars) => rateMovie(movieId, stars),
@@ -145,7 +159,21 @@ export function MovieRatingInput({ movieId }) {
         })}
       </div>
 
-      {ready && !user ? (
+      {ratingQuery.isError ? (
+        <div className="movie-rating-error-row" role="alert">
+          <span className="community-error">
+            {t("Chưa tải được đánh giá. Vui lòng thử lại.")}
+          </span>
+          <button
+            type="button"
+            className="community-btn-ghost"
+            disabled={ratingQuery.isFetching}
+            onClick={() => ratingQuery.refetch()}
+          >
+            {t("Thử lại")}
+          </button>
+        </div>
+      ) : ready && !user ? (
         <p className="movie-rating-hint">
           <Link to="/login">{t("Đăng nhập")}</Link>
           {t(" để đánh giá phim sau khi xem.")}

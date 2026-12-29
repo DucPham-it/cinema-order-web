@@ -120,7 +120,7 @@ it.each([
   expect(write).toHaveBeenCalledWith(expect.objectContaining({ method: "delete", url: "/admin/movies/" + show.movieId }));
   expect(screen.queryByText(/private/)).toBeNull();
   try {
-    act(() => setLanguage("en"));
+    await act(() => setLanguage("en"));
     expect(screen.getByRole("alert")).toHaveTextContent(enText);
     expect(screen.queryByText(/private/)).toBeNull();
     expect(write).toHaveBeenCalledTimes(1);

@@ -60,11 +60,17 @@ async function writeCatalog(operation) {
     }
 
     const references = [
+      "auditoriums_cinema_id_fkey",
       "booking_combos_combo_id_fkey",
+      "combos_cinema_id_fkey",
       "movie_genres_genre_id_fkey",
+      "movie_genres_movie_id_fkey",
+      "posts_movie_id_fkey",
+      "price_rules_cinema_id_fkey",
       "showtimes_movie_id_fkey",
       "showtimes_auditorium_id_fkey",
       "seats_auditorium_id_fkey",
+      "users_cinema_id_fkey",
     ];
 
     if (
@@ -184,15 +190,13 @@ async function writeCatalog(operation) {
     suggestMovies(q, pageSize) {
       return moviesQuery({ q }).select("id", "title").orderBy(["title", "id"]).limit(pageSize);
     },
-    async movieById(id) {
-      const movie = await moviesQuery().where("movies.id", id).first({
+    movieById(id) {
+      const genres = from("movie_genres").select("genre_id").whereColumn("movie_id", "movies.id").orderBy("genre_id");
+      return moviesQuery().where("movies.id", id).first({
         id: "id", title: "title", slug: "slug", synopsis: "synopsis",
         posterUrl: "poster_url", trailerUrl: "trailer_url", durationMinutes: "duration_minutes",
-        ageRating: "age_rating", status: "status",
+        ageRating: "age_rating", status: "status", genreIds: db.raw("array(?)", [genres]),
       });
-      if (!movie) return null;
-      const genreIds = await from("movie_genres").where({ movie_id: id }).orderBy("genre_id").pluck("genre_id");
-      return { ...movie, genreIds };
     },
     listGenres({ page, pageSize }) {
       return paginate(from("genres"), ["id", "name"], ["name", "id"], page, pageSize);
@@ -215,15 +219,15 @@ async function writeCatalog(operation) {
     showtimeById(id) {
       return showtimesQuery().where("s.id", id).first({ ...showtimeColumns, auditoriumName: "a.name" });
     },
-    async showtimeSeats(showtime) {
-      const rows = await from("showtime_seats as stock")
+    async showtimeSeats(showtimeId) {
+      const rows = await showtimesQuery().where("s.id", showtimeId)
+        .leftJoin("showtime_seats as stock", "stock.showtime_id", "s.id")
         .leftJoin("price_rules as price", function () {
           this.on("price.seat_kind", "=", "stock.seat_kind")
-            .andOn("price.cinema_id", "=", db.raw("?", [showtime.cinemaId]))
-            .andOn("price.format", "=", db.raw("?", [showtime.format]))
+            .andOn("price.cinema_id", "=", "a.cinema_id")
+            .andOn("price.format", "=", "s.format")
             .andOn("price.active", "=", db.raw("?", [true]));
         })
-        .where("stock.showtime_id", showtime.id)
         .orderBy(["stock.row_label", "stock.segment_no", "stock.seat_number"])
         .select({
           id: "stock.seat_id", kind: "stock.seat_kind", x: "stock.x", y: "stock.y", priceVnd: "price.amount_vnd",
@@ -232,7 +236,10 @@ async function writeCatalog(operation) {
           status: db.raw("case when ?? = ? and ?? <= now() then ? else ?? end",
             ["stock.status", "held", "stock.hold_expires_at", "available", "stock.status"]),
         });
-      return rows.map(({ priceVnd, ...seat }) => ({ ...seat, priceVnd: priceVnd === null ? null : Number(priceVnd) }));
+      if (!rows.length) return null;
+      const seats = rows[0].id === null ? [] : rows.map(({ priceVnd, ...seat }) =>
+        ({ ...seat, priceVnd: priceVnd === null ? null : Number(priceVnd) }));
+      return { showtimeId, seats };
     },
 
     /* ---------------- admin CRUD: cinemas ---------------- */
@@ -267,10 +274,7 @@ async function writeCatalog(operation) {
       });
     },
     async deleteCinema(cinemaId) {
-      const exists = await from("cinemas").where({ id: cinemaId }).first("id");
-      if (!exists) return false;
-      await from("cinemas").where({ id: cinemaId }).del();
-      return true;
+      return writeCatalog(async () => Boolean(await from("cinemas").where({ id: cinemaId }).del()));
     },
 
     /* ---------------- admin CRUD: auditoriums ---------------- */
@@ -315,10 +319,7 @@ async function writeCatalog(operation) {
       }
     },
     async deleteAuditorium(auditoriumId) {
-      const exists = await from("auditoriums").where({ id: auditoriumId }).first("id");
-      if (!exists) return false;
-      await from("auditoriums").where({ id: auditoriumId }).del();
-      return true;
+      return writeCatalog(async () => Boolean(await from("auditoriums").where({ id: auditoriumId }).del()));
     },
 
     /* ---------------- admin CRUD: seats ---------------- */
@@ -384,10 +385,7 @@ async function writeCatalog(operation) {
       return { id: genreId, name };
     },
     async deleteGenre(genreId) {
-      const exists = await from("genres").where({ id: genreId }).first("id");
-      if (!exists) return false;
-      await from("genres").where({ id: genreId }).del();
-      return true;
+      return writeCatalog(async () => Boolean(await from("genres").where({ id: genreId }).del()));
     },
 
     /* ---------------- admin CRUD: movies ---------------- */
@@ -440,10 +438,7 @@ async function writeCatalog(operation) {
       });
     },
     async deleteMovie(movieId) {
-      const exists = await from("movies").where({ id: movieId }).first("id");
-      if (!exists) return false;
-      await from("movies").where({ id: movieId }).del();
-      return true;
+      return writeCatalog(async () => Boolean(await from("movies").where({ id: movieId }).del()));
     },
 
     /* ---------------- admin CRUD: price rules ---------------- */

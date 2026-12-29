@@ -1,4 +1,5 @@
 // Offline validation of one service environment at a time. Never print values.
+import { createVercelConfig } from "../apps/web/vercel-config.mjs";
 import { readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { readConfig } from "../packages/server/config.js";
@@ -75,7 +76,7 @@ export function checkCloud(profile, env, webConfig) {
     const seatWsUrl = parseSeatWebSocketUrl(env.VITE_SEAT_WS_URL, { secure: true });
     if (env.VITE_SEAT_WS_URL && (!seatWsUrl || !publicHost(seatWsUrl.hostname))) issues.add("VITE_SEAT_WS_URL");
     check("Vercel API and share rewrites", () => {
-      const config = webConfig ?? JSON.parse(readFileSync(new URL("../apps/web/vercel.json", import.meta.url), "utf8"));
+      const config = webConfig ?? createVercelConfig(env.CORE_API_ORIGIN);
       const origins = new Set();
       // The demo uses two unconditional proxies followed by the SPA history fallback.
       const paths = ["/api/v1/:path*", "/share/:path*", "/(.*)"];

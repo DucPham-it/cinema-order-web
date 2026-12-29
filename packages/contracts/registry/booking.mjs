@@ -1,4 +1,11 @@
 import { z } from "zod";
+import { errorResponse } from "../schemas/responses.js";
+
+const bookingErrorCodes = z.array(z.string().trim().min(1).max(80));
+const gatewayErrors = {
+  502: { message: "Phản hồi không hợp lệ từ dịch vụ phía sau" },
+  504: { message: "Dịch vụ phía sau phản hồi quá thời gian cho phép" },
+};
 
 // N3 provides Zod DTOs; the public HTTP contract wraps them in data.
 // Preserve the existing security alternatives and error responses until N3 exports them.
@@ -31,7 +38,24 @@ export function bookingModule(routes, core) {
         };
       }
       const baselineCodes = existing["x-error-codes"];
-      const suppliedCodes = Object.entries(errorCodes ?? {}).filter(([, codes]) => codes?.length);
+      const suppliedCodes = [];
+      const errorExampleCodes = {};
+      for (const [status, values] of Object.entries(errorCodes ?? {})) {
+        if (!/^[45]\d{2}$/.test(status)) throw new Error("Invalid booking error status: " + path + " " + status);
+        const codes = [...new Set(bookingErrorCodes.parse(values))];
+        if (!codes.length) continue;
+        suppliedCodes.push([status, codes]);
+        const previous = existing.responses[status];
+        if (previous) {
+          const code = previous.content?.["application/json"]?.example?.error?.code;
+          if (code && !codes.includes(code)) errorExampleCodes[status] = codes[0];
+        } else {
+          responses[status] = errorResponse(Number(status), {
+            ...gatewayErrors[status],
+            code: codes[0], description: codes.join(", "),
+          });
+        }
+      }
       return {
         method, path, parameters, responses, body: request.body,
         parameterExamples: existing.parameters,
@@ -48,6 +72,7 @@ export function bookingModule(routes, core) {
             : baselineCodes,
         },
         retainBaselineErrors: true,
+        errorExampleCodes,
       };
     }),
   };

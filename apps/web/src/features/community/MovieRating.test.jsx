@@ -34,7 +34,11 @@ function mountBoth() {
 }
 
 beforeEach(() => {
-  client = new QueryClient();
+  client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+    },
+  });
 });
 
 afterEach(() => {
@@ -61,7 +65,9 @@ it("displays Rating heading (VI/EN), average score, and count, and disables star
   expect(screen.getByText("(12 lượt đánh giá)")).toBeVisible();
   expect(screen.getByRole("button", { name: "Đánh giá 5 sao" })).toBeDisabled();
 
-  act(() => setLanguage("en"));
+  await act(async () => {
+    await setLanguage("en");
+  });
   expect(await screen.findByRole("heading", { name: "Rating" })).toBeVisible();
   expect(screen.getByText("(12 ratings)")).toBeVisible();
 });
@@ -117,4 +123,43 @@ it("allows eligible users to submit a star rating and updates the summary live",
   expect(api.put).toHaveBeenCalledWith(`/movies/${movieId}/rating`, { rating: 5 });
   expect(await screen.findByText("4.5 / 5")).toBeVisible();
   expect(screen.getByText("(2 lượt đánh giá)")).toBeVisible();
+});
+
+it("shows error state with retry in both summary and input when initial rating fetch fails", async () => {
+  useSession.mockReturnValue({ user: { id: "u1", role: "customer" }, ready: true });
+  const getSpy = vi.spyOn(api, "get")
+    .mockRejectedValueOnce(Object.assign(new Error("Internal Server Error"), { response: { status: 500 } }))
+    .mockResolvedValueOnce(
+      response({
+        movieId,
+        averageRating: 4.5,
+        ratingCount: 2,
+        viewerRating: null,
+        canRate: true,
+      }),
+    );
+
+  mountBoth();
+
+  const alerts = await screen.findAllByRole("alert");
+  expect(alerts).toHaveLength(2);
+  for (const alert of alerts) {
+    expect(alert).toHaveTextContent("Chưa tải được đánh giá. Vui lòng thử lại.");
+  }
+  expect(screen.queryByText("Chưa có đánh giá")).not.toBeInTheDocument();
+  expect(screen.queryByText("(0 lượt đánh giá)")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Bạn chỉ có thể đánh giá sau khi đã xem phim này (đã qua giờ chiếu)."),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Đánh giá 5 sao" })).toBeDisabled();
+
+  const retryButtons = screen.getAllByRole("button", { name: "Thử lại" });
+  expect(retryButtons).toHaveLength(2);
+  fireEvent.click(retryButtons[0]);
+
+  expect(await screen.findByText("4.5 / 5")).toBeVisible();
+  expect(screen.getByText("(2 lượt đánh giá)")).toBeVisible();
+  expect(screen.getByText("Chọn từ 1 đến 5 sao để đánh giá bộ phim này.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Đánh giá 5 sao" })).toBeEnabled();
+  expect(getSpy).toHaveBeenCalledTimes(2);
 });

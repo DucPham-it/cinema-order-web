@@ -46,10 +46,8 @@ export function createCatalogRouter(catalog) {
     await catalog.listShowtimes(showtimeFilters.parse(req.query))));
   router.get("/showtimes/:showtimeId", async (req, res) => send(res, 200,
     requireResource(await catalog.showtimeById(uuid.parse(req.params.showtimeId)))));
-  router.get("/showtimes/:showtimeId/seats", async (req, res) => {
-    const showtime = requireResource(await catalog.showtimeById(uuid.parse(req.params.showtimeId)));
-    return send(res, 200, { showtimeId: showtime.id, seats: await catalog.showtimeSeats(showtime) });
-  });
+  router.get("/showtimes/:showtimeId/seats", async (req, res) => send(res, 200,
+    requireResource(await catalog.showtimeSeats(uuid.parse(req.params.showtimeId)))));
 
   return router;
 }

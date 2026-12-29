@@ -1,0 +1,4 @@
+Reconstructed from prior browser Network observations, 2026-12-28; original bundle screenshots unavailable.
+Production: 13 JS requests, 254 kB transferred / 746 kB resources; 3 CSS requests, 20.4 kB transferred / 94.3 kB resources; 32 total requests, 1273 kB transferred; DOMContentLoaded 488 ms; Load 782 ms; Finish 1.94 s.
+Local preview: initial JS gzip estimate 243.19 kB; JS + two CSS chunks 260.29 kB. A possible third CSS chunk (3.05 kB gzip) needs verification. Local preview data did not load. Production and local asset hashes differed. Do not treat estimate as exact production initial gzip total. Target <=250 kB.
+The attached network-api-timing.webp is the original available screenshot of the movies API timing (635.13 ms), not a bundle screenshot.

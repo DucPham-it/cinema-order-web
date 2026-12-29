@@ -1,0 +1,173 @@
+[
+  {
+    "language": "vi",
+    "total": 185887,
+    "files": [
+      {
+        "file": "/assets/index-C3y7bvkz.css",
+        "bytes": 64828,
+        "gzipBytes": 14517
+      },
+      {
+        "file": "/assets/index-DTzRSB2P.js",
+        "bytes": 447208,
+        "gzipBytes": 146456
+      },
+      {
+        "file": "/assets/catalog-data-CMK7Occz.js",
+        "bytes": 263,
+        "gzipBytes": 225
+      },
+      {
+        "file": "/assets/list-items-C_zf7Otw.js",
+        "bytes": 359,
+        "gzipBytes": 256
+      },
+      {
+        "file": "/assets/quick-book-Bca2b_5V.js",
+        "bytes": 6415,
+        "gzipBytes": 2536
+      },
+      {
+        "file": "/assets/pages-BgUcySPk.js",
+        "bytes": 9142,
+        "gzipBytes": 3518
+      },
+      {
+        "file": "/assets/showtime-date-D_Zq3Vrg.js",
+        "bytes": 719,
+        "gzipBytes": 415
+      },
+      {
+        "file": "/assets/format-Dv5gfAn0.js",
+        "bytes": 134,
+        "gzipBytes": 141
+      },
+      {
+        "file": "/assets/useQuery-C7NiTDVB.js",
+        "bytes": 8060,
+        "gzipBytes": 2969
+      },
+      {
+        "file": "/assets/index.esm-DdoAlqJR.js",
+        "bytes": 41742,
+        "gzipBytes": 14854
+      }
+    ],
+    "timings": [
+      {
+        "url": "/assets/pages-BgUcySPk.js",
+        "start": 132,
+        "end": 145
+      },
+      {
+        "url": "/api/v1/movies",
+        "start": 166,
+        "end": 295
+      },
+      {
+        "url": "/_vercel/image",
+        "start": 298,
+        "end": 303
+      },
+      {
+        "url": "/api/v1/movies",
+        "start": 348,
+        "end": 461
+      },
+      {
+        "url": "/_vercel/image",
+        "start": 350,
+        "end": 354
+      }
+    ]
+  },
+  {
+    "language": "en",
+    "total": 199900,
+    "files": [
+      {
+        "file": "/assets/index-C3y7bvkz.css",
+        "bytes": 64828,
+        "gzipBytes": 14517
+      },
+      {
+        "file": "/assets/index-DTzRSB2P.js",
+        "bytes": 447208,
+        "gzipBytes": 146456
+      },
+      {
+        "file": "/assets/pages-BgUcySPk.js",
+        "bytes": 9142,
+        "gzipBytes": 3518
+      },
+      {
+        "file": "/assets/list-items-C_zf7Otw.js",
+        "bytes": 359,
+        "gzipBytes": 256
+      },
+      {
+        "file": "/assets/useQuery-C7NiTDVB.js",
+        "bytes": 8060,
+        "gzipBytes": 2969
+      },
+      {
+        "file": "/assets/showtime-date-D_Zq3Vrg.js",
+        "bytes": 719,
+        "gzipBytes": 415
+      },
+      {
+        "file": "/assets/quick-book-Bca2b_5V.js",
+        "bytes": 6415,
+        "gzipBytes": 2536
+      },
+      {
+        "file": "/assets/catalog-data-CMK7Occz.js",
+        "bytes": 263,
+        "gzipBytes": 225
+      },
+      {
+        "file": "/assets/format-Dv5gfAn0.js",
+        "bytes": 134,
+        "gzipBytes": 141
+      },
+      {
+        "file": "/assets/index.esm-DdoAlqJR.js",
+        "bytes": 41742,
+        "gzipBytes": 14854
+      },
+      {
+        "file": "/assets/i18n-en-DLo2-nm0.js",
+        "bytes": 46094,
+        "gzipBytes": 14013
+      }
+    ],
+    "timings": [
+      {
+        "url": "/assets/pages-BgUcySPk.js",
+        "start": 113,
+        "end": 117
+      },
+      {
+        "url": "/api/v1/movies",
+        "start": 124,
+        "end": 234
+      },
+      {
+        "url": "/_vercel/image",
+        "start": 237,
+        "end": 241
+      },
+      {
+        "url": "/_vercel/image",
+        "start": 361,
+        "end": 367
+      },
+      {
+        "url": "/api/v1/movies",
+        "start": 362,
+        "end": 474
+      }
+    ]
+  }
+]

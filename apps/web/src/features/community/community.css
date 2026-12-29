@@ -841,7 +841,8 @@
   gap: 0.4rem;
 }
 
-.movie-rating-summary-row {
+.movie-rating-summary-row,
+.movie-rating-error-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

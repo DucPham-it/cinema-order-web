@@ -8,7 +8,7 @@
 | Biến môi trường backend | .env.example tại gốc và Render Environment | .env.example chỉ là bản mẫu. .env chỉ dùng local. Mỗi Render Service đặt DATABASE_URL phù hợp với role của schema mình sử dụng. |
 | Biến môi trường frontend | apps/web/.env.example và Vercel Environment | Chỉ sử dụng biến công khai VITE_API_BASE_URL, VITE_DATA_SOURCE và VITE_GOOGLE_CLIENT_ID. Mặc định gọi /api/v1 cùng origin. |
 | Cấu hình dùng chung backend | packages/server/config.js, db.js, http.js, bootstrap.js | Khởi động, validate env, kết nối DB và xử lý lỗi dùng chung. Mỗi service giữ entry point và nghiệp vụ riêng. |
-| Triển khai | render.yaml, apps/web/vercel.json | N5 sở hữu cấu hình triển khai Core, Payment, Notification và SPA. |
+| Triển khai | render.yaml, apps/web/vercel.ts | Đặt `CORE_API_ORIGIN` khi build trên Vercel. N5 sở hữu cấu hình triển khai Core, Payment, Notification và SPA. |
 | Local | docker-compose.yml, database/*.sql | PostgreSQL local và Mailpit khi demo email. Sử dụng migration và seed đúng môi trường. |
 | API và CI | packages/contracts/, contracts/openapi.*.json, .github/workflows/verify.yml | N5 duy trì generator, registry, lint, drift check và CI/CD. Các owner nghiệp vụ tự chịu trách nhiệm schema, metadata và validation test. |
 
