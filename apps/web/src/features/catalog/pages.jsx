@@ -1,38 +1,24 @@
 import { genreLabel, useLanguage } from "../../lib/i18n.js";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Form, Link, useLoaderData, useNavigation, useSubmit } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { readCatalog, usePublicGenres } from "./catalog-data.js";
 import { QuickBookForm } from "./quick-book.jsx";
+import { posterImage } from "./poster-image.js";
 import popcorn from "./popcorn.png";
 
 const movieTabs = [
   ["now_showing", "Phim đang chiếu"],
   ["coming_soon", "Phim sắp chiếu"],
 ];
-const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
-export async function loadMovies({ request }) {
-  const query = new URL(request.url).searchParams;
-  const q = (query.get("q") ?? "").trim().slice(0, 100);
-  const requestedPage = Number(query.get("page"));
-  const page = Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 1_000_000 ? requestedPage : 1;
-  const status = query.get("status") === "coming_soon" ? "coming_soon" : "now_showing";
-  const requestedGenre = query.get("genreId") ?? "";
-  const genreId = uuid.test(requestedGenre) ? requestedGenre : "";
-  const { signal } = request;
-  const listing = readCatalog("/movies", { signal, params: { q, page, status, genreId: genreId || undefined } });
-  const featured = q ? null : status === "now_showing" && !genreId && page === 1 ? listing
-    : readCatalog("/movies", { signal, params: { status: "now_showing", page: 1 } }).catch(() => null);
-  const [data, featuredData] = await Promise.all([listing, featured]);
-  return { ...data, q, status, genreId, featured: featuredData?.items ?? [] };
-}
 
 function HeroCarousel({ movies }) {
   const { t } = useLanguage();
   const slides = movies.slice(0, 4);
+  const posterKeys = slides.map(movie => JSON.stringify([movie.id, movie.posterUrl]));
   const [index, setIndex] = useState(0);
   const [focusWithin, setFocusWithin] = useState(false);
+  const [loaded, setLoaded] = useState(() => new Set());
 
   useEffect(() => {
     if (focusWithin || slides.length <= 1) return;
@@ -45,6 +31,7 @@ function HeroCarousel({ movies }) {
 
   if (!slides.length) return null;
   const safeIndex = index % slides.length;
+  const nextIndex = loaded.has(posterKeys[safeIndex]) ? (safeIndex + 1) % slides.length : -1;
 
   return (
     <>
@@ -61,6 +48,7 @@ function HeroCarousel({ movies }) {
           <div className="film-track" style={{ "--position": safeIndex }}>
             {slides.map((movie, idx) => {
               const active = idx === safeIndex;
+              const posterKey = posterKeys[idx];
               return (
                 <article
                   key={movie.id}
@@ -68,8 +56,12 @@ function HeroCarousel({ movies }) {
                   aria-hidden={!active}
                 >
                   <BannerArt
-                    key={JSON.stringify([movie.id, movie.posterUrl])}
-                    movie={movie}
+                    key={posterKey}
+                    url={movie.posterUrl?.trim()}
+                    active={active}
+                    requested={active || idx === nextIndex || loaded.has(posterKey)}
+                    loaded={loaded.has(posterKey)}
+                    onLoad={() => setLoaded(previous => new Set(previous).add(posterKey))}
                   />
                   <div className="banner-shade" />
                   <div className="banner-content">
@@ -130,11 +122,20 @@ function HeroCarousel({ movies }) {
   );
 }
 
-function BannerArt({ movie }) {
-  const posterUrl = movie.posterUrl?.trim();
-  const [posterFailed, setPosterFailed] = useState(false);
+function usePoster(url, hero = false) {
+  const [original, setOriginal] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const image = posterImage(url, { hero, original });
+  return {
+    image,
+    failed: !url || failed,
+    onError: () => image.srcSet ? setOriginal(true) : setFailed(true),
+  };
+}
 
-  if (!posterUrl || posterFailed) {
+function BannerArt({ url, active, requested, loaded, onLoad }) {
+  const { image, failed, onError } = usePoster(url, true);
+  if (failed) {
     return (
       <div className="banner-art">
         <div className="banner-art-fallback" />
@@ -142,23 +143,38 @@ function BannerArt({ movie }) {
     );
   }
 
-  return (
-    <div className="banner-art banner-art-portrait">
-      <img
-        className="banner-poster-bg"
-        src={posterUrl}
-        alt=""
-        aria-hidden="true"
-      />
+  const fetchPriority = active ? "high" : "low";
+  return <div className="banner-art banner-art-portrait">
+    {requested && <>
+      <img className="banner-poster-img" alt="" fetchPriority={fetchPriority}
+        onLoad={onLoad} onError={onError} {...image} />
+      {loaded && <img className="banner-poster-bg" alt="" aria-hidden="true" fetchPriority={fetchPriority} {...image} />}
+    </>}
+  </div>;
+}
 
-      <img
-        className="banner-poster-img"
-        src={posterUrl}
-        alt=""
-        onError={() => setPosterFailed(true)}
-      />
-    </div>
-  );
+function MoviePoster({ movie }) {
+  const { image, failed, onError } = usePoster(movie.posterUrl?.trim());
+  const [nearViewport, setNearViewport] = useState(typeof IntersectionObserver === "undefined");
+  const observe = useCallback(node => {
+    if (!node || failed || nearViewport) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setNearViewport(true);
+    }, { rootMargin: "300px 0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [failed, nearViewport]);
+
+  return <div className="movie-poster-wrap" ref={observe}>
+    {failed ? (
+      <div className="movie-poster-fallback" aria-hidden="true">
+        <span data-no-translate="">{movie.title}</span>
+      </div>
+    ) : nearViewport && (
+      <img alt="" loading="lazy" decoding="async" width="160" height="230" onError={onError} {...image} />
+    )}
+    {movie.ageRating && <span className="movie-badge" data-no-translate="">{movie.ageRating}</span>}
+  </div>;
 }
 
 function MovieSearch({ initial, status, genreId }) {
@@ -255,16 +271,7 @@ export function MoviesPage() {
               {items.map(movie => (
                 <li key={movie.id}>
                   <h2><Link data-no-translate="" to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
-                  <div className="movie-poster-wrap">
-                    {movie.posterUrl ? (
-                      <img src={movie.posterUrl} alt="" loading="lazy" width="160" height="230" />
-                    ) : (
-                      <div className="movie-poster-fallback" aria-hidden="true">
-                        <span data-no-translate="">{movie.title}</span>
-                      </div>
-                    )}
-                    {movie.ageRating && <span className="movie-badge" data-no-translate="">{movie.ageRating}</span>}
-                  </div>
+                  <MoviePoster key={movie.posterUrl} movie={movie} />
                   <div className="movie-card-body">
                     {(movie.durationMinutes || movie.ageRating) && (
                       <p className="movie-card-meta">
