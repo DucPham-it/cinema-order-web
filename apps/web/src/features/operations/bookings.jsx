@@ -1,7 +1,7 @@
 import { localizeComboName, useLanguage } from "../../lib/i18n.js";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { onlineManager, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, useFormState } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { adminCancelBookingBodySchema, operationsBookingsQuerySchema } from "../../../../../packages/contracts/schemas/booking-tickets.js";
@@ -10,7 +10,7 @@ import { api } from "../../api/client.js";
 import { useSession } from "../../app/providers.jsx";
 import { requestMessage } from "../../components/form.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { LoadState, Results, localTime, money, useChoices, useFilteredList, useList, usePanel, WorkspaceHeading } from "./shared.jsx";
+import { ListOptions, LoadState, Results, localTime, money, useChoices, useFilteredList, useList, usePanel, WorkspaceHeading } from "./shared.jsx";
 
 const path = "/operations/bookings";
 const states = {
@@ -186,11 +186,32 @@ export function OperationsBookings() {
   return <BookingList admin={user.role === "admin"} />;
 }
 
+const BookingFilterFields = memo(function BookingFilterFields({ admin, busy, fetching, control, register }) {
+  const { t } = useLanguage();
+  const choices = useChoices(admin ? ["cinemas"] : []);
+  const { errors } = useFormState({ control });
+  return <>
+    {choices.failed && <LoadState query={choices.failed} />}
+    {admin && <label>{t("Rạp")}<select {...register("cinemaId")} disabled={busy || choices.pending}>
+      <option value="">{t("Tất cả rạp")}</option>
+      <ListOptions items={choices.lists.cinemas} labelKey="name" />
+    </select></label>}
+    <label>{t("Trạng thái đơn")}<select {...register("status")} disabled={busy}>
+      <option value="">{t("Tất cả trạng thái")}</option>
+      {Object.entries(states).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+    </select></label>
+    <label>{t("Mã suất chiếu")}<input placeholder="UUID" disabled={busy} aria-invalid={!!errors.showtimeId}
+      aria-describedby={errors.showtimeId ? "show-error" : undefined}
+      {...register("showtimeId", { setValueAs: v => v.trim(), validate: v => !v || operationsBookingsQuerySchema.shape.showtimeId.safeParse(v).success })} /></label>
+    <Button type="submit" disabled={busy || fetching}>{t("Lọc đơn")}</Button>
+    {errors.showtimeId && <p role="alert" id="show-error">{t("Mã suất chiếu phải là UUID.")}</p>}
+  </>;
+});
+
 function BookingList({ admin }) {
   const { t, locale } = useLanguage();
   const [busy, setBusy] = useState(false);
   const panel = usePanel(busy);
-  const choices = useChoices(admin ? ["cinemas"] : []);
   const list = useFilteredList(path, {});
   const pagination = list.query.data?.pagination;
   useEffect(() => {
@@ -200,7 +221,7 @@ function BookingList({ admin }) {
       list.setPage(Math.max(1, Math.ceil(pagination.total / pagination.pageSize)));
     }
   }, [pagination, list.query.isFetching, list.query.isError, list.setPage]);
-  const { register, handleSubmit, formState: { errors } } = useForm();
+  const { register, control, handleSubmit } = useForm();
   function apply(values) {
     if (!panel.change(null)) return;
     list.apply(Object.fromEntries(Object.entries(values).filter(([, value]) => value)));
@@ -209,21 +230,8 @@ function BookingList({ admin }) {
     <WorkspaceHeading headingProps={panel.headingProps} title={t("Đơn đặt vé")}
       description={t("Theo dõi đơn, tình trạng thanh toán và hoàn tiền.")} />
     <section className="panel ops-list-panel">
-      {choices.failed && <LoadState query={choices.failed} />}
       <form aria-label={t("Bộ lọc đơn đặt vé")} className="ops-grid ops-inline-filters" onSubmit={handleSubmit(apply)} noValidate>
-        {admin && <label>{t("Rạp")}<select {...register("cinemaId")} disabled={busy || choices.pending}>
-          <option value="">{t("Tất cả rạp")}</option>
-          {choices.lists.cinemas.map(c => <option key={c.id} value={c.id} data-no-translate="">{c.name}</option>)}
-        </select></label>}
-        <label>{t("Trạng thái đơn")}<select {...register("status")} disabled={busy}>
-          <option value="">{t("Tất cả trạng thái")}</option>
-          {Object.entries(states).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
-        </select></label>
-        <label>{t("Mã suất chiếu")}<input placeholder="UUID" disabled={busy} aria-invalid={!!errors.showtimeId}
-          aria-describedby={errors.showtimeId ? "show-error" : undefined}
-          {...register("showtimeId", { setValueAs: v => v.trim(), validate: v => !v || operationsBookingsQuerySchema.shape.showtimeId.safeParse(v).success })} /></label>
-        <Button type="submit" disabled={busy || list.query.isFetching}>{t("Lọc đơn")}</Button>
-        {errors.showtimeId && <p role="alert" id="show-error">{t("Mã suất chiếu phải là UUID.")}</p>}
+        <BookingFilterFields admin={admin} busy={busy} fetching={list.query.isFetching} control={control} register={register} />
       </form>
       {panel.action && <Details key={panel.action} id={panel.action} admin={admin} panel={panel}
         busy={busy} setBusy={setBusy} list={list.query} />}
