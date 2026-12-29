@@ -53,6 +53,7 @@ export function useList(path, params, options = {}) {
   });
 }
 
+export const catalogPageSize = 15;
 const choiceFreshMs = 30_000;
 
 export function isFreshChoiceList(query) {
@@ -61,13 +62,13 @@ export function isFreshChoiceList(query) {
 }
 
 // Only load choice lists, never the complete seat or attendee tables.
-export function useChoices(names, catalogPageSize) {
+export function useChoices(names) {
   const client = useQueryClient();
   const { user, version } = useSession();
   const results = useQueries({ queries: names.map(name => {
     const path = (user.role === "admin" ? "/admin/" : "/") + name;
     const key = ["cinema-ops", user.id, user.role, user.cinemaId, version, path];
-    const first = catalogPageSize && client.getQueryState([...key, { page: 1, pageSize: catalogPageSize }]);
+    const first = user.role === "admin" && client.getQueryState([...key, { page: 1, pageSize: catalogPageSize }]);
     const complete = first?.status === "success" && first.fetchStatus === "idle" && !first.isInvalidated &&
       first.data.items.length === first.data.pagination.total && Date.now() - first.dataUpdatedAt < choiceFreshMs;
     return {

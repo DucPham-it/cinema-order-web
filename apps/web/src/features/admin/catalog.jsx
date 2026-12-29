@@ -11,7 +11,7 @@ import { api } from "../../api/client.js";
 import { fetchAllItems } from "../../api/list-items.js";
 import { useSession } from "../../app/providers.jsx";
 import { Button } from "../../components/ui/button.jsx";
-import { isFreshChoiceList, LoadState, operationMessage, usePanel, money, Results, useChoices, useList, WorkspaceHeading } from "../operations/shared.jsx";
+import { catalogPageSize, isFreshChoiceList, LoadState, operationMessage, usePanel, money, Results, useChoices, useList, WorkspaceHeading } from "../operations/shared.jsx";
 
 const name = ["name", "Tên"];
 const status = ["status", "Trạng thái", { active: "Hoạt động", inactive: "Tạm dừng" }];
@@ -186,9 +186,8 @@ function Resource({ resource, setResource }) {
   const path = "/admin/" + resource;
   const [page, setPage] = useState(1);
   const [auditoriumId, setAuditoriumId] = useState("");
-  const pageSize = 15;
-  const query = useList(path, { page, pageSize, ...(auditoriumId && { auditoriumId }) });
-  const { lists, pending, failed } = useChoices(refs, pageSize);
+  const query = useList(path, { page, pageSize: catalogPageSize, ...(auditoriumId && { auditoriumId }) });
+  const { lists, pending, failed } = useChoices(refs);
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: ({ method, record, body }) => api.request({ method, url: path + (record.id ? "/" + record.id : ""), data: body }),
