@@ -12,7 +12,7 @@ import { Link } from "react-router";
 import { useSession } from "../../app/providers.jsx";
 import { api } from "../../api/client.js";
 import { Button } from "../../components/ui/button.jsx";
-import { LoadState, operationMessage, useFilteredList, usePanel, localDate, localTime, Results, useChoices, useList, WorkspaceHeading } from "./shared.jsx";
+import { isFreshChoiceList, LoadState, operationMessage, useFilteredList, usePanel, localDate, localTime, Results, useChoices, useList, WorkspaceHeading } from "./shared.jsx";
 
 const path = "/operations/showtimes";
 const statuses = { draft: "Nháp", on_sale: "Đang bán", started: "Đang chiếu", completed: "Đã kết thúc", cancelled: "Đã hủy" };
@@ -144,7 +144,8 @@ export function Showtimes() {
       panel.clear();
       if (mode === "delete" && page > 1 && query.data?.items.length === 1) setPage(page - 1);
       await Promise.all([
-        client.invalidateQueries({ queryKey: ["cinema-ops"] }),
+        // A showtime write leaves the movie, cinema and auditorium catalogs unchanged.
+        client.invalidateQueries({ queryKey: ["cinema-ops"], predicate: q => !isFreshChoiceList(q) }),
         invalidatePublicCatalog(client),
       ]);
     },

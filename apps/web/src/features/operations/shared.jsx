@@ -53,6 +53,13 @@ export function useList(path, params, options = {}) {
   });
 }
 
+const choiceFreshMs = 30_000;
+
+export function isFreshChoiceList(query) {
+  return query.queryKey.at(-1) === "choices" && query.state.status === "success" &&
+    !query.isStaleByTime(choiceFreshMs);
+}
+
 // Only load choice lists, never the complete seat or attendee tables.
 export function useChoices(names) {
   const { user, version } = useSession();
@@ -60,7 +67,7 @@ export function useChoices(names) {
     const path = (user.role === "admin" ? "/admin/" : "/") + name;
     return {
       queryKey: ["cinema-ops", user.id, user.role, user.cinemaId, version, path, "choices"],
-      retry: false, staleTime: 30000,
+      retry: false, staleTime: choiceFreshMs,
       queryFn: async ({ signal }) => {
         const entries = [];
         for (let page = 1; ; page++) {
