@@ -29,6 +29,20 @@ After giảm 75.652 byte ở VI (28,9%) và 61.639 byte ở EN (23,6%). Before t
 
 Đo trên Node 24.22.0, Vite 7.3.8 và Chromium 159.0.8154.6. Mỗi profile bắt đầu với cache trống, mở `/` không tương tác, chờ danh sách và carousel hiển thị, rồi quan sát thêm 1,5 giây. Đối chiếu body của mỗi JS/CSS nội bộ với file build và tính `gzipSync` một lần trên mỗi URL. Body stylesheet ngoài origin cũng được tính gzip. Font nhị phân, HTML, ảnh và API JSON nằm ngoài ngân sách JS/CSS.
 
+### Đo lại initial bundle sau review
+
+Đo ngày 29/12/2026 lúc 10:38 (UTC+7) trên production build chạy qua Vite preview với Mock Core, dùng phương pháp trên và để trình duyệt tải Google Fonts. Build dùng HEAD `436212e0bdaab285bbf52588686c4a586bbe16b1` của nhánh `improve`. Tại thời điểm đo, working tree có thay đổi chưa commit ở `apps/web/vite.config.js` để chỉ nạp visualizer khi đặt `BUNDLE_STATS_FILE`. Các file chưa theo dõi có sẵn thuộc công việc hiệu năng API. Hai build có và không có báo cáo visualizer cho đầu ra ứng dụng giống nhau từng byte. Phép đo dùng build thường.
+
+| Tài nguyên tải khi mở `/` (byte gzip) | VI | EN đã lưu |
+| --- | ---: | ---: |
+| JavaScript | 170.506 | 184.519 |
+| CSS của ứng dụng | 14.517 | 14.517 |
+| Stylesheet Google Fonts | 864 | 984 |
+| **Tổng** | **185.887** | **200.020** |
+| Còn lại dưới ngưỡng 250.000 byte | 64.113 | 49.980 |
+
+Raw JSON của lượt đo mới ghi thời gian, SHA, trạng thái working tree và kích thước theo từng URL. [VI](./recheck-436212e/observed-network-vi.json) · [EN](./recheck-436212e/observed-network-en.json)
+
 ### Benchmark
 
 | Lighthouse 12.8.2 Desktop, 3 lượt cold | Before | After |
