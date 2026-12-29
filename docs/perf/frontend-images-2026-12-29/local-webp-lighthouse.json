@@ -1,0 +1,316 @@
+[
+  {
+    "form": "desktop",
+    "run": 1,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 98,
+    "lcpMs": 1013,
+    "cls": 0.006687622021675034,
+    "totalBytes": 772841,
+    "imageBytes": 180062,
+    "images": [
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F10-2026%2Fan-mang-new.jpg&w=640&q=75",
+        "bytes": 35649
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F12-2026%2Favenger-doomsday.jpg&w=640&q=75",
+        "bytes": 73147
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F12-2026%2Favenger-doomsday.jpg&w=384&q=75",
+        "bytes": 32717
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F12-2026%2FBC3T.jpg&w=384&q=75",
+        "bytes": 20531
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 7.156
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 264.061
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 4.345000061035156
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 908.7969999389649
+      }
+    ]
+  },
+  {
+    "form": "desktop",
+    "run": 2,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 97,
+    "lcpMs": 1031,
+    "cls": 0.006687622021675034,
+    "totalBytes": 740124,
+    "imageBytes": 147345,
+    "images": [
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F10-2026%2Fan-mang-new.jpg&w=640&q=75",
+        "bytes": 35649
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F12-2026%2Favenger-doomsday.jpg&w=640&q=75",
+        "bytes": 73147
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F12-2026%2FBC3T.jpg&w=384&q=75",
+        "bytes": 20531
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 7.63
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 264.812
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 3.767
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 778.079
+      }
+    ]
+  },
+  {
+    "form": "desktop",
+    "run": 3,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 98,
+    "lcpMs": 1009,
+    "cls": 0.006687622021675034,
+    "totalBytes": 772841,
+    "imageBytes": 180062,
+    "images": [
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F10-2026%2Fan-mang-new.jpg&w=640&q=75",
+        "bytes": 35649
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F12-2026%2Favenger-doomsday.jpg&w=640&q=75",
+        "bytes": 73147
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F12-2026%2Favenger-doomsday.jpg&w=384&q=75",
+        "bytes": 32717
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F12-2026%2FBC3T.jpg&w=384&q=75",
+        "bytes": 20531
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 5.021
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 211.551
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 3.6660000610351564
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 975.1639999389648
+      }
+    ]
+  },
+  {
+    "form": "mobile",
+    "run": 1,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 71,
+    "lcpMs": 5083,
+    "cls": 0,
+    "totalBytes": 700740,
+    "imageBytes": 107961,
+    "images": [
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F10-2026%2Fan-mang-new.jpg&w=384&q=75",
+        "bytes": 21577
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F12-2026%2Favenger-doomsday.jpg&w=384&q=75",
+        "bytes": 32717
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F10-2026%2Fan-mang-new.jpg&w=960&q=75",
+        "bytes": 35649
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 5.912
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 241.123
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 4.170000061035156
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 1026.7569999389648
+      }
+    ]
+  },
+  {
+    "form": "mobile",
+    "run": 2,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 70,
+    "lcpMs": 5146,
+    "cls": 0,
+    "totalBytes": 700740,
+    "imageBytes": 107961,
+    "images": [
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F10-2026%2Fan-mang-new.jpg&w=384&q=75",
+        "bytes": 21577
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F12-2026%2Favenger-doomsday.jpg&w=384&q=75",
+        "bytes": 32717
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F10-2026%2Fan-mang-new.jpg&w=960&q=75",
+        "bytes": 35649
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 5.587000061035156
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 227.84599993896484
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 4.126999938964844
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 875.1940000610351
+      }
+    ]
+  },
+  {
+    "form": "mobile",
+    "run": 3,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 71,
+    "lcpMs": 5109,
+    "cls": 0,
+    "totalBytes": 700740,
+    "imageBytes": 107961,
+    "images": [
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F10-2026%2Fan-mang-new.jpg&w=384&q=75",
+        "bytes": 21577
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F12-2026%2Favenger-doomsday.jpg&w=384&q=75",
+        "bytes": 32717
+      },
+      {
+        "path": "/_vercel/image?url=https%3A%2F%2Fapi-website.cinestar.com.vn%2Fmedia%2Fwysiwyg%2FPosters%2F10-2026%2Fan-mang-new.jpg&w=960&q=75",
+        "bytes": 35649
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 5.951000061035156
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 207.63699993896483
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 3.806
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 843.961
+      }
+    ]
+  }
+]
