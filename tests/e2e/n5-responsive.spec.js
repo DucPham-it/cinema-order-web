@@ -790,6 +790,77 @@ test("enlarged mobile text fits inside each slide without shifting the catalog",
   }
 });
 
+for (const [width, percent] of [[360, 125], [360, 150], [360, 200], [640, 200]]) {
+  test(`mobile carousel keeps its layout across poster states at ${width}px and ${percent}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const failedPoster = "/carousel-failed.svg";
+    const validPoster = "/carousel-valid.svg";
+    const finishFailed = Promise.withResolvers();
+    const finishValid = Promise.withResolvers();
+    await page.route("**" + failedPoster, async route => {
+      await finishFailed.promise;
+      await route.fulfill({ status: 404 });
+    });
+    await page.route("**" + validPoster, async route => {
+      await finishValid.promise;
+      await route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="230"/>',
+      });
+    });
+    await respond(page, "**/api/v1/movies?*", "/movies", "get", 200, body => {
+      const first = body.data.items[0];
+      body.data.items = [
+        { ...first, title: longTitle, posterUrl: failedPoster },
+        { ...first, id: "00000000-0000-4000-8000-000000000015", title: "Titanic", posterUrl: validPoster },
+        { ...first, id: "00000000-0000-4000-8000-000000000016", title: "Không có poster", posterUrl: null },
+      ];
+      body.data.pagination.total = 3;
+      return body;
+    });
+
+    try {
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      const hero = page.getByRole("region", { name: "Phim nổi bật đang chiếu" });
+      const activeSlide = hero.getByRole("article");
+      const activePoster = activeSlide.locator("img.banner-poster-img");
+      const fallback = activeSlide.locator(".banner-art-fallback");
+      await expect(hero.getByRole("heading", { name: longTitle })).toBeVisible();
+      await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, percent);
+      const layout = () => hero.evaluate(el => ({
+        heroHeight: el.getBoundingClientRect().height,
+        catalogTop: document.getElementById("movies").getBoundingClientRect().top + scrollY,
+      }));
+
+      await expect(activePoster).toHaveJSProperty("complete", false);
+      await expect(hero.locator("img.banner-poster-img")).toHaveCount(1);
+      const before = await layout();
+      finishFailed.resolve();
+      await expect(fallback).toBeVisible();
+      expect(await layout(), "after the visible poster fails").toEqual(before);
+
+      const next = hero.getByRole("button", { name: "Phim tiếp theo" });
+      await next.click();
+      await expect(activeSlide.getByRole("heading", { name: "Titanic" })).toBeVisible();
+      await expect(activePoster).toHaveJSProperty("complete", false);
+      expect(await layout(), "while the next poster is loading").toEqual(before);
+      finishValid.resolve();
+      await expect(activePoster).toHaveJSProperty("naturalWidth", 160);
+      expect(await layout(), "after the next poster decodes").toEqual(before);
+
+      await next.click();
+      await expect(activeSlide.getByRole("heading", { name: "Không có poster" })).toBeVisible();
+      await expect(fallback).toBeVisible();
+      await expect(activePoster).toHaveCount(0);
+      expect(await layout(), "on the slide without a poster URL").toEqual(before);
+    } finally {
+      finishFailed.resolve();
+      finishValid.resolve();
+    }
+  });
+}
+
 for (const width of [360, 768, 1280]) {
   test("decorative poster keeps an accessible movie link at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
