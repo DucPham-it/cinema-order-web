@@ -1,3 +1,5 @@
+import { DatabaseTaskError } from "./local-database.mjs";
+
 const runtimeRoles = {
   cinema_core_app: "CORE_DB_PASSWORD",
   cinema_payment_app: "PAYMENT_DB_PASSWORD",
@@ -9,7 +11,7 @@ export function demoDatabaseUrl(env = process.env) {
   if (env.NODE_ENV !== "development" || !["postgres:", "postgresql:"].includes(url.protocol)
     || !["db", "localhost", "127.0.0.1"].includes(url.hostname)
     || url.username !== "demo_owner" || url.pathname !== "/cinema_demo" || !url.password || url.search || url.hash) {
-    throw new Error("Demo runner requires the isolated local cinema_demo database and demo_owner");
+    throw new DatabaseTaskError("Demo runner requires the isolated local cinema_demo database and demo_owner");
   }
   return url;
 }
@@ -23,7 +25,7 @@ export async function verifyDemoDatabase(client) {
   `);
   if (database.name !== "cinema_demo" || database.owner !== "demo_owner" || !database.superuser
     || database.version !== 17 || database.shared) {
-    throw new Error("Demo runner requires a dedicated PostgreSQL 17 cluster");
+    throw new DatabaseTaskError("Demo runner requires a dedicated PostgreSQL 17 cluster");
   }
 }
 
@@ -32,7 +34,7 @@ export function demoRolePasswords(env = process.env) {
   const passwords = entries.map(([, password]) => password);
   if (passwords.some(password => !password?.trim() || Array.from(password).length < 8 || /[\u0000-\u001f\u007f]/.test(password))
     || new Set(passwords).size !== passwords.length) {
-    throw new Error("Set three distinct demo runtime role passwords");
+    throw new DatabaseTaskError("Set three distinct demo runtime role passwords");
   }
   return entries;
 }

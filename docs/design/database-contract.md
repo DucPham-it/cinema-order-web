@@ -74,7 +74,7 @@ Tài khoản tồn tại trước Google OAuth giữ google_sub bằng NULL.
 
 Không thay đổi cấu trúc refresh_sessions và email_tokens.
 
-database/migrate-w3.mjs chỉ sử dụng cho PostgreSQL test cô lập.
+`database/migrate-w3.mjs` chỉ sử dụng cho PostgreSQL 17 test cô lập. Xem [quy trình Knex cho test và demo](#migration-và-seed-trên-test-và-demo).
 
 N2 và N5 phối hợp kiểm tra schema, lịch sử migration và quyền runtime trước khi áp dụng migration trên Supabase.
 
@@ -216,3 +216,29 @@ Seed test: 2 rạp, Admin/Customer/Staff/Manager mỗi scope, phim 3 format, 3 k
 
 
 
+
+## Migration và seed trên test và demo
+
+Backend vẫn dùng Knex 3 Query Builder cho truy vấn nghiệp vụ trên PostgreSQL 17. Với Compose mặc định, Compose test, demo và CI, bước khởi tạo gọi Knex Migration trước Knex Seed. Core và Payment chờ bước khởi tạo thành công. Notification dùng network namespace của Core. Compose DB phát triển `docker-compose.yml` tiếp tục dùng bộ SQL starter theo runbook của môi trường đó.
+
+- Migration dùng `db.migrate.latest()` với nguồn là các file SQL có thứ tự trong `database/`. Adapter bỏ các ranh giới transaction của SQL standalone và chuyển nguyên văn phần SQL còn lại cho PostgreSQL trên kết nối Knex đang quản lý. Knex giữ migration lock và ghi lịch sử trong cùng transaction với DDL. Nếu một file lỗi, cả đợt migration chưa commit sẽ rollback.
+- Knex giữ hai bảng `knex_migrations` và `knex_migrations_lock` trong schema riêng `cinema_migration`. Ba role runtime không có quyền đọc hoặc ghi các bảng này hay bảng tương thích `cinema_core.schema_migrations`. Runner giữ advisory lock cũ xuyên suốt transaction để đồng bộ với tiến trình chạy phiên bản cũ.
+- DB trống chạy đầy đủ migration. Với DB local đã dùng runner cũ, các tên trong ledger phải là một dãy liên tục bắt đầu từ 001. Runner đối chiếu catalog PostgreSQL với mẫu của đúng phiên bản trước khi ghi nhận các file đã áp dụng, rồi chạy phần còn thiếu. Hai ledger được cập nhật cùng transaction. Nếu có schema nghiệp vụ mà thiếu lịch sử, lịch sử bị lệch hoặc catalog khác mẫu, runner dừng để owner kiểm tra. Migration lịch sử chỉ hỗ trợ tiến về phía trước.
+- Knex Seed dùng `db.seed.run()` với một entry point. Catalog và lịch chiếu được nạp trước tài khoản, Auth, Notification, Booking/Ticket và Payment. Toàn bộ seed dùng một transaction và giữ cơ chế chống trùng của fixture hiện có.
+- Runner test yêu cầu `NODE_ENV=test`, máy chủ loopback hoặc service Docker `db`, database có hậu tố `_test` và owner PostgreSQL 17. Runner demo yêu cầu `NODE_ENV=development` và cụm PostgreSQL 17 riêng cho `cinema_demo` với `demo_owner`. Supabase production tiếp tục dùng quy trình [Supabase migrations](../../supabase/README.md).
+
+PowerShell, sau khi đã khởi động một PostgreSQL 17 test riêng có database `cinema_w2_test` và user sở hữu database:
+
+```powershell
+$env:NODE_ENV = 'test'
+$env:DATABASE_URL = 'postgresql://cinema_test:<local-password>@127.0.0.1:55432/cinema_w2_test'
+$env:W3_SEED_PASSWORD = [guid]::NewGuid().ToString('N')
+$env:CORE_CREDENTIAL_KEY = node -p "require('crypto').randomBytes(32).toString('base64')"
+$env:TICKET_SECRET = node -p "require('crypto').randomBytes(32).toString('base64')"
+node database/migrate-w3.mjs
+node database/seed-w3.mjs
+$env:KNEX_TEST_DATABASE_URL = $env:DATABASE_URL
+node --test test/knex-database.test.js
+```
+
+Dùng lại cùng các khóa fixture khi chạy seed lại trên cùng database. Demo Compose cấp khóa theo mỗi stack và gọi `node database/migrate-demo.mjs` rồi `node database/seed-demo.mjs` trong container khởi tạo. Khởi động bằng `node scripts/demo-compose.mjs up` sau khi đặt `DEMO_SEED_PASSWORD`.

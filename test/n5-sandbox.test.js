@@ -380,7 +380,9 @@ if (process.env.N5_SANDBOX_DB === "1") {
         'community', (SELECT count(*) FROM pg_tables WHERE schemaname='cinema_core'
           AND tablename IN ('posts','post_comments','post_reactions')),
         'database', current_database(),
-        'versions', (SELECT json_agg(name ORDER BY name) FROM cinema_core.schema_migrations),
+        'versions', (SELECT json_agg(name ORDER BY id) FROM cinema_migration.knex_migrations),
+        'legacyVersions', (SELECT json_agg(name ORDER BY name) FROM cinema_core.schema_migrations),
+        'migrationLocks', (SELECT json_agg(is_locked) FROM cinema_migration.knex_migrations_lock),
         'cluster', (SELECT system_identifier::text FROM pg_control_system()),
         'accounts', (SELECT json_agg(json_build_array(id, role, cinema_id) ORDER BY id) FROM cinema_core.users),
         'catalog', (SELECT json_agg(json_build_array(id, slug, title) ORDER BY id) FROM cinema_core.movies),
@@ -391,7 +393,9 @@ if (process.env.N5_SANDBOX_DB === "1") {
           SELECT 1 FROM information_schema.columns WHERE table_schema='cinema_core'
             AND table_name='users' AND column_name='google_sub'))`], { encoding: "utf8", timeout: 30000 });
     assert.equal(result.status, 0, "Cannot query sandbox. Check COMPOSE_PROJECT_NAME.");
-    const { community, ...snapshot } = JSON.parse(result.stdout);
+    const { community, legacyVersions, migrationLocks, ...snapshot } = JSON.parse(result.stdout);
+    assert.deepEqual(legacyVersions, snapshot.versions, "legacy migration history differs from Knex");
+    assert.deepEqual(migrationLocks, [0], "Knex migration lock must be released");
     assert.equal(community, 3, "missing Community tables");
     if (process.env.N5_UPGRADE_FROM_V8) {
       verifyCommunityUpgrade(snapshot, readFileSync(process.env.N5_UPGRADE_FROM_V8, "utf8"));

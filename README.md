@@ -114,7 +114,8 @@ Dừng bằng `docker compose -f compose.yaml down` để giữ dữ liệu và 
 Chọn môi trường trước khi chạy. Các lệnh dưới đây có phạm vi khác nhau.
 
 - Cấu hình mặc định chạy toàn bộ ứng dụng trên máy cá nhân. Dùng `-f docker-compose.yml` nếu chỉ cần DB phát triển cũ.
-- Compose test dùng `database/migrate-w3.mjs` và `database/seed-w3.mjs`. Mỗi lượt chạy một nhóm trên DB test tạm. Các nhóm dùng chung giữa nhiều module chỉ cần chạy một lần trên cùng bản kiểm tra.
+- Compose test gọi `database/migrate-w3.mjs` và `database/seed-w3.mjs` để chạy Knex Migration và Knex Seed trên PostgreSQL 17. Mỗi lượt chạy một nhóm trên DB test tạm. Các nhóm dùng chung giữa nhiều module chỉ cần chạy một lần trên cùng bản kiểm tra.
+- [Database Contract](docs/design/database-contract.md#migration-và-seed-trên-test-và-demo) mô tả lệnh PowerShell, cách chuyển lịch sử local cũ và các điều kiện bảo vệ production.
 - [Compose demo](#n5-demo-handoff) cần `database/migrate-demo.mjs` và `database/seed-demo.mjs` theo cấu hình mặc định. Không thay bằng runner test. Hai runner đã vào main qua #60. Lệnh check chỉ xác nhận cấu hình.
 - [Kiểm tra bàn phím và lỗi form](docs/evidence/release.md#n5-acceptance) chạy với HTTP mô phỏng, không cần DB.
 
