@@ -43,6 +43,21 @@ WITH managed AS (
   SELECT 'trigger', r.oid::regclass::text || '.' || tgname, jsonb_build_array(pg_get_triggerdef(t.oid), tgenabled)
     FROM relations r JOIN pg_trigger t ON t.tgrelid = r.oid
     WHERE NOT tgisinternal
+  UNION ALL
+  SELECT 'policy', r.oid::regclass::text || '.' || p.polname, jsonb_build_array(
+    p.polcmd, p.polpermissive,
+    (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name COLLATE "C"), '[]'::jsonb)
+     FROM (
+       SELECT CASE role_oid
+         WHEN 0 THEN 'PUBLIC'
+         WHEN (current_user::regrole)::oid THEN '<owner>'
+         ELSE pg_get_userbyid(role_oid)
+       END AS role_name
+       FROM unnest(p.polroles) AS role_oid
+     ) policy_roles),
+    pg_get_expr(p.polqual, p.polrelid),
+    pg_get_expr(p.polwithcheck, p.polrelid))
+    FROM relations r JOIN pg_policy p ON p.polrelid = r.oid
 ), access_lists AS (
   SELECT 'schema' AS kind, nspname AS name, coalesce(nspacl, acldefault('n', nspowner)) AS acl FROM managed
   UNION ALL

@@ -293,6 +293,7 @@ const migrations = [
   "009_community_posts.sql",
   "010_payment_create_recovery.sql",
   "011_community_moderation.sql",
+  "012_community_rls_policies.sql",
 ];
 
 function verifyDatabase(snapshot) {
