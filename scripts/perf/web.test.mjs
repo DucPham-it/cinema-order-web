@@ -197,6 +197,59 @@ test('accepts matching cold and warm movie content, resources and rendering beha
   expect(checkComparability(matchedSamples(), movie, origin)).toEqual({ valid: true, warnings: [] });
 });
 
+test('accepts ten warm stylesheet revalidations without Content-Type alongside their cold responses', () => {
+  const result = matchedSamples();
+  for (const kind of ['csr', 'ssr']) {
+    const [cold] = result[kind].cold;
+    const [warm] = result[kind].warm;
+    cold.visualAssets[0].contentType = 'text/css; charset=utf-8';
+    warm.visualAssets[0] = { url: origin + css, status: 304, finished: true };
+    result[kind].cold = Array.from({ length: 5 }, () => structuredClone(cold));
+    result[kind].warm = Array.from({ length: 5 }, () => structuredClone(warm));
+  }
+  expect(checkComparability(result, movie, origin)).toEqual({ valid: true, warnings: [] });
+});
+
+test.each([
+  ['an incorrect MIME type on a 304', { contentType: 'text/html' }],
+  ['a misleading MIME prefix', { contentType: 'text/css-invalid' }],
+  ['an unfinished 304', { finished: false }],
+  ['a failed 304', { error: 'net::ERR_ABORTED' }],
+  ['a 404 stylesheet', { status: 404, contentType: 'text/css' }],
+  ['a 500 stylesheet', { status: 500, contentType: 'text/css' }],
+  ['a different stylesheet URL', { url: origin + '/different.css' }],
+  ['a 200 stylesheet without MIME', { status: 200 }],
+])('rejects %s in a warm run', (_case, changes) => {
+  const result = matchedSamples();
+  result.csr.warm[0].visualAssets[0] = { url: origin + css, status: 304, finished: true, ...changes };
+  expect(checkComparability(result, movie, origin)).toEqual({
+    valid: false,
+    warnings: ['CSR warm #1: poster, stylesheet or font resources differ or failed to load'],
+  });
+});
+
+test.each([
+  { url: origin + '/different.css' },
+  { status: 304 },
+  { contentType: 'text/html' },
+  { finished: false },
+])('does not borrow a valid cold response from another run or renderer when the paired CSS has %j', (changes) => {
+  const result = matchedSamples();
+  const wrongCold = structuredClone(result.csr.cold[0]);
+  const warm = structuredClone(result.csr.warm[0]);
+  Object.assign(wrongCold.visualAssets[0], changes);
+  warm.visualAssets[0] = { url: origin + css, status: 304, finished: true };
+  result.csr.cold.push(wrongCold);
+  result.csr.warm.push(warm);
+  expect(checkComparability(result, movie, origin)).toEqual({
+    valid: false,
+    warnings: [
+      'CSR cold #2: poster, stylesheet or font resources differ or failed to load',
+      'CSR warm #2: poster, stylesheet or font resources differ or failed to load',
+    ],
+  });
+});
+
 test('warns when individual samples diverge in content, resources, rendering behavior or cache policy', () => {
   const result = matchedSamples();
   result.csr.cold[0].movie.synopsis = 'Other';
