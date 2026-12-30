@@ -66,6 +66,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       mutation.current = null;
       setPending(false);
       attempt.current = null;
+      setSelectionDeadline(null);
       setSelected(change?.seatIds ?? hold?.seatIds ?? []);
       setError(expired ? "Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại." : "");
     }
@@ -107,13 +108,13 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       if (selectionDeadline !== null) setSelectionDeadline(null);
       return;
     }
+    if (pending || mutation.current || attempt.current) return;
     if (selectionDeadline !== null && now >= selectionDeadline) {
-      attempt.current = null;
       setSelectionDeadline(null);
       setSelected([]);
       setError("Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại.");
     }
-  }, [hold, selected.length, selectionDeadline, now]);
+  }, [hold, selected.length, pending, selectionDeadline, now]);
   const seats = stock.isFetchedAfterMount && !stock.isError ? stock.data?.seats : undefined;
   function selectable(seat) {
     return seat.status === "available" || (seat.status === "held" && remaining > 0 && hold.seatIds.includes(seat.id));
@@ -162,11 +163,21 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       return;
     }
     const version = session.version;
+    const updating = !!hold;
+    const fingerprint = updating ? null : JSON.stringify([version, showtimeId, [...selected].sort()]);
+    const retryingPost = !updating && attempt.current?.fingerprint === fingerprint;
+    if (!updating && !retryingPost && selectionDeadline !== null && Date.now() >= selectionDeadline) {
+      attempt.current = null;
+      setSelectionDeadline(null);
+      setSelected([]);
+      setNow(Date.now());
+      setError("Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại.");
+      return;
+    }
     const controller = new AbortController();
     mutation.current = controller;
     setPending(true); setError("");
-    const updating = !!hold;
-    let retryingPost = false;
+    let postAttempt = null;
     function isCurrentRequest() {
       if (!mounted.current || controller.signal.aborted || !session.isCurrent(version)) return false;
       if (!updating || Date.parse(hold.expiresAt) > Date.now()) return true;
@@ -180,20 +191,19 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
         if (!user && hold.holdToken) headers["X-Hold-Token"] = hold.holdToken;
       } else {
         // Keep the original key if a POST may have committed before the connection failed.
-        const fingerprint = JSON.stringify([version, showtimeId, [...selected].sort()]);
-        retryingPost = attempt.current?.fingerprint === fingerprint;
         if (!retryingPost) {
           attempt.current = { fingerprint, key: crypto.randomUUID(), seatIds: [...selected] };
         }
-        headers["Idempotency-Key"] = attempt.current.key;
+        postAttempt = attempt.current;
+        headers["Idempotency-Key"] = postAttempt.key;
         if (!user) headers["X-Guest-Session"] = session.guestSession();
       }
       const result = updating
         ? await api.patch(`/holds/${hold.id}`, { seatIds: change?.seatIds ?? selected, expectedVersion: hold.version }, { headers, signal: controller.signal })
-        : await api.post(`/showtimes/${showtimeId}/holds`, { seatIds: attempt.current.seatIds }, { headers, signal: controller.signal });
+        : await api.post(`/showtimes/${showtimeId}/holds`, { seatIds: postAttempt.seatIds }, { headers, signal: controller.signal });
       if (!isCurrentRequest()) return;
       const data = result.data?.data;
-      const requested = updating ? change?.seatIds ?? selected : attempt.current.seatIds;
+      const requested = updating ? change?.seatIds ?? selected : postAttempt.seatIds;
       if (!validHoldResponse(data, showtimeId, requested, hold, user)) {
         // A malformed success can still mean the server committed the request.
         if (!updating) setError("Chưa xác nhận được kết quả. Hãy thử lại với cùng lựa chọn.");
@@ -205,11 +215,13 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
       const nextDeadline = Date.parse(next.expiresAt);
       if (!Number.isFinite(nextDeadline) || nextDeadline <= Date.now()) {
         if (hold) booking.dispatch({ type: "expired", hold });
+        setSelectionDeadline(null);
         setSelected([]);
         setError("Đã hết thời gian giữ ghế. Vui lòng chọn và giữ lại.");
         return;
       }
       booking.dispatch({ type: "confirmed", hold: next });
+      setSelectionDeadline(null);
       setSelected(next.seatIds); setNow(Date.now());
       stock.refetch();
       if (checkoutEnabled) void navigate("/checkout", { state: { showtimeId } });

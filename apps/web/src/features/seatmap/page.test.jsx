@@ -668,3 +668,118 @@ it("starts countdown immediately when selecting a seat and resets when deselecte
     vi.useRealTimers();
   }
 });
+
+it("accepts a pending POST hold that succeeds after the selection countdown expires", async () => {
+  vi.useFakeTimers();
+  let view;
+  try {
+    stock();
+    const pendingPost = Promise.withResolvers();
+    const post = vi.spyOn(api, "post").mockReturnValueOnce(pendingPost.promise);
+    view = render(<AppProviders><MemoryRouter initialEntries={[`/showtimes/${showtimeId}/seats`]}><Routes>
+      <Route path="/showtimes/:showtimeId/seats" element={<SeatMapPage checkoutEnabled />} />
+      <Route path="/checkout" element={<CheckoutProbe />} />
+    </Routes></MemoryRouter></AppProviders>);
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    const seatA1 = screen.getByRole("button", { name: "A1", exact: true });
+    fireEvent.click(seatA1);
+    await act(async () => vi.advanceTimersByTimeAsync(4 * 60 * 1000 + 59 * 1000));
+    expect(screen.getByText("00:01")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Tiếp tục →" }));
+    expect(post).toHaveBeenCalledTimes(1);
+    // Selection timer expires while POST is still in flight.
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(seatA1).toHaveAttribute("aria-pressed", "true");
+    // Backend commits and returns the hold with its own expiresAt.
+    const backendHold = {
+      id: "hold-after-selection-expiry",
+      showtimeId,
+      seatIds: [seatId(1)],
+      version: 1,
+      holdToken: "fixture-token",
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+    };
+    await act(async () => {
+      pendingPost.resolve({ data: { data: backendHold } });
+      await Promise.resolve();
+    });
+    const handoff = JSON.parse(screen.getByTestId("handoff").textContent);
+    expect(handoff.hold).toEqual(backendHold);
+  } finally {
+    view?.unmount();
+    vi.useRealTimers();
+  }
+});
+
+it("preserves idempotency key for retry when an ambiguous POST fails after selection countdown expires", async () => {
+  vi.useFakeTimers();
+  let view;
+  try {
+    stock();
+    const pendingPost = Promise.withResolvers();
+    const post = vi.spyOn(api, "post").mockReturnValueOnce(pendingPost.promise);
+    view = mount();
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    const seatA1 = screen.getByRole("button", { name: "A1", exact: true });
+    fireEvent.click(seatA1);
+    await act(async () => vi.advanceTimersByTimeAsync(4 * 60 * 1000 + 59 * 1000));
+    fireEvent.click(screen.getByRole("button", { name: "Giữ ghế", exact: true }));
+    expect(post).toHaveBeenCalledTimes(1);
+    // Selection timer expires while POST is pending.
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    // Ambiguous failure (network timeout).
+    await act(async () => {
+      pendingPost.reject({ code: "ECONNABORTED" });
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Chưa xác nhận được kết quả");
+    expect(seatA1).toHaveAttribute("aria-pressed", "true");
+    // Further ticks must not clear selection or lose the idempotency key.
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(seatA1).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Giữ ghế", exact: true })).toBeEnabled();
+    // Retry must reuse the exact same Idempotency-Key and confirm the hold.
+    const backendHold = {
+      id: "hold-retry",
+      showtimeId,
+      seatIds: [seatId(1)],
+      version: 1,
+      holdToken: "fixture-token",
+      expiresAt: new Date(Date.now() + 4 * 60 * 1000).toISOString(),
+    };
+    post.mockResolvedValueOnce({ data: { data: backendHold } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Giữ ghế", exact: true }));
+      await Promise.resolve();
+    });
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[1][1]).toEqual(post.mock.calls[0][1]);
+    expect(post.mock.calls[1][2].headers).toEqual(post.mock.calls[0][2].headers);
+    expect(screen.getByRole("button", { name: "Đổi ghế", exact: true })).toBeEnabled();
+  } finally {
+    view?.unmount();
+    vi.useRealTimers();
+  }
+});
+
+it("blocks POST in save() when clicking continue after selection deadline before the timer effect runs", async () => {
+  stock();
+  const post = vi.spyOn(api, "post");
+  const baseNow = Date.now();
+  const nowSpy = vi.spyOn(Date, "now").mockReturnValue(baseNow);
+  render(<AppProviders><MemoryRouter initialEntries={[`/showtimes/${showtimeId}/seats`]}><Routes>
+    <Route path="/showtimes/:showtimeId/seats" element={<SeatMapPage checkoutEnabled />} />
+    <Route path="/checkout" element={<CheckoutProbe />} />
+  </Routes></MemoryRouter></AppProviders>);
+  const seatA1 = await screen.findByRole("button", { name: "A1", exact: true });
+  fireEvent.click(seatA1);
+  // Jump wall-clock past the 5-minute selection deadline without waiting for the 1s interval tick.
+  nowSpy.mockReturnValue(baseNow + 5 * 60 * 1000);
+  fireEvent.click(screen.getByRole("button", { name: "Tiếp tục →" }));
+  expect(post).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("handoff")).toBeNull();
+  expect(screen.getByRole("alert")).toHaveTextContent("Đã hết thời gian giữ ghế");
+  expect(seatA1).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByRole("button", { name: "Tiếp tục →" })).toBeDisabled();
+});
