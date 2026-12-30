@@ -37,8 +37,9 @@ async function ensurePrivateLedgers(connection) {
         OR has_database_privilege(r.oid, current_database(), 'CREATE')
         OR has_schema_privilege(r.oid, 'cinema_migration', 'USAGE, CREATE')
         OR EXISTS (
-          SELECT FROM pg_class c WHERE c.relnamespace = 'cinema_migration'::regnamespace AND c.relkind = 'S'
-            AND has_sequence_privilege(r.oid, c.oid, 'USAGE, SELECT, UPDATE')
+          SELECT FROM pg_sequence s JOIN pg_class c ON c.oid = s.seqrelid
+          WHERE c.relnamespace = 'cinema_migration'::regnamespace
+            AND has_sequence_privilege(r.oid, s.seqrelid, 'USAGE, SELECT, UPDATE')
         )
         OR EXISTS (
           SELECT FROM pg_namespace n WHERE n.nspname IN ('cinema_core', 'cinema_payment', 'cinema_notification')
