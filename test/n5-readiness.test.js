@@ -286,9 +286,7 @@ test("offline errors contain labels only and reject unsafe mail, service and SPA
   }
   assert.ok(checkCloud("payment", { ...sample("payment"), CORE_BASE_URL: url + "/invalid" }).length);
   assert.ok(checkCloud("notification", { ...sample("notification"), MAIL_TRANSPORT: "smtp" }).length);
-  const rewrites = ["/api/v1/:path*", "/share/:path*"].map(source =>
-    ({ source, destination: "https://cinema.onrender.com" + source }));
-  rewrites.push({ source: "/(.*)", destination: "/index.html" });
+  const rewrites = webRewrites();
   assert.deepEqual(checkCloud("web", { VITE_API_BASE_URL: "/api/v1" }, { rewrites }), []);
   assert.ok(checkCloud("web", {}, { rewrites: rewrites.map(r => ({
     ...r, destination: r.destination.replace("cinema.", "replace-with-core."),
@@ -297,21 +295,30 @@ test("offline errors contain labels only and reject unsafe mail, service and SPA
     assert.ok(checkCloud("web", env, { rewrites }).length);
 });
 
+function webRewrites() {
+  return [
+    ...["/api/v1/:path*", "/benchmark/ssr/:path*"].map(source =>
+      ({ source, destination: "https://cinema.onrender.com" + source })),
+    { source: "/benchmark/csr/movies/:movieId", destination: "/benchmark-csr.html" },
+    { source: "/((?![sS][hH][aA][rR][eE](?:/|$)).*)", destination: "/index.html" },
+  ];
+}
+
 test("offline demo checks reject a shadowed proxy, duplicate route or direct API override", () => {
-  const [api, share] = ["/api/v1/:path*", "/share/:path*"].map(source =>
-    ({ source, destination: "https://cinema.onrender.com" + source }));
-  const spa = { source: "/(.*)", destination: "/index.html" };
-  const config = { rewrites: [api, share, spa] };
+  const [api, ssr, csr, spa] = webRewrites();
+  const config = { rewrites: [api, ssr, csr, spa] };
   assert.deepEqual(checkCloud("web", {}, config), []);
   const condition = [{ type: "header", key: "x-demo" }];
   for (const rewrites of [
-    [spa, api, share], [api, spa, share], [share, api, spa], [api, share, share, spa],
-    [api, share], [api, share, spa, spa], [api, share, { ...spa, source: "/admin/(.*)" }],
-    [api, share, { ...spa, destination: "/missing.html" }],
-    [{ ...api, has: condition }, share, spa], [api, { ...share, missing: condition }, spa],
-    [api, share, { ...spa, has: condition }],
+    [spa, api, ssr, csr], [api, spa, ssr, csr], [ssr, api, csr, spa],
+    [api, ssr, ssr, spa], [api, ssr], [api, ssr, spa, spa],
+    [api, ssr, csr, { ...spa, source: "/(.*)" }],
+    [api, ssr, { ...csr, destination: "/index.html" }, spa],
+    [api, ssr, csr, { ...spa, destination: "/missing.html" }],
+    [{ ...api, has: condition }, ssr, csr, spa], [api, { ...ssr, missing: condition }, csr, spa],
+    [api, ssr, csr, { ...spa, has: condition }],
   ])
-    assert.ok(checkCloud("web", {}, { rewrites }).includes("Vercel API and share rewrites"));
+    assert.ok(checkCloud("web", {}, { rewrites }).includes("Vercel page and API rewrites"));
   assert.deepEqual(checkCloud("web", { VITE_API_BASE_URL: "https://cinema.onrender.com/api/v1" }, config),
     ["VITE_API_BASE_URL"]);
 });
@@ -368,9 +375,7 @@ test("public key inputs reject private PEMs inline and in files without exposing
 });
 
 test("web preflight rejects private VITE aliases with valid rewrites", () => {
-  const rewrites = ["/api/v1/:path*", "/share/:path*"].map(source =>
-    ({ source, destination: "https://cinema.onrender.com" + source }));
-  rewrites.push({ source: "/(.*)", destination: "/index.html" });
+  const rewrites = webRewrites();
   for (const key of ["VITE_SMTP_PASS", "VITE_DB_URL", "VITE_AUTH_TOKEN", "vite_db_pass"])
     assert.deepEqual(checkCloud("web", { [key]: "fixture" }, { rewrites }), ["private VITE variable"]);
 });

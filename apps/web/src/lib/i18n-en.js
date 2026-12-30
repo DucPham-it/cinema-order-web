@@ -73,8 +73,6 @@ export const translations = {
   "Chọn phim và suất chiếu": "Choose movie and showtime",
   "Đang chiếu": "Now showing",
   "Sắp chiếu": "Coming soon",
-  "Chia sẻ phim": "Share movie",
-  "Trang chia sẻ phim": "Movie share page",
   "Danh sách phim": "Movie list",
   "← Danh sách phim": "← Movie list",
   "Về danh sách phim": "Back to movie list",

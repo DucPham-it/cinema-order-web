@@ -3,13 +3,24 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { blueprint, checkOrigins } from "../scripts/cloud-smoke.mjs";
+import { createVercelConfig } from "../apps/web/vercel-config.mjs";
 
 const env = {
   CORE_ORIGIN: "https://core-demo.onrender.com", PAYMENT_ORIGIN: "https://payment-demo.onrender.com",
   NOTIFICATION_ORIGIN: "https://notification-demo.onrender.com", WEB_ORIGIN: "https://cinema-demo.vercel.app",
 };
-const config = { rewrites: ["/api/v1/:path*", "/share/:path*"].map(source =>
-  ({ source, destination: env.CORE_ORIGIN + source })).concat({ source: "/(.*)", destination: "/index.html" }) };
+const config = createVercelConfig(env.CORE_ORIGIN);
+
+test("Vercel SPA fallback excludes the retired URL while preserving movie links", () => {
+  const fallback = config.rewrites.find(rule => rule.destination === "/index.html");
+  const matches = new RegExp(`^${fallback.source}$`);
+  for (const path of ["/share", "/share/", "/share/movies/example", "/Share/movies/example"]) {
+    assert.ok(!matches.test(path), path);
+  }
+  for (const path of ["/", "/movies/example", "/login", "/shareholder"]) {
+    assert.ok(matches.test(path), path);
+  }
+});
 
 test("offline origin checks share the HTTP gate and reject inconsistent deployment settings", () => {
   assert.deepEqual(checkOrigins(env, config), [env.CORE_ORIGIN, env.PAYMENT_ORIGIN, env.NOTIFICATION_ORIGIN, env.WEB_ORIGIN]);
@@ -22,7 +33,7 @@ test("offline origin checks share the HTTP gate and reject inconsistent deployme
     { VITE_DATA_SOURCE: "mock" },
   ]) assert.throws(() => checkOrigins({ ...env, ...patch }, config));
   for (const [index, destination] of [[0, env.CORE_ORIGIN + "/x/../api/v1/:path*"],
-    [1, env.PAYMENT_ORIGIN + "/share/:path*"], [2, "/login"]]) {
+    [1, env.PAYMENT_ORIGIN + "/benchmark/ssr/:path*"], [2, "/index.html"], [3, "/login"]]) {
     const copy = structuredClone(config);
     copy.rewrites[index].destination = destination;
     assert.throws(() => checkOrigins(env, copy));

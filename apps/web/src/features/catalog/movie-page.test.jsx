@@ -78,12 +78,6 @@ it("uses the poster URL and localizes the poster alt with the movie title", asyn
     })
   ).toBe(poster);
 
-  expect(
-    screen.queryByRole("link", {
-      name: "Movie share page",
-    })
-  ).not.toBeInTheDocument();
-
   await user.selectOptions(language, "vi");
 
   expect(
@@ -91,12 +85,6 @@ it("uses the poster URL and localizes the poster alt with the movie title", asyn
       name: `Poster phim ${movie.title}`,
     })
   ).toBe(poster);
-
-  expect(
-    screen.queryByRole("link", {
-      name: "Trang chia sẻ phim",
-    })
-  ).not.toBeInTheDocument();
 });
 
 it.each([null, "", "   "])("keeps the poster area when the URL is %j", async posterUrl => {

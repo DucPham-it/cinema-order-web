@@ -1,59 +1,96 @@
-# W2-N1-AC17 - Script đo web performance (N1)
+# Đo hiệu năng web (W2-N1-AC17)
 
-Phạm vi duy nhất của N1: `scripts/perf/web.mjs`, `web.test.mjs` và hướng dẫn này. Script **không** đo API list/seats (N2), không thay đổi frontend (N4/N5), không sửa migration/fixture (N2), không thay CI/deploy (N5).
+## Hai URL benchmark
 
-## Điều kiện trước khi chạy
+Sau khi cả frontend Vercel và Core API Render đã deploy cùng phiên bản, mở hai URL với cùng một UUID phim công khai:
 
-- Node.js **22.22+** (theo repo), Chromium/Google Chrome và production build React/Vite **do N5 bàn giao**. Không dùng Vite dev/HMR hoặc mock làm kết quả nghiệm thu.
-- Một **origin duy nhất** phục vụ: `/` và `/movies/:movieId` từ production build SPA; `/share/movies/:movieId` phải đi tới **Core SSR thật**; `/api/v1/*` phải đi tới **Core API thật**. Chỉ `vite preview` thường không proxy `/share`; cần reverse proxy/rewrite do N5 cấu hình.
-- Fixture N2 đã nạp vào DB test, `database/perf-fixture/manifest.json` khớp DB. Script chỉ **đọc** fixture và HTTP endpoints, không seed/chỉnh sửa dữ liệu.
-- Không chạy song song build, seed, Playwright E2E, các bài đo tải khác. Giữ cùng Chrome/Lighthouse/Playwright, máy, cấu hình mạng, fixture, origin/topology ở baseline và final.
+| Phương thức | URL |
+|---|---|
+| CSR | `https://cinema-order-web.vercel.app/benchmark/csr/movies/<movieId>` |
+| SSR | `https://cinema-order-web.vercel.app/benchmark/ssr/movies/<movieId>` |
 
-Cài **tooling tạm** tại repo root, không chỉnh `package.json`/`package-lock.json` do N5 sở hữu:
+CSR dùng entry React/Vite riêng. HTML ban đầu chứa một root rỗng, sau đó trình duyệt gọi `/api/v1/movies/:movieId` và tải các trang thể loại cần thiết. Entry này dùng React và component trình bày chung, không khởi động router hay shell nghiệp vụ của SPA. SSR dùng Express gọi trực tiếp cùng catalog repository và render component bằng `renderToStaticMarkup` ở mỗi request. HTML SSR hiển thị khi tắt JavaScript và không hydrate.
 
-```bash
-npm install --no-save --package-lock=false playwright@1.57.0 lighthouse@12.8.2
-npx playwright install chromium
+Cả hai dùng tiếng Việt, giao diện sáng, cùng breakpoint 640 px, CSS `/benchmark-assets/movie.css`, font Manrope và Big Shoulders Display, cùng URL và thuộc tính ảnh. Poster nhận URL HTTPS không có thông tin xác thực. Nếu thiếu URL hợp lệ, cả hai hiển thị cùng placeholder. Nếu URL tải lỗi, ảnh có cùng alt text và nền. Ngày khởi chiếu dùng trường `releaseDate` từ cột hiện có trong catalog. DTO công khai hiện chưa có đạo diễn, diễn viên và quốc gia. Các trường đó dùng “Chưa có thông tin” trên cả hai trang.
+
+Vercel rewrite SSR sang `CORE_API_ORIGIN` và CSR sang file build `benchmark-csr.html` trước SPA fallback. Với Root Directory là `apps/web`, build cần đọc được `packages/` bên ngoài thư mục này. Vercel có thể phục vụ file HTML tĩnh từ edge dù browser nhận `no-store`. Ghi nhận khác biệt topology này khi phân tích TTFB production. [Cấu hình build Vercel](https://vercel.com/docs/builds/configure-a-build), [Vercel CDN Cache](https://vercel.com/docs/caching/cdn-cache).
+
+Route SSR có quota riêng là 120 request/phút cho mỗi IP mà Express xác định. Một phiên compare cần 16 request SSR với 5 lượt và tối đa 61 request với 20 lượt, gồm kiểm tra HTML ban đầu, warm-up và hai navigation mỗi lượt. Core dùng địa chỉ kết nối khi `TRUST_PROXY_HOPS=0` (mặc định). Nginx thêm địa chỉ kết nối vào cuối `X-Forwarded-For`, nên một hop phù hợp khi Nginx là proxy duy nhất và Core chỉ nhận kết nối qua nó. Với Vercel và Render, số hop phải khớp chuỗi proxy thực tế. Khi Core dùng địa chỉ của proxy, các phiên qua cùng IP proxy sẽ chia sẻ quota SSR. [Express behind proxies](https://expressjs.com/guide/behind-proxies/).
+
+Có thể kiểm tra local với Core API tại `http://localhost:3000` và Vite dev hoặc preview. Để đo local, dùng `npm --prefix apps/web run build` rồi `npm --prefix apps/web run preview` (origin mặc định `http://localhost:4173`). Có thể trỏ proxy về Core local khác bằng `$env:CORE_DEV_ORIGIN`. Sandbox Docker `compose.yaml` phục vụ production build qua Nginx tại `http://localhost:4182`. Dùng Vite dev chỉ để phát triển.
+
+## Chuẩn bị trên Windows PowerShell
+
+Cần Node.js 22 LTS, npm và Chromium. Từ thư mục gốc của repo:
+
+```powershell
+npm.cmd ci
+npx.cmd playwright install chromium
 ```
 
-Chạy unit test với Vitest từ các devDependencies của repo.
+`npm ci` cài Playwright theo lockfile. Chỉ cài thêm Lighthouse nếu dùng `--mode lighthouse` hoặc `--mode all`:
 
-```bash
-npx vitest run scripts/perf/web.test.mjs
+```powershell
+npm.cmd install --no-save --package-lock=false lighthouse@12.8.2
 ```
 
-Nếu Lighthouse không tự phát hiện đúng Chrome, truyền `--chrome-path` (trên Windows đặt trong dấu nháy kép). Tùy chọn này dùng **cùng binary** cho Lighthouse và Playwright. Ghi lại version Chrome thực tế khi so sánh các lượt đo.
+Chọn phim từ API production. Chọn phim có poster và tóm tắt để kiểm tra đủ tài nguyên. Nếu danh sách ở trang đầu chưa có phim phù hợp, tăng `page`:
 
-## Tuần 2: chạy thử (chưa phải baseline)
+```powershell
+$benchmarkOrigin = 'https://cinema-order-web.vercel.app'
+(Invoke-RestMethod "$benchmarkOrigin/api/v1/movies?page=1&pageSize=20").data.items |
+  Format-Table id, title, posterUrl
 
-N5 bàn giao origin có reverse proxy production. Ví dụ **chỉ minh họa** `http://localhost:8080`; thay bằng origin thật:
+$benchmarkMovieId = Read-Host 'Nhap UUID phim da chon'
+$benchmarkMovie = (Invoke-RestMethod "$benchmarkOrigin/api/v1/movies/$benchmarkMovieId").data
+$benchmarkMovie | Select-Object id, title, synopsis, posterUrl, releaseDate, genreIds
 
-```bash
-node scripts/perf/web.mjs --mode all --base-url http://localhost:8080 --manifest database/perf-fixture/manifest.json --dist apps/web/dist --output-dir perf-results/web-w2-smoke --runs 1
+$benchmarkOutput = 'perf-results/production-csr-ssr-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+New-Item -ItemType Directory -Path $benchmarkOutput | Out-Null
+$benchmarkManifest = Join-Path $benchmarkOutput 'manifest.json'
+@{ movieId = $benchmarkMovie.id } | ConvertTo-Json | Set-Content -Encoding Ascii $benchmarkManifest
 ```
 
-`--runs 1` chỉ dùng để kiểm tra công cụ có chạy. Nếu build/DB/origin N5/N2 chưa bàn giao, chạy `npx vitest run scripts/perf/web.test.mjs` và `node scripts/perf/web.mjs --help` để kiểm tra unit test và các tùy chọn CLI.
+Chế độ compare chỉ yêu cầu `movieId`. Dùng manifest fixture local nếu đã xác nhận UUID và dữ liệu phim khớp origin cần đo. Manifest production riêng lưu cùng kết quả để có thể lặp lại phép đo.
 
-## Tuần 3: baseline và final
+Trước khi chạy, mở cả hai URL và refresh. Kiểm tra cùng phim, thể loại, mô tả và poster. Xem response HTML gốc để kiểm tra CSR có root rỗng và SSR có nội dung. Tắt JavaScript để xác nhận SSR vẫn hiển thị. Trong Network kiểm tra CSS, font, poster thành công và hai document gửi `Cache-Control: no-store`. Dùng cùng máy, Chromium, bản build frontend/backend, cơ sở dữ liệu, mạng, viewport và thiết lập CPU. Tránh chạy đồng thời build, test hoặc bài đo tải.
 
-Với cùng manifest, build production tương ứng và cùng origin/reverse proxy:
+## Chạy compare
 
-```bash
-node scripts/perf/web.mjs --mode all --base-url http://localhost:8080 --manifest database/perf-fixture/manifest.json --dist apps/web/dist --output-dir docs/evidence/perf/t3-baseline-web-raw --runs 3
+```powershell
+node scripts/perf/web.mjs --mode compare --base-url $benchmarkOrigin --manifest $benchmarkManifest --dist apps/web/dist --output-dir $benchmarkOutput --runs 5
 ```
 
-Lặp lại với `--output-dir docs/evidence/perf/t3-final-web-raw` khi N4/N5 đã bàn giao bản sửa. Không ghi đè baseline. Nếu cần, chọn riêng `--mode lighthouse`, `--mode compare`, `--mode bundle`. Dùng `--strict` **chỉ khi muốn** mã thoát 2 do trượt ngưỡng; không nên chặn việc lưu evidence baseline chưa đạt.
+Mỗi lượt gồm một lần cold và một lần warm cho **mỗi** phương thức. Dùng `--runs 5` trở lên (tối đa 20). CLI mặc định 3 để tương thích lệnh cũ. Chế độ compare đo build đang được phục vụ từ origin. `--dist` được dùng khi đo bundle để đối chiếu byte với build local. Có thể dùng `--chrome-path` để chỉ định chung một binary Chrome cho Playwright và Lighthouse.
 
-## Tính toán và giới hạn
+- **Cold browser cache** dùng Chromium context mới cho mỗi phương thức. **Warm browser cache** reload trong cùng context. Script không dùng request interception. Chromium áp dụng header cache thực tế cho CSS, JS, ảnh và font. Core API và hai HTML benchmark dùng `no-store`. Warm vẫn phải fetch HTML và các dữ liệu `no-store`, còn asset có cache có thể được dùng lại hoặc revalidate.
+- Script khởi động một Chromium, dùng viewport 1365×768, DPR 1, locale vi-VN, timezone Asia/Ho_Chi_Minh, tắt service worker và dùng cùng CPU/mạng của máy đo. Script luân phiên thứ tự CSR trước và SSR trước. Trước mỗi lượt, Node gọi API phim, SSR và API thể loại khi cần để làm nóng backend. Node dùng cache riêng với Chromium. Cold ở đây là cache trình duyệt, còn trạng thái CDN và backend có thể đã ấm.
+- Script kiểm tra HTML gốc trước khi đo. Sau mỗi navigation, script đối chiếu tiêu đề, tóm tắt, thông tin phim, URL ảnh, CSS, font và cấu trúc giữa các lượt. Kiểm tra `comparability.valid` và `comparability.warnings` trong báo cáo. Nếu hai trang không tương đương, `--strict` trả mã 2 ở cả `compare` và `all`. Khi bỏ `--strict`, script vẫn cảnh báo và lỗi tương đương không làm đổi mã thoát. Cả hai trường hợp đều lưu báo cáo để chẩn đoán.
+- `compare-raw.json` trong `$benchmarkOutput` chứa các lượt cold/warm, median và kết quả kiểm tra tương đương. `summary.json` lưu cấu hình, SHA checkout, phiên bản tool/Chromium, fixture, kết quả và lỗi nếu có. Ghi riêng SHA đã deploy nếu khác SHA checkout. Dùng thư mục đầu ra mới cho mỗi lần đo để bảo toàn evidence.
 
-- **PERF-HOME-01:** 3 Lighthouse CLI cold-browser riêng biệt, `--preset=desktop`, simulated throttling, mỗi lượt lưu **toàn bộ JSON** trong `lighthouse/home-N.json`, lấy **median** score và FCP/LCP/TTFB (server-response-time audit), CLS, transferred bytes. Mục tiêu median score **>= 80**.
-- **PERF-CSR-01 / PERF-SSR-01:** với cùng `movieId`, tiêu đề phim kiểm từ Core API, 3 context Chromium mới (cold) và 3 lần reload trong chính context đó (warm); không nhấn trailer, backend được làm nóng từ Node fetch trước mỗi cặp. TTFB từ Navigation Timing; FCP và LCP từ Performance API/Observer; DCL, thời điểm hiện `h1`, bytes trên dây từ CDP `Network.loadingFinished.encodedDataLength`. Cache warm được giữ, không dùng `page.route()` (vì route interception vô hiệu HTTP cache). Lưu từng lượt trong `compare-raw.json`, tổng hợp median cold/warm. Đây **không** phải cold start service/DB. Bản SSR chia sẻ có thể đơn giản hơn CSR (không poster/lịch chiếu); không suy diễn SSR luôn nhanh hơn CSR.
-  - Trước khi đo CSR/SSR, công cụ đọc HTML gốc của `/share/movies/:movieId` trong context riêng đã tắt JavaScript. Thẻ `h1` trong `main` phải khớp tiêu đề phim từ Core API. Kết quả được ghi vào `comparability.ssrSourceHeading` trong `compare-raw.json`.
-  - Mô tả phim được đối chiếu với Core API ở mọi lượt cold/warm. Nếu thiếu mô tả đối chiếu hoặc có lượt sai, CLI in cảnh báo và lưu vào `comparability.warnings` trong `compare-raw.json` và `summary.json`. Số đo vẫn được lưu để chẩn đoán.
-- **PERF-BUNDLE-01:** mở `/` cold với browser, quan sát **toàn bộ JS/CSS tải ban đầu** (gồm dynamic chunk cho route home). Script lấy response body qua CDP `Network.getResponseBody`, đối chiếu từng byte với file tương ứng trong `apps/web/dist/`, rồi tính `gzipSync` mỗi file đúng một lần. Chunk lazy chưa tải và poster/ảnh nằm ngoài phép đo. Mục tiêu tổng **<= 250.000 byte gzip**. Script **báo lỗi** nếu không đọc được body, nội dung khác `dist` hoặc có JS/CSS ngoài `dist`. Dữ liệu thô trong `bundle-raw.json`.
+| Chỉ số | Cách đọc |
+|---|---|
+| TTFB | Thời gian từ gửi request đến byte phản hồi đầu tiên theo Navigation Timing. |
+| FCP, LCP | Paint nội dung đầu tiên và phần tử nội dung lớn nhất quan sát được trong cửa sổ đo. |
+| DOMContentLoaded | Thời điểm xử lý xong sự kiện DOMContentLoaded tính từ đầu navigation. |
+| `headingMs` | Lúc tiêu đề phim đã có trong DOM và có hộp hiển thị. Đây là mốc quan sát nội dung, còn FCP/LCP phản ánh paint. |
+| `transferredBytes`, `javascriptTransferredBytes` | Byte mã hóa CDP ghi nhận cho các response hoàn tất trong cửa sổ đo, và phần byte thuộc script. |
+| `requestCount` | Số request ID Chromium ghi nhận trong cửa sổ đo, gồm tài nguyên phục vụ từ cache. |
 
-`summary.json` chứa SHA commit, Node/OS/CPU/RAM, Chrome/tool versions, manifest version/anchor/counts, origin, số lượt, đường dẫn các raw JSON và kết quả mục tiêu. Không chứa token, secrets hoặc thông tin khách hàng. Với lỗi runtime, script ghi `completed=false` và thoát mã 1. Nếu đo thành công nhưng chưa đạt mục tiêu, vẫn xuất raw/evidence và chỉ trả mã 2 khi dùng `--strict`.
+So sánh này áp dụng cho entry React/Vite CSR và Express + React static markup SSR của dự án. Vercel, Render, CDN, font và poster bên ngoài vẫn có thể tạo biến động. Giá trị `null` nghĩa là chỉ số chưa quan sát được. Có thể giữ nguyên `--idle-ms` mặc định hoặc chọn cùng cửa sổ dài hơn nếu tài nguyên chưa kết thúc. Evidence lịch sử dùng trang chi tiết và trang chia sẻ có payload khác, nên không gộp với kết quả hai route mới.
 
-Các lượt chạy `bundle` và `all` xóa `bundle-raw.json` cũ trong thư mục đầu ra trước khi kiểm tra điều kiện chạy. Dùng thư mục đầu ra riêng để lưu kết quả của từng build.
+## Lighthouse trang chủ và bundle
 
-**Ranh giới phụ thuộc:** Nếu `/share` chưa reverse proxy về Core thật hoặc phim trong manifest không tồn tại, yêu cầu N5/N2 bàn giao đúng build/origin/fixture; N1 không sửa thay frontend, server hay DB.
+- `--mode lighthouse` chạy Lighthouse desktop với simulated throttling. Mỗi lượt có Chrome profile mới và JSON tại `lighthouse/home-N.json`. Median mục tiêu từ 80 điểm.
+- `--mode bundle` đọc response body của JS/CSS trang chủ qua CDP, đối chiếu với file trong `--dist`, rồi tính gzip cho mỗi file duy nhất. Build local phải khớp build đã deploy. Kết quả trong `bundle-raw.json`, mục tiêu tối đa 250.000 byte gzip.
+- `--mode all` chạy cả ba. Nếu lỗi runtime, `summary.json` ghi `completed: false` và CLI thoát mã 1. `--strict` trả mã 2 khi trượt ngưỡng Lighthouse, trượt ngưỡng bundle hoặc hai trang benchmark không tương đương. Dùng `node scripts/perf/web.mjs --help` để xem toàn bộ tùy chọn.
+
+## Kiểm thử chức năng
+
+```powershell
+npx.cmd vitest run scripts/perf/web.test.mjs
+npm.cmd --prefix apps/web run build
+npx.cmd playwright test --config playwright.benchmark.config.js
+```
+
+Bộ Playwright dùng production build với Express fixture cục bộ để kiểm tra refresh, nội dung SSR khi tắt JavaScript, layout mobile/desktop và các trường hợp lỗi. Test catalog PostgreSQL trong Core chạy với `TEST_DATABASE_URL` trỏ tới database thử nghiệm local đã migrate.

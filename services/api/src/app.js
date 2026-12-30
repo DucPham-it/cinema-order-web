@@ -6,12 +6,12 @@ import cookieParser from "cookie-parser";
 import { createGoogleVerifier } from "./modules/auth/google.js";
 
 import { createCatalogRepository } from "./modules/catalog/repository.js";
+import { createMovieBenchmarkRouter } from "./modules/catalog/benchmark.js";
 import {
   catalogPaths,
   adminCatalogPaths,
   createCatalogRouter,
   createCatalogAdminRouter,
-  createShareRouter,
 } from "./modules/catalog/routes.js";
 
 import {
@@ -280,8 +280,8 @@ export function createCoreRoutes({
     ...liveSpec, paths: { ...liveSpec.paths, [paymentEventPath]: contract.paths[paymentEventPath] },
   } : liveSpec;
 
-  // Swagger and share pages
-  const pageRouter = createShareRouter(catalog, config.webOrigin);
+  const pageRouter = Router();
+  pageRouter.use(createMovieBenchmarkRouter(catalog));
 
   pageRouter.get("/openapi.json", (_req, res) => {
     res.json(spec);

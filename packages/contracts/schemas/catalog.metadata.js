@@ -19,7 +19,7 @@ const genre = identified(genreBody);
 const movie = identified(movieBody.required({ trailerUrl: true }));
 const combo = identified(comboBody);
 const publicStatus = movieFilters.shape.status.unwrap();
-const publicMovie = movie.omit({ releaseDate: true }).extend({ status: publicStatus });
+const publicMovie = movie.extend({ status: publicStatus });
 const showtime = z.strictObject({
   ...showtimeBody.shape,
   id: uuid, cinemaId: uuid, startsAt: isoDateTimeSchema, endsAt: isoDateTimeSchema,
@@ -78,7 +78,13 @@ export function catalogModule(baseline) {
     routes: [
       route("get", "/movies", paginated(publicMovie.pick({ id: true, title: true, posterUrl: true, status: true })), { query: movieFilters }),
       route("get", "/movies/suggestions", z.strictObject({ items: z.array(movie.pick({ id: true, title: true })) }), { query: suggestions }),
-      route("get", "/movies/{movieId}", publicMovie, { param: "movieId" }),
+      route("get", "/movies/{movieId}", publicMovie, {
+        param: "movieId",
+        responseExample: {
+          ...baseline.paths["/movies/{movieId}"].get.responses[200].content[json].example.data,
+          releaseDate: "2026-12-20",
+        },
+      }),
       route("get", "/genres", paginated(genre), { query: page }),
       route("get", "/cinemas", paginated(cinema.omit({ status: true })), { query: page }),
       route("get", "/cinemas/{cinemaId}/combos", paginated(combo.omit({ cinemaId: true, active: true })), { param: "cinemaId", query: page }),

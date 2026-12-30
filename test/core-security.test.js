@@ -130,6 +130,19 @@ function coreApp(user) {
   }
 }
 
+test("Core returns 404 for the retired movie URL and still serves API documentation", async () => {
+  const { app, conditions } = coreApp(null);
+  const removed = await request(app).get("/share/movies/11111111-1111-4111-8111-111111111111").expect(404);
+  assert.equal(removed.body.error.code, "NOT_FOUND");
+  assert.equal(removed.headers.location, undefined);
+  assert.deepEqual(conditions, []);
+
+  await request(app).get("/docs/").expect(200).expect(/id="swagger-ui"/);
+  const spec = await request(app).get("/openapi.json").expect(200);
+  assert.ok(spec.body.paths["/movies/{movieId}"]?.get);
+  await request(app).get("/benchmark/ssr/movies/invalid").expect(422).expect("Content-Type", /html/);
+});
+
 async function jwt(user, options = {}) {
   const now = Math.floor(Date.now() / 1000);
 
