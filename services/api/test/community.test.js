@@ -5,7 +5,7 @@ import request from "supertest";
 import { describe, expect, test, vi } from "vitest";
 import { AppError, createApp } from "../../../packages/server/http.js";
 import { createCommunityRepository, emptyReactionCounts } from "../src/modules/community/repository.js";
-import { createCommunityRouter } from "../src/modules/community/routes.js";
+import { createCommunityAdminRouter, createCommunityRouter } from "../src/modules/community/routes.js";
 import { REACTION_TYPES } from "../src/modules/community/schemas.js";
 import { createCommunityService } from "../src/modules/community/service.js";
 import { createCommunityUploadService } from "../src/modules/community/uploads.js";
@@ -49,9 +49,9 @@ function createInMemoryCommunityRepo() {
     [md5MovieId, { id: md5MovieId, title: "Up", slug: "phim-demo-1", posterUrl: null }],
   ]);
   const profiles = new Map([
-    [authorId, { id: authorId, fullName: "Minh Anh", role: "customer" }],
-    [otherUserId, { id: otherUserId, fullName: "Hoàng Nam", role: "customer" }],
-    [adminId, { id: adminId, fullName: "Quản Trị", role: "admin" }],
+    [authorId, { id: authorId, fullName: "Minh Anh", email: "minh.anh@example.test", role: "customer" }],
+    [otherUserId, { id: otherUserId, fullName: "Hoàng Nam", email: "hoang.nam@example.test", role: "customer" }],
+    [adminId, { id: adminId, fullName: "Quản Trị", email: "admin@example.test", role: "admin" }],
   ]);
   const posts = new Map();
   const reactions = new Map(); // key: `${postId}:${userId}` -> type
@@ -76,11 +76,12 @@ function createInMemoryCommunityRepo() {
 
   function hydratePost(row, viewerUserId) {
     const commentCount = Array.from(comments.values()).filter(
-      (c) => c.postId === row.id && !c.deletedAt,
+      (c) => c.postId === row.id && !c.deletedAt && c.moderationStatus === "approved",
     ).length;
+    const authorProfile = profiles.get(row.authorId);
     return {
       id: row.id,
-      author: profiles.get(row.authorId),
+      author: { id: authorProfile.id, fullName: authorProfile.fullName, role: authorProfile.role },
       movie: row.movieId ? movies.get(row.movieId) : null,
       content: row.content,
       imageUrl: row.imageUrl,
@@ -92,11 +93,34 @@ function createInMemoryCommunityRepo() {
     };
   }
 
+  function formatAdminItem(row, kind) {
+    const author = profiles.get(row.authorId);
+    const parentPost = kind === "reply" ? posts.get(row.postId) : row;
+    const movie = parentPost?.movieId ? movies.get(parentPost.movieId) : null;
+    const moderator = row.moderatedBy ? profiles.get(row.moderatedBy) : null;
+    return {
+      id: row.id,
+      kind,
+      postId: kind === "reply" ? row.postId : row.id,
+      parentCommentId: kind === "reply" ? row.parentCommentId : null,
+      author: { id: author.id, fullName: author.fullName, email: author.email, role: author.role },
+      movie,
+      content: row.content,
+      imageUrl: kind === "post" ? row.imageUrl : null,
+      moderationStatus: row.moderationStatus,
+      moderationReason: row.moderationReason,
+      moderatedBy: moderator ? { id: moderator.id, fullName: moderator.fullName } : null,
+      moderatedAt: row.moderatedAt,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
   return {
     posts,
     comments,
     async listPosts({ page, pageSize, movieId: mId, authorId: aId, viewerUserId }) {
-      let list = Array.from(posts.values()).filter((p) => !p.deletedAt);
+      let list = Array.from(posts.values()).filter((p) => !p.deletedAt && p.moderationStatus === "approved");
       if (mId) list = list.filter((p) => p.movieId === mId);
       if (aId) list = list.filter((p) => p.authorId === aId);
       list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -108,13 +132,14 @@ function createInMemoryCommunityRepo() {
     },
     async findPostById(id, viewerUserId) {
       const row = posts.get(id);
-      if (!row || row.deletedAt) return null;
+      if (!row || row.deletedAt || row.moderationStatus !== "approved") return null;
       return hydratePost(row, viewerUserId);
     },
-    async findActivePostMeta(id) {
+    async findActivePostMeta(id, { includeHidden = false } = {}) {
       const row = posts.get(id);
       if (!row || row.deletedAt) return null;
-      return { id: row.id, authorId: row.authorId };
+      if (!includeHidden && row.moderationStatus !== "approved") return null;
+      return { id: row.id, authorId: row.authorId, moderationStatus: row.moderationStatus };
     },
     async movieExists(id) {
       return movies.has(id);
@@ -127,6 +152,10 @@ function createInMemoryCommunityRepo() {
         movieId: mId ?? null,
         content,
         imageUrl: imageUrl ?? null,
+        moderationStatus: "approved",
+        moderationReason: null,
+        moderatedBy: null,
+        moderatedAt: null,
         createdAt: new Date(Date.UTC(2026, 11, 26, 12, seq)).toISOString(),
         updatedAt: null,
         deletedAt: null,
@@ -159,24 +188,26 @@ function createInMemoryCommunityRepo() {
     },
     async listComments(pId, { page, pageSize }) {
       const allForPost = Array.from(comments.values()).filter((c) => c.postId === pId);
+      const isVisible = (c) => !c.deletedAt && c.moderationStatus === "approved";
       const hasActiveReply = (rootId) =>
-        allForPost.some((c) => c.parentCommentId === rootId && !c.deletedAt);
+        allForPost.some((c) => c.parentCommentId === rootId && isVisible(c));
       const visibleRoots = allForPost
-        .filter((c) => c.parentCommentId === null && (!c.deletedAt || hasActiveReply(c.id)))
+        .filter((c) => c.parentCommentId === null && (isVisible(c) || hasActiveReply(c.id)))
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       const rootSlice = visibleRoots.slice((page - 1) * pageSize, page * pageSize);
       const rootIdSet = new Set(rootSlice.map((c) => c.id));
       const replies = allForPost
-        .filter((c) => c.parentCommentId && rootIdSet.has(c.parentCommentId) && !c.deletedAt)
+        .filter((c) => c.parentCommentId && rootIdSet.has(c.parentCommentId) && isVisible(c))
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
       const format = (c) => {
-        const isDeleted = Boolean(c.deletedAt);
+        const isDeleted = !isVisible(c);
+        const author = profiles.get(c.authorId);
         return {
           id: c.id,
           postId: c.postId,
           parentCommentId: c.parentCommentId,
-          author: isDeleted ? null : profiles.get(c.authorId),
+          author: isDeleted ? null : { id: author.id, fullName: author.fullName, role: author.role },
           content: isDeleted ? null : c.content,
           isDeleted,
           createdAt: c.createdAt,
@@ -194,10 +225,17 @@ function createInMemoryCommunityRepo() {
         },
       };
     },
-    async findCommentMeta(id) {
+    async findCommentMeta(id, { includeHidden = false } = {}) {
       const row = comments.get(id);
       if (!row || row.deletedAt) return null;
-      return { id: row.id, postId: row.postId, authorId: row.authorId, parentCommentId: row.parentCommentId };
+      if (!includeHidden && row.moderationStatus !== "approved") return null;
+      return {
+        id: row.id,
+        postId: row.postId,
+        authorId: row.authorId,
+        parentCommentId: row.parentCommentId,
+        moderationStatus: row.moderationStatus,
+      };
     },
     async createComment({ postId: pId, authorId: aId, parentCommentId, content }) {
       const id = comments.size === 0 ? commentId : (comments.size === 1 ? replyId : nextUuid());
@@ -207,16 +245,21 @@ function createInMemoryCommunityRepo() {
         authorId: aId,
         parentCommentId: parentCommentId ?? null,
         content,
+        moderationStatus: "approved",
+        moderationReason: null,
+        moderatedBy: null,
+        moderatedAt: null,
         createdAt: new Date(Date.UTC(2026, 11, 26, 13, seq++)).toISOString(),
         updatedAt: null,
         deletedAt: null,
       };
       comments.set(id, row);
+      const author = profiles.get(aId);
       return {
         id: row.id,
         postId: row.postId,
         parentCommentId: row.parentCommentId,
-        author: profiles.get(aId),
+        author: { id: author.id, fullName: author.fullName, role: author.role },
         content: row.content,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
@@ -224,14 +267,15 @@ function createInMemoryCommunityRepo() {
     },
     async updateComment(id, content) {
       const row = comments.get(id);
-      if (!row || row.deletedAt) return null;
+      if (!row || row.deletedAt || row.moderationStatus !== "approved") return null;
       row.content = content;
       row.updatedAt = new Date().toISOString();
+      const author = profiles.get(row.authorId);
       return {
         id: row.id,
         postId: row.postId,
         parentCommentId: row.parentCommentId,
-        author: profiles.get(row.authorId),
+        author: { id: author.id, fullName: author.fullName, role: author.role },
         content: row.content,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
@@ -242,6 +286,197 @@ function createInMemoryCommunityRepo() {
       if (!row || row.deletedAt) return false;
       row.deletedAt = new Date().toISOString();
       return true;
+    },
+    async listAdminComments({ page, pageSize, type = "all", status = "all", movieId: mId, search }) {
+      const allPosts = Array.from(posts.values())
+        .filter((p) => !p.deletedAt)
+        .map((p) => formatAdminItem(p, "post"));
+      const allReplies = Array.from(comments.values())
+        .filter((c) => !c.deletedAt && posts.get(c.postId) && !posts.get(c.postId).deletedAt)
+        .map((c) => formatAdminItem(c, "reply"));
+      let list =
+        type === "post" ? allPosts : type === "reply" ? allReplies : [...allPosts, ...allReplies];
+      if (mId) list = list.filter((item) => item.movie?.id === mId);
+      if (search) {
+        const needle = search.toLowerCase();
+        list = list.filter(
+          (item) =>
+            item.content.toLowerCase().includes(needle) ||
+            item.author.fullName.toLowerCase().includes(needle) ||
+            item.author.email.toLowerCase().includes(needle),
+        );
+      }
+      const counts = {
+        total: list.length,
+        approved: list.filter((item) => item.moderationStatus === "approved").length,
+        hidden: list.filter((item) => item.moderationStatus === "hidden").length,
+      };
+      if (status !== "all") {
+        list = list.filter((item) => item.moderationStatus === status);
+      }
+      list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const slice = list.slice((page - 1) * pageSize, page * pageSize);
+      return {
+        items: slice,
+        pagination: {
+          page,
+          pageSize,
+          total: list.length,
+          totalPages: Math.ceil(list.length / pageSize),
+        },
+        counts,
+      };
+    },
+    async moderatePost(id, { status, reason = null, moderatorId }) {
+      const row = posts.get(id);
+      if (!row || row.deletedAt) return null;
+      row.moderationStatus = status;
+      row.moderationReason = status === "hidden" ? reason : null;
+      row.moderatedBy = moderatorId;
+      row.moderatedAt = new Date().toISOString();
+      return formatAdminItem(row, "post");
+    },
+    async moderateComment(id, { status, reason = null, moderatorId }) {
+      const row = comments.get(id);
+      if (!row || row.deletedAt) return null;
+      row.moderationStatus = status;
+      row.moderationReason = status === "hidden" ? reason : null;
+      row.moderatedBy = moderatorId;
+      row.moderatedAt = new Date().toISOString();
+      return formatAdminItem(row, "reply");
+    },
+    async bulkDeleteComments(input) {
+      let deletedPosts = 0;
+      let deletedReplies = 0;
+      const now = new Date().toISOString();
+
+      if (input.mode === "selected") {
+        for (const item of input.items) {
+          if (item.kind === "reply") {
+            const row = comments.get(item.id);
+            const parent = row ? posts.get(row.postId) : null;
+            if (row && !row.deletedAt && parent && !parent.deletedAt) {
+              row.deletedAt = now;
+              deletedReplies += 1;
+            }
+          } else {
+            const row = posts.get(item.id);
+            if (row && !row.deletedAt) {
+              row.deletedAt = now;
+              deletedPosts += 1;
+            }
+          }
+        }
+      } else {
+        const { type = "all", status = "all", movieId: mId, search } = input;
+        const needle = search?.toLowerCase();
+        const matches = (row, kind) => {
+          if (row.deletedAt) return false;
+          if (status !== "all" && row.moderationStatus !== status) return false;
+          const parentPost = kind === "reply" ? posts.get(row.postId) : row;
+          if (!parentPost || parentPost.deletedAt) return false;
+          if (mId && parentPost.movieId !== mId) return false;
+          if (needle) {
+            const author = profiles.get(row.authorId);
+            const hit =
+              row.content.toLowerCase().includes(needle) ||
+              author.fullName.toLowerCase().includes(needle) ||
+              author.email.toLowerCase().includes(needle);
+            if (!hit) return false;
+          }
+          return true;
+        };
+
+        if (type === "all" || type === "reply") {
+          for (const row of comments.values()) {
+            if (matches(row, "reply")) {
+              row.deletedAt = now;
+              deletedReplies += 1;
+            }
+          }
+        }
+        if (type === "all" || type === "post") {
+          for (const row of posts.values()) {
+            if (matches(row, "post")) {
+              row.deletedAt = now;
+              deletedPosts += 1;
+            }
+          }
+        }
+      }
+
+      return { deletedPosts, deletedReplies, totalDeleted: deletedPosts + deletedReplies };
+    },
+    async bulkModerateComments(input, moderatorId) {
+      let updatedPosts = 0;
+      let updatedReplies = 0;
+      const { targetStatus, reason = null } = input;
+      const now = new Date().toISOString();
+
+      const applyUpdate = (row) => {
+        row.moderationStatus = targetStatus;
+        row.moderationReason = targetStatus === "hidden" ? reason : null;
+        row.moderatedBy = moderatorId;
+        row.moderatedAt = now;
+      };
+
+      if (input.mode === "selected") {
+        for (const item of input.items) {
+          if (item.kind === "reply") {
+            const row = comments.get(item.id);
+            const parent = row ? posts.get(row.postId) : null;
+            if (row && !row.deletedAt && parent && !parent.deletedAt && row.moderationStatus !== targetStatus) {
+              applyUpdate(row);
+              updatedReplies += 1;
+            }
+          } else {
+            const row = posts.get(item.id);
+            if (row && !row.deletedAt && row.moderationStatus !== targetStatus) {
+              applyUpdate(row);
+              updatedPosts += 1;
+            }
+          }
+        }
+      } else {
+        const { type = "all", status = "all", movieId: mId, search } = input;
+        const needle = search?.toLowerCase();
+        const matches = (row, kind) => {
+          if (row.deletedAt) return false;
+          if (row.moderationStatus === targetStatus) return false;
+          if (status !== "all" && row.moderationStatus !== status) return false;
+          const parentPost = kind === "reply" ? posts.get(row.postId) : row;
+          if (!parentPost || parentPost.deletedAt) return false;
+          if (mId && parentPost.movieId !== mId) return false;
+          if (needle) {
+            const author = profiles.get(row.authorId);
+            const hit =
+              row.content.toLowerCase().includes(needle) ||
+              author.fullName.toLowerCase().includes(needle) ||
+              author.email.toLowerCase().includes(needle);
+            if (!hit) return false;
+          }
+          return true;
+        };
+
+        if (type === "all" || type === "reply") {
+          for (const row of comments.values()) {
+            if (matches(row, "reply")) {
+              applyUpdate(row);
+              updatedReplies += 1;
+            }
+          }
+        }
+        if (type === "all" || type === "post") {
+          for (const row of posts.values()) {
+            if (matches(row, "post")) {
+              applyUpdate(row);
+              updatedPosts += 1;
+            }
+          }
+        }
+      }
+
+      return { updatedPosts, updatedReplies, totalUpdated: updatedPosts + updatedReplies };
     },
   };
 }
@@ -254,6 +489,11 @@ function buildTestClient() {
     return key ? users[key] : null;
   });
   const router = createCommunityRouter({ auth, service });
+  router.use("/admin", auth.authenticate, (req, _res, next) => {
+    if (req.user.role !== "admin") throw new AppError(403, "FORBIDDEN", "Admin required");
+    return next();
+  });
+  router.use(createCommunityAdminRouter({ service }));
   const app = createApp({ apiRouter: router, serviceName: "community-test", logLevel: "silent" });
   return { api: request(app), repo };
 }
@@ -787,5 +1027,232 @@ describe("Community Signed Image Upload (Option A)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("Admin comment moderation (post-moderation)", () => {
+  test("forbids non-admin users from listing or moderating comments", async () => {
+    const { api } = buildTestClient();
+    await api.get("/api/v1/admin/comments").expect(401);
+    await api.get("/api/v1/admin/comments").set("x-test-user", "author").expect(403);
+    await api.get("/api/v1/admin/comments").set("x-test-user", "staff").expect(403);
+    await api
+      .patch(`/api/v1/admin/posts/${postId}/moderation`)
+      .set("x-test-user", "author")
+      .send({ status: "hidden", reason: "spam" })
+      .expect(403);
+  });
+
+  test("lists both posts and replies, filters by type/status/search, hides and restores from public view", async () => {
+    const { api } = buildTestClient();
+
+    const createdPost = await api
+      .post("/api/v1/posts")
+      .set("x-test-user", "author")
+      .send({ content: "Phim rất hay!", movieId })
+      .expect(201);
+
+    const createdReply = await api
+      .post(`/api/v1/posts/${createdPost.body.data.id}/comments`)
+      .set("x-test-user", "other")
+      .send({ content: "Nội dung spam quảng cáo" })
+      .expect(201);
+
+    // Initially both visible in admin list & public endpoints
+    const initialAdmin = await api
+      .get("/api/v1/admin/comments")
+      .set("x-test-user", "admin")
+      .expect(200);
+    expect(initialAdmin.body.data.counts).toEqual({ total: 2, approved: 2, hidden: 0 });
+    expect(initialAdmin.body.data.items).toHaveLength(2);
+
+    // Admin hides the reply with a reason
+    const hiddenReply = await api
+      .patch(`/api/v1/admin/comments/${createdReply.body.data.id}/moderation`)
+      .set("x-test-user", "admin")
+      .send({ status: "hidden", reason: "Spam hoặc quảng cáo trái phép" })
+      .expect(200);
+    expect(hiddenReply.body.data).toMatchObject({
+      id: createdReply.body.data.id,
+      kind: "reply",
+      moderationStatus: "hidden",
+      moderationReason: "Spam hoặc quảng cáo trái phép",
+      moderatedBy: { id: adminId, fullName: "Quản Trị" },
+    });
+
+    // Hidden reply disappears from public comments & post commentCount
+    const publicComments = await api
+      .get(`/api/v1/posts/${createdPost.body.data.id}/comments`)
+      .expect(200);
+    expect(publicComments.body.data.items).toHaveLength(0);
+
+    const publicPost = await api
+      .get(`/api/v1/posts/${createdPost.body.data.id}`)
+      .expect(200);
+    expect(publicPost.body.data.commentCount).toBe(0);
+
+    // Admin filters by status=hidden & search
+    const hiddenList = await api
+      .get("/api/v1/admin/comments?status=hidden&type=reply&search=spam")
+      .set("x-test-user", "admin")
+      .expect(200);
+    expect(hiddenList.body.data.counts).toEqual({ total: 1, approved: 0, hidden: 1 });
+    expect(hiddenList.body.data.items).toHaveLength(1);
+
+    // Admin hides the post itself -> hidden from public /posts and /posts/:id
+    await api
+      .patch(`/api/v1/admin/posts/${createdPost.body.data.id}/moderation`)
+      .set("x-test-user", "admin")
+      .send({ status: "hidden", reason: "Spoiler" })
+      .expect(200);
+
+    const publicPosts = await api.get("/api/v1/posts").expect(200);
+    expect(publicPosts.body.data.items).toHaveLength(0);
+    await api.get(`/api/v1/posts/${createdPost.body.data.id}`).expect(404);
+
+    // Admin restores the post -> visible again and reason cleared
+    const restoredPost = await api
+      .patch(`/api/v1/admin/posts/${createdPost.body.data.id}/moderation`)
+      .set("x-test-user", "admin")
+      .send({ status: "approved" })
+      .expect(200);
+    expect(restoredPost.body.data.moderationStatus).toBe("approved");
+    expect(restoredPost.body.data.moderationReason).toBeNull();
+
+    const publicPostsAfterRestore = await api.get("/api/v1/posts").expect(200);
+    expect(publicPostsAfterRestore.body.data.items).toHaveLength(1);
+
+    // Admin can still soft-delete a hidden reply
+    await api
+      .delete(`/api/v1/comments/${createdReply.body.data.id}`)
+      .set("x-test-user", "admin")
+      .expect(200);
+  });
+
+  test("bulk deletes selected items and all items matching active filter (admin only)", async () => {
+    const { api } = buildTestClient();
+
+    await api
+      .post("/api/v1/admin/comments/bulk-delete")
+      .set("x-test-user", "author")
+      .send({ mode: "filter", status: "hidden" })
+      .expect(403);
+
+    const postA = await api
+      .post("/api/v1/posts")
+      .set("x-test-user", "author")
+      .send({ content: "Bình luận giữ lại", movieId })
+      .expect(201);
+
+    const postB = await api
+      .post("/api/v1/posts")
+      .set("x-test-user", "author")
+      .send({ content: "Bình luận spam B", movieId })
+      .expect(201);
+
+    const replySpam = await api
+      .post(`/api/v1/posts/${postA.body.data.id}/comments`)
+      .set("x-test-user", "other")
+      .send({ content: "Phản hồi spam cần ẩn" })
+      .expect(201);
+
+    await api
+      .patch(`/api/v1/admin/comments/${replySpam.body.data.id}/moderation`)
+      .set("x-test-user", "admin")
+      .send({ status: "hidden", reason: "spam" })
+      .expect(200);
+
+    // Selected delete removes only postB
+    const selectedResult = await api
+      .post("/api/v1/admin/comments/bulk-delete")
+      .set("x-test-user", "admin")
+      .send({ mode: "selected", items: [{ id: postB.body.data.id, kind: "post" }] })
+      .expect(200);
+    expect(selectedResult.body.data).toEqual({
+      deletedPosts: 1,
+      deletedReplies: 0,
+      totalDeleted: 1,
+    });
+
+    // Filter delete removes only hidden replies (postA remains untouched)
+    const filterResult = await api
+      .post("/api/v1/admin/comments/bulk-delete")
+      .set("x-test-user", "admin")
+      .send({ mode: "filter", status: "hidden", type: "all", movieId })
+      .expect(200);
+    expect(filterResult.body.data).toEqual({
+      deletedPosts: 0,
+      deletedReplies: 1,
+      totalDeleted: 1,
+    });
+
+    const remaining = await api
+      .get("/api/v1/admin/comments")
+      .set("x-test-user", "admin")
+      .expect(200);
+    expect(remaining.body.data.counts).toEqual({ total: 1, approved: 1, hidden: 0 });
+    expect(remaining.body.data.items[0].id).toBe(postA.body.data.id);
+  });
+
+  test("bulk hides selected items and items matching filter (admin only)", async () => {
+    const { api } = buildTestClient();
+
+    await api
+      .post("/api/v1/admin/comments/bulk-moderation")
+      .set("x-test-user", "author")
+      .send({ mode: "filter", targetStatus: "hidden" })
+      .expect(403);
+
+    const postA = await api
+      .post("/api/v1/posts")
+      .set("x-test-user", "author")
+      .send({ content: "Bình luận bình thường", movieId })
+      .expect(201);
+
+    const postB = await api
+      .post("/api/v1/posts")
+      .set("x-test-user", "author")
+      .send({ content: "Bình luận chứa spoiler", movieId })
+      .expect(201);
+
+    const replyA = await api
+      .post(`/api/v1/posts/${postA.body.data.id}/comments`)
+      .set("x-test-user", "other")
+      .send({ content: "Phản hồi chứa spoiler" })
+      .expect(201);
+
+    // Hide selected postB only
+    const selRes = await api
+      .post("/api/v1/admin/comments/bulk-moderation")
+      .set("x-test-user", "admin")
+      .send({
+        mode: "selected",
+        targetStatus: "hidden",
+        reason: "Spoiler",
+        items: [{ id: postB.body.data.id, kind: "post" }],
+      })
+      .expect(200);
+    expect(selRes.body.data).toEqual({ updatedPosts: 1, updatedReplies: 0, totalUpdated: 1 });
+
+    // Hide all remaining matching "spoiler" -> hides replyA only (postB already hidden)
+    const filterRes = await api
+      .post("/api/v1/admin/comments/bulk-moderation")
+      .set("x-test-user", "admin")
+      .send({
+        mode: "filter",
+        targetStatus: "hidden",
+        reason: "Spoiler",
+        type: "all",
+        status: "all",
+        search: "spoiler",
+      })
+      .expect(200);
+    expect(filterRes.body.data).toEqual({ updatedPosts: 0, updatedReplies: 1, totalUpdated: 1 });
+
+    const adminList = await api
+      .get("/api/v1/admin/comments")
+      .set("x-test-user", "admin")
+      .expect(200);
+    expect(adminList.body.data.counts).toEqual({ total: 3, approved: 1, hidden: 2 });
   });
 });

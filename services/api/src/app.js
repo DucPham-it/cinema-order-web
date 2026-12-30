@@ -1,4 +1,9 @@
-import { communityPaths, createCommunityRouter } from "./modules/community/routes.js";
+import {
+  adminCommunityPaths,
+  communityPaths,
+  createCommunityAdminRouter,
+  createCommunityRouter,
+} from "./modules/community/routes.js";
 import { readFileSync } from "node:fs";
 import { Router } from "express";
 import swaggerUi from "swagger-ui-express";
@@ -91,6 +96,7 @@ const implementedPaths = [
   ...operationsPaths,
   ...reportingPaths,
   ...communityPaths,
+  ...adminCommunityPaths,
 ];
 
 const authPaths = [
@@ -232,6 +238,7 @@ export function createCoreRoutes({
   );
   apiRouter.use(createUsersAdminRouter({ service: usersService }));
   apiRouter.use(createCatalogAdminRouter(catalog));
+  apiRouter.use(createCommunityAdminRouter({ db, writeLimiter: security.communityWriteLimiter }));
 
   // Showtime operations
   apiRouter.use(

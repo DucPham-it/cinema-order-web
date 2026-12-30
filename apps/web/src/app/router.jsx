@@ -94,6 +94,7 @@ export const router = createBrowserRouter([{
         { Component: () => <RequireSession roles={["admin"]} />, children: [
           { path: "admin/users", lazy: async () => ({ Component: (await import("../features/admin/users.jsx")).AdminUsers }) },
           { path: "admin/catalog", lazy: async () => ({ Component: (await import("../features/admin/catalog.jsx")).CatalogAdmin }) },
+          { path: "admin/comments", lazy: async () => ({ Component: (await import("../features/admin/comments.jsx")).AdminComments }) },
         ] },
       ] },
     ] },

@@ -13,6 +13,7 @@ const screens = [
   ["/operations/bookings", "Đơn đặt vé", "M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4z M15 5v14", ["admin", "manager"]],
   ["/operations/reports", "Báo cáo", "M4 20V4 M4 20h17 M9 16v-5 M14 16V5 M19 16V8", ["admin", "manager"]],
   ["/admin/catalog", "Danh mục", "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z", ["admin"]],
+  ["/admin/comments", "Bình luận", "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", ["admin"]],
   ["/admin/users", "Người dùng", "M3 21v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2 M6 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0 M17 4a4 4 0 0 1 0 7 M18 14a5 5 0 0 1 4 5v2", ["admin"]],
 ];
 

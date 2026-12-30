@@ -239,7 +239,7 @@ for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
     if (["staff", "manager", "admin"].includes(role)) {
       const expected = ["Suất chiếu", "Soát vé"];
       if (role !== "staff") expected.push("Đơn đặt vé", "Báo cáo");
-      if (role === "admin") expected.push("Danh mục", "Người dùng");
+      if (role === "admin") expected.push("Danh mục", "Bình luận", "Người dùng");
       await expect(nav.getByRole("link")).toHaveText(expected);
     }
     const auth = page.locator("#cinema-auth-links");
@@ -257,7 +257,7 @@ for (const role of ["guest", "customer", "staff", "manager", "admin"]) {
       expect(login.x + login.width).toBeLessThan(register.x);
     }
     for (const [label, allowed] of [
-      ["Người dùng", role === "admin"], ["Danh mục", role === "admin"], ["Đơn đặt vé", ["admin", "manager"].includes(role)],
+      ["Người dùng", role === "admin"], ["Danh mục", role === "admin"], ["Bình luận", role === "admin"], ["Đơn đặt vé", ["admin", "manager"].includes(role)],
       ["Soát vé", ["admin", "manager", "staff"].includes(role)], ["Vé của tôi", false],
     ]) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveCount(allowed ? 1 : 0);
     await page.keyboard.press("Tab");

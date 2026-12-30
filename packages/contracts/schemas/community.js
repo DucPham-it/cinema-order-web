@@ -12,6 +12,12 @@ export const REACTION_TYPES = [
 
 export const reactionTypeSchema = z.enum(REACTION_TYPES);
 
+export const MODERATION_STATUSES = ["approved", "hidden"];
+
+export const moderationStatusSchema = z.enum(MODERATION_STATUSES);
+
+export const moderationKindSchema = z.enum(["post", "reply"]);
+
 export const uuidSchema = z.guid().toLowerCase();
 
 export const safeImageUrlSchema = z
@@ -88,6 +94,65 @@ export const createUploadUrlBodySchema = z.object({
   contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
   fileSize: z.number().int().min(1).max(5 * 1024 * 1024),
 });
+
+export const listAdminCommentsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  type: z.enum(["all", "post", "reply"]).default("all"),
+  status: z.enum(["all", "approved", "hidden"]).default("all"),
+  movieId: uuidSchema.optional(),
+  search: z.string().trim().max(200).optional(),
+});
+
+export const moderateContentBodySchema = z.object({
+  status: moderationStatusSchema,
+  reason: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+    z.string().trim().min(1).max(500).nullable().optional(),
+  ),
+});
+
+export const bulkDeleteItemSchema = z.object({
+  id: uuidSchema,
+  kind: moderationKindSchema,
+});
+
+export const bulkDeleteCommentsBodySchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("selected"),
+    items: z.array(bulkDeleteItemSchema).min(1).max(200),
+  }),
+  z.object({
+    mode: z.literal("filter"),
+    type: z.enum(["all", "post", "reply"]).default("all"),
+    status: z.enum(["all", "approved", "hidden"]).default("all"),
+    movieId: uuidSchema.optional(),
+    search: z.string().trim().max(200).optional(),
+  }),
+]);
+
+const optionalModerationReasonSchema = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+  z.string().trim().min(1).max(500).nullable().optional(),
+);
+
+export const bulkModerateCommentsBodySchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("selected"),
+    targetStatus: moderationStatusSchema,
+    reason: optionalModerationReasonSchema,
+    items: z.array(bulkDeleteItemSchema).min(1).max(200),
+  }),
+  z.object({
+    mode: z.literal("filter"),
+    targetStatus: moderationStatusSchema,
+    reason: optionalModerationReasonSchema,
+    type: z.enum(["all", "post", "reply"]).default("all"),
+    status: z.enum(["all", "approved", "hidden"]).default("all"),
+    movieId: uuidSchema.optional(),
+    search: z.string().trim().max(200).optional(),
+  }),
+]);
 
 // ======================================================
 // Response schemas
@@ -176,4 +241,57 @@ export const signedUploadResponseSchema = z.strictObject({
     "Content-Type": z.enum(["image/jpeg", "image/png", "image/webp"]),
   }),
   expiresInSeconds: z.number().int().min(1),
+});
+
+export const adminModerationAuthorSchema = z.strictObject({
+  id: uuidSchema,
+  fullName: z.string().min(1).max(120),
+  email: z.string().min(1).max(320),
+  role: z.enum(["customer", "staff", "manager", "admin"]),
+});
+
+export const adminModeratorSchema = z.strictObject({
+  id: uuidSchema,
+  fullName: z.string().min(1).max(120),
+});
+
+export const adminModerationItemSchema = z.strictObject({
+  id: uuidSchema,
+  kind: moderationKindSchema,
+  postId: uuidSchema,
+  parentCommentId: uuidSchema.nullable(),
+  author: adminModerationAuthorSchema,
+  movie: communityMovieTagSchema.nullable(),
+  content: z.string().min(1).max(5000),
+  imageUrl: z.string().max(2048).nullable(),
+  moderationStatus: moderationStatusSchema,
+  moderationReason: z.string().min(1).max(500).nullable(),
+  moderatedBy: adminModeratorSchema.nullable(),
+  moderatedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime().nullable(),
+});
+
+export const adminModerationCountsSchema = z.strictObject({
+  total: z.number().int().min(0),
+  approved: z.number().int().min(0),
+  hidden: z.number().int().min(0),
+});
+
+export const listAdminCommentsResponseSchema = z.strictObject({
+  items: z.array(adminModerationItemSchema),
+  pagination: communityPaginationSchema,
+  counts: adminModerationCountsSchema,
+});
+
+export const bulkDeleteCommentsResponseSchema = z.strictObject({
+  deletedPosts: z.number().int().min(0),
+  deletedReplies: z.number().int().min(0),
+  totalDeleted: z.number().int().min(0),
+});
+
+export const bulkModerateCommentsResponseSchema = z.strictObject({
+  updatedPosts: z.number().int().min(0),
+  updatedReplies: z.number().int().min(0),
+  totalUpdated: z.number().int().min(0),
 });

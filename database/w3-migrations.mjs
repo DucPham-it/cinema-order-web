@@ -11,6 +11,7 @@ const migrations = [
   "008_booking_showtime_snapshot.sql",
   "009_community_posts.sql",
   "010_payment_create_recovery.sql",
+  "011_community_moderation.sql",
 ];
 
 export async function migrateWeek3(client) {
