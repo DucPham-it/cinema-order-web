@@ -254,4 +254,64 @@ test("PostgreSQL 17 Knex migration and seed compatibility", {
     await client.query("DROP EVENT TRIGGER fail_snapshot_index");
     assert.deepEqual(await migrate(url), { adopted: migrations.slice(0, 7), applied: migrations.slice(7) });
   });
+
+  await t.test("enables community RLS policies idempotently and grants cinema_core_app full DML access", async t => {
+    const { client, url } = await database(t);
+    await run("migrate-w3", url);
+    await run("seed-w3", url);
+
+    // Re-running the standalone RLS SQL when policies already exist must succeed idempotently.
+    await client.query(await loadSql("012_community_rls_policies.sql"));
+
+    const { rows: tables } = await client.query(`
+      SELECT c.relname, c.relrowsecurity
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'cinema_core'
+        AND c.relname IN ('posts', 'post_comments', 'post_reactions')
+      ORDER BY c.relname
+    `);
+    assert.deepEqual(tables, [
+      { relname: "post_comments", relrowsecurity: true },
+      { relname: "post_reactions", relrowsecurity: true },
+      { relname: "posts", relrowsecurity: true },
+    ]);
+
+    const { rows: policies } = await client.query(`
+      SELECT tablename, policyname, cmd, roles::text[] AS roles
+      FROM pg_policies
+      WHERE schemaname = 'cinema_core'
+        AND tablename IN ('posts', 'post_comments', 'post_reactions')
+      ORDER BY tablename, policyname
+    `);
+    assert.deepEqual(policies, [
+      { tablename: "post_comments", policyname: "community_comments_core_access", cmd: "ALL", roles: ["cinema_core_app"] },
+      { tablename: "post_reactions", policyname: "community_reactions_core_access", cmd: "ALL", roles: ["cinema_core_app"] },
+      { tablename: "posts", policyname: "community_posts_core_access", cmd: "ALL", roles: ["cinema_core_app"] },
+    ]);
+
+    const { rows: [user] } = await client.query("SELECT id FROM cinema_core.users ORDER BY id LIMIT 1");
+    await client.query("SET ROLE cinema_core_app");
+    try {
+      const { rows: [post] } = await client.query(
+        "INSERT INTO cinema_core.posts (author_id, content) VALUES ($1, 'RLS smoke') RETURNING id",
+        [user.id],
+      );
+      const { rows: [comment] } = await client.query(
+        "INSERT INTO cinema_core.post_comments (post_id, author_id, content) VALUES ($1, $2, 'Reply') RETURNING id",
+        [post.id, user.id],
+      );
+      await client.query(
+        "INSERT INTO cinema_core.post_reactions (post_id, user_id, type) VALUES ($1, $2, 'like')",
+        [post.id, user.id],
+      );
+      assert.equal((await client.query("SELECT id FROM cinema_core.posts WHERE id = $1", [post.id])).rowCount, 1);
+      assert.equal((await client.query("SELECT id FROM cinema_core.post_comments WHERE id = $1", [comment.id])).rowCount, 1);
+      await client.query("DELETE FROM cinema_core.post_reactions WHERE post_id = $1 AND user_id = $2", [post.id, user.id]);
+      await client.query("DELETE FROM cinema_core.post_comments WHERE id = $1", [comment.id]);
+      await client.query("DELETE FROM cinema_core.posts WHERE id = $1", [post.id]);
+    } finally {
+      await client.query("RESET ROLE");
+    }
+  });
 });
