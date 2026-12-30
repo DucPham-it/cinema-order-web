@@ -21,16 +21,39 @@ npx supabase@3.8.0 link --project-ref <project-ref>
 
 Khi có DDL mới trong `database/`, thêm migration mới tương ứng vào
 `supabase/migrations/`. Giữ nguyên các phiên bản đã áp dụng.
-Kiểm tra tên dự án và danh sách SQL trước khi xác nhận lệnh push.
+## Đối chiếu lịch sử migration
+
+Từ checkout của SHA chuẩn bị triển khai, xác nhận Project Ref rồi chạy:
 
 ```sh
-npx supabase@3.8.0 db push --remote --dry-run
-npx supabase@3.8.0 db push --remote
+git rev-parse HEAD
+npx supabase@3.8.0 migration list --remote
 npx supabase@3.8.0 db push --remote --dry-run
 ```
 
-Lần cuối phải báo không còn migration chờ. Không reset database cloud,
-không chạy lại baseline bằng SQL Editor và không seed lại dữ liệu demo.
+So sánh hai cột Local và Remote theo **toàn bộ timestamp** trong tên file
+ở [migrations/](migrations/). Ví dụ, `20261228001100_community_moderation`
+và `20261230001100_payment_create_recovery` là hai phiên bản độc lập.
+Supabase còn có migration `20261226000800_cinestar_reference` riêng.
+Lịch sử cloud nằm trong `supabase_migrations.schema_migrations`. Các bảng
+lịch sử của runner local không xác nhận một phiên bản đã chạy trên cloud.
+
+| Kết quả đối chiếu | Cách xử lý |
+|---|---|
+| Mọi timestamp khớp và dry-run rỗng | Ghi SHA, Project Ref và kết quả vào bàn giao. |
+| Chỉ có ở Local, là phiên bản mới sau bản Remote cuối cùng | Đối chiếu từng file dry-run với phạm vi release. Sau khi xác nhận đúng project và phương án phục hồi, áp dụng các file chờ. |
+| Chỉ có ở Remote, có khoảng trống giữa các bản đã áp dụng, hoặc DDL đã tồn tại dù thiếu lịch sử | Dừng trước khi push. N2/N5 đối chiếu SHA đã deploy, file SQL và schema/dữ liệu thực tế trước khi quyết định cách khôi phục lịch sử. |
+
+Khi đã xác nhận danh sách migration chờ:
+
+```sh
+npx supabase@3.8.0 db push --remote
+npx supabase@3.8.0 migration list --remote
+npx supabase@3.8.0 db push --remote --dry-run
+```
+
+Sau khi áp dụng, hai cột phải khớp và dry-run phải rỗng. Giữ nguyên
+dữ liệu demo và các timestamp đã triển khai.
 
 ## Kết nối backend
 
