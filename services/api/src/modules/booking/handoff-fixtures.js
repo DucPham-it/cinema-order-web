@@ -314,7 +314,7 @@ export function buildHandoffFixtures({
   // Structured cases for SeatMap, Checkout, Payment and Tickets
   const testCases = [
     {
-      id: "N3-TC-SEATMAP-01",
+      id: "BOOKING-SEATMAP-01",
       target: "N5",
       feature: "SeatMap 3 seat kinds & couple = 1 position",
       input: { seatIds: [HANDOFF_IDS.seatA1, HANDOFF_IDS.seatB1, HANDOFF_IDS.seatC1] },
@@ -325,49 +325,49 @@ export function buildHandoffFixtures({
       },
     },
     {
-      id: "N3-TC-ORPHAN-01",
+      id: "BOOKING-ORPHAN-01",
       target: "N5",
       feature: "Orphan seat blocked in middle of segment (A2 with A4 sold leaves A3 orphaned)",
       input: { seatIds: [HANDOFF_IDS.seatA2] },
       expected: { status: 409, errorCode: "ORPHAN_SEAT", orphanedSeatId: HANDOFF_IDS.seatA3 },
     },
     {
-      id: "N3-TC-ORPHAN-02",
+      id: "BOOKING-ORPHAN-02",
       target: "N5",
       feature: "Edge seat or aisle-adjacent seat allowed (selecting A2+A3 leaves edge A1 open)",
       input: { seatIds: [HANDOFF_IDS.seatA2, HANDOFF_IDS.seatA3] },
       expected: { status: 201, allowed: true },
     },
     {
-      id: "N3-TC-PATCH-TTL-01",
+      id: "BOOKING-PATCH-TTL-01",
       target: "N5",
       feature: "PATCH atomic swap increments version and keeps expiresAt countdown unchanged",
       input: holdPatchSwap.request.body,
       expected: { status: 200, version: 2, expiresAt: holdExpiresAt },
     },
     {
-      id: "N3-TC-EXPIRY-01",
+      id: "BOOKING-EXPIRY-01",
       target: "N5",
       feature: "Hold expires after 5 minutes (capped at startsAt); expired hold cannot PATCH or book",
       input: { at: isoPlusMinutes(HOLD_TTL_MINUTES) },
       expected: { status: 409, errorCode: "HOLD_EXPIRED" },
     },
     {
-      id: "N3-TC-CHECKOUT-FREE-01",
+      id: "BOOKING-CHECKOUT-FREE-01",
       target: "N4",
       feature: "0 VND booking confirms immediately with paymentRequired=false and skips Payment",
       input: bookingCreateFreeCustomer.request.body,
       expected: { status: 201, bookingStatus: "confirmed", paymentRequired: false, totalVnd: 0 },
     },
     {
-      id: "N3-TC-CHECKOUT-COMBO-01",
+      id: "BOOKING-CHECKOUT-COMBO-01",
       target: "N4",
       feature: "Combo from another cinema is rejected with 409 COMBO_UNAVAILABLE",
       input: { comboId: HANDOFF_IDS.comboOtherCinema, quantity: 1 },
       expected: { status: 409, errorCode: "COMBO_UNAVAILABLE" },
     },
     {
-      id: "N3-TC-CANCEL-CUTOFF-01",
+      id: "BOOKING-CANCEL-CUTOFF-01",
       target: "N4",
       feature: `Confirmed booking within ${CANCELLATION_CUTOFF_MINUTES}m of startsAt is rejected`,
       input: { showtimeId: HANDOFF_IDS.showtimeNearStart, startsAt: showtimeNearStartsAt, now: baseNow },
@@ -378,7 +378,7 @@ export function buildHandoffFixtures({
   return {
     meta: {
       owner: "N3",
-      taskId: "W2-N3-AC28",
+      taskId: "booking-scenarios",
       baseNow,
       holdTtlMinutes: HOLD_TTL_MINUTES,
       maxHoldSeats: MAX_HOLD_SEATS,

@@ -42,7 +42,7 @@ services:
         condition: service_completed_successfully
     build: .
     network_mode: none
-    command: [node, scripts/n5-sandbox.mjs]
+    command: [node, scripts/sandbox-credentials.mjs]
     volumes:
       - master:/sandbox/master
       - db_keys:/sandbox/db
@@ -72,20 +72,20 @@ services:
 
   initialize:
     <<: *node
-    command: [node, --import, ./scripts/n5-sandbox-env.mjs, scripts/w2-db-handoff.mjs]
+    command: [node, --import, ./scripts/sandbox-env.mjs, scripts/initialize-test-db.mjs]
     volumes: [seed_keys:/sandbox/initialize:ro]
     environment:
       NODE_ENV: test
       SANDBOX_SERVICE: initialize
-      W2_MIGRATE_SCRIPT: database/migrate-w3.mjs
-      W2_SEED_SCRIPT: database/seed-w3.mjs
+      TEST_DB_MIGRATION_SCRIPT: database/migrate-test.mjs
+      TEST_DB_SEED_SCRIPT: database/seed-test.mjs
     depends_on:
       db:
         condition: service_healthy
 
   api:
     <<: *service
-    command: [node, --import, ./scripts/n5-sandbox-env.mjs, services/api/src/server.js]
+    command: [node, --import, ./scripts/sandbox-env.mjs, services/api/src/server.js]
     volumes: [api_keys:/sandbox/api:ro]
     environment:
       <<: *env
@@ -98,7 +98,7 @@ services:
 
   payment:
     <<: *service
-    command: [node, --import, ./scripts/n5-sandbox-env.mjs, services/payment/src/server.js]
+    command: [node, --import, ./scripts/sandbox-env.mjs, services/payment/src/server.js]
     volumes: [payment_keys:/sandbox/payment:ro]
     environment:
       <<: *env
@@ -111,7 +111,7 @@ services:
     build: .
     network_mode: service:api
     healthcheck: *health
-    command: [node, --import, ./scripts/n5-sandbox-env.mjs, services/notification/src/server.js]
+    command: [node, --import, ./scripts/sandbox-env.mjs, services/notification/src/server.js]
     volumes: [notification_keys:/sandbox/notification:ro]
     environment:
       <<: *env

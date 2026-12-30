@@ -9,7 +9,7 @@ import { bookingTicketRoutes } from "../packages/contracts/schemas/booking-ticke
 import { errorResponseSchema } from "../packages/contracts/schemas/responses.js";
 import { checkExamples, checkLinks } from "../scripts/lib/mock-examples.mjs";
 
-test("the active Core registry publishes all N3 operations with owner inputs and guest headers", () => {
+test("the active Core registry publishes all Booking and Tickets operations with owner inputs and guest headers", () => {
   const core = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
   const baseline = JSON.parse(readFileSync("packages/contracts/baseline/openapi.core.json", "utf8"));
   const routes = modules.filter(module => module.service === "core").flatMap(module => module.routes);

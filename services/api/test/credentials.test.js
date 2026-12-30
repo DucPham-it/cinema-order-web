@@ -205,7 +205,7 @@ describe("Ticket credentials", () => {
 });
 
 
-describe("W3-N1-AC15: Credential and ticket validation", () => {
+describe("Credential and ticket validation", () => {
   const crypto = createCredentialCrypto(env);
 
   it.each(["hold", "booking"])(
@@ -287,7 +287,7 @@ describe("W3-N1-AC15: Credential and ticket validation", () => {
 });
 
 
-describe("W3-N1-AC16: Fixed keys and fail-closed", () => {
+describe("Fixed keys and fail-closed", () => {
   it("preserves booking credentials after restart", () => {
     const first = createCredentialCrypto(env);
     const restarted = createCredentialCrypto({ ...env });

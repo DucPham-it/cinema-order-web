@@ -17,5 +17,5 @@ Các đường dẫn HTTP dưới `/api/v1`.
 Chạy từ thư mục gốc.
 
 ```sh
-npx vitest run test/check-in-limiter.test.js services/api/test/week3-n2.test.js services/api/test/operations-reporting-core.postgres.test.js
+npx vitest run test/check-in-limiter.test.js services/api/test/operations-reporting.test.js services/api/test/operations-reporting-core.postgres.test.js
 ```

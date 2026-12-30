@@ -20,12 +20,12 @@ const testEnv = {
   TICKET_SECRET: Buffer.alloc(32, 22).toString("base64"),
 };
 
-describe("W2-N3-AC04: Booking & Tickets seed module", () => {
+describe("Booking & Tickets seed module", () => {
   it("fails closed when Core credential secrets are missing", () => {
     expect(() => buildBookingTicketSeedData({ env: {} })).toThrow();
   });
 
-  it("builds consistent holds, bookings, seats, tickets, check-ins, and outbox using N1 helper", () => {
+  it("builds consistent holds, bookings, seats, tickets, check-ins, and outbox using the shared credential helper", () => {
     const data = buildBookingTicketSeedData({
       env: testEnv,
       now: new Date("2026-12-20T10:00:00Z"),

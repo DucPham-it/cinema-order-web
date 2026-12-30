@@ -17,5 +17,5 @@ Các đường dẫn HTTP dưới `/api/v1`.
 Chạy từ thư mục gốc.
 
 ```sh
-npx vitest run services/api/test/booking services/api/test/week3-n3.postgres.test.js
+npx vitest run services/api/test/booking services/api/test/booking-lifecycle.postgres.test.js
 ```

@@ -617,7 +617,7 @@ describeOutboxPg("Auth outbox: Core to Notification over HTTP", () => {
 
 describePg("Auth: real PostgreSQL integration", () => {
     it.each(["wrong-key", "wrong-aad", "wrong-tag"])(
-    "W3-N1-AC16: rejects %s without sending email",
+    "rejects %s without sending email",
     async (scenario) => {
       await withRealDatabase(
         async ({ db, post, email, events, readAction }) => {

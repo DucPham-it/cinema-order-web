@@ -7,7 +7,7 @@ import {
   auditoriumFilters, cinemaFilters, comboBody, movieBody, priceRuleBody, showtimeFilters, suggestions,
 } from "../schemas/catalog.js";
 
-test("N2 metadata replaces all 49 remaining operations and keeps the published examples and authorization", () => {
+test("Catalog metadata replaces all 49 remaining operations and keeps the published examples and authorization", () => {
   const catalog = catalogModule(baselines.core);
   expect(catalog.routes).toHaveLength(49);
   const registered = modules.some(({ service, routes }) =>

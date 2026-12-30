@@ -17,5 +17,5 @@ Các đường dẫn HTTP dưới `/api/v1`.
 Chạy từ thư mục gốc.
 
 ```sh
-npx vitest run test/showtimes.scope.test.js services/api/test/n2-regressions.test.js
+npx vitest run test/showtimes.scope.test.js services/api/test/catalog-showtime-regressions.test.js
 ```

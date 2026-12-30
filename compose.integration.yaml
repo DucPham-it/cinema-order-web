@@ -1,0 +1,132 @@
+# Separate from the existing demo Compose. No starter SQL, persistent volume, or cloud DB.
+name: cinema-integration-test
+
+x-backend: &backend
+  build: .
+  networks: [test]
+  depends_on:
+    initialize:
+      condition: service_completed_successfully
+  healthcheck: &service-health
+    test:
+      - CMD
+      - node
+      - -e
+      - "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+    interval: 5s
+    timeout: 3s
+    retries: 20
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: cinema_w2_test
+      POSTGRES_USER: cinema_test
+      POSTGRES_PASSWORD: local-test-only
+    tmpfs: [/var/lib/postgresql/data]
+    networks: [test]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U cinema_test -d cinema_w2_test']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  initialize:
+    build: .
+    command: [node, scripts/initialize-test-db.mjs]
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
+      TEST_DB_MIGRATION_SCRIPT: ${TEST_DB_MIGRATION_SCRIPT:-}
+      TEST_DB_SEED_SCRIPT: ${TEST_DB_SEED_SCRIPT:-}
+      TEST_SEED_PASSWORD: ${TEST_SEED_PASSWORD:-}
+      CORE_CREDENTIAL_KEY: ${CORE_CREDENTIAL_KEY:-}
+      TICKET_SECRET: ${TICKET_SECRET:-}
+    networks: [test]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    command: [node, services/api/src/server.js]
+    environment:
+      NODE_ENV: test
+      PORT: 3000
+      DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
+      WEB_ORIGIN: http://localhost:4180
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
+      CORE_CREDENTIAL_KEY: ${CORE_CREDENTIAL_KEY:-}
+      TICKET_SECRET: ${TICKET_SECRET:-}
+      CORE_OUTBOX_KEY: ${CORE_OUTBOX_KEY:-}
+      NOTIFICATION_BASE_URL: http://127.0.0.1:3002/api/v1
+      SERVICE_TOKEN_ISSUER: cinema-services
+      CORE_TO_NOTIFICATION_API_KEY: ${CORE_TO_NOTIFICATION_API_KEY:-}
+      CORE_SERVICE_PRIVATE_KEY: ${CORE_SERVICE_PRIVATE_KEY:-}
+      PAYMENT_BASE_URL: http://payment:3001/api/v1
+      CORE_TO_PAYMENT_API_KEY: ${CORE_TO_PAYMENT_API_KEY:-}
+      PAYMENT_TO_CORE_API_KEY: ${PAYMENT_TO_CORE_API_KEY:-}
+      PAYMENT_SERVICE_PUBLIC_KEY: ${PAYMENT_SERVICE_PUBLIC_KEY:-}
+      PAYMENT_WEBHOOK_HMAC_SECRET: ${PAYMENT_WEBHOOK_HMAC_SECRET:-}
+      PAYMENT_SIMULATION_ENABLED: "true"
+
+  payment:
+    <<: *backend
+    command: [node, services/payment/src/server.js]
+    environment:
+      NODE_ENV: test
+      PORT: 3001
+      DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
+      CORE_BASE_URL: http://api:3000/api/v1
+      CORE_TO_PAYMENT_API_KEY: ${CORE_TO_PAYMENT_API_KEY:-}
+      CORE_SERVICE_PUBLIC_KEY: ${CORE_SERVICE_PUBLIC_KEY:-}
+      PAYMENT_TO_CORE_API_KEY: ${PAYMENT_TO_CORE_API_KEY:-}
+      PAYMENT_SERVICE_PRIVATE_KEY: ${PAYMENT_SERVICE_PRIVATE_KEY:-}
+      PAYMENT_WEBHOOK_HMAC_SECRET: ${PAYMENT_WEBHOOK_HMAC_SECRET:-}
+      SERVICE_TOKEN_ISSUER: cinema-services
+      PAYMENT_SIMULATION_ENABLED: "true"
+
+  notification:
+    # Core permits plain HTTP only on loopback. Share the test network
+    # namespace while keeping separate containers and health checks.
+    build: .
+    network_mode: service:api
+    healthcheck: *service-health
+    command: [node, services/notification/src/server.js]
+    environment:
+      NODE_ENV: test
+      PORT: 3002
+      DATABASE_URL: postgresql://cinema_test:local-test-only@db:5432/cinema_w2_test
+      MAIL_TRANSPORT: smtp
+      MAIL_ACTION_ORIGIN: http://localhost:4180
+      MAIL_FROM: cinema@example.test
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      CORE_TO_NOTIFICATION_API_KEY: ${CORE_TO_NOTIFICATION_API_KEY:-}
+      CORE_SERVICE_PUBLIC_KEY: ${CORE_SERVICE_PUBLIC_KEY:-}
+      SERVICE_TOKEN_ISSUER: cinema-services
+
+  mailpit:
+    image: axllent/mailpit:v1
+    networks: [test, local]
+    ports: ['127.0.0.1:8026:8025']
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    networks: [test, local]
+    ports: ['127.0.0.1:4180:80']
+    depends_on:
+      api:
+        condition: service_healthy
+      payment:
+        condition: service_healthy
+      notification:
+        condition: service_healthy
+
+networks:
+  local: {}
+  test:
+    internal: true

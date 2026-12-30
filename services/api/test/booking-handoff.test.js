@@ -29,7 +29,7 @@ import {
   isWithinCancellationWindow,
 } from "../src/modules/booking/rules.js";
 
-describe("W2-N3-AC28: N5/N4 handoff fixtures & test cases", () => {
+describe("Booking flow fixtures and scenarios", () => {
   const fixtures = buildHandoffFixtures();
 
   it("includes all 3 seat kinds (standard, vip, couple), multi-segment aisle, and combo fixtures", () => {

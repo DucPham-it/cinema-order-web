@@ -67,12 +67,12 @@ function authHeaders(accessToken) {
 }
 
 test(
-  "W3-N1-AC14: Admin provisions Staff and Manager with direct login and cinema scope",
+  "Admin provisions Staff and Manager with direct login and cinema scope",
   async ({ page, browser, request, baseURL }) => {
-    const adminPassword = process.env.W3_SEED_PASSWORD;
+    const adminPassword = process.env.TEST_SEED_PASSWORD;
 
     expect(Boolean(adminPassword),
-      "Set W3_SEED_PASSWORD before running AC14",
+      "Set TEST_SEED_PASSWORD for the Staff lifecycle suite",
     ).toBe(true);
 
     const suffix = randomUUID();
@@ -107,15 +107,15 @@ test(
 
     const accounts = [
       {
-        email: `n1-staff-${suffix}@example.test`,
-        fullName: "N1 E2E Staff",
+        email: `auth-staff-${suffix}@example.test`,
+        fullName: "E2E Staff",
         role: "staff",
         cinemaId,
         password: initialPassword,
       },
       {
-        email: `n1-manager-${suffix}@example.test`,
-        fullName: "N1 E2E Manager",
+        email: `auth-manager-${suffix}@example.test`,
+        fullName: "E2E Manager",
         role: "manager",
         cinemaId,
         password: initialPassword,
@@ -333,11 +333,11 @@ test(
 
 
 test(
-  "W3-N1-AC14: Staff password lifecycle and session revocation",
+  "Staff password lifecycle and session revocation",
   async ({ page, browser, request, baseURL }) => {
-    const adminPassword = process.env.W3_SEED_PASSWORD;
+    const adminPassword = process.env.TEST_SEED_PASSWORD;
 
-    const email = `n1-staff-${randomUUID()}@example.test`;
+    const email = `auth-staff-${randomUUID()}@example.test`;
 
     const initialPassword = `Aa1!${randomUUID()}`;
     const changedPassword = `Bb2!${randomUUID()}`;
@@ -373,7 +373,7 @@ test(
         headers: adminHeaders,
         data: {
           email,
-          fullName: "N1 Password E2E",
+          fullName: "Password E2E",
           role: "staff",
           cinemaId,
           password: initialPassword,

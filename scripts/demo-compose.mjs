@@ -7,12 +7,13 @@ import { isDeepStrictEqual as same } from "node:util";
 import { parse } from "yaml";
 import { composeEnv } from "./lib/test-env.mjs";
 
+// Keep the ownership labels and lock name used by existing demo stacks.
 const project = "cinema-demo";
 const roles = { api: "core", payment: "payment", notification: "notification" };
 const defaults = ["database/migrate-demo.mjs", "database/seed-demo.mjs"];
 
 export function demoModel(runners = defaults) {
-  const model = parse(readFileSync("docker-compose.w2-test.yml", "utf8"), { merge: true });
+  const model = parse(readFileSync("compose.integration.yaml", "utf8"), { merge: true });
   delete model["x-backend"];
   model.name = project;
   const { db, initialize, web, mailpit } = model.services;
@@ -24,7 +25,7 @@ export function demoModel(runners = defaults) {
   db.healthcheck.test = ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "demo_owner", "-d", "cinema_demo"];
   if (runners.length !== 2 || !runners.every((p, i) =>
     /^database\/[a-z0-9-]+-demo\.mjs$/.test(p) && p.startsWith(i ? "database/seed-" : "database/migrate-"))) {
-    throw new Error("Expected dedicated N2 demo runners");
+    throw new Error("Expected dedicated demo runners");
   }
   // Both paths are restricted to the literal filename alphabet above.
   initialize.command = ["sh", "-ec", "node " + runners[0] + " && node " + runners[1]];
@@ -158,7 +159,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (runDemo(action, process.env)) {
     console.log(action === "check" ? "PASS demo configuration only" : "Demo " + action + " completed");
   } else {
-    console.error("Demo stopped. Check Docker, cinema-demo-n5-lock, project ownership, dedicated N2 demo runners and seed password.");
+    console.error("Demo stopped. Check Docker, cinema-demo-n5-lock, project ownership, dedicated demo runners and seed password.");
     process.exitCode = 1;
   }
 }

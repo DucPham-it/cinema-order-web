@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { createN5FormFixtures } from "./mock-n5-forms.mjs";
+import { createAccountFormFixtures } from "./mock-account-forms.mjs";
 import { createMockSeatHolds } from "./mock-seat-holds.mjs";
 import { createMockBookingPayments } from "./mock-booking-payments.mjs";
 
@@ -8,7 +8,7 @@ const basePath = "/api/v1";
 const allowedOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
 const corePort = Number(process.env.MOCK_CORE_PORT ?? 4010);
 const services = { core: corePort, payment: corePort + 1, notification: corePort + 2 };
-const n5Fixtures = process.env.MOCK_N5_FORMS === "1" ? createN5FormFixtures() : null;
+const accountFormFixtures = process.env.MOCK_ACCOUNT_FORMS === "1" ? createAccountFormFixtures() : null;
 
 // Apply list filters to the matching examples. Explicit __status returns the original example.
 function listExample(url, example, movieDetails) {
@@ -87,8 +87,8 @@ for (const [service, port] of Object.entries(services)) {
 
     const route = routes.find(({ method, matcher }) => req.method === method && matcher.test(url.pathname));
     const mockStatus = url.searchParams.get("__status");
-    if (service === "core" && n5Fixtures && !mockStatus) {
-      try { if (await n5Fixtures(req, res, url.pathname.slice(basePath.length))) return; }
+    if (service === "core" && accountFormFixtures && !mockStatus) {
+      try { if (await accountFormFixtures(req, res, url.pathname.slice(basePath.length))) return; }
       catch { res.writeHead(500, { "Content-Type": "application/json" }).end(JSON.stringify({ success: false, statusCode: 500, message: "Mock fixture failed" })); return; }
     }
     const path = url.pathname.slice(basePath.length);

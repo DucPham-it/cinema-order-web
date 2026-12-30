@@ -1,12 +1,12 @@
 import { demoDatabaseUrl, demoRolePasswords, verifyDemoDatabase } from "./demo-database.mjs";
 import { reportDatabaseTask, withLocalDatabase } from "./local-database.mjs";
-import { migrateWeek3 } from "./w3-migrations.mjs";
+import { migrateLocalSchema } from "./knex-migrations.mjs";
 
 await reportDatabaseTask(async () => {
   const url = demoDatabaseUrl();
   const passwords = demoRolePasswords();
   await withLocalDatabase(url, verifyDemoDatabase, async (db, connection) => {
-    await migrateWeek3(db, connection);
+    await migrateLocalSchema(db, connection);
     for (const [role, password] of passwords) {
       const { rows: [{ command }] } = await connection.query(
         "SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', $1::text, $2::text) AS command", [role, password],

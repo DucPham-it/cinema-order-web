@@ -529,7 +529,7 @@ test("Core rejects oversized JSON with 413", async () => {
 });
 
 
-test("W3-N1-AC17: Core rejects oversized login body safely", async () => {
+test("Core rejects oversized login body safely", async () => {
   const { app, conditions, apiRouter } = coreApp(null);
   const routerSpy = vi.spyOn(apiRouter, "handle");
   const secret = "SECRET_MUST_NOT_BE_EXPOSED";
@@ -570,7 +570,7 @@ test("W3-N1-AC17: Core rejects oversized login body safely", async () => {
   routerSpy.mockRestore();
 });
 
-  test("W3-N1-AC19: Core compression and security headers", async () => {
+  test("Core compression and security headers", async () => {
   const { app, apiRouter } = coreApp(null);
 
   const payload = {
@@ -666,7 +666,7 @@ test("W3-N1-AC17: Core rejects oversized login body safely", async () => {
   }
 });
 
-test("W3-N1-AC18: Login IP limiter blocks the 11th request", async () => {
+test("Login IP limiter blocks the 11th request", async () => {
   const { app, apiRouter, conditions } = coreApp(null);
 
   const routerSpy = vi.spyOn(apiRouter, "handle");

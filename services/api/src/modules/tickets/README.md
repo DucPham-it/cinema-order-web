@@ -15,5 +15,5 @@ Module dùng trong Booking và outbox. DTO vé xuất hiện trong `GET /booking
 Chạy từ thư mục gốc.
 
 ```sh
-npx vitest run services/api/test/tickets-issuance.test.js services/api/test/booking-contracts.test.js services/api/test/week3-n3.postgres.test.js
+npx vitest run services/api/test/tickets-issuance.test.js services/api/test/booking-contracts.test.js services/api/test/booking-lifecycle.postgres.test.js
 ```

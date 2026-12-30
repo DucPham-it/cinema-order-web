@@ -54,7 +54,7 @@ export function isolated(profile, rows) {
 export async function probeRoles(client, profile) {
   await client.query("BEGIN READ ONLY");
   try {
-    const { rows } = await client.query(file("database/verify-w3-roles.sql"));
+    const { rows } = await client.query(file("database/verify-runtime-roles.sql"));
     return isolated(profile, rows);
   } finally {
     await client.query("ROLLBACK");

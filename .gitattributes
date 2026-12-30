@@ -1,1 +1,1 @@
-scripts/n5-compose-acceptance.sh text eol=lf
+scripts/compose-acceptance.sh text eol=lf

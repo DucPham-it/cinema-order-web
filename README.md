@@ -85,7 +85,7 @@ Khi phát triển riêng từng tiến trình, xem [Core API](services/api/READM
 
 | Môi trường | Công cụ |
 |---|---|
-| Sandbox và CI local | Compose gọi [migrate-w3.mjs](database/migrate-w3.mjs) rồi [seed-w3.mjs](database/seed-w3.mjs) trên DB test. |
+| Sandbox và CI local | Compose gọi [migrate-test.mjs](database/migrate-test.mjs) rồi [seed-test.mjs](database/seed-test.mjs) trên DB test. |
 | Demo local | Runner demo gọi [migrate-demo.mjs](database/migrate-demo.mjs) rồi [seed-demo.mjs](database/seed-demo.mjs) trên DB demo tạm và có role riêng. |
 | PostgreSQL starter | `docker-compose.yml` nạp SQL khởi tạo khi volume rỗng. Dùng sandbox hoặc demo để chạy đủ nghiệp vụ. |
 | Supabase production | Theo [quy trình Supabase](supabase/README.md) để đối chiếu project, lịch sử và migration chờ. Runner và seed local chỉ dành cho DB cục bộ. |
@@ -116,7 +116,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-[CI](.github/workflows/verify.yml) thiết lập PostgreSQL 17 cô lập và chạy kiểm tra readiness, deployment, release, Compose, kiểm thử bảo mật và E2E. Xem [hướng dẫn E2E](tests/e2e/README.md) để chạy các nhóm Compose và smoke với API thật. `npm run verify:w2` ghi báo cáo vào `test-results/verification/`.
+[CI](.github/workflows/verify.yml) thiết lập PostgreSQL 17 cô lập và chạy kiểm tra readiness, deployment, release, Compose, kiểm thử bảo mật và E2E. Xem [hướng dẫn E2E](tests/e2e/README.md) để chạy các nhóm Compose và smoke với API thật. `npm run verify:local` ghi báo cáo vào `test-results/verification/`. Compose tích hợp dùng `compose.integration.yaml` và ghi tổng hợp vào `test-results/compose-e2e/`.
 
 Minh chứng nộp đồ án gồm [bộ đo ngày 30/12](docs/perf/final-2026-12-30/README.md), [EXPLAIN ANALYZE cho danh mục](docs/perf/catalog-pagination-2026-12-29/README.md), [CSR/SSR, coverage và kiểm tra dependency](docs/perf/production-2026-12-28/readme.md). [Kết quả xác minh đã lưu](docs/verification) là dữ liệu của lần chạy gốc. Ghi nhận đóng góp qua [lịch sử commit](https://github.com/DucPham-it/cinema-order-web/commits/main/) và [Pull Request](https://github.com/DucPham-it/cinema-order-web/pulls?q=is%3Apr).
 

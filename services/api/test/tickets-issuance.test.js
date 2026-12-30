@@ -66,7 +66,7 @@ function createCollisionMockTrx(existingCodes, failWithError = null) {
   return { trx, attempts };
 }
 
-describe("W2-N3-AC24: Ticket UNIQUE(ticket_public_code) collision handling", () => {
+describe("Ticket UNIQUE(ticket_public_code) collision handling", () => {
   it("retries up to 10 total attempts on public-code collision and succeeds on a free code", async () => {
     const repo = createTicketsRepository({});
     const sequence = ["AAAAA", "AAAAA", "BBBBB", "CCCCC"];
@@ -117,7 +117,7 @@ describe("W2-N3-AC24: Ticket UNIQUE(ticket_public_code) collision handling", () 
   });
 });
 
-describe("W2-N3-AC03 & AC23: Ticket QR visibility and immutable outbox retry", () => {
+describe("Ticket QR visibility and immutable outbox retry", () => {
   const credentials = createCredentialCrypto(env);
 
   it("returns canonical 8-char qrToken only for confirmed + valid tickets and never on operations DTO", () => {
@@ -193,7 +193,7 @@ describe("W2-N3-AC03 & AC23: Ticket QR visibility and immutable outbox retry", (
   });
 });
 
-describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and startup recovery", () => {
+describe("Sequential Booking outbox worker, 202 polling, and startup recovery", () => {
   const credentials = createCredentialCrypto(env);
 
   it("handles startup recovery, 202 processing polling without consuming retry quota, and max 4 attempts", async () => {

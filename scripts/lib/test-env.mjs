@@ -4,7 +4,7 @@ const secret = () => randomBytes(32).toString("base64");
 
 export function seedEnv(password) {
   return {
-    W3_SEED_PASSWORD: password || secret(),
+    TEST_SEED_PASSWORD: password || secret(),
     CORE_CREDENTIAL_KEY: secret(),
     TICKET_SECRET: secret(),
   };
@@ -15,7 +15,7 @@ export function composeEnv(source = {}) {
   const paymentKeys = generateKeyPairSync("ed25519");
 
   return {
-    ...seedEnv(source.W3_SEED_PASSWORD),
+    ...seedEnv(source.TEST_SEED_PASSWORD),
 
     JWT_ACCESS_SECRET: secret(),
     CORE_OUTBOX_KEY: secret(),

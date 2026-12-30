@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { Client } from "pg";
 import { seedEnv } from "../scripts/lib/test-env.mjs";
 import { testDatabaseUrl, withLocalDatabase, runtimeRoles } from "../database/local-database.mjs";
-import { migrateWeek3, migrations, schemaFingerprint } from "../database/w3-migrations.mjs";
+import { migrateLocalSchema, migrations, schemaFingerprint } from "../database/knex-migrations.mjs";
 import { loadSql, withoutTransaction } from "../database/local-sql.mjs";
 import legacySchemas from "../database/legacy-schemas.json" with { type: "json" };
 
@@ -120,7 +120,7 @@ test("PostgreSQL 17 Knex migration and seed compatibility", {
     return { client, url };
   }
 
-  const migrate = url => withLocalDatabase(url, null, migrateWeek3);
+  const migrate = url => withLocalDatabase(url, null, migrateLocalSchema);
   const fixtureEnv = seedEnv();
   const run = (script, url, settings = {}) => exec(process.execPath, [`database/${script}.mjs`], {
     env: { ...process.env, ...fixtureEnv, NODE_ENV: "test", DATABASE_URL: url.href, ...settings },

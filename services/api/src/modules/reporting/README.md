@@ -17,5 +17,5 @@ Dữ liệu đọc từ đơn và suất chiếu trong `cinema_core`, cùng dữ
 Chạy từ thư mục gốc.
 
 ```sh
-npx vitest run services/api/test/week3-n2.test.js services/api/test/operations-reporting-core.postgres.test.js
+npx vitest run services/api/test/operations-reporting.test.js services/api/test/operations-reporting-core.postgres.test.js
 ```

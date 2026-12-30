@@ -51,9 +51,9 @@ Run `node --test test/booking-adapter.test.js test/contracts.test.js` after gene
 
 ## Operation inventory
 
-Run `node packages/contracts/registry/inventory.mjs` from the repository root. The [reviewed snapshot](fixtures/w2-n5-registry.json) lists each service, method and path, grouped by baseline tag or first URL segment. Metadata coverage counts registered operations, not implemented endpoints. The summary is separate from test coverage.
+Run `node packages/contracts/registry/inventory.mjs` from the repository root. The [reviewed snapshot](fixtures/registry-snapshot.json) lists each service, method and path, grouped by baseline tag or first URL segment. Metadata coverage counts registered operations, not implemented endpoints. The summary is separate from test coverage.
 
-After changing route metadata, run `node packages/contracts/registry/inventory.mjs --write` and inspect the diff alongside the generated specs. The check detects lost metadata, removed operations, unknown or duplicate registrations, security requirement changes and lost JSON examples. Explicit contract changes require owner review. Keep the old snapshot until the change has been assessed. Run `node --test test/n5-readiness.test.js` and `npm run contracts:check` before submitting.
+After changing route metadata, run `node packages/contracts/registry/inventory.mjs --write` and inspect the diff alongside the generated specs. The check detects lost metadata, removed operations, unknown or duplicate registrations, security requirement changes and lost JSON examples. Explicit contract changes require owner review. Keep the old snapshot until the change has been assessed. Run `node --test test/release-readiness.test.js` and `npm run contracts:check` before submitting.
 
 ### Google OAuth
 

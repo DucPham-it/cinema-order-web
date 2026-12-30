@@ -5,24 +5,24 @@ import { expect, test } from "@playwright/test";
 import { simulatePayment } from "./mock-payment.js";
 
 const {
-  W3_E2E_GUEST_SHOWTIME_ID: guestShowtime,
-  W3_E2E_GUEST_SEAT: guestSeat,
-  W3_E2E_FREE_SHOWTIME_ID: freeShowtime,
-  W3_E2E_FREE_SEAT: freeSeat,
-  W3_E2E_CUSTOMER_PAID_SHOWTIME_ID: customerPaidShowtime,
-  W3_E2E_CUSTOMER_PAID_SEAT: customerPaidSeat,
-  W3_E2E_CUSTOMER_CANCEL_SHOWTIME_ID: customerCancelShowtime,
-  W3_E2E_CUSTOMER_CANCEL_SEAT: customerCancelSeat,
-  W3_E2E_CUSTOMER_PATCH_SHOWTIME_ID: customerPatchShowtime,
-  W3_E2E_CUSTOMER_PATCH_SEAT: customerPatchSeat,
-  W3_E2E_CUSTOMER_PATCH_COMPETING_SEAT_ID: competingSeatId,
-  W3_E2E_CUSTOMER_FAILED_SHOWTIME_ID: customerFailedShowtime,
-  W3_E2E_CUSTOMER_FAILED_SEAT: customerFailedSeat,
-  W3_E2E_CUSTOMER_EMAIL: customerEmail,
-  W3_E2E_OTHER_EMAIL: otherEmail,
-  W3_E2E_CUSTOMER_PASSWORD: customerPassword,
+  E2E_BOOKING_GUEST_SHOWTIME_ID: guestShowtime,
+  E2E_BOOKING_GUEST_SEAT: guestSeat,
+  E2E_BOOKING_FREE_SHOWTIME_ID: freeShowtime,
+  E2E_BOOKING_FREE_SEAT: freeSeat,
+  E2E_BOOKING_CUSTOMER_PAID_SHOWTIME_ID: customerPaidShowtime,
+  E2E_BOOKING_CUSTOMER_PAID_SEAT: customerPaidSeat,
+  E2E_BOOKING_CUSTOMER_CANCEL_SHOWTIME_ID: customerCancelShowtime,
+  E2E_BOOKING_CUSTOMER_CANCEL_SEAT: customerCancelSeat,
+  E2E_BOOKING_CUSTOMER_PATCH_SHOWTIME_ID: customerPatchShowtime,
+  E2E_BOOKING_CUSTOMER_PATCH_SEAT: customerPatchSeat,
+  E2E_BOOKING_CUSTOMER_PATCH_COMPETING_SEAT_ID: competingSeatId,
+  E2E_BOOKING_CUSTOMER_FAILED_SHOWTIME_ID: customerFailedShowtime,
+  E2E_BOOKING_CUSTOMER_FAILED_SEAT: customerFailedSeat,
+  E2E_BOOKING_CUSTOMER_EMAIL: customerEmail,
+  E2E_BOOKING_OTHER_EMAIL: otherEmail,
+  E2E_BOOKING_CUSTOMER_PASSWORD: customerPassword,
 } = process.env;
-const password = customerPassword || process.env.W3_SEED_PASSWORD;
+const password = customerPassword || process.env.TEST_SEED_PASSWORD;
 
 async function holdSeat(page, showtime, seat) {
   await page.goto("/showtimes/" + encodeURIComponent(showtime) + "/seats");

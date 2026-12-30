@@ -142,9 +142,9 @@ test("ShowtimeDetail is retained for live references but not after Catalog publi
   assert.deepEqual(buildSpecs({ ...baselines, core }, modules).core.components.schemas.ShowtimeDetail, detail);
 });
 
-test("default registry publishes all 49 N2 Catalog operations and matches the reviewed preview", () => {
+test("default registry publishes all 49 Catalog operations and matches the reviewed preview", () => {
   const catalog = catalogModule(baselines.core);
-  const snapshot = JSON.parse(readFileSync("packages/contracts/fixtures/w2-n5-registry.json", "utf8"));
+  const snapshot = JSON.parse(readFileSync("packages/contracts/fixtures/registry-snapshot.json", "utf8"));
   const published = buildSpecs(baselines, modules);
   const report = inventory(baselines, modules, published, snapshot.operations);
   assert.equal(report.baseline, 0);
@@ -259,7 +259,7 @@ test("movie requests and responses allow empty or distinct genreIds and reject d
 });
 
 test("reviewed inventory blocks a single Catalog fallback or duplicate registration", () => {
-  const snapshot = JSON.parse(readFileSync("packages/contracts/fixtures/w2-n5-registry.json", "utf8"));
+  const snapshot = JSON.parse(readFileSync("packages/contracts/fixtures/registry-snapshot.json", "utf8"));
   const incomplete = modules.map(owner => owner.service !== "core" ? owner : {
     ...owner, routes: owner.routes.filter(r => !(r.path === "/movies" && r.method === "get")),
   });
@@ -487,7 +487,7 @@ test("Catalog preview covers both registries and requires the complete Google pa
 });
 
 test("preview detects drift and missing files for all services without touching published or browser output", async t => {
-  const project = mkdtempSync(join(tmpdir(), "n5-catalog-"));
+  const project = mkdtempSync(join(tmpdir(), "catalog-preview-"));
   t.after(() => rmSync(project, { recursive: true, force: true }));
   const catalog = catalogModule(baselines.core);
   const run = (...args) => generate([...previewArgs, ...args], project, () => catalog);
@@ -627,7 +627,7 @@ test("Booking retains public header spelling and a referenced nullable Ticket sc
   assert.deepEqual(components.schemas.Ticket.properties.qrToken.type, ["string", "null"]);
 });
 
-test("N4 routes use owner schemas in the correct service and retain HTTP contracts", () => {
+test("Payment routes use service schemas in the correct service and retain HTTP contracts", () => {
   const published = buildSpecs(baselines, modules);
   const root = "/internal/payments";
   for (const [service, path, status] of [

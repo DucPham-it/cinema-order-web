@@ -8,9 +8,9 @@ if (process.env.NODE_ENV !== "test" || !["postgresql:", "postgres:"].includes(ur
     url.search || url.hash) {
   throw new Error("N4 fixtures require an isolated PostgreSQL test database");
 }
-const password = process.env.W3_SEED_PASSWORD;
+const password = process.env.TEST_SEED_PASSWORD;
 if (!password || password.length < 8 || Buffer.byteLength(password) > 72) {
-  throw new Error("Set W3_SEED_PASSWORD for the disposable Customer accounts");
+  throw new Error("Set TEST_SEED_PASSWORD for the disposable Customer accounts");
 }
 const passwordHash = await bcrypt.hash(password, 10);
 const db = knex({ client: "pg", connection: url.href });
@@ -20,15 +20,15 @@ try {
     const suffix = randomUUID();
     const now = (await trx.raw("SELECT now() AS now")).rows[0].now;
     const table = name => trx.withSchema("cinema_core").table(name);
-    const customerEmail = `n4-customer-${suffix}@example.test`;
-    const otherEmail = `n4-other-${suffix}@example.test`;
+    const customerEmail = `booking-customer-${suffix}@example.test`;
+    const otherEmail = `booking-other-${suffix}@example.test`;
     await table("users").insert([customerEmail, otherEmail].map(email => ({
       email, role: "customer", full_name: "N4 Customer", password_hash: passwordHash, email_verified_at: now,
     })));
     const [cinema] = await table("cinemas").insert({ name: `W3 N4 ${suffix}`, address: "Test" }).returning("id");
     const [room] = await table("auditoriums").insert({ cinema_id: cinema.id, name: "E2E" }).returning("id");
     const [movie] = await table("movies").insert({
-      title: "W3 N4 E2E", slug: `n4-${suffix}`, synopsis: "", duration_minutes: 90,
+      title: "Booking E2E", slug: `booking-e2e-${suffix}`, synopsis: "", duration_minutes: 90,
       age_rating: "P", release_date: "2026-01-01", status: "now_showing",
     }).returning("id");
     const seats = await table("seats").insert([1, 2, 3, 4].map(number => ({
@@ -38,7 +38,7 @@ try {
       cinema_id: cinema.id, format, seat_kind: "standard", amount_vnd: amount,
     })));
     const fixtures = [["GUEST", "2D"], ["FREE", "3D"], ["CUSTOMER_PAID", "2D"], ["CUSTOMER_CANCEL", "2D"], ["CUSTOMER_PATCH", "2D"], ["CUSTOMER_FAILED", "2D"]];
-    const settings = { W3_E2E_CUSTOMER_EMAIL: customerEmail, W3_E2E_OTHER_EMAIL: otherEmail };
+    const settings = { E2E_BOOKING_CUSTOMER_EMAIL: customerEmail, E2E_BOOKING_OTHER_EMAIL: otherEmail };
     for (const [index, [name, format]] of fixtures.entries()) {
       const starts = new Date(now.getTime() + (48 + index * 4) * 3_600_000);
       const [showtime] = await table("showtimes").insert({
@@ -49,9 +49,9 @@ try {
         showtime_id: showtime.id, seat_id: seat.id, auditorium_id: room.id, row_label: "A",
         seat_number: seat.seat_number, segment_no: 1, seat_kind: "standard", x: seat.seat_number, y: 1,
       })));
-      settings[`W3_E2E_${name}_SHOWTIME_ID`] = showtime.id;
-      settings[`W3_E2E_${name}_SEAT`] = "A1";
-      if (name === "CUSTOMER_PATCH") settings.W3_E2E_CUSTOMER_PATCH_COMPETING_SEAT_ID = seats.find(seat => seat.seat_number === 4).id;
+      settings[`E2E_BOOKING_${name}_SHOWTIME_ID`] = showtime.id;
+      settings[`E2E_BOOKING_${name}_SEAT`] = "A1";
+      if (name === "CUSTOMER_PATCH") settings.E2E_BOOKING_CUSTOMER_PATCH_COMPETING_SEAT_ID = seats.find(seat => seat.seat_number === 4).id;
     }
     return settings;
   });
