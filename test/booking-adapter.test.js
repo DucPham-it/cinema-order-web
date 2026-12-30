@@ -6,6 +6,7 @@ import { bookingModule } from "../packages/contracts/registry/booking.mjs";
 import { modules } from "../packages/contracts/registry/modules.mjs";
 import { buildSpecs } from "../packages/contracts/registry/build.mjs";
 import { bookingTicketRoutes } from "../packages/contracts/schemas/booking-tickets.js";
+import { errorResponseSchema } from "../packages/contracts/schemas/responses.js";
 import { checkExamples, checkLinks } from "../scripts/lib/mock-examples.mjs";
 
 test("the active Core registry publishes all N3 operations with owner inputs and guest headers", () => {
@@ -19,6 +20,9 @@ test("the active Core registry publishes all N3 operations with owner inputs and
     const op = core.paths[path][method];
     assert.equal(op.operationId, operationId);
     assert.deepEqual(op.security, baseline.paths[path][method].security);
+    for (const status of Object.keys(op["x-error-codes"] ?? {})) {
+      assert.ok(op.responses[status], method + " " + path + " missing HTTP " + status);
+    }
     if (request.body) {
       assert.equal(matches[0].body, request.body);
       request.body.parse(op.requestBody.content["application/json"].example);
@@ -34,6 +38,103 @@ test("the active Core registry publishes all N3 operations with owner inputs and
       dto.parse(json.example.data);
     }
   }
+});
+
+test("Booking publishes a new payment error only when declared by the owner", () => {
+  const core = JSON.parse(readFileSync("packages/contracts/baseline/openapi.core.json", "utf8"));
+  const path = "/bookings/{bookingId}/payments";
+  // Exercise the handoff even if a later baseline already documents this response.
+  delete core.paths[path].post.responses[503];
+  delete core.paths[path].post["x-error-codes"]?.[503];
+  const original = structuredClone(core.paths[path].post);
+  const route = bookingTicketRoutes.find(r => r.path === path && r.method === "post");
+  const generate = codes => {
+    const candidate = { ...route, errorCodes: { ...route.errorCodes, 503: codes } };
+    return buildSpecs({ core }, [bookingModule([candidate], core)]).core.paths[path].post;
+  };
+  const before = generate([]);
+  assert.equal(before.responses[503], undefined);
+  const after = generate(["PAYMENT_UNAVAILABLE"]);
+  const { 503: unavailable, ...unchanged } = after.responses;
+  assert.ok(unavailable, "missing HTTP 503 response");
+  assert.deepEqual(unchanged, before.responses);
+  assert.deepEqual(after.security, original.security);
+  assert.deepEqual(after.parameters, before.parameters);
+  assert.deepEqual(after["x-error-codes"], { ...before["x-error-codes"], 503: ["PAYMENT_UNAVAILABLE"] });
+  const json = unavailable.content["application/json"];
+  assert.equal(json.schema.properties.success.const, false);
+  assert.equal(json.schema.properties.data, undefined);
+  const example = errorResponseSchema.parse(json.example);
+  assert.equal(example.statusCode, 503);
+  assert.equal(example.error.code, "PAYMENT_UNAVAILABLE");
+  assert.deepEqual(core.paths[path].post, original);
+});
+
+test("Booking validates error metadata and preserves existing responses for multiple codes", () => {
+  const core = JSON.parse(readFileSync("packages/contracts/baseline/openapi.core.json", "utf8"));
+  const path = "/bookings/{bookingId}/payments";
+  const route = bookingTicketRoutes.find(r => r.path === path && r.method === "post");
+  const adapt = errorCodes => bookingModule([{ ...route, errorCodes }], core);
+  for (const invalid of [{ 201: ["BAD"] }, { "503x": ["BAD"] }, { 503: "BAD" }, { 503: [" "] }]) {
+    assert.throws(() => adapt(invalid), /Invalid booking error status|too_small|invalid_type/);
+  }
+  const codes = ["PAYMENT_UNAVAILABLE", "SERVICE_UNAVAILABLE"];
+  delete core.paths[path].post.responses[503];
+  const op = buildSpecs({ core }, [adapt({ 503: codes, 429: ["RATE_LIMITED"] })]).core.paths[path].post;
+  assert.deepEqual(op["x-error-codes"][503], codes);
+  assert.equal(op.responses[503].description, codes.join(", "));
+  assert.equal(op.responses[503].content["application/json"].example.error.code, codes[0]);
+  assert.deepEqual(op.responses[429], core.paths[path].post.responses[429]);
+});
+
+test("Booking rejects invalid status keys even with empty lists and deduplicates trimmed codes", () => {
+  const core = JSON.parse(readFileSync("packages/contracts/baseline/openapi.core.json", "utf8"));
+  const route = bookingTicketRoutes.find(r => r.path === "/bookings/{bookingId}/payments");
+  const adapt = errorCodes => bookingModule([{ ...route, errorCodes }], core);
+  for (const key of ["503x", "201", "600"]) {
+    assert.throws(() => adapt({ [key]: [] }), /Invalid booking error status/);
+  }
+  const codes = [" PAYMENT_UNAVAILABLE ", "TIMEOUT", "PAYMENT_UNAVAILABLE"];
+  const op = buildSpecs({ core }, [adapt({ 503: codes })]).core.paths[route.path].post;
+  assert.deepEqual(op["x-error-codes"][503], ["PAYMENT_UNAVAILABLE", "TIMEOUT"]);
+  assert.equal(op.responses[503].description, "PAYMENT_UNAVAILABLE, TIMEOUT");
+  assert.equal(codes.length, 3);
+});
+
+test("Booking can add 502 and 504 together without a baseline response", () => {
+  const core = JSON.parse(readFileSync("packages/contracts/baseline/openapi.core.json", "utf8"));
+  const route = bookingTicketRoutes.find(r => r.path === "/bookings/{bookingId}/payments");
+  const errorCodes = { 502: ["BAD_GATEWAY"], 504: ["PAYMENT_TIMEOUT"] };
+  for (const status of Object.keys(errorCodes)) delete core.paths[route.path].post.responses[status];
+  const op = buildSpecs({ core }, [bookingModule([{ ...route, errorCodes }], core)]).core.paths[route.path].post;
+  for (const [status, codes] of Object.entries(errorCodes)) {
+    const json = op.responses[status].content["application/json"];
+    const example = errorResponseSchema.parse(json.example);
+    assert.equal(example.statusCode, Number(status));
+    assert.equal(example.error.code, codes[0]);
+    assert.deepEqual(op["x-error-codes"][status], codes);
+  }
+});
+
+test("Booking updates only an obsolete error code in an inherited example", () => {
+  const core = JSON.parse(readFileSync("packages/contracts/baseline/openapi.core.json", "utf8"));
+  const route = bookingTicketRoutes.find(r => r.path === "/bookings/{bookingId}/payments");
+  const original = structuredClone(core.paths["/bookings"].post.responses[503]);
+  original.headers = { "Retry-After": { schema: { type: "integer" } } };
+  core.paths[route.path].post.responses[503] = structuredClone(original);
+  core.paths["/bookings"].post.responses[503] = core.paths[route.path].post.responses[503];
+  const generate = codes => {
+    const candidate = { ...route, errorCodes: { 503: codes } };
+    const { paths } = buildSpecs({ core }, [bookingModule([candidate], core)]).core;
+    assert.deepEqual(paths["/bookings"].post.responses[503], original);
+    return paths[route.path].post.responses[503];
+  };
+  const expected = structuredClone(original);
+  expected.content["application/json"].example.error.code = "PAYMENT_UNAVAILABLE";
+  assert.deepEqual(generate(["PAYMENT_UNAVAILABLE"]), expected);
+  assert.deepEqual(generate(["PAYMENT_UNAVAILABLE", "SERVICE_UNAVAILABLE"]), original);
+  assert.deepEqual(generate([]), original);
+  assert.deepEqual(core.paths[route.path].post.responses[503], original);
 });
 
 test("Booking keeps the generated Ticket and prunes only unused DTOs", () => {

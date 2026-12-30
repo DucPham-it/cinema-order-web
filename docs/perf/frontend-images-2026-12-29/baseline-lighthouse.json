@@ -1,0 +1,488 @@
+[
+  {
+    "form": "desktop",
+    "run": 1,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 87,
+    "lcpMs": 2218,
+    "cls": 0.006687622021675034,
+    "totalBytes": 4234652,
+    "imageBytes": 3646233,
+    "images": [
+      {
+        "path": "/lab-posters/0.jpg",
+        "bytes": 88061
+      },
+      {
+        "path": "/lab-posters/1.jpg",
+        "bytes": 676539
+      },
+      {
+        "path": "/lab-posters/2.jpg",
+        "bytes": 101515
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      },
+      {
+        "path": "/lab-posters/3.jpg",
+        "bytes": 459711
+      },
+      {
+        "path": "/lab-posters/4.jpg",
+        "bytes": 117934
+      },
+      {
+        "path": "/lab-posters/5.jpg",
+        "bytes": 142545
+      },
+      {
+        "path": "/lab-posters/6.jpg",
+        "bytes": 83665
+      },
+      {
+        "path": "/lab-posters/7.jpg",
+        "bytes": 495221
+      },
+      {
+        "path": "/lab-posters/8.jpg",
+        "bytes": 245372
+      },
+      {
+        "path": "/lab-posters/9.jpg",
+        "bytes": 161864
+      },
+      {
+        "path": "/lab-posters/10.jpg",
+        "bytes": 109090
+      },
+      {
+        "path": "/lab-posters/11.jpg",
+        "bytes": 96135
+      },
+      {
+        "path": "/lab-posters/12.jpg",
+        "bytes": 91202
+      },
+      {
+        "path": "/lab-posters/13.jpg",
+        "bytes": 105565
+      },
+      {
+        "path": "/lab-posters/14.jpg",
+        "bytes": 39177
+      },
+      {
+        "path": "/lab-posters/15.jpg",
+        "bytes": 415943
+      },
+      {
+        "path": "/lab-posters/16.jpg",
+        "bytes": 120892
+      },
+      {
+        "path": "/lab-posters/17.jpg",
+        "bytes": 77784
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 11.075
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 524.082
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 6.019000061035157
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 1045.9209999389648
+      }
+    ]
+  },
+  {
+    "form": "desktop",
+    "run": 2,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 86,
+    "lcpMs": 2136,
+    "cls": 0.006687622021675034,
+    "totalBytes": 4234652,
+    "imageBytes": 3646233,
+    "images": [
+      {
+        "path": "/lab-posters/0.jpg",
+        "bytes": 88061
+      },
+      {
+        "path": "/lab-posters/1.jpg",
+        "bytes": 676539
+      },
+      {
+        "path": "/lab-posters/2.jpg",
+        "bytes": 101515
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      },
+      {
+        "path": "/lab-posters/3.jpg",
+        "bytes": 459711
+      },
+      {
+        "path": "/lab-posters/4.jpg",
+        "bytes": 117934
+      },
+      {
+        "path": "/lab-posters/5.jpg",
+        "bytes": 142545
+      },
+      {
+        "path": "/lab-posters/6.jpg",
+        "bytes": 83665
+      },
+      {
+        "path": "/lab-posters/7.jpg",
+        "bytes": 495221
+      },
+      {
+        "path": "/lab-posters/8.jpg",
+        "bytes": 245372
+      },
+      {
+        "path": "/lab-posters/9.jpg",
+        "bytes": 161864
+      },
+      {
+        "path": "/lab-posters/10.jpg",
+        "bytes": 109090
+      },
+      {
+        "path": "/lab-posters/11.jpg",
+        "bytes": 96135
+      },
+      {
+        "path": "/lab-posters/12.jpg",
+        "bytes": 91202
+      },
+      {
+        "path": "/lab-posters/13.jpg",
+        "bytes": 105565
+      },
+      {
+        "path": "/lab-posters/14.jpg",
+        "bytes": 39177
+      },
+      {
+        "path": "/lab-posters/15.jpg",
+        "bytes": 415943
+      },
+      {
+        "path": "/lab-posters/16.jpg",
+        "bytes": 120892
+      },
+      {
+        "path": "/lab-posters/17.jpg",
+        "bytes": 77784
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 8.393
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 341.166
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 7.087999938964844
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 1308.517000061035
+      }
+    ]
+  },
+  {
+    "form": "desktop",
+    "run": 3,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 88,
+    "lcpMs": 2034,
+    "cls": 0.006687622021675034,
+    "totalBytes": 4234652,
+    "imageBytes": 3646233,
+    "images": [
+      {
+        "path": "/lab-posters/0.jpg",
+        "bytes": 88061
+      },
+      {
+        "path": "/lab-posters/1.jpg",
+        "bytes": 676539
+      },
+      {
+        "path": "/lab-posters/2.jpg",
+        "bytes": 101515
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      },
+      {
+        "path": "/lab-posters/3.jpg",
+        "bytes": 459711
+      },
+      {
+        "path": "/lab-posters/4.jpg",
+        "bytes": 117934
+      },
+      {
+        "path": "/lab-posters/5.jpg",
+        "bytes": 142545
+      },
+      {
+        "path": "/lab-posters/6.jpg",
+        "bytes": 83665
+      },
+      {
+        "path": "/lab-posters/7.jpg",
+        "bytes": 495221
+      },
+      {
+        "path": "/lab-posters/8.jpg",
+        "bytes": 245372
+      },
+      {
+        "path": "/lab-posters/9.jpg",
+        "bytes": 161864
+      },
+      {
+        "path": "/lab-posters/10.jpg",
+        "bytes": 109090
+      },
+      {
+        "path": "/lab-posters/11.jpg",
+        "bytes": 96135
+      },
+      {
+        "path": "/lab-posters/12.jpg",
+        "bytes": 91202
+      },
+      {
+        "path": "/lab-posters/13.jpg",
+        "bytes": 105565
+      },
+      {
+        "path": "/lab-posters/14.jpg",
+        "bytes": 39177
+      },
+      {
+        "path": "/lab-posters/15.jpg",
+        "bytes": 415943
+      },
+      {
+        "path": "/lab-posters/16.jpg",
+        "bytes": 120892
+      },
+      {
+        "path": "/lab-posters/17.jpg",
+        "bytes": 77784
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 9.284000061035156
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 384.81899993896485
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 6.105999938964843
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 1010.2360000610352
+      }
+    ]
+  },
+  {
+    "form": "mobile",
+    "run": 1,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 70,
+    "lcpMs": 5158,
+    "cls": 0,
+    "totalBytes": 1472552,
+    "imageBytes": 884133,
+    "images": [
+      {
+        "path": "/lab-posters/0.jpg",
+        "bytes": 88061
+      },
+      {
+        "path": "/lab-posters/1.jpg",
+        "bytes": 676539
+      },
+      {
+        "path": "/lab-posters/2.jpg",
+        "bytes": 101515
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 6.681
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 296.415
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 5.31
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 1136.224
+      }
+    ]
+  },
+  {
+    "form": "mobile",
+    "run": 2,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 71,
+    "lcpMs": 5215,
+    "cls": 0,
+    "totalBytes": 1472552,
+    "imageBytes": 884133,
+    "images": [
+      {
+        "path": "/lab-posters/0.jpg",
+        "bytes": 88061
+      },
+      {
+        "path": "/lab-posters/1.jpg",
+        "bytes": 676539
+      },
+      {
+        "path": "/lab-posters/2.jpg",
+        "bytes": 101515
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 5.665
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 247.103
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 4.256000061035156
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 893.3999999389648
+      }
+    ]
+  },
+  {
+    "form": "mobile",
+    "run": 3,
+    "lighthouse": "12.8.2",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "score": 59,
+    "lcpMs": 5174,
+    "cls": 0,
+    "totalBytes": 1472552,
+    "imageBytes": 884133,
+    "images": [
+      {
+        "path": "/lab-posters/0.jpg",
+        "bytes": 88061
+      },
+      {
+        "path": "/lab-posters/1.jpg",
+        "bytes": 676539
+      },
+      {
+        "path": "/lab-posters/2.jpg",
+        "bytes": 101515
+      },
+      {
+        "path": "/assets/popcorn-VGqgysvZ.png",
+        "bytes": 18018
+      }
+    ],
+    "lcpParts": [
+      {
+        "subpart": "timeToFirstByte",
+        "label": "Time to first byte",
+        "duration": 6.401999938964844
+      },
+      {
+        "subpart": "resourceLoadDelay",
+        "label": "Resource load delay",
+        "duration": 305.80200006103513
+      },
+      {
+        "subpart": "resourceLoadDuration",
+        "label": "Resource load duration",
+        "duration": 5.829
+      },
+      {
+        "subpart": "elementRenderDelay",
+        "label": "Element render delay",
+        "duration": 1326.304
+      }
+    ]
+  }
+]

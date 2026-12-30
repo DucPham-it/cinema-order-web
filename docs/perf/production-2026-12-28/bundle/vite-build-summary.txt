@@ -1,0 +1,8 @@
+Reconstructed from reported Vite production build, 2026-12-28; not the full original stdout.
+Vite 7.3.8; 1051 modules transformed; build succeeded in 5.54 s.
+Asset | minified kB | gzip kB
+dist/assets/index-BWFbyBxu.js | 523.63 | 169.83
+dist/assets/index-BQOHO49b.css | 64.74 | 14.50
+HTML | 1.22 | 0.61
+Sales chart lazy chunk | 429.69 | 123.97
+Warnings: Zod annotation warning and entry chunk >500 kB minified.

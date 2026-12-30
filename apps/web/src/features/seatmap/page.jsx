@@ -204,9 +204,15 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
           setError(requestMessage(failure));
         } else {
           if (updating) booking.dispatch({ type: "confirmed", hold });
-          setError(status === 409 && code === "ORPHAN_SEAT"
-            ? "Lựa chọn ghế chưa hợp lệ. Không để lại một ghế trống mới giữa các ghế trong cùng đoạn; ghế sát mép vẫn có thể chọn."
-            : requestMessage(failure));
+          if (status === 409 && code === "SEAT_UNAVAILABLE") {
+            setError(updating
+              ? "Ghế mới không còn trống. Bạn vẫn đang giữ các ghế trước đó."
+              : "Ghế đã chọn không còn khả dụng. Vui lòng chọn ghế khác.");
+          } else if (status === 409 && code === "ORPHAN_SEAT") {
+            setError("Lựa chọn ghế chưa hợp lệ. Không để lại một ghế trống mới giữa các ghế trong cùng đoạn; ghế sát mép vẫn có thể chọn.");
+          } else {
+            setError(requestMessage(failure));
+          }
           setSelected(updating ? hold.seatIds : []);
         }
       }
@@ -244,7 +250,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
             `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`}</strong></p>
         </div>
         {remaining > 0 && <span role="status" className="sr-only">
-          {t("Còn ")}{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}{t(" giữ ghế")}
+          {t("Còn {time} giữ ghế", { time: `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}` })}
         </span>}
         {!seats.length ? <p>{t("Chưa có ghế cho suất này.")}</p> : <>
           <div className="screen" aria-hidden="true">{t("MÀN HÌNH")}</div>
@@ -276,7 +282,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
         {connectionLabels[connection] && <p className="seat-connection booking-muted" aria-live="polite">
           {t(connectionLabels[connection])}
         </p>}
-        <p className="sr-only" aria-live="polite">{t("Đã chọn ")}{selected.length}{t("/8 vị trí ghế.")}</p>
+        <p className="sr-only" aria-live="polite">{t("Đã chọn {count}/8 vị trí ghế.", { count: selected.length })}</p>
       </section>
       <aside className="panel seat-order">
         <span className="booking-reference">{t("Đơn đặt vé")}</span>
@@ -286,7 +292,7 @@ function SeatMap({ showtimeId, checkoutEnabled }) {
           <BookingPair label={t("Ghế")}>{selectedSeats.map(seat => seat.seatLabel).join(", ") || t("Chưa chọn")}</BookingPair>
           <SeatPriceLines seats={selectedSeats} />
           <BookingPair label={t("Tiền vé")}>{displayPrice(subtotal)}</BookingPair>
-          <BookingPair label="Combo">{displayPrice(0)}</BookingPair>
+          <BookingPair label={t("Combo")}>{displayPrice(0)}</BookingPair>
         </div>
         <div className="booking-total"><BookingPair label={t("Tổng")}>{displayPrice(subtotal)}</BookingPair></div>
         <div className="seat-actions">

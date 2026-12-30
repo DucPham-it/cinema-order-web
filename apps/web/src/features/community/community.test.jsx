@@ -114,7 +114,7 @@ it("allows signed-in users to insert hover emoji, paste/upload image, react with
     mount();
     expect(await screen.findByText("Phim quá mãn nhãn!")).toBeInTheDocument();
 
-    const textarea = screen.getByPlaceholderText("Nhập bình luận của bạn tại đây...");
+    const textarea = screen.getByPlaceholderText("Nhập bình luận của bạn tại đây…");
     fireEvent.change(textarea, { target: { value: "Xem cực đã " } });
 
     // Click monochrome icon button & insert dizzy emoji
@@ -122,8 +122,8 @@ it("allows signed-in users to insert hover emoji, paste/upload image, react with
     expect(screen.queryByText(/\/5000/)).not.toBeInTheDocument();
     expect(screen.queryByText("Thành viên")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Chọn icon" }));
-    fireEvent.click(screen.getByRole("button", { name: "Chèn icon Chóng mặt" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chọn biểu tượng cảm xúc" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chèn biểu tượng Chóng mặt" }));
     expect(textarea.value).toContain("😵‍💫");
 
     // Paste image file
@@ -155,8 +155,7 @@ it("allows signed-in users to insert hover emoji, paste/upload image, react with
       expect(putSpy).toHaveBeenCalledWith(`/posts/${postId}/reaction`, { type: "dizzy" });
     });
 
-    // Open replies & submit a reply (button is now "Comment (1)")
-    fireEvent.click(screen.getByRole("button", { name: "Comment (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Phản hồi (1)" }));
     expect(await screen.findByText("Đoạn cuối cực kỳ cuốn!")).toBeInTheDocument();
   } finally {
     URL.createObjectURL = origCreateObjectURL;
@@ -265,14 +264,14 @@ it("renders deleted parent placeholder while preserving replies and supports com
   expect(await screen.findByText("Phim quá mãn nhãn!")).toBeInTheDocument();
 
   // Keyboard Escape closes emoji picker tray
-  const iconButton = screen.getByRole("button", { name: "Chọn icon" });
+  const iconButton = screen.getByRole("button", { name: "Chọn biểu tượng cảm xúc" });
   fireEvent.click(iconButton);
   expect(iconButton).toHaveAttribute("aria-expanded", "true");
   fireEvent.keyDown(document, { key: "Escape" });
   expect(iconButton).toHaveAttribute("aria-expanded", "false");
 
   // Open comments -> deleted parent placeholder + preserved reply + pagination controls
-  fireEvent.click(screen.getByRole("button", { name: "Comment (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Phản hồi (1)" }));
   expect(await screen.findByText("Bình luận này đã bị xóa.")).toBeInTheDocument();
   expect(screen.getByText("Phản hồi vẫn hiển thị khi cha bị xóa!")).toBeInTheDocument();
 

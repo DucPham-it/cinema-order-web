@@ -9,15 +9,52 @@ async function checkViewport(page, control) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
+// Check each line of a link after pointer or keyboard navigation brings it into view.
+async function checkReachableLink(page, link) {
+  await checkViewport(page, link);
+  expect(await link.evaluate(el => Array.from(el.getClientRects()).every(rect =>
+    el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
+  ))).toBe(true);
+}
+
 for (const width of [360, 768, 1280]) {
+  test(`English dictionary failure keeps the header usable and can be retried at ${width}px`, async ({ page }) => {
+    const dictionary = /\/i18n-en(?:-[^/]+)?\.js(?:\?.*)?$/;
+    await page.route(dictionary, route => route.abort(), { times: 1 });
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/login");
+
+    const header = page.getByRole("banner");
+    const language = header.getByRole("combobox", { name: "Ngôn ngữ" });
+    const theme = header.getByRole("button", { name: "Giao diện tối" });
+    const alert = page.getByRole("alert").filter({ hasText: "Chưa tải được tiếng Anh. Vui lòng thử lại." });
+    await expect(page.getByRole("button", { name: "Đăng nhập", exact: true })).toBeEnabled();
+    const initialHeader = await header.boundingBox();
+
+    await language.selectOption("en");
+    await expect(alert).toBeVisible();
+    await expect(header.getByRole("alert")).toHaveCount(0);
+    await expect(language).toHaveValue("vi");
+    await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+    expect(await header.boundingBox()).toEqual(initialHeader);
+    for (const control of [language, theme, alert]) await checkViewport(page, control);
+
+    await language.selectOption("en");
+    await expect(header.getByRole("combobox", { name: "Language" })).toHaveValue("en");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(alert).toHaveCount(0);
+  });
+
   test("N5 mock catalog, login and SeatMap at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/");
     const brand = page.getByRole("banner").locator(".cinema-brand");
     await expect(brand).toHaveAccessibleName(brandName);
     await expect(brand.getByText("✦", { exact: true })).toHaveAttribute("aria-hidden", "true");
-    const movie = page.getByRole("main").getByRole("link", { name: "Mặt Trời" });
-    await checkViewport(page, movie);
+    const movie = page.getByRole("region", { name: "Kết quả tìm phim" }).getByRole("link", { name: "Mặt Trời", exact: true });
+    await expect(movie).toHaveAccessibleName("Mặt Trời");
+    await movie.scrollIntoViewIfNeeded();
+    await checkReachableLink(page, movie);
     await page.goto("/login");
     await checkViewport(page, page.getByLabel("Email", { exact: true }));
     await checkViewport(page, page.getByRole("button", { name: "Đăng nhập", exact: true }));
@@ -671,13 +708,37 @@ async function openCatalogWithLongTitle(page) {
   return hero;
 }
 
+for (const { width, shortHeight, minHeight, titleSize } of [
+  { width: 1280, shortHeight: 500, minHeight: 520, titleSize: 74.24 },
+  { width: 768, shortHeight: 400, minHeight: 440, titleSize: 44.544 },
+  { width: 360, shortHeight: 320, minHeight: 350, titleSize: 30.6 },
+]) {
+  test(`NOW SHOWING keeps its minimum height and title size at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const hero = await openCatalogWithLongTitle(page);
+    const title = hero.getByRole("heading", { name: longTitle });
+    for (const height of [850, shortHeight]) {
+      await test.step(`${width}×${height}`, async () => {
+        await page.setViewportSize({ width, height });
+        await expect(hero).toHaveCSS("min-height", `${minHeight}px`);
+        expect((await hero.boundingBox()).height).toBeGreaterThanOrEqual(minHeight);
+        expect(await title.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(titleSize, 1);
+        const action = hero.getByRole("link", { name: "Chi tiết phim", exact: true });
+        await action.scrollIntoViewIfNeeded();
+        await checkReachableLink(page, action);
+      });
+    }
+  });
+}
+
 for (const width of [360, 560, 561, 699, 700, 768, 1280]) {
   test("catalog keeps banner actions and first result in reach at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     const hero = await openCatalogWithLongTitle(page);
     for (const name of ["Đặt vé ngay →", "Chi tiết phim"]) {
       const action = hero.getByRole("link", { name, exact: true });
-      await checkViewport(page, action);
+      await action.scrollIntoViewIfNeeded();
+      await checkReachableLink(page, action);
       expect((await action.boundingBox()).height).toBeGreaterThanOrEqual(44);
     }
     const results = page.getByRole("region", { name: "Kết quả tìm phim" });
@@ -686,16 +747,13 @@ for (const width of [360, 560, 561, 699, 700, 768, 1280]) {
     await expect(genre).toBeEnabled();
     for (const height of [850, 960, 961]) {
       await page.setViewportSize({ width, height });
-      await checkViewport(page, link);
-      // A wrapped link has a separate hit target on each line.
-      expect(await link.evaluate(el => Array.from(el.getClientRects()).every(rect =>
-        el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
-      ))).toBe(true);
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      await link.scrollIntoViewIfNeeded();
+      await checkReachableLink(page, link);
       await genre.focus();
       await page.keyboard.press("Tab");
       await expect(link).toBeFocused();
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      await expect(link).toHaveCSS("outline-style", "solid");
+      await checkReachableLink(page, link);
     }
   });
 }
@@ -703,11 +761,13 @@ for (const width of [360, 560, 561, 699, 700, 768, 1280]) {
 test("enlarged mobile text fits inside each slide without shifting the catalog", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 850 });
   const hero = await openCatalogWithLongTitle(page);
+  const initialHeight = (await hero.boundingBox()).height;
   const heading = hero.getByRole("heading", { name: longTitle });
   const catalog = page.getByRole("heading", { name: "Phim tại rạp" });
   for (const percent of [125, 150, 200]) {
     await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, percent);
     await expect(heading).toBeVisible();
+    if (percent === 200) expect((await hero.boundingBox()).height).toBeGreaterThan(initialHeight);
     expect(await heading.evaluate(el => el.clientHeight > parseFloat(getComputedStyle(el).lineHeight))).toBe(true);
     const slide = hero.getByRole("article");
     for (const control of [slide.getByText("T13"), slide.getByText("120 phút"), heading,
@@ -730,6 +790,77 @@ test("enlarged mobile text fits inside each slide without shifting the catalog",
   }
 });
 
+for (const [width, percent] of [[360, 125], [360, 150], [360, 200], [640, 200]]) {
+  test(`mobile carousel keeps its layout across poster states at ${width}px and ${percent}% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const failedPoster = "/carousel-failed.svg";
+    const validPoster = "/carousel-valid.svg";
+    const finishFailed = Promise.withResolvers();
+    const finishValid = Promise.withResolvers();
+    await page.route("**" + failedPoster, async route => {
+      await finishFailed.promise;
+      await route.fulfill({ status: 404 });
+    });
+    await page.route("**" + validPoster, async route => {
+      await finishValid.promise;
+      await route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="230"/>',
+      });
+    });
+    await respond(page, "**/api/v1/movies?*", "/movies", "get", 200, body => {
+      const first = body.data.items[0];
+      body.data.items = [
+        { ...first, title: longTitle, posterUrl: failedPoster },
+        { ...first, id: "00000000-0000-4000-8000-000000000015", title: "Titanic", posterUrl: validPoster },
+        { ...first, id: "00000000-0000-4000-8000-000000000016", title: "Không có poster", posterUrl: null },
+      ];
+      body.data.pagination.total = 3;
+      return body;
+    });
+
+    try {
+      await page.goto("/", { waitUntil: "domcontentloaded" });
+      const hero = page.getByRole("region", { name: "Phim nổi bật đang chiếu" });
+      const activeSlide = hero.getByRole("article");
+      const activePoster = activeSlide.locator("img.banner-poster-img");
+      const fallback = activeSlide.locator(".banner-art-fallback");
+      await expect(hero.getByRole("heading", { name: longTitle })).toBeVisible();
+      await page.evaluate(size => { document.documentElement.style.fontSize = size + "%"; }, percent);
+      const layout = () => hero.evaluate(el => ({
+        heroHeight: el.getBoundingClientRect().height,
+        catalogTop: document.getElementById("movies").getBoundingClientRect().top + scrollY,
+      }));
+
+      await expect(activePoster).toHaveJSProperty("complete", false);
+      await expect(hero.locator("img.banner-poster-img")).toHaveCount(1);
+      const before = await layout();
+      finishFailed.resolve();
+      await expect(fallback).toBeVisible();
+      expect(await layout(), "after the visible poster fails").toEqual(before);
+
+      const next = hero.getByRole("button", { name: "Phim tiếp theo" });
+      await next.click();
+      await expect(activeSlide.getByRole("heading", { name: "Titanic" })).toBeVisible();
+      await expect(activePoster).toHaveJSProperty("complete", false);
+      expect(await layout(), "while the next poster is loading").toEqual(before);
+      finishValid.resolve();
+      await expect(activePoster).toHaveJSProperty("naturalWidth", 160);
+      expect(await layout(), "after the next poster decodes").toEqual(before);
+
+      await next.click();
+      await expect(activeSlide.getByRole("heading", { name: "Không có poster" })).toBeVisible();
+      await expect(fallback).toBeVisible();
+      await expect(activePoster).toHaveCount(0);
+      expect(await layout(), "on the slide without a poster URL").toEqual(before);
+    } finally {
+      finishFailed.resolve();
+      finishValid.resolve();
+    }
+  });
+}
+
 for (const width of [360, 768, 1280]) {
   test("decorative poster keeps an accessible movie link at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
@@ -748,17 +879,18 @@ for (const width of [360, 768, 1280]) {
     await expect(poster).toHaveAttribute("alt", "");
     const { id, title } = example("/movies", "get", 200).data.items[0];
     const link = card.getByRole("link", { name: title, exact: true });
-    await checkViewport(page, link);
-    const initialScroll = await page.evaluate(() => window.scrollY);
-    expect(initialScroll).toBe(0);
+    await expect(link).toHaveAccessibleName(title);
+    await expect(card.getByRole("img")).toHaveCount(0);
+    await link.scrollIntoViewIfNeeded();
+    await checkReachableLink(page, link);
     // The title is the first keyboard stop after the catalog filters.
     const genre = page.getByRole("combobox", { name: "Thể loại phim" });
     await expect(genre).toBeEnabled();
     await genre.focus();
     await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
-    await checkViewport(page, link);
-    expect(await page.evaluate(() => window.scrollY)).toBe(initialScroll);
+    await expect(page.locator(":focus-visible")).toContainText(title);
+    await checkReachableLink(page, link);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/movies/" + id);
     await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();

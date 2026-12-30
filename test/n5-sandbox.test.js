@@ -301,11 +301,23 @@ function verifyDatabase(snapshot) {
   assert.ok(snapshot.cluster && snapshot.accounts?.length === 7 && snapshot.catalog?.length === 5);
 }
 
+function verifyCommunityUpgrade(snapshot, baseline) {
+  verifyDatabase(snapshot);
+  assert.equal(snapshot.versions[8], "009_community_posts.sql");
+  // Reconstruct the exact v8 snapshot layout used by the previous sandbox.
+  const previous = { ...snapshot, versions: snapshot.versions.slice(0, 8) };
+  assert.ok(snapshotDigest(previous) === baseline, "expected the same v8 cluster and seed");
+}
+
+function snapshotDigest(snapshot) {
+  return createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
+}
+
 function checkSnapshot(snapshot, { N5_SAVE_SNAPSHOT: save, N5_COMPARE_SNAPSHOT: compare }) {
   verifyDatabase(snapshot);
   assert.ok(!(save && compare), "choose either save or compare");
   // Keep only a digest of stable fixture fields. Salted password hashes change on seed.
-  const digest = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
+  const digest = snapshotDigest(snapshot);
   if (save) writeFileSync(save, digest, { flag: "wx", mode: 0o600 });
   if (compare) assert.ok(readFileSync(compare, "utf8") === digest, "database or seed changed after restart");
 }
@@ -339,11 +351,32 @@ test("restart requires the same cluster and fixtures even when counts match", t 
   }
 });
 
+test("upgrade from eight migrations adds 009 exactly once without replacing the database or seed", () => {
+  const current = databaseFixture();
+  const old = { ...current, versions: current.versions.slice(0, 8) };
+  const baseline = snapshotDigest(old);
+  verifyCommunityUpgrade(current, baseline);
+  assert.throws(() => verifyCommunityUpgrade(current, snapshotDigest(current)));
+  for (const patch of [{ versions: old.versions }, { versions: [...current.versions, current.versions[8]] },
+    { versions: [...old.versions, "009_wrong.sql"] }, { cluster: "b" },
+    { accounts: [1, 2, 3, 4, 5, 6, 8] }, { catalog: [1, 2, 3, 4, 6] }]) {
+    assert.throws(() => verifyCommunityUpgrade({ ...current, ...patch }, baseline));
+  }
+});
+
+if (process.env.N5_UPGRADE_FROM_V8 !== undefined) {
+  assert.ok(process.env.N5_UPGRADE_FROM_V8 && process.env.N5_SANDBOX_DB === "1"
+    && !process.env.N5_SAVE_SNAPSHOT && !process.env.N5_COMPARE_SNAPSHOT,
+    "v8 upgrade requires a baseline and DB smoke without restart flags");
+}
+
 if (process.env.N5_SANDBOX_DB === "1") {
   test("live database has the sandbox migrations and seed", () => {
     const result = spawnSync("docker", ["compose", "-f", "compose.yaml", "exec", "-T", "db",
       "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "cinema_test", "-d", "cinema_w2_test", "-c",
       `SELECT json_build_object(
+        'community', (SELECT count(*) FROM pg_tables WHERE schemaname='cinema_core'
+          AND tablename IN ('posts','post_comments','post_reactions')),
         'database', current_database(),
         'versions', (SELECT json_agg(name ORDER BY name) FROM cinema_core.schema_migrations),
         'cluster', (SELECT system_identifier::text FROM pg_control_system()),
@@ -356,7 +389,11 @@ if (process.env.N5_SANDBOX_DB === "1") {
           SELECT 1 FROM information_schema.columns WHERE table_schema='cinema_core'
             AND table_name='users' AND column_name='google_sub'))`], { encoding: "utf8", timeout: 30000 });
     assert.equal(result.status, 0, "Cannot query sandbox. Check COMPOSE_PROJECT_NAME.");
-    const snapshot = JSON.parse(result.stdout);
+    const { community, ...snapshot } = JSON.parse(result.stdout);
+    assert.equal(community, 3, "missing Community tables");
+    if (process.env.N5_UPGRADE_FROM_V8) {
+      verifyCommunityUpgrade(snapshot, readFileSync(process.env.N5_UPGRADE_FROM_V8, "utf8"));
+    }
     checkSnapshot(snapshot, process.env);
     console.log("Sandbox migrations %d, users %d, movies %d", snapshot.versions.length, snapshot.users, snapshot.movies);
   });
@@ -391,6 +428,126 @@ test("Swagger comparison ignores metadata but detects method swaps even with equ
   assert.throws(() => operationDrift({ paths: {} }, live), /empty Core registry/);
 });
 
+const communityRoutes = {
+  "/posts/upload-url": ["post"],
+  "/posts": ["get", "post"],
+  "/posts/{postId}": ["get", "patch", "delete"],
+  "/posts/{postId}/reaction": ["put", "delete"],
+  "/posts/{postId}/comments": ["get", "post"],
+  "/comments/{commentId}": ["patch", "delete"],
+};
+
+// Ignore documentation text, never a schema property named "description" or "summary".
+function contractShape(value) {
+  if (Array.isArray(value)) return value.map(contractShape);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key, item]) => !(typeof item === "string" && (key === "description" || key === "summary")))
+    .map(([key, item]) => [key, ["const", "enum", "default", "example"].includes(key) ? item : contractShape(item)]));
+}
+
+function verifyCommunity(registry, live) {
+  assert.deepEqual(live.security, registry.security, "Document security");
+  const schemes = new Set();
+  for (const [path, methods] of Object.entries(communityRoutes)) {
+    const expectedPath = registry.paths[path];
+    const actualPath = live.paths[path];
+    assert.ok(expectedPath && actualPath, path);
+    assert.deepEqual(contractShape(actualPath.parameters),
+      contractShape(expectedPath.parameters), "Path parameters " + path);
+    for (const method of methods) {
+      const expected = expectedPath[method];
+      const label = method.toUpperCase() + " " + path;
+      assert.ok(expected?.tags?.includes("community") && expected.responses, label);
+      assert.deepEqual(contractShape(actualPath[method]), contractShape(expected), label);
+      for (const requirement of expected.security ?? registry.security ?? []) {
+        for (const name of Object.keys(requirement)) schemes.add(name);
+      }
+    }
+  }
+  for (const name of schemes) {
+    const expected = registry.components?.securitySchemes?.[name];
+    assert.ok(expected, "Missing registry security scheme " + name);
+    assert.deepEqual(contractShape(live.components?.securitySchemes?.[name]),
+      contractShape(expected), "Security scheme " + name);
+  }
+}
+
+test("Community requires all twelve routes and detects changes beyond HTTP methods", () => {
+  const registry = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+  const live = structuredClone(registry);
+  verifyCommunity(registry, live);
+  for (const [path, methods] of Object.entries(communityRoutes)) {
+    for (const method of methods) {
+      const operation = live.paths[path][method];
+      delete live.paths[path][method];
+      assert.throws(() => verifyCommunity(registry, live));
+      live.paths[path][method] = operation;
+    }
+  }
+  for (const mutate of [
+    op => { op.security = [{ bearerAuth: [] }]; },
+    op => { op.parameters = op.parameters.filter(param => param.name !== "movieId"); },
+    op => { op.responses[200].content["application/json"].schema = {}; },
+  ]) {
+    const changed = structuredClone(registry);
+    mutate(changed.paths["/posts"].get);
+    assert.throws(() => verifyCommunity(registry, changed), /GET \/posts/);
+  }
+});
+
+test("Community detects added, removed or weakened document security with unchanged operations", () => {
+  const registry = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+  const secured = { ...registry, security: [{ bearerAuth: [] }] };
+  const absent = { ...registry };
+  delete absent.security;
+
+  verifyCommunity(secured, structuredClone(secured));
+  assert.throws(() => verifyCommunity(absent, secured), /Document security/);
+  assert.throws(() => verifyCommunity(secured, absent), /Document security/);
+  for (const security of [[], [{ bearerAuth: [] }, {}]]) {
+    assert.throws(() => verifyCommunity(secured, { ...secured, security }), /Document security/);
+  }
+});
+
+test("Community rejects missing or changed bearerAuth definitions and weakened operation security", () => {
+  const registry = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+  const live = structuredClone(registry);
+  live.components.securitySchemes.bearerAuth.scheme = "basic";
+  assert.throws(() => verifyCommunity(registry, live), /Security scheme bearerAuth/);
+  delete live.components.securitySchemes.bearerAuth;
+  assert.throws(() => verifyCommunity(registry, live), /Security scheme bearerAuth/);
+  live.components = registry.components;
+  live.paths["/posts"].post.security = [];
+  assert.throws(() => verifyCommunity(registry, live), /POST \/posts/);
+});
+
+test("Community checks path parameters even when all operation objects match", () => {
+  const registry = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+  const live = structuredClone(registry);
+  live.paths["/posts"].parameters = [
+    { name: "region", in: "query", required: true, schema: { type: "string" } },
+  ];
+  assert.throws(() => verifyCommunity(registry, live), /Path parameters \/posts/);
+  assert.throws(() => verifyCommunity(live, registry), /Path parameters \/posts/);
+});
+
+test("Community tolerates wording changes but keeps schema fields named description", () => {
+  const registry = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
+  const live = structuredClone(registry);
+  const list = live.paths["/posts"].get;
+  list.summary = "Posts";
+  list.description = "Updated documentation";
+  list.responses[200].description = "OK";
+  live.components.securitySchemes.bearerAuth.description = "Access token";
+  verifyCommunity(registry, live);
+  const schema = list.responses[200].content["application/json"].schema;
+  schema.description = "Response envelope";
+  verifyCommunity(registry, live);
+  schema.properties.description = { type: "string" };
+  assert.throws(() => verifyCommunity(registry, live), /GET \/posts/);
+});
+
 if (process.env.N5_SANDBOX_CONTRACT === "1") {
   test("live Core Swagger matches every registry operation", async () => {
     const registry = JSON.parse(readFileSync("contracts/openapi.core.json", "utf8"));
@@ -399,6 +556,7 @@ if (process.env.N5_SANDBOX_CONTRACT === "1") {
     });
     assert.equal(response.status, 200);
     const live = await response.json();
+    verifyCommunity(registry, live);
     const drift = operationDrift(registry, live);
     assert.deepEqual(drift, { missing: [], extra: [] }, JSON.stringify(drift));
     console.log("Swagger Core operations matched: %d", operations(live).size);

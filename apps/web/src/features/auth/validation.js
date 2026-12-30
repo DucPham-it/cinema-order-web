@@ -12,12 +12,12 @@ export const currentPassword = label => formField(loginPasswordSchema, issue => 
   : label);
 // The form historically validates emails as entered. Core owns normalization.
 export const email = formField(userSchema.shape.email, issue => issue.code === "too_big"
-  ? issue.message
+  ? "Email tối đa 254 ký tự."
   : "Email không hợp lệ.");
-export const fullName = formField(fullNameSchema, issue => issue.code === "too_small" ? "Nhập họ tên." : issue.message);
+export const fullName = formField(fullNameSchema, issue => issue.code === "too_big" ? "Họ tên tối đa 100 ký tự." : "Nhập họ tên.");
 export const token = formField(emailTokenSchema, issue => issue.code === "too_small"
-  ? "Token phải có ít nhất 32 ký tự."
-  : issue.message);
+  ? "Mã xác nhận phải có ít nhất 32 ký tự."
+  : "Mã xác nhận tối đa 512 ký tự.");
 export const staffSchema = createStaffSchema.omit({ phone: true }).extend({
   email, fullName, cinemaId: formField(createStaffSchema.shape.cinemaId, "Chọn rạp hợp lệ."), password,
 });

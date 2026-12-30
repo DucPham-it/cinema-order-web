@@ -2,9 +2,8 @@ import { useLanguage } from "../../lib/i18n.js";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Button } from "../../components/ui/button.jsx";
-import { BookingCodeBadge } from "../bookings/booking-summary.jsx";
 import { cinemaDateTime } from "../catalog/showtime-date.js";
-
+import { BookingReference } from "../bookings/booking-summary.jsx";
 const canonicalCode = /^[ABCDEFGHJKMNPQRTUVWXY346789]{8}$/;
 
 function TicketCode({ code }) {
@@ -22,7 +21,7 @@ function TicketCode({ code }) {
   const displayed = code.slice(0, 4) + "-" + code.slice(4);
   return <>
     {qr && <img className="ticket-qr" src={qr} width="160" height="160" alt={t("Mã QR soát vé")} />}
-    <p><strong>{t("Mã vé")}</strong> <code>{displayed}</code></p>
+    <p><strong>{t("Mã vé")}</strong> <code className="ticket-code-value">{displayed}</code></p>
     <Button type="button" variant="outline" onClick={async () => {
       try {
         await navigator.clipboard.writeText(displayed);
@@ -44,17 +43,21 @@ export function TicketList({ booking, movieTitle, cinemaName, auditoriumName, st
   startsAt = booking.showtime?.startsAt ?? startsAt;
   const showtime = Date.parse(startsAt);
   const showtimeDate = cinemaDateTime(locale, { dateStyle: "short", timeStyle: "short" });
-  const referenceCode = booking.bookingCode || booking.id;
   return <section className="booking-tickets my-4 space-y-3">
     <h2>{t("Vé điện tử")}</h2>
     <ul className="ticket-card-list">
       {booking.tickets.map(ticket => <li key={ticket.id} className="ticket-card">
         <div className="ticket-card-top">
-          <p className="ticket-card-brand">Starlight · Admit one</p>
+          <p className="ticket-card-brand">Starlight · {t("Dành cho 1 khách")}</p>
           {ticket.status === "valid" && <span className="booking-status booking-status-confirmed">{t("Hợp lệ")}</span>}
         </div>
         {movieTitle && <h3 data-no-translate="">{movieTitle}</h3>}
-        <BookingCodeBadge code={referenceCode} isLookupCode={Boolean(booking.bookingCode)} />
+        <BookingReference
+          key={booking.bookingCode || booking.id}
+          code={booking.bookingCode || booking.id}
+          canCopy
+          isLookupCode={Boolean(booking.bookingCode)}
+        />
         <p className="ticket-seat">{t("Ghế ")}<strong data-no-translate="">{ticket.seatLabel}</strong></p>
         {(cinemaName || auditoriumName) && <p className="booking-muted" data-no-translate="">{[cinemaName, auditoriumName].filter(Boolean).join(" · ")}</p>}
         {Number.isFinite(showtime) && <time dateTime={startsAt}>{showtimeDate.format(showtime)}</time>}

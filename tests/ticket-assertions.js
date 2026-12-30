@@ -19,7 +19,7 @@ export async function expectTicketText(page, token) {
   const code = formatted(token);
   const field = page.locator("li").filter({
     has: page.getByRole("button", { name: "Sao chép mã vé", exact: true }),
-  }).locator("code:not(.booking-code-value):visible");
+  }).locator(".ticket-code-value:visible");
   await expect.poll(async () => {
     const values = await field.allTextContents();
     return values.length === 1 && values[0] === code;

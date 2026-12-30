@@ -457,6 +457,60 @@ function paymentOutbox(bookingId) {
     }
   });
 
+  test("listCustomerBookings handles empty history, out-of-range page, and bookings with seatLabels", async () => {
+    const token = customerTokens[1];
+    const history = (query = {}) =>
+      api.get("/api/v1/me/bookings").query(query).set("Authorization", `Bearer ${token}`).expect(200);
+
+    // 1. Customer with zero bookings
+    const emptyRes = await history();
+    expect(emptyRes.body.data).toEqual({
+      items: [],
+      pagination: { page: 1, pageSize: 20, total: 0 },
+    });
+
+    // 2. Create two bookings (first free/confirmed so customer can create a second pending booking)
+    const { body: { data: hold1 } } = await createHold(fixtures.seats[1].id, { token }).expect(201);
+    const { body: { data: booking1 } } = await createBooking(hold1, { token }).expect(201);
+
+    const { body: { data: hold2 } } = await createHold(fixtures.seats[0].id, { token }).expect(201);
+    const { body: { data: booking2 } } = await createBooking(hold2, { token }).expect(201);
+
+    // 3. Full list includes exact seatLabels, snapshot fields, and pagination.total
+    const populatedRes = await history({ page: 1, pageSize: 20 });
+    expect(populatedRes.body.data.pagination).toEqual({ page: 1, pageSize: 20, total: 2 });
+    expect(populatedRes.body.data.items).toHaveLength(2);
+    expect(populatedRes.body.data.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: booking1.id,
+          showtimeId: showtime.id,
+          status: booking1.status,
+          totalVnd: booking1.totalVnd,
+          movieTitle: fixtures.movie.title,
+          cinemaName: fixtures.cinema.name,
+          seatLabels: ["A2"],
+        }),
+        expect.objectContaining({
+          id: booking2.id,
+          showtimeId: showtime.id,
+          status: booking2.status,
+          totalVnd: booking2.totalVnd,
+          movieTitle: fixtures.movie.title,
+          cinemaName: fixtures.cinema.name,
+          seatLabels: ["A1"],
+        }),
+      ]),
+    );
+
+    // 4. Page beyond total records returns empty items while preserving accurate pagination.total
+    const beyondRes = await history({ page: 5, pageSize: 20 });
+    expect(beyondRes.body.data).toEqual({
+      items: [],
+      pagination: { page: 5, pageSize: 20, total: 2 },
+    });
+  });
+
   test.each(["admin", "manager"])(
   "operations bookings reports overdue bookings and filters correctly for %s",
     async (role) => {

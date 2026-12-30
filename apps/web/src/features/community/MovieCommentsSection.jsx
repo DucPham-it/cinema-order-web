@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { useSession } from "../../app/providers.jsx";
 import { Button } from "../../components/ui/button.jsx";
+import { useLanguage } from "../../lib/i18n.js";
 import {
+  communityMessage,
   createPost,
   deletePost,
   listPosts,
@@ -16,6 +18,7 @@ import { PostComposer } from "./components/PostComposer.jsx";
 import "./community.css";
 
 export function MovieCommentsSection({ movieId }) {
+  const { t } = useLanguage();
   const { user, ready } = useSession();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
@@ -36,7 +39,7 @@ export function MovieCommentsSection({ movieId }) {
       queryClient.invalidateQueries({ queryKey: ["community", "posts"] });
     },
     onError: (err) => {
-      setComposerError(err?.response?.data?.message ?? "Không thể gửi bình luận. Vui lòng thử lại.");
+      setComposerError(communityMessage(err, "Không thể gửi bình luận. Vui lòng thử lại."));
     },
   });
 
@@ -47,7 +50,7 @@ export function MovieCommentsSection({ movieId }) {
       queryClient.invalidateQueries({ queryKey: ["community", "posts"] });
     },
     onError: (err) => {
-      setActionError(err?.response?.data?.message ?? "Không thể cập nhật bình luận.");
+      setActionError(communityMessage(err, "Không thể cập nhật bình luận."));
     },
   });
 
@@ -58,7 +61,7 @@ export function MovieCommentsSection({ movieId }) {
       queryClient.invalidateQueries({ queryKey: ["community", "posts"] });
     },
     onError: (err) => {
-      setActionError(err?.response?.data?.message ?? "Không thể xóa bình luận.");
+      setActionError(communityMessage(err, "Không thể xóa bình luận."));
     },
   });
 
@@ -97,7 +100,7 @@ export function MovieCommentsSection({ movieId }) {
       });
     },
     onError: (err) => {
-      setActionError(err?.response?.data?.message ?? "Không thể cập nhật cảm xúc.");
+      setActionError(communityMessage(err, "Không thể cập nhật cảm xúc."));
     },
   });
 
@@ -105,11 +108,11 @@ export function MovieCommentsSection({ movieId }) {
   const pagination = postsQuery.data?.pagination ?? { page: 1, totalPages: 1, total: 0 };
 
   return (
-    <section className="movie-comments-section" aria-label="Bình luận về phim">
+    <section className="movie-comments-section" aria-label={t("Bình luận về phim")}>
       <div className="movie-comments-heading">
-        <h2>Bình luận</h2>
+        <h2>{t("Bình luận")}</h2>
         {pagination.total > 0 && (
-          <span className="community-timestamp">{pagination.total} bình luận</span>
+          <span className="community-timestamp">{t(pagination.total === 1 ? "1 bình luận" : "{count} bình luận", { count: pagination.total })}</span>
         )}
       </div>
 
@@ -121,30 +124,30 @@ export function MovieCommentsSection({ movieId }) {
           errorMessage={composerError}
         />
       ) : ready ? (
-        <div className="community-guest-cta" aria-label="Yêu cầu đăng nhập">
-          <p>Đăng nhập để bình luận, chèn hình ảnh và thả cảm xúc về bộ phim này.</p>
+        <div className="community-guest-cta" aria-label={t("Yêu cầu đăng nhập")}>
+          <p>{t("Đăng nhập để bình luận, chèn hình ảnh và thả cảm xúc về bộ phim này.")}</p>
           <Button asChild>
-            <Link to="/login">Đăng nhập ngay</Link>
+            <Link to="/login">{t("Đăng nhập ngay")}</Link>
           </Button>
         </div>
       ) : null}
 
       {actionError && (
-        <p className="community-error" role="alert">{actionError}</p>
+        <p className="community-error" role="alert">{t(actionError)}</p>
       )}
 
       <div className="movie-comments-list">
         {postsQuery.isLoading ? (
           <div className="community-card community-empty" role="status">
-            Đang tải bình luận…
+            {t("Đang tải bình luận…")}
           </div>
         ) : postsQuery.isError ? (
           <div className="community-card community-empty" role="alert">
-            Chưa tải được bình luận. Vui lòng thử lại sau.
+            {t("Chưa tải được bình luận. Vui lòng thử lại sau.")}
           </div>
         ) : posts.length === 0 ? (
           <div className="community-card community-empty">
-            Chưa có bình luận nào.
+            {t("Chưa có bình luận nào.")}
           </div>
         ) : (
           posts.map((post) => (
@@ -169,23 +172,23 @@ export function MovieCommentsSection({ movieId }) {
       </div>
 
       {pagination.totalPages > 1 && (
-        <nav className="community-pagination" aria-label="Phân trang bình luận">
+        <nav className="community-pagination" aria-label={t("Phân trang bình luận")}>
           <Button
             variant="outline"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
           >
-            Trang trước
+            {t("Trang trước")}
           </Button>
           <span className="community-timestamp">
-            Trang {pagination.page} / {pagination.totalPages}
+            {t("Trang {page}/{last}", { page: pagination.page, last: pagination.totalPages })}
           </span>
           <Button
             variant="outline"
             disabled={page >= pagination.totalPages}
             onClick={() => setPage((p) => p + 1)}
           >
-            Trang sau
+            {t("Trang sau")}
           </Button>
         </nav>
       )}

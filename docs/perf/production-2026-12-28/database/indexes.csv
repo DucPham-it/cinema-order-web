@@ -1,0 +1,76 @@
+tablename,indexname,indexdef
+auditoriums,auditoriums_cinema_id_name_key,"CREATE UNIQUE INDEX auditoriums_cinema_id_name_key ON cinema_core.auditoriums USING btree (cinema_id, name)"
+auditoriums,auditoriums_pkey,CREATE UNIQUE INDEX auditoriums_pkey ON cinema_core.auditoriums USING btree (id)
+booking_combos,booking_combos_pkey,"CREATE UNIQUE INDEX booking_combos_pkey ON cinema_core.booking_combos USING btree (booking_id, combo_id)"
+booking_seats,booking_seats_pkey,"CREATE UNIQUE INDEX booking_seats_pkey ON cinema_core.booking_seats USING btree (booking_id, seat_id)"
+bookings,bookings_booking_code_hash_key,CREATE UNIQUE INDEX bookings_booking_code_hash_key ON cinema_core.bookings USING btree (booking_code_hash)
+bookings,bookings_hold_id_key,CREATE UNIQUE INDEX bookings_hold_id_key ON cinema_core.bookings USING btree (hold_id)
+bookings,bookings_id_showtime_id_key,"CREATE UNIQUE INDEX bookings_id_showtime_id_key ON cinema_core.bookings USING btree (id, showtime_id)"
+bookings,bookings_pkey,CREATE UNIQUE INDEX bookings_pkey ON cinema_core.bookings USING btree (id)
+bookings,bookings_showtime_status,"CREATE INDEX bookings_showtime_status ON cinema_core.bookings USING btree (showtime_id, status)"
+bookings,bookings_user_created,"CREATE INDEX bookings_user_created ON cinema_core.bookings USING btree (user_id, created_at DESC)"
+cinemas,cinemas_pkey,CREATE UNIQUE INDEX cinemas_pkey ON cinema_core.cinemas USING btree (id)
+cinestar_movies,cinestar_movies_pkey,CREATE UNIQUE INDEX cinestar_movies_pkey ON cinema_core.cinestar_movies USING btree (movie_id)
+cinestar_movies,cinestar_movies_source_id_key,CREATE UNIQUE INDEX cinestar_movies_source_id_key ON cinema_core.cinestar_movies USING btree (source_id)
+cinestar_showtimes,cinestar_showtimes_pkey,CREATE UNIQUE INDEX cinestar_showtimes_pkey ON cinema_core.cinestar_showtimes USING btree (source_id)
+combos,combos_cinema_id_name_key,"CREATE UNIQUE INDEX combos_cinema_id_name_key ON cinema_core.combos USING btree (cinema_id, name)"
+combos,combos_pkey,CREATE UNIQUE INDEX combos_pkey ON cinema_core.combos USING btree (id)
+email_tokens,email_tokens_pkey,CREATE UNIQUE INDEX email_tokens_pkey ON cinema_core.email_tokens USING btree (id)
+email_tokens,email_tokens_token_hash_key,CREATE UNIQUE INDEX email_tokens_token_hash_key ON cinema_core.email_tokens USING btree (token_hash)
+email_tokens,email_tokens_user_purpose_expiry,"CREATE INDEX email_tokens_user_purpose_expiry ON cinema_core.email_tokens USING btree (user_id, purpose, expires_at)"
+genres,genres_name_key,CREATE UNIQUE INDEX genres_name_key ON cinema_core.genres USING btree (name)
+genres,genres_pkey,CREATE UNIQUE INDEX genres_pkey ON cinema_core.genres USING btree (id)
+google_login_challenges,google_login_challenges_expiry,CREATE INDEX google_login_challenges_expiry ON cinema_core.google_login_challenges USING btree (expires_at)
+google_login_challenges,google_login_challenges_pkey,CREATE UNIQUE INDEX google_login_challenges_pkey ON cinema_core.google_login_challenges USING btree (nonce_hash)
+movie_genres,movie_genres_pkey,"CREATE UNIQUE INDEX movie_genres_pkey ON cinema_core.movie_genres USING btree (movie_id, genre_id)"
+movies,movies_pkey,CREATE UNIQUE INDEX movies_pkey ON cinema_core.movies USING btree (id)
+movies,movies_slug_key,CREATE UNIQUE INDEX movies_slug_key ON cinema_core.movies USING btree (slug)
+outbox_events,outbox_events_kind_dedup_key_key,"CREATE UNIQUE INDEX outbox_events_kind_dedup_key_key ON cinema_core.outbox_events USING btree (kind, dedup_key)"
+outbox_events,outbox_events_pkey,CREATE UNIQUE INDEX outbox_events_pkey ON cinema_core.outbox_events USING btree (id)
+outbox_events,outbox_events_ready,CREATE INDEX outbox_events_ready ON cinema_core.outbox_events USING btree (next_attempt_at) WHERE (status = 'pending'::text)
+outbox_events,outbox_events_status_ready,"CREATE INDEX outbox_events_status_ready ON cinema_core.outbox_events USING btree (status, next_attempt_at)"
+payment_attempts,payment_attempts_booking_id_key,CREATE UNIQUE INDEX payment_attempts_booking_id_key ON cinema_core.payment_attempts USING btree (booking_id)
+payment_attempts,payment_attempts_external_payment_id_key,CREATE UNIQUE INDEX payment_attempts_external_payment_id_key ON cinema_core.payment_attempts USING btree (external_payment_id)
+payment_attempts,payment_attempts_pkey,CREATE UNIQUE INDEX payment_attempts_pkey ON cinema_core.payment_attempts USING btree (id)
+post_comments,post_comments_active_parent_idx,"CREATE INDEX post_comments_active_parent_idx ON cinema_core.post_comments USING btree (parent_comment_id, created_at) WHERE ((deleted_at IS NULL) AND (parent_comment_id IS NOT NULL))"
+post_comments,post_comments_active_post_idx,"CREATE INDEX post_comments_active_post_idx ON cinema_core.post_comments USING btree (post_id, created_at, id) WHERE (deleted_at IS NULL)"
+post_comments,post_comments_pkey,CREATE UNIQUE INDEX post_comments_pkey ON cinema_core.post_comments USING btree (id)
+post_reactions,post_reactions_pkey,"CREATE UNIQUE INDEX post_reactions_pkey ON cinema_core.post_reactions USING btree (post_id, user_id)"
+post_reactions,post_reactions_post_type_idx,"CREATE INDEX post_reactions_post_type_idx ON cinema_core.post_reactions USING btree (post_id, type)"
+posts,posts_active_author_idx,"CREATE INDEX posts_active_author_idx ON cinema_core.posts USING btree (author_id, created_at DESC) WHERE (deleted_at IS NULL)"
+posts,posts_active_created_idx,"CREATE INDEX posts_active_created_idx ON cinema_core.posts USING btree (created_at DESC, id DESC) WHERE (deleted_at IS NULL)"
+posts,posts_active_movie_idx,"CREATE INDEX posts_active_movie_idx ON cinema_core.posts USING btree (movie_id, created_at DESC) WHERE ((deleted_at IS NULL) AND (movie_id IS NOT NULL))"
+posts,posts_pkey,CREATE UNIQUE INDEX posts_pkey ON cinema_core.posts USING btree (id)
+price_rules,price_rules_one_active,"CREATE UNIQUE INDEX price_rules_one_active ON cinema_core.price_rules USING btree (cinema_id, format, seat_kind) WHERE active"
+price_rules,price_rules_pkey,CREATE UNIQUE INDEX price_rules_pkey ON cinema_core.price_rules USING btree (id)
+processed_payment_events,processed_events_attempt_kind,"CREATE INDEX processed_events_attempt_kind ON cinema_core.processed_payment_events USING btree (payment_attempt_id, kind)"
+processed_payment_events,processed_payment_events_pkey,CREATE UNIQUE INDEX processed_payment_events_pkey ON cinema_core.processed_payment_events USING btree (event_id)
+processed_payment_events,processed_payment_success_identity,CREATE UNIQUE INDEX processed_payment_success_identity ON cinema_core.processed_payment_events USING btree (payment_id) WHERE (kind = 'payment.succeeded'::text)
+processed_payment_events,processed_refund_success_identity,CREATE UNIQUE INDEX processed_refund_success_identity ON cinema_core.processed_payment_events USING btree (refund_id) WHERE (kind = 'refund.succeeded'::text)
+refresh_sessions,refresh_sessions_family,"CREATE INDEX refresh_sessions_family ON cinema_core.refresh_sessions USING btree (user_id, family_id)"
+refresh_sessions,refresh_sessions_pkey,CREATE UNIQUE INDEX refresh_sessions_pkey ON cinema_core.refresh_sessions USING btree (id)
+refresh_sessions,refresh_sessions_token_hash_key,CREATE UNIQUE INDEX refresh_sessions_token_hash_key ON cinema_core.refresh_sessions USING btree (token_hash)
+seat_holds,seat_holds_actor_key_showtime_id_create_key_key,"CREATE UNIQUE INDEX seat_holds_actor_key_showtime_id_create_key_key ON cinema_core.seat_holds USING btree (actor_key, showtime_id, create_key)"
+seat_holds,seat_holds_actor_status,"CREATE INDEX seat_holds_actor_status ON cinema_core.seat_holds USING btree (showtime_id, actor_key, status, expires_at)"
+seat_holds,seat_holds_id_showtime_id_key,"CREATE UNIQUE INDEX seat_holds_id_showtime_id_key ON cinema_core.seat_holds USING btree (id, showtime_id)"
+seat_holds,seat_holds_pkey,CREATE UNIQUE INDEX seat_holds_pkey ON cinema_core.seat_holds USING btree (id)
+seats,seats_auditorium_id_row_label_seat_number_key,"CREATE UNIQUE INDEX seats_auditorium_id_row_label_seat_number_key ON cinema_core.seats USING btree (auditorium_id, row_label, seat_number)"
+seats,seats_auditorium_id_x_y_key,"CREATE UNIQUE INDEX seats_auditorium_id_x_y_key ON cinema_core.seats USING btree (auditorium_id, x, y)"
+seats,seats_id_auditorium_id_key,"CREATE UNIQUE INDEX seats_id_auditorium_id_key ON cinema_core.seats USING btree (id, auditorium_id)"
+seats,seats_pkey,CREATE UNIQUE INDEX seats_pkey ON cinema_core.seats USING btree (id)
+showtime_seats,showtime_seats_hold_expiry,CREATE INDEX showtime_seats_hold_expiry ON cinema_core.showtime_seats USING btree (hold_expires_at) WHERE (status = 'held'::text)
+showtime_seats,showtime_seats_layout,"CREATE INDEX showtime_seats_layout ON cinema_core.showtime_seats USING btree (showtime_id, row_label, segment_no, seat_number)"
+showtime_seats,showtime_seats_pkey,"CREATE UNIQUE INDEX showtime_seats_pkey ON cinema_core.showtime_seats USING btree (showtime_id, seat_id)"
+showtimes,showtimes_auditorium_id_tstzrange_excl,"CREATE INDEX showtimes_auditorium_id_tstzrange_excl ON cinema_core.showtimes USING gist (auditorium_id, tstzrange(starts_at, occupied_until, '[)'::text)) WHERE (status <> 'cancelled'::text)"
+showtimes,showtimes_id_auditorium_id_key,"CREATE UNIQUE INDEX showtimes_id_auditorium_id_key ON cinema_core.showtimes USING btree (id, auditorium_id)"
+showtimes,showtimes_movie_starts,"CREATE INDEX showtimes_movie_starts ON cinema_core.showtimes USING btree (movie_id, starts_at)"
+showtimes,showtimes_pkey,CREATE UNIQUE INDEX showtimes_pkey ON cinema_core.showtimes USING btree (id)
+showtimes,showtimes_room_starts,"CREATE INDEX showtimes_room_starts ON cinema_core.showtimes USING btree (auditorium_id, starts_at)"
+ticket_check_ins,ticket_check_ins_pkey,CREATE UNIQUE INDEX ticket_check_ins_pkey ON cinema_core.ticket_check_ins USING btree (id)
+ticket_check_ins,ticket_check_ins_ticket_id_key,CREATE UNIQUE INDEX ticket_check_ins_ticket_id_key ON cinema_core.ticket_check_ins USING btree (ticket_id)
+tickets,tickets_booking_id_seat_id_key,"CREATE UNIQUE INDEX tickets_booking_id_seat_id_key ON cinema_core.tickets USING btree (booking_id, seat_id)"
+tickets,tickets_pkey,CREATE UNIQUE INDEX tickets_pkey ON cinema_core.tickets USING btree (id)
+tickets,tickets_ticket_public_code_key,CREATE UNIQUE INDEX tickets_ticket_public_code_key ON cinema_core.tickets USING btree (ticket_public_code)
+users,users_email_key,CREATE UNIQUE INDEX users_email_key ON cinema_core.users USING btree (email)
+users,users_google_sub_unique,CREATE UNIQUE INDEX users_google_sub_unique ON cinema_core.users USING btree (google_sub)
+users,users_pkey,CREATE UNIQUE INDEX users_pkey ON cinema_core.users USING btree (id)

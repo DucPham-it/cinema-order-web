@@ -1,0 +1,99 @@
+{
+  "language": "vi",
+  "measuredAt": "2026-12-29T03:38:21.784Z",
+  "projectCommit": "436212e0bdaab285bbf52588686c4a586bbe16b1",
+  "workingTree": {
+    "clean": false,
+    "trackedChanges": [
+      " M apps/web/vite.config.js"
+    ],
+    "preExistingUntrackedFiles": 6,
+    "trackedDiffSha256": "4a1eff94f37c81d2feb1370ca7d396347ce5f6b788fd68ded59dacc4162fc5cf"
+  },
+  "environment": {
+    "node": "v24.22.0",
+    "vite": "7.3.8",
+    "chromium": "159.0.8154.6",
+    "viewport": {
+      "width": 1365,
+      "height": 768
+    },
+    "server": "Vite preview",
+    "core": "Mock Core",
+    "browserCache": "cold",
+    "idleMs": 1500
+  },
+  "files": [
+    {
+      "path": "/assets/index-C3y7bvkz.css",
+      "type": "stylesheet",
+      "bytes": 64828,
+      "gzipBytes": 14517
+    },
+    {
+      "path": "/assets/index-DhcjQMLz.js",
+      "type": "script",
+      "bytes": 445300,
+      "gzipBytes": 145585
+    },
+    {
+      "path": "https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap",
+      "type": "stylesheet",
+      "bytes": 14815,
+      "gzipBytes": 864
+    },
+    {
+      "path": "/assets/catalog-data-Y-M6jAMM.js",
+      "type": "script",
+      "bytes": 486,
+      "gzipBytes": 339
+    },
+    {
+      "path": "/assets/list-items-BqfS5UKV.js",
+      "type": "script",
+      "bytes": 359,
+      "gzipBytes": 254
+    },
+    {
+      "path": "/assets/pages-Bg3KPt6R.js",
+      "type": "script",
+      "bytes": 8929,
+      "gzipBytes": 3413
+    },
+    {
+      "path": "/assets/useQuery-C-Bp7d7v.js",
+      "type": "script",
+      "bytes": 8058,
+      "gzipBytes": 2968
+    },
+    {
+      "path": "/assets/quick-book-CSnYdV_7.js",
+      "type": "script",
+      "bytes": 6415,
+      "gzipBytes": 2537
+    },
+    {
+      "path": "/assets/showtime-date-D_Zq3Vrg.js",
+      "type": "script",
+      "bytes": 719,
+      "gzipBytes": 415
+    },
+    {
+      "path": "/assets/format-Dv5gfAn0.js",
+      "type": "script",
+      "bytes": 134,
+      "gzipBytes": 141
+    },
+    {
+      "path": "/assets/index.esm-DznNYBxT.js",
+      "type": "script",
+      "bytes": 41742,
+      "gzipBytes": 14854
+    }
+  ],
+  "failed": [],
+  "js": 170506,
+  "css": 15381,
+  "googleFontsCss": 864,
+  "total": 185887
+}

@@ -1,57 +1,24 @@
-import { MovieCommentsSection } from "../community/MovieCommentsSection.jsx";
-import { useLanguage } from "../../lib/i18n.js";
-import { Schedule } from "./schedule.jsx";
-import details from "./cinestar-details.json";
-import { BookingTimeline } from "../../components/booking-timeline.jsx";
-import { useEffect, useState } from "react";
+import { genreLabel, useLanguage } from "../../lib/i18n.js";
+import { useCallback, useEffect, useState } from "react";
 import { Form, Link, useLoaderData, useNavigation, useSubmit } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../../api/client.js";
-import { fetchAllItems } from "../../api/list-items.js";
+import { readCatalog, usePublicGenres } from "./catalog-data.js";
 import { QuickBookForm } from "./quick-book.jsx";
+import { posterImage } from "./poster-image.js";
 import popcorn from "./popcorn.png";
-
-async function read(path, { signal, params } = {}) {
-  try {
-    const { data } = await api.get(path, { signal, params, skipAuth: true, timeout: 20_000 });
-    return data.data;
-  } catch (error) {
-    if (error.response?.status === 404) throw new Response(null, { status: 404 });
-    throw error;
-  }
-}
 
 const movieTabs = [
   ["now_showing", "Phim đang chiếu"],
   ["coming_soon", "Phim sắp chiếu"],
 ];
-const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
-export async function loadMovies({ request }) {
-  const query = new URL(request.url).searchParams;
-  const q = (query.get("q") ?? "").trim().slice(0, 100);
-  const requestedPage = Number(query.get("page"));
-  const page = Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 1_000_000 ? requestedPage : 1;
-  const status = query.get("status") === "coming_soon" ? "coming_soon" : "now_showing";
-  const requestedGenre = query.get("genreId") ?? "";
-  const genreId = uuid.test(requestedGenre) ? requestedGenre : "";
-  const { signal } = request;
-  const listing = read("/movies", { signal, params: { q, page, status, genreId: genreId || undefined } });
-  const featured = q ? null : status === "now_showing" && !genreId && page === 1 ? listing
-    : read("/movies", { signal, params: { status: "now_showing", page: 1 } }).catch(() => null);
-  const [data, featuredData] = await Promise.all([listing, featured]);
-  return { ...data, q, status, genreId, featured: featuredData?.items ?? [] };
-}
-
-export async function loadMovie({ request, params: { movieId } }) {
-  return { movie: await read("/movies/" + encodeURIComponent(movieId), { signal: request.signal }) };
-}
 
 function HeroCarousel({ movies }) {
   const { t } = useLanguage();
   const slides = movies.slice(0, 4);
+  const posterKeys = slides.map(movie => JSON.stringify([movie.id, movie.posterUrl]));
   const [index, setIndex] = useState(0);
   const [focusWithin, setFocusWithin] = useState(false);
+  const [loaded, setLoaded] = useState(() => new Set());
 
   useEffect(() => {
     if (focusWithin || slides.length <= 1) return;
@@ -64,13 +31,14 @@ function HeroCarousel({ movies }) {
 
   if (!slides.length) return null;
   const safeIndex = index % slides.length;
+  const nextIndex = loaded.has(posterKeys[safeIndex]) ? (safeIndex + 1) % slides.length : -1;
 
   return (
     <>
       <div className="now-showing-title">
         <h2>{t("Phim đang chiếu").toUpperCase()}</h2>
       </div>
-      <section className="hero-carousel" aria-roledescription="carousel" aria-label={t("Phim nổi bật đang chiếu")}
+      <section className="hero-carousel" aria-roledescription={t("Băng chuyền")} aria-label={t("Phim nổi bật đang chiếu")}
         onFocus={() => setFocusWithin(true)}
         onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false);
@@ -80,19 +48,22 @@ function HeroCarousel({ movies }) {
           <div className="film-track" style={{ "--position": safeIndex }}>
             {slides.map((movie, idx) => {
               const active = idx === safeIndex;
+              const posterKey = posterKeys[idx];
+              const posterUrl = movie.posterUrl?.trim();
               return (
                 <article
                   key={movie.id}
-                  className={`film-frame${active ? " active" : ""}`}
+                  className={`film-frame${posterUrl ? " film-frame-portrait" : ""}${active ? " active" : ""}`}
                   aria-hidden={!active}
                 >
-                  <div className="banner-art">
-                    {movie.posterUrl ? (
-                      <img className="banner-art-img" src={movie.posterUrl} alt="" />
-                    ) : (
-                      <div className="banner-art-fallback" />
-                    )}
-                  </div>
+                  <BannerArt
+                    key={posterKey}
+                    url={posterUrl}
+                    active={active}
+                    requested={active || idx === nextIndex || loaded.has(posterKey)}
+                    loaded={loaded.has(posterKey)}
+                    onLoad={() => setLoaded(previous => new Set(previous).add(posterKey))}
+                  />
                   <div className="banner-shade" />
                   <div className="banner-content">
                     <div className="film-meta">
@@ -152,16 +123,71 @@ function HeroCarousel({ movies }) {
   );
 }
 
+function usePoster(url, hero = false) {
+  const [original, setOriginal] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const image = posterImage(url, { hero, original });
+  return {
+    image,
+    failed: !url || failed,
+    onError: () => image.srcSet ? setOriginal(true) : setFailed(true),
+  };
+}
+
+function BannerArt({ url, active, requested, loaded, onLoad }) {
+  const { image, failed, onError } = usePoster(url, true);
+  if (failed) {
+    return (
+      <div className="banner-art">
+        <div className="banner-art-fallback" />
+      </div>
+    );
+  }
+
+  const fetchPriority = active ? "high" : "low";
+  return <div className="banner-art banner-art-portrait">
+    {requested && <>
+      <img className="banner-poster-img" alt="" fetchPriority={fetchPriority}
+        onLoad={onLoad} onError={onError} {...image} />
+      {loaded && <img className="banner-poster-bg" alt="" aria-hidden="true" fetchPriority={fetchPriority} {...image} />}
+    </>}
+  </div>;
+}
+
+function MoviePoster({ movie }) {
+  const { image, failed, onError } = usePoster(movie.posterUrl?.trim());
+  const [nearViewport, setNearViewport] = useState(typeof IntersectionObserver === "undefined");
+  const observe = useCallback(node => {
+    if (!node || failed || nearViewport) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setNearViewport(true);
+    }, { rootMargin: "300px 0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [failed, nearViewport]);
+
+  return <div className="movie-poster-wrap" ref={observe}>
+    {failed ? (
+      <div className="movie-poster-fallback" aria-hidden="true">
+        <span data-no-translate="">{movie.title}</span>
+      </div>
+    ) : nearViewport && (
+      <img alt="" loading="lazy" decoding="async" width="160" height="230" onError={onError} {...image} />
+    )}
+    {movie.ageRating && <span className="movie-badge" data-no-translate="">{movie.ageRating}</span>}
+  </div>;
+}
+
 function MovieSearch({ initial, status, genreId }) {
   const { t } = useLanguage();
   const [text, setText] = useState(initial);
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const submit = useSubmit();
-  const genres = useQuery({
-    queryKey: ["public-genres"],
-    queryFn: ({ signal }) => fetchAllItems("/genres", { signal, skipAuth: true }),
-  });
+  const genres = usePublicGenres();
+  const loading = genres.isPending || (!genres.isFetchedAfterMount && genres.isFetching);
+  const unavailable = loading || genres.isError;
+  const options = unavailable ? [] : genres.data ?? [];
   useEffect(() => {
     const timer = setTimeout(() => setTerm(text.trim()), 250);
     return () => clearTimeout(timer);
@@ -169,7 +195,7 @@ function MovieSearch({ initial, status, genreId }) {
   const enabled = open && !!term && term === text.trim();
   const suggestions = useQuery({
     queryKey: ["movie-suggestions", term], enabled,
-    queryFn: ({ signal }) => read("/movies/suggestions", { signal, params: { q: term, pageSize: 5 } }),
+    queryFn: ({ signal }) => readCatalog("/movies/suggestions", { signal, params: { q: term, pageSize: 5 } }),
   });
   return <Form className="search" aria-label={t("Tìm phim")} onSubmit={() => setOpen(false)}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
@@ -191,12 +217,14 @@ function MovieSearch({ initial, status, genreId }) {
         <ul>{suggestions.data?.items.map(item => <li key={item.id}><Link to={"/movies/" + item.id} data-no-translate="">{item.title}</Link></li>)}</ul>
       </div>}
     </div>
-    <select name="genreId" aria-label={t("Thể loại phim")} value={genreId} disabled={genres.isPending || genres.isError}
+    {/* Disabled controls are omitted from form submissions. */}
+    {unavailable && genreId && <input type="hidden" name="genreId" value={genreId} />}
+    <select name="genreId" aria-label={t("Thể loại phim")} value={unavailable ? "" : genreId} disabled={unavailable}
       onChange={event => { setOpen(false); void submit(event.currentTarget.form); }}>
-      <option value="">{genres.isPending ? t("Đang tải thể loại…") : genres.isError ? t("Chưa tải được thể loại") : t("Tất cả thể loại")}</option>
-      {genreId && !genres.data?.some(genre => genre.id === genreId) &&
+      <option value="">{loading ? t("Đang tải thể loại…") : genres.isError ? t("Chưa tải được thể loại") : t("Tất cả thể loại")}</option>
+      {!unavailable && genreId && !options.some(genre => genre.id === genreId) &&
         <option value={genreId}>{t("Thể loại không có trong danh sách")}</option>}
-      {genres.data?.map(genre => <option key={genre.id} value={genre.id} data-no-translate="">{genre.name}</option>)}
+      {options.map(genre => <option key={genre.id} value={genre.id} data-no-translate="">{genreLabel(genre.name, t)}</option>)}
     </select>
   </Form>;
 }
@@ -236,7 +264,7 @@ export function MoviesPage() {
           </nav>
         </div>
 
-        <MovieSearch key={q} initial={q} status={status} genreId={genreId} />
+        <MovieSearch key={JSON.stringify([q, status])} initial={q} status={status} genreId={genreId} />
 
         <section aria-label={t("Kết quả tìm phim")} aria-busy={navigation.state !== "idle"}>
           {items.length ? (
@@ -244,16 +272,7 @@ export function MoviesPage() {
               {items.map(movie => (
                 <li key={movie.id}>
                   <h2><Link data-no-translate="" to={`/movies/${movie.id}`}>{movie.title}</Link></h2>
-                  <div className="movie-poster-wrap">
-                    {movie.posterUrl ? (
-                      <img src={movie.posterUrl} alt="" loading="lazy" width="160" height="230" />
-                    ) : (
-                      <div className="movie-poster-fallback" aria-hidden="true">
-                        <span data-no-translate="">{movie.title}</span>
-                      </div>
-                    )}
-                    {movie.ageRating && <span className="movie-badge" data-no-translate="">{movie.ageRating}</span>}
-                  </div>
+                  <MoviePoster key={movie.posterUrl} movie={movie} />
                   <div className="movie-card-body">
                     {(movie.durationMinutes || movie.ageRating) && (
                       <p className="movie-card-meta">
@@ -292,63 +311,6 @@ export function MoviesPage() {
           <Link className="btn-gold" to="/lookup">{t("Tra cứu vé →")}</Link>
         </div>
       </section>
-    </>
-  );
-}
-
-function Trailer({ title, url }) {
-  const { t } = useLanguage();
-  const [open, setOpen] = useState(false);
-  const id = /^https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})$/.exec(url ?? "")?.[1];
-  if (!id) return null;
-
-  return (
-    <section aria-label="Trailer">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? t("Đóng trailer") : t("Xem trailer")}
-      </button>
-      {open && (
-        <>
-          <iframe className="trailer" title={`Trailer ${title}`} data-no-translate="" allowFullScreen
-            src={`https://www.youtube-nocookie.com/embed/${id}`} />
-          <p><a href={url} target="_blank" rel="noreferrer">{t("Mở trên YouTube")}</a></p>
-        </>
-      )}
-    </section>
-  );
-}
-
-export function MoviePage() {
-  const { t } = useLanguage();
-  const { movie } = useLoaderData();
-  const info = details[movie.id] ?? {};
-  const facts = [
-    ["Thể loại", info.genres], ["Đạo diễn", info.director], ["Diễn viên", info.actors],
-    ["Khởi chiếu", info.release?.split("-").reverse().join("/")],
-  ];
-  return (
-    <>
-      <Link to="/">{t("← Danh sách phim")}</Link>
-      <article className="film-detail">
-        {movie.posterUrl && <img className="film-cover" src={movie.posterUrl} alt=""
-          onError={event => { event.currentTarget.hidden = true; }} key={movie.posterUrl} />}
-        <div className="film-copy">
-          <h1 data-no-translate="">{movie.title}</h1>
-          <p className="film-tags">{[info.format, movie.ageRating, t("{minutes} phút", { minutes: movie.durationMinutes }), info.country, info.language]
-            .filter(Boolean).map(tag => <span key={tag}>{tag}</span>)}</p>
-          {facts.some(([, value]) => value) && <>
-            <h2>{t("Mô tả")}</h2>
-            <dl>{facts.map(([label, value]) => value && <div key={label}><dt>{t(label)}</dt><dd data-no-translate="">{value}</dd></div>)}</dl>
-          </>}
-          {movie.synopsis && <><h2>{t("Nội dung phim")}</h2><p data-no-translate="">{movie.synopsis}</p></>}
-          <Trailer key={movie.id} title={movie.title} url={movie.trailerUrl} />
-        </div>
-      </article>
-      <BookingTimeline />
-      <h2>{t("Suất chiếu mở bán")}</h2>
-      <Schedule key={movie.id} movieId={movie.id} />
-      <MovieCommentsSection key={movie.id} movieId={movie.id} />
-      <a href={`/share/movies/${movie.id}`}>{t("Trang chia sẻ phim")}</a>
     </>
   );
 }

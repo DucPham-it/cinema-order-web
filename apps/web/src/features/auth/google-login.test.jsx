@@ -275,10 +275,10 @@ afterEach(() => {
 });
 
 it.each([
-  [mount, "Preparing Google sign-in…", "Retry Google Login", "Signing in with Google…"],
+  [mount, "Preparing Google sign-in…", "Retry Google sign-in", "Signing in with Google…"],
   [mountRegister, "Preparing Google sign-up…", "Retry Google sign-up", "Verifying Google account…"],
 ])("translates Google state and updates the SDK locale on %s", async (renderPage, preparing, retry, busy) => {
-  setLanguage("en");
+  await setLanguage("en");
   let rejectChallenge;
   const post = vi.spyOn(client.api, "post")
     .mockImplementationOnce(() => new Promise((_, reject) => { rejectChallenge = reject; }))
@@ -295,7 +295,7 @@ it.each([
   expect(await screen.findByTestId("google-provider")).toHaveAttribute("lang", "en");
   act(() => setLanguage("vi"));
   await waitFor(() => expect(screen.getByTestId("google-provider")).toHaveAttribute("lang", "vi"));
-  act(() => setLanguage("en"));
+  await act(() => setLanguage("en"));
   await waitFor(() => expect(screen.getByTestId("google-provider")).toHaveAttribute("lang", "en"));
   expect(post).toHaveBeenCalledTimes(2);
 
@@ -410,7 +410,7 @@ describe("Google Login frontend", () => {
 
     await userEvent.click(
       screen.getByRole("button", {
-        name: "Thử lại Google Login",
+        name: "Thử lại đăng nhập Google",
       }),
     );
 
@@ -448,7 +448,7 @@ describe("Google Login frontend", () => {
 
     const retry =
       await screen.findByRole("button", {
-        name: "Thử lại Google Login",
+        name: "Thử lại đăng nhập Google",
       });
 
     expect(
@@ -872,7 +872,7 @@ describe("Google Login stale callback protection", () => {
 
     await user.click(
       await screen.findByRole("button", {
-        name: "Thử lại Google Login",
+        name: "Thử lại đăng nhập Google",
       }),
     );
 
@@ -965,7 +965,7 @@ describe("Google SDK script loading failures", () => {
 
     const retry =
       screen.getByRole("button", {
-        name: "Thử lại Google Login",
+        name: "Thử lại đăng nhập Google",
       });
 
     expect(retry).toBeEnabled();

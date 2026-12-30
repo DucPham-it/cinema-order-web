@@ -86,6 +86,20 @@ it("validates contact, sends hold version and Guest credential, skips payment fo
   expect(api.post).not.toHaveBeenCalled();
   fillCheckout();
   expect(await screen.findByText("Đã xác nhận")).toBeVisible();
+  const orderHeader = within(
+  document.querySelector(".booking-review-top")
+);
+
+expect(
+  orderHeader.getByLabelText("Mã dùng để tra cứu đặt chỗ")
+).toHaveTextContent(code);
+
+expect(
+  orderHeader.getByRole("button", {
+    name: "Sao chép mã đặt chỗ",
+    exact: true,
+  })
+).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Thanh toán thành công" })).toBeNull();
   expect(api.post).toHaveBeenCalledWith("/bookings", expect.objectContaining({ holdId: "hold-1", holdVersion: 4 }),
     { skipAuth: true, headers: { "X-Hold-Token": "hold-token" } });
@@ -135,7 +149,7 @@ it("displays checkout loading and handles a stale hold", async () => {
 
 it("translates Core's hold expiry when Checkout is in English", async () => {
   try {
-    setLanguage("en");
+    await setLanguage("en");
     api.post.mockRejectedValue({ response: { status: 409, data: { error: { code: "HOLD_EXPIRED" } } } });
     show(<CheckoutPage />);
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Nguyen Linh" } });
@@ -158,7 +172,7 @@ it("translates an unavailable payment and keeps both mock outcomes available", a
   fireEvent.click(await screen.findByRole("button", { name: "Thanh toán thành công" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Giao dịch thanh toán chưa sẵn sàng. Vui lòng thử lại.");
   try {
-    act(() => setLanguage("en"));
+    await act(() => setLanguage("en"));
     expect(screen.getByRole("alert")).toHaveTextContent("The payment is not ready yet. Try again.");
     expect(screen.getByRole("button", { name: "Payment successful" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Payment failed" })).toBeEnabled();
@@ -468,7 +482,17 @@ it.each([31, 513])("rejects a booking code with %s characters before calling Cor
   fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), { target: { value: "B".repeat(length) } });
   fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
 
-  expect(await screen.findByText("Mã đặt chỗ phải có từ 32 đến 512 ký tự.")).toBeVisible();
+  expect(await screen.findByText("Hãy sao chép đầy đủ mã tra cứu trong email xác nhận hoặc phần tổng kết đơn.")).toBeVisible();
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it("explains the difference between a ticket code and a Guest lookup code", async () => {
+  show(<LookupPage />);
+  expect(screen.getByText(/Mã XXXX-XXXX trên vé dùng để soát vé/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Mã đặt chỗ"), { target: { value: "K7M9-Q3XA" } });
+  fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
+
+  expect(await screen.findByText("Hãy sao chép đầy đủ mã tra cứu trong email xác nhận hoặc phần tổng kết đơn.")).toBeVisible();
   expect(api.post).not.toHaveBeenCalled();
 });
 
@@ -557,7 +581,12 @@ it.each(["expired", "rejected after expiry", "replaced", "cleared"])("handles a 
     else resolve(response(dto({ bookingCode: code, paymentRequired: false })));
   });
   if (reason === "expired") {
-    expect(await screen.findByText(code)).toBeVisible();
+    expect(
+      await within(
+        await screen.findByText("Đã xác nhận", { exact: true })
+          .then(element => element.closest(".booking-review-top"))
+      ).findByText(code)
+    ).toBeVisible();
     expect(screen.getByText("Đã xác nhận")).toBeVisible();
   } else {
     expect(screen.queryByText(code)).toBeNull();
@@ -1217,3 +1246,98 @@ it.each(["guest", "customer"])(
     });
   },
 );
+it.each([200, 404])(
+  "looks up a Customer booking by order ID (%s)",
+  async status => {
+    const orderId =
+      "00000000-0000-4000-8000-000000000123";
+
+    fixture.session.user = {
+      id: "customer-1",
+      role: "customer",
+    };
+
+    api.get.mockImplementation(async path => {
+      if (path === `/bookings/${orderId}`) {
+        if (status === 404) {
+          throw failure(404);
+        }
+
+        return response(dto({ id: orderId }));
+      }
+
+      return response({ items: [] });
+    });
+
+    show(<LookupPage />);
+
+    fireEvent.change(
+      screen.getByLabelText("Mã đặt chỗ"),
+      { target: { value: orderId } }
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tra cứu" })
+    );
+
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith(
+        `/bookings/${orderId}`,
+        expect.objectContaining({
+          signal: expect.anything(),
+        })
+      );
+    });
+
+    if (status === 200) {
+      expect(
+        await screen.findByRole("heading", {
+          name: "Vé điện tử",
+        })
+      ).toBeVisible();
+    } else {
+      expect(
+        await screen.findByRole("alert")
+      ).toBeVisible();
+
+      expect(
+        screen.queryByRole("heading", {
+          name: "Vé điện tử",
+        })
+      ).toBeNull();
+    }
+
+    expect(api.post).not.toHaveBeenCalled();
+  }
+);
+
+it("requires login when looking up a Customer order ID", async () => {
+  const orderId =
+    "00000000-0000-4000-8000-000000000123";
+
+  fixture.session.user = null;
+
+  show(<LookupPage />);
+
+  fireEvent.change(
+    screen.getByLabelText("Mã đặt chỗ"),
+    { target: { value: orderId } }
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Tra cứu" })
+  );
+
+  expect(
+    await screen.findByRole("alert")
+  ).toHaveTextContent(
+    "Vui lòng đăng nhập để tra cứu bằng mã đơn hàng."
+  );
+
+  expect(api.post).not.toHaveBeenCalled();
+
+  expect(api.get).not.toHaveBeenCalledWith(
+    `/bookings/${orderId}`,
+    expect.anything()
+  );
+});

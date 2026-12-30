@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { getLanguage, setLanguage, translateText, useLanguage } from "./i18n.js";
+import { getLanguage, initializeLanguage, setLanguage, translateText, useLanguage } from "./i18n.js";
 import { AppProviders } from "../app/providers.jsx";
 import { CinemaShell } from "../app/cinema-shell.jsx";
 import { showtimeDateKey, showtimeDateLabel, showtimeTimeLabel } from "../features/catalog/showtime-date.js";
@@ -40,8 +40,19 @@ function Example({ loaded = false, movieTitle }) {
 }
 
 describe("i18n language switcher", () => {
-  it("translates UI keys and leaves mixed or unknown strings intact", () => {
+  it("keeps the latest choice while the English dictionary loads", async () => {
+    const loading = setLanguage("en");
+    setLanguage("vi");
+    await loading;
     expect(getLanguage()).toBe("vi");
+    expect(document.documentElement.lang).toBe("vi");
+  });
+
+  it("loads a saved English preference before rendering and translates UI keys", async () => {
+    expect(getLanguage()).toBe("vi");
+    localStorage.setItem("starlight-language", "en");
+    await initializeLanguage();
+    expect(document.documentElement.lang).toBe("en");
     expect(translateText("Lịch chiếu", "en")).toBe("Showtimes");
     expect(translateText("Lịch chiếu 2", "en")).toBe("Lịch chiếu 2");
     expect(translateText("Thêm {combo}", "en", { combo: "Đặt vé ngay" })).toBe("Add Đặt vé ngay");

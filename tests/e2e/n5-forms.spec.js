@@ -65,7 +65,7 @@ test("mock Admin reset keeps the Admin session and current page", async ({ page 
   await page.getByLabel("ID nhân viên", { exact: true }).fill("00000000-0000-4000-8000-000000000002");
   await page.getByLabel("Mật khẩu mới", { exact: true }).fill("demo-next-123");
   await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Phiên Admin được giữ nguyên");
+  await expect(page.getByRole("status")).toContainText("Bạn vẫn đăng nhập với quyền quản trị viên.");
   await expect(page).toHaveURL(/\/admin\/users\/password$/);
   await expect((await openAccountMenu(page)).getByRole("button", { name: "Đăng xuất", exact: true })).toBeVisible();
 });

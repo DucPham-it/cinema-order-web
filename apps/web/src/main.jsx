@@ -5,14 +5,15 @@ import { RouterProvider } from "react-router/dom";
 
 import { router } from "./app/router.jsx";
 import { AppProviders } from "./app/providers.jsx";
-import { getLanguage } from "./lib/i18n.js";
+import { initializeLanguage } from "./lib/i18n.js";
 import "./styles.css";
 
-document.documentElement.lang = getLanguage();
-createRoot(document.getElementById("root")).render(
-  <StrictMode>
-    <AppProviders>
-      <RouterProvider router={router} />
-    </AppProviders>
-  </StrictMode>,
-);
+void initializeLanguage().then(() => {
+  createRoot(document.getElementById("root")).render(
+    <StrictMode>
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>
+    </StrictMode>,
+  );
+});

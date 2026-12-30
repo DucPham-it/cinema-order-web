@@ -1,11 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from "react-router";
 import { AppProviders, useSession } from "../../app/providers.jsx";
 import { StaffCreatePage, StaffPasswordPage } from "../admin/pages.jsx";
-import { LoginPage, PasswordPage, ProfilePage, ResetPasswordPage } from "./pages.jsx";
+import { setLanguage } from "../../lib/i18n.js";
+import { LoginPage, PasswordPage, ProfilePage, RegisterPage, ResetPasswordPage } from "./pages.jsx";
 import { checkInAction, CheckInPage } from "../operations/check-in.jsx";
 import { api, restoreSession } from "../../api/client.js";
 import { password } from "./validation.js";
@@ -29,6 +30,25 @@ const messages = {
 };
 
 describe("N5 mock forms", () => {
+  it("updates a validation message already displayed when the language changes", async () => {
+    vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "");
+    const user = userEvent.setup();
+    const enteredName = "X".repeat(101);
+    mount(<RegisterPage />);
+    fireEvent.change(screen.getByLabelText("Họ tên"), { target: { value: enteredName } });
+    await user.click(await screen.findByRole("button", { name: "Xác nhận" }));
+    expect(await screen.findByText("Họ tên tối đa 100 ký tự.")).toBeVisible();
+    try {
+      await act(() => setLanguage("en"));
+      const name = screen.getByLabelText("Full name");
+      expect(name).toHaveValue(enteredName);
+      expect(name).toHaveAccessibleDescription("Full name must be at most 100 characters.");
+    } finally {
+      act(() => setLanguage("vi"));
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("reveals and hides the login password without submitting or clearing it", async () => {
     const post = vi.spyOn(api, "post");
     const user = userEvent.setup();
