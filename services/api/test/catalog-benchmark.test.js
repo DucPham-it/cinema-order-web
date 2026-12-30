@@ -1,10 +1,9 @@
-import { Router } from "express";
 import request from "supertest";
 import { expect, test, vi } from "vitest";
 import { createApp } from "../../../packages/server/http.js";
 import { createHttpSecurity } from "../src/middleware/http-security.js";
 import { createMovieBenchmarkRouter } from "../src/modules/catalog/benchmark.js";
-import { createCatalogRouter, createShareRouter } from "../src/modules/catalog/routes.js";
+import { createCatalogRouter } from "../src/modules/catalog/routes.js";
 
 test("SSR benchmark rate-limits before catalog access with a separate budget per trusted client IP", async () => {
   const id = "11111111-1111-4111-8111-111111111111";
@@ -17,7 +16,7 @@ test("SSR benchmark rate-limits before catalog access with a separate budget per
     serviceName: "benchmark-security-test",
     logLevel: "silent",
     trustProxyHops: 1,
-    pageRouter: Router().use(createMovieBenchmarkRouter(catalog), createShareRouter(catalog)),
+    pageRouter: createMovieBenchmarkRouter(catalog),
     apiRouter: createCatalogRouter(catalog),
     beforeApi: [createHttpSecurity().globalLimiter],
   });
@@ -35,6 +34,4 @@ test("SSR benchmark rate-limits before catalog access with a separate budget per
   await get(benchmark, "198.51.100.11").expect(200);
   const api = await get(`/api/v1/movies/${id}`).expect(200);
   expect(api.headers.ratelimit).toMatch(/\bremaining=299\b/);
-  const share = await get(`/share/movies/${id}`).expect(200);
-  expect(share.headers.ratelimit).toBeUndefined();
 });

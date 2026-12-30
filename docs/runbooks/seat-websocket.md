@@ -59,7 +59,7 @@ Giao diện hiển thị một trong ba trạng thái:
 ## Cấu hình Vercel và Render
 
 - Trên Core Render, đặt `SEAT_WS_ENABLED=true`. Đặt `WEB_ORIGIN` thành origin HTTPS chính xác của SPA. `SEAT_WS_MAX_CONNECTIONS` nhận số nguyên từ 1 tới 5000.
-- Trên Vercel, đặt `VITE_SEAT_WS_URL=wss://<core-api-domain>/ws/seats` khi build. Trình duyệt mở WSS trực tiếp tới Core Render. Hai rewrite REST và share tiếp tục dùng HTTPS. [WebSockets on Render](https://render.com/docs/websocket)
+- Trên Vercel, đặt `VITE_SEAT_WS_URL=wss://<core-api-domain>/ws/seats` khi build. Trình duyệt mở WSS trực tiếp tới Core Render. Hai rewrite REST và benchmark SSR dùng HTTPS. [WebSockets on Render](https://render.com/docs/websocket)
 - Kết nối được lưu trong bộ nhớ Core, nên broadcast chỉ tới các client cùng một Core instance. Khi chạy nhiều instance cần shared event bus.
 - Sự kiện được gửi theo khả năng kết nối, không lưu để phát lại. Reconnect và lần đọc REST tiếp theo đồng bộ lại SeatMap.
 

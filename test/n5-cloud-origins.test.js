@@ -11,6 +11,17 @@ const env = {
 };
 const config = createVercelConfig(env.CORE_ORIGIN);
 
+test("Vercel SPA fallback excludes the retired URL while preserving movie links", () => {
+  const fallback = config.rewrites.find(rule => rule.destination === "/index.html");
+  const matches = new RegExp(`^${fallback.source}$`);
+  for (const path of ["/share", "/share/", "/share/movies/example", "/Share/movies/example"]) {
+    assert.ok(!matches.test(path), path);
+  }
+  for (const path of ["/", "/movies/example", "/login", "/shareholder"]) {
+    assert.ok(matches.test(path), path);
+  }
+});
+
 test("offline origin checks share the HTTP gate and reject inconsistent deployment settings", () => {
   assert.deepEqual(checkOrigins(env, config), [env.CORE_ORIGIN, env.PAYMENT_ORIGIN, env.NOTIFICATION_ORIGIN, env.WEB_ORIGIN]);
   for (const patch of [
@@ -22,8 +33,7 @@ test("offline origin checks share the HTTP gate and reject inconsistent deployme
     { VITE_DATA_SOURCE: "mock" },
   ]) assert.throws(() => checkOrigins({ ...env, ...patch }, config));
   for (const [index, destination] of [[0, env.CORE_ORIGIN + "/x/../api/v1/:path*"],
-    [1, env.PAYMENT_ORIGIN + "/share/:path*"], [2, env.PAYMENT_ORIGIN + "/benchmark/ssr/:path*"],
-    [3, "/index.html"], [4, "/login"]]) {
+    [1, env.PAYMENT_ORIGIN + "/benchmark/ssr/:path*"], [2, "/index.html"], [3, "/login"]]) {
     const copy = structuredClone(config);
     copy.rewrites[index].destination = destination;
     assert.throws(() => checkOrigins(env, copy));

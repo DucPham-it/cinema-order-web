@@ -34,7 +34,7 @@ Hệ thống dùng một React SPA và ba dịch vụ Express: `core`, `payment`
 
 | Cụm nội dung | Thành phần và quan hệ | Cách sử dụng |
 |---|---|---|
-| Danh mục công khai | Phim ↔ thể loại, rạp → phòng → sơ đồ ghế, phim + phòng → suất chiếu | Trang tìm kiếm, chi tiết phim có trailer, danh sách lịch chiếu và trang chia sẻ SSR |
+| Danh mục công khai | Phim ↔ thể loại, rạp → phòng → sơ đồ ghế, phim + phòng → suất chiếu | Trang tìm kiếm, chi tiết phim có trailer, danh sách lịch chiếu và hai trang benchmark CSR/SSR |
 | Giá và hàng bán kèm | Quy tắc giá theo rạp/định dạng/loại ghế, combo thuộc rạp | Core tính giá, lưu ảnh chụp giá ở đơn và dòng đơn |
 | Kho ghế theo suất | Một ghế vật lý sinh một vị trí bán cho mỗi suất | Sơ đồ ghế dùng dữ liệu phòng; trạng thái bán đọc từ Core theo suất và có thể polling |
 | Giao dịch | Phiên giữ → đơn → lần thanh toán → vé QR theo từng ghế | Khách đăng nhập dùng JWT; khách vãng lai tra cứu bằng mã đặt chỗ có entropy cao |

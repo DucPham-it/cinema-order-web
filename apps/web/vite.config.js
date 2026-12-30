@@ -3,9 +3,14 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 
-function benchmarkEntry() {
+function movieRouting() {
   function configure(server) {
     server.middlewares.use((req, res, next) => {
+      if (/^\/share(?:[/?]|$)/i.test(req.url)) {
+        res.statusCode = 404;
+        res.end("Not Found");
+        return;
+      }
       if (/^\/benchmark\/csr\/movies\/[^/?]+\/?(?:\?|$)/.test(req.url)) {
         req.url = "/benchmark-csr.html";
         res.setHeader("Cache-Control", "no-store");
@@ -13,13 +18,13 @@ function benchmarkEntry() {
       next();
     });
   }
-  return { name: "movie-benchmark-entry", configureServer: configure, configurePreviewServer: configure };
+  return { name: "movie-routing", configureServer: configure, configurePreviewServer: configure };
 }
 
 export default defineConfig(async ({ mode }) => {
   const { CORE_DEV_ORIGIN } = loadEnv(mode, process.cwd(), "CORE_DEV_ORIGIN");
   const target = CORE_DEV_ORIGIN || "http://localhost:3000";
-  const plugins = [benchmarkEntry(), react(), tailwindcss()];
+  const plugins = [movieRouting(), react(), tailwindcss()];
   const bundleStatsFile = process.env.BUNDLE_STATS_FILE;
   if (bundleStatsFile) {
     const { visualizer } = await import("rollup-plugin-visualizer");
@@ -31,7 +36,6 @@ export default defineConfig(async ({ mode }) => {
   }
   const proxy = {
     "/api/v1": { target, changeOrigin: true },
-    "/share": { target, changeOrigin: true },
     "/benchmark/ssr/": { target, changeOrigin: true },
   };
   return {

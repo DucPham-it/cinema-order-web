@@ -9,7 +9,7 @@ Tài liệu tóm tắt kiến trúc hệ thống, thiết kế Front-end, kế h
 ```mermaid
 flowchart LR
   User["Trình duyệt (Mobile / Desktop)"] --> Web["React SPA (Vite · Vercel)"]
-  Web -->|"/api/v1 & /share"| Core["Core API :3000 (Express 5)"]
+  Web -->|"/api/v1 & /benchmark/ssr"| Core["Core API :3000 (Express 5)"]
   Core -->|"API Key + Ed25519 JWT"| Pay["Payment Service :3001"]
   Pay -->|"Webhook HMAC + timestamp"| Core
   Core -->|"API Key + Ed25519 JWT"| Notif["Notification Service :3002"]
@@ -35,7 +35,7 @@ flowchart LR
   - `/` (Danh sách phim, tìm kiếm autocomplete) · `/movies/:movieId` (Chi tiết, trailer, lọc suất)
   - `/schedule` (lịch chiếu), `/cinema` (rạp), `/cinemas` chuyển đến `/cinema` và giữ query string.
   - `/book` và `/book/:movieId` (đặt nhanh). [QuickBook](../../apps/web/src/features/catalog/quick-book.jsx) chuyển đến sơ đồ ghế theo suất đã chọn.
-  - `/share/movies/:movieId` do Core trả HTML qua proxy `/share/`. Đây là trang SSR bên ngoài cây route SPA.
+  - Hai trang benchmark nằm ngoài cây route SPA. Vite phục vụ `/benchmark/csr/movies/:movieId` và Core render HTML cho `/benchmark/ssr/movies/:movieId`.
   - `/showtimes/:showtimeId/seats` (Chọn ghế & giữ ghế) · `/checkout` (Combo, thông tin, thanh toán giả lập)
   - `/lookup` (Tra cứu & hủy vé bằng mã đặt chỗ) · `/login`, `/register`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password`
 - **Tài khoản:** `/profile` và `/account/password`. Customer xem vé qua `/me/bookings` và `/me/bookings/:bookingId` của N4.

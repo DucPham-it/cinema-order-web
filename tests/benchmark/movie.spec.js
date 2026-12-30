@@ -5,6 +5,18 @@ const route = (kind, id = movie.id) => `/benchmark/${kind}/movies/${id}`;
 const cssPath = "/benchmark-assets/movie.css";
 const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/n10AAAAASUVORK5CYII=", "base64");
 
+test("production preview returns HTTP 404 for the retired movie URL", async ({ request }) => {
+  for (const path of [`/share/movies/${movie.id}`, `/Share/movies/${movie.id}/?lang=en`]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status()).toBe(404);
+    expect(response.headers().location).toBeUndefined();
+    expect(await response.text()).not.toContain('id="root"');
+  }
+  const movieShell = await request.get(`/movies/${movie.id}`);
+  expect(movieShell.status()).toBe(200);
+  expect(await movieShell.text()).toContain('id="root"');
+});
+
 test("production-build source separates CSR and SSR with the required cache and security headers", async ({ request }) => {
   const [csr, ssr, css] = await Promise.all([request.get(route("csr")), request.get(route("ssr")), request.get(cssPath)]);
   expect(csr.status()).toBe(200);

@@ -12,7 +12,6 @@ import {
   adminCatalogPaths,
   createCatalogRouter,
   createCatalogAdminRouter,
-  createShareRouter,
 } from "./modules/catalog/routes.js";
 
 import {
@@ -281,8 +280,7 @@ export function createCoreRoutes({
     ...liveSpec, paths: { ...liveSpec.paths, [paymentEventPath]: contract.paths[paymentEventPath] },
   } : liveSpec;
 
-  // Swagger and share pages
-  const pageRouter = createShareRouter(catalog, config.webOrigin);
+  const pageRouter = Router();
   pageRouter.use(createMovieBenchmarkRouter(catalog));
 
   pageRouter.get("/openapi.json", (_req, res) => {

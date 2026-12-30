@@ -93,7 +93,7 @@ Mỗi vai trò Admin, Manager và Staff dùng một phiên trình duyệt riêng
 
 Nếu DB còn dữ liệu nhưng mất khóa gốc, hoặc các volume chứa cấu hình không khớp, quá trình khởi động sẽ dừng. Dùng `docker compose -f compose.yaml ps -a` để xem bước lỗi. Giữ nguyên volume và khôi phục đồng bộ DB cùng bộ khóa từ cùng bản sao lưu. Không tạo lại riêng mật khẩu hoặc sao chép khóa từ project khác. Nếu chỉ thiếu file cấu hình dịch vụ, job keys có thể tạo lại từ bộ khóa gốc hợp lệ.
 
-Ca kiểm tra trực tiếp đọc health, Swagger, phim đã seed, trang chia sẻ SSR và đường dẫn SPA. Chỉ chạy khi cổng 4182 thuộc stack vừa dựng. Xem [kết quả tích hợp và giới hạn Swagger](docs/evidence/release.md#n5-stack-77).
+Ca kiểm tra trực tiếp đọc health, Swagger, phim đã seed, hai trang benchmark và đường dẫn SPA. Chỉ chạy khi cổng 4182 thuộc stack vừa dựng. Xem [kết quả tích hợp và giới hạn Swagger](docs/evidence/release.md#n5-stack-77).
 
 Cấu hình mặc định chạy [danh sách migration của phiên bản đang dùng](database/w3-migrations.mjs), gồm các bảng và cột phục vụ Google OAuth. Google Sign-In và WebSocket ghế mặc định tắt trong stack này. Dùng đăng nhập bằng mật khẩu. SeatMap vẫn cập nhật qua HTTP. Không đưa khóa cloud hoặc URI Supabase vào sandbox. Xem [cấu hình OAuth](docs/runbooks/n5-cloud-readiness.md) và [WebSocket](docs/runbooks/seat-websocket.md) khi kiểm tra các tính năng tùy chọn.
 
@@ -132,7 +132,7 @@ Dùng Node 22 và Docker Compose. Sau khi clone, chạy `npm ci`, `npm --prefix 
 
 | Thành phần | Chức năng có trong mã nguồn |
 |---|---|
-| [Core](services/api/README.md) | Auth, quản lý tài khoản, danh mục và suất chiếu, giữ ghế, đặt đơn, vé, soát vé và báo cáo. Swagger UI tại `/docs/`, OpenAPI tại `/openapi.json`, trang chia sẻ tại `/share/movies/:movieId`. |
+| [Core](services/api/README.md) | Auth, quản lý tài khoản, danh mục và suất chiếu, giữ ghế, đặt đơn, vé, soát vé và báo cáo. Swagger UI tại `/docs/`, OpenAPI tại `/openapi.json`, benchmark SSR tại `/benchmark/ssr/movies/:movieId`. |
 | [Payment](services/payment/README.md) | [Thanh toán và mô phỏng](services/payment/src/modules/payments/README.md), [hoàn tiền](services/payment/src/modules/refunds/README.md) và [webhook](services/payment/src/modules/webhooks/README.md). |
 | [Notification](services/notification/README.md) | [Xử lý hàng đợi](services/notification/src/modules/jobs/README.md), email và QR. |
 | [Web](apps/web/README.md) | Điều hướng theo vai trò, đăng nhập, tra cứu phim, SeatMap, checkout, tra cứu vé, Admin và Operations. |
@@ -274,7 +274,7 @@ npm ci
 npm run dev
 ```
 
-Vite chuyển tiếp `/api/v1` và `/share` tới Core local. Mở `http://localhost:5173`, hoặc mở Swagger tại `http://localhost:3000/docs/`. Để làm giao diện với fixture tĩnh, chạy `npm run mock` ở gốc và đặt `CORE_DEV_ORIGIN=http://localhost:4010` trong `apps/web/.env`. Trang chia sẻ SSR dùng Core thật. Trailer đầu tiên có URL fixture; đổi thành trailer được phép nhúng lúc chuẩn bị demo.
+Vite chuyển tiếp `/api/v1` và `/benchmark/ssr/` tới Core local. Mở `http://localhost:5173` hoặc mở Swagger tại `http://localhost:3000/docs/`. Để làm giao diện với fixture tĩnh, chạy `npm run mock` ở gốc và đặt `CORE_DEV_ORIGIN=http://localhost:4010` trong `apps/web/.env`. Benchmark SSR dùng Core thật. Trailer đầu tiên có URL fixture và cần đổi thành trailer được phép nhúng lúc chuẩn bị demo.
 
 Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã cũ, suất `on_sale` có thể đã qua giờ và API trả danh sách rỗng. Dùng một project/volume Compose mới khi nghiệm thu SQL từ đầu; xem [minh chứng và lệnh chạy lại W1-N5](docs/evidence/w1-n5-verification.md). Không chạy lại seed hoặc xóa volume đang có dữ liệu cần giữ.
 
@@ -297,16 +297,16 @@ Seed dùng thời gian tương đối lúc nạp lần đầu. Nếu volume đã
 
 ### 3. Vercel
 
-- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Trong **Build and Deployment**, bật **Include source files outside of the Root Directory in the Build Step** để Vite đọc schema từ `packages/contracts/schemas`. Đặt `CORE_API_ORIGIN` trên Vercel cho Production và Preview theo từng môi trường. Dùng origin HTTPS của Core, không thêm đường dẫn hay dấu `/` cuối. [vercel.ts](apps/web/vercel.ts) dùng biến này khi build cho cả API và share. Thiếu biến sẽ làm build thất bại. Sau khi đổi biến, deploy lại. Giữ fallback SPA ở cuối.
+- Tạo project Vite với **Root Directory** là `apps/web`, Node.js **22.x**. Trong **Build and Deployment**, bật **Include source files outside of the Root Directory in the Build Step** để Vite đọc schema từ `packages/contracts/schemas`. Đặt `CORE_API_ORIGIN` trên Vercel cho Production và Preview theo từng môi trường. Dùng origin HTTPS của Core, không thêm đường dẫn hay dấu `/` cuối. [vercel.ts](apps/web/vercel.ts) dùng biến này khi build cho API và benchmark SSR. Thiếu biến sẽ làm build thất bại. Sau khi đổi biến, deploy lại. Giữ fallback SPA ở cuối.
 - Khi bật Google Sign-In, cấu hình cùng Web Client ID cho `GOOGLE_CLIENT_ID` trên Core và `VITE_GOOGLE_CLIENT_ID` trên Vercel. Kiểm tra bằng profile `google` trong [runbook N5](docs/runbooks/n5-cloud-readiness.md), sau đó kiểm tra đăng nhập trên origin HTTPS đã đăng ký. Không đưa client secret vào SPA.
-- Frontend mặc định gọi `/api/v1` cùng origin. Giữ rewrite cho `/api/v1` và `/share` trước fallback `/index.html`. Khi Vercel cấp URL production khác URL dự kiến, cập nhật `WEB_ORIGIN` trên Render rồi deploy lại Core.
-- Thử URL frontend `/api/v1/movies`, điều hướng vào phim rồi reload URL chi tiết, mở trang chia sẻ và kiểm tra dữ liệu. Biến DB, JWT và khóa liên dịch vụ chỉ đặt ở backend. Với bản demo Vercel, để trống `VITE_API_BASE_URL` hoặc dùng `/api/v1`. Đặt hai rewrite API và share trỏ cùng Core trước quy tắc trả về SPA. Xem [kiểm tra trước triển khai](docs/runbooks/n5-cloud-readiness.md).
+- Frontend mặc định gọi `/api/v1` cùng origin. Đặt rewrite cho API và hai route benchmark trước fallback `/index.html`. Khi Vercel cấp URL production khác URL dự kiến, cập nhật `WEB_ORIGIN` trên Render rồi deploy lại Core.
+- Thử URL frontend `/api/v1/movies`, điều hướng vào phim rồi tải lại URL chi tiết. Dùng cùng UUID để kiểm tra hai route benchmark. Biến DB, JWT và khóa liên dịch vụ chỉ đặt ở backend. Với bản demo Vercel, để trống `VITE_API_BASE_URL` hoặc dùng `/api/v1`. [Kiểm tra trước triển khai](docs/runbooks/n5-cloud-readiness.md).
 
 ### Đối chiếu cấu hình trước khi gọi cloud
 
 1. Chạy `node scripts/cloud-smoke.mjs blueprint` để kiểm tra ba service trong Render Blueprint. Chạy `node scripts/check-cloud.mjs` với từng đối số `core`, `payment`, `notification` hoặc `web` trong đúng môi trường riêng của từng service.
 2. Trong môi trường chỉ có cấu hình công khai, đặt `CORE_ORIGIN`, `PAYMENT_ORIGIN`, `NOTIFICATION_ORIGIN`, `WEB_ORIGIN` là các origin HTTPS chính xác, không có dấu / cuối. Dùng các giá trị VITE công khai của bản build. Sao chép thêm `CORE_BASE_URL`, `PAYMENT_BASE_URL`, `NOTIFICATION_BASE_URL`, `MAIL_ACTION_ORIGIN` để đối chiếu các đích đã cấu hình. Thiếu biến tùy chọn nào thì lệnh không đối chiếu biến đó. Với `CORE_BASE_URL` và `PAYMENT_BASE_URL`, công cụ bỏ các dấu / cuối trước khi so sánh. Với `NOTIFICATION_BASE_URL`, đường dẫn phải là `/api/v1` hoặc `/api/v1/`. Các biến origin giữ nguyên quy tắc không có dấu / cuối.
-3. Chạy `node scripts/cloud-smoke.mjs origins` ngoại tuyến. Hai rewrite API và SSR phải trỏ đúng Core trước fallback SPA. Khi đã triển khai, chạy `node scripts/cloud-smoke.mjs http` kiểm health, Swagger, SPA, proxy và trang chia sẻ. Xác minh riêng webhook Payment và email demo với người phụ trách theo [runbook](docs/runbooks/n5-cloud-readiness.md). Không lưu bí mật vào báo cáo.
+3. Chạy `node scripts/cloud-smoke.mjs origins` ngoại tuyến. Hai rewrite API và SSR phải trỏ đúng Core trước fallback SPA. Khi đã triển khai, chạy `node scripts/cloud-smoke.mjs http` kiểm health, Swagger, SPA, proxy và hai trang benchmark. Xác minh riêng webhook Payment và email demo với người phụ trách theo [runbook](docs/runbooks/n5-cloud-readiness.md). Không lưu bí mật vào báo cáo.
 
 ## Kiểm tra mã
 

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "yaml";
-import { focusIndicator, matchesRead, reportRows, sharePage, visibleChart } from "../scripts/n5-catalog-ui.mjs";
+import { focusIndicator, matchesRead, reportRows, visibleChart } from "../scripts/n5-catalog-ui.mjs";
 import { chromium } from "@playwright/test";
 import { localEndpoint, loginStaff, checkSubmitFocus, logoutStaff, axeStatus, checkResources, expectStatus, failureSummary, checkFieldError, handleCheckIn, validRetryAfter } from "../scripts/n5-compose-acceptance.mjs";
 
@@ -279,22 +279,6 @@ test("Catalog requires exact sold seats, capacity and cancellations", liveCatalo
   for (const text of ["Vé đã hủy 0 · Ghế đã bán / sức chứa 11 / 20", "Vé đã hủy 1 · Ghế đã bán / sức chứa 1 / 2"]) {
     await page.locator("p").evaluate((p, value) => { p.textContent = value; }, text);
     await assert.rejects(reportRows(page, reportData, 250), /toHaveText/);
-  }
-});
-
-test("Catalog share requires server-rendered title, heading and Open Graph", liveCatalog, async t => {
-  const page = await catalogPage(t);
-  const title = 'A & B <C> "D"';
-  const encoded = "A &amp; B &lt;C&gt; &quot;D&quot;";
-  const html = `<title>${encoded}</title><meta property="og:title" content="${encoded}"><main><h1>${encoded}</h1></main>`;
-  const check = body => sharePage(page, {
-    url: () => "http://localhost:4182/share/movies/1", status: () => 200,
-    headers: () => ({ "content-type": "text/html; charset=utf-8" }), text: async () => body,
-  }, "/movies/1", title);
-  await check(html);
-  for (const bad of [html.replace("og:title", "og:description"), html.replace("h1", "div"),
-    html.replace(encoded, "wrong"), "<p>" + title + "</p>"]) {
-    await assert.rejects(check(bad), { code: "ERR_ASSERTION" });
   }
 });
 

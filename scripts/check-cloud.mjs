@@ -78,8 +78,11 @@ export function checkCloud(profile, env, webConfig) {
     check("Vercel page and API rewrites", () => {
       const config = webConfig ?? createVercelConfig(env.CORE_API_ORIGIN);
       const origins = new Set();
-      const entries = new Map([["/benchmark/csr/movies/:movieId", "/benchmark-csr.html"], ["/(.*)", "/index.html"]]);
-      const paths = ["/api/v1/:path*", "/share/:path*", "/benchmark/ssr/:path*", ...entries.keys()];
+      const entries = new Map([
+        ["/benchmark/csr/movies/:movieId", "/benchmark-csr.html"],
+        ["/((?![sS][hH][aA][rR][eE](?:/|$)).*)", "/index.html"],
+      ]);
+      const paths = ["/api/v1/:path*", "/benchmark/ssr/:path*", ...entries.keys()];
       if (!Array.isArray(config.rewrites) || config.rewrites.length !== paths.length) throw new Error();
       for (const [index, path] of paths.entries()) {
         const rule = config.rewrites[index];

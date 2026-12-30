@@ -297,26 +297,26 @@ test("offline errors contain labels only and reject unsafe mail, service and SPA
 
 function webRewrites() {
   return [
-    ...["/api/v1/:path*", "/share/:path*", "/benchmark/ssr/:path*"].map(source =>
+    ...["/api/v1/:path*", "/benchmark/ssr/:path*"].map(source =>
       ({ source, destination: "https://cinema.onrender.com" + source })),
     { source: "/benchmark/csr/movies/:movieId", destination: "/benchmark-csr.html" },
-    { source: "/(.*)", destination: "/index.html" },
+    { source: "/((?![sS][hH][aA][rR][eE](?:/|$)).*)", destination: "/index.html" },
   ];
 }
 
 test("offline demo checks reject a shadowed proxy, duplicate route or direct API override", () => {
-  const [api, share, ssr, csr, spa] = webRewrites();
-  const config = { rewrites: [api, share, ssr, csr, spa] };
+  const [api, ssr, csr, spa] = webRewrites();
+  const config = { rewrites: [api, ssr, csr, spa] };
   assert.deepEqual(checkCloud("web", {}, config), []);
   const condition = [{ type: "header", key: "x-demo" }];
   for (const rewrites of [
-    [spa, api, share, ssr, csr], [api, spa, share, ssr, csr], [share, api, ssr, csr, spa],
-    [api, share, share, csr, spa], [api, share], [api, share, ssr, spa, spa],
-    [api, share, ssr, csr, { ...spa, source: "/admin/(.*)" }],
-    [api, share, ssr, { ...csr, destination: "/index.html" }, spa],
-    [api, share, ssr, csr, { ...spa, destination: "/missing.html" }],
-    [{ ...api, has: condition }, share, ssr, csr, spa], [api, { ...share, missing: condition }, ssr, csr, spa],
-    [api, share, ssr, csr, { ...spa, has: condition }],
+    [spa, api, ssr, csr], [api, spa, ssr, csr], [ssr, api, csr, spa],
+    [api, ssr, ssr, spa], [api, ssr], [api, ssr, spa, spa],
+    [api, ssr, csr, { ...spa, source: "/(.*)" }],
+    [api, ssr, { ...csr, destination: "/index.html" }, spa],
+    [api, ssr, csr, { ...spa, destination: "/missing.html" }],
+    [{ ...api, has: condition }, ssr, csr, spa], [api, { ...ssr, missing: condition }, csr, spa],
+    [api, ssr, csr, { ...spa, has: condition }],
   ])
     assert.ok(checkCloud("web", {}, { rewrites }).includes("Vercel page and API rewrites"));
   assert.deepEqual(checkCloud("web", { VITE_API_BASE_URL: "https://cinema.onrender.com/api/v1" }, config),

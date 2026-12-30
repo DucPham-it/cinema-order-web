@@ -638,10 +638,6 @@ if (process.env.N5_SANDBOX_LIVE === "1") {
     assert.ok(movie?.id, "sandbox seed must include a movie");
     const id = encodeURIComponent(movie.id);
     assert.match(await get("/movies/" + id, "text/html"), /id="root"/);
-    const share = await get("/share/movies/" + id, "text/html");
-    assert.match(share, /<meta property="og:title" content="[^"]+"/);
-    assert.doesNotMatch(share, /id="root"/);
-
     const csr = await get("/benchmark/csr/movies/" + id, "text/html");
     const ssr = await get("/benchmark/ssr/movies/" + id, "text/html");
     assert.match(csr, /id="benchmark-root"><\/div>/);
