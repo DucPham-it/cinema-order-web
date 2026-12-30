@@ -86,8 +86,20 @@ it("validates contact, sends hold version and Guest credential, skips payment fo
   expect(api.post).not.toHaveBeenCalled();
   fillCheckout();
   expect(await screen.findByText("Đã xác nhận")).toBeVisible();
-  expect(screen.getByLabelText("Mã dùng để tra cứu đặt chỗ")).toHaveTextContent(code);
-  expect(screen.getByRole("button", { name: "Sao chép mã đặt chỗ" })).toBeEnabled();
+  const orderHeader = within(
+  document.querySelector(".booking-review-top")
+);
+
+expect(
+  orderHeader.getByLabelText("Mã dùng để tra cứu đặt chỗ")
+).toHaveTextContent(code);
+
+expect(
+  orderHeader.getByRole("button", {
+    name: "Sao chép mã đặt chỗ",
+    exact: true,
+  })
+).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Thanh toán thành công" })).toBeNull();
   expect(api.post).toHaveBeenCalledWith("/bookings", expect.objectContaining({ holdId: "hold-1", holdVersion: 4 }),
     { skipAuth: true, headers: { "X-Hold-Token": "hold-token" } });
@@ -241,6 +253,19 @@ it("removes a prior Guest result when a new lookup returns 404", async () => {
   fireEvent.change(input, { target: { value: code } });
   fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
   expect(await screen.findByText("K7M9-Q3XA")).toBeVisible();
+  const tickets = within(
+  screen.getByRole("heading", {
+    name: "Vé điện tử",
+    }).closest("section")
+  );
+
+  expect(
+    tickets.getByLabelText("Mã dùng để tra cứu đặt chỗ")
+  ).toHaveTextContent(code);
+
+  expect(
+    tickets.queryByLabelText("Mã đơn hàng")
+  ).toBeNull();
   fireEvent.change(input, { target: { value: "C".repeat(43) } });
   fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy");
@@ -569,7 +594,12 @@ it.each(["expired", "rejected after expiry", "replaced", "cleared"])("handles a 
     else resolve(response(dto({ bookingCode: code, paymentRequired: false })));
   });
   if (reason === "expired") {
-    expect(await screen.findByText(code)).toBeVisible();
+    expect(
+      await within(
+        await screen.findByText("Đã xác nhận", { exact: true })
+          .then(element => element.closest(".booking-review-top"))
+      ).findByText(code)
+    ).toBeVisible();
     expect(screen.getByText("Đã xác nhận")).toBeVisible();
   } else {
     expect(screen.queryByText(code)).toBeNull();
@@ -1229,3 +1259,98 @@ it.each(["guest", "customer"])(
     });
   },
 );
+it.each([200, 404])(
+  "looks up a Customer booking by order ID (%s)",
+  async status => {
+    const orderId =
+      "00000000-0000-4000-8000-000000000123";
+
+    fixture.session.user = {
+      id: "customer-1",
+      role: "customer",
+    };
+
+    api.get.mockImplementation(async path => {
+      if (path === `/bookings/${orderId}`) {
+        if (status === 404) {
+          throw failure(404);
+        }
+
+        return response(dto({ id: orderId }));
+      }
+
+      return response({ items: [] });
+    });
+
+    show(<LookupPage />);
+
+    fireEvent.change(
+      screen.getByLabelText("Mã đặt chỗ"),
+      { target: { value: orderId } }
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tra cứu" })
+    );
+
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith(
+        `/bookings/${orderId}`,
+        expect.objectContaining({
+          signal: expect.anything(),
+        })
+      );
+    });
+
+    if (status === 200) {
+      expect(
+        await screen.findByRole("heading", {
+          name: "Vé điện tử",
+        })
+      ).toBeVisible();
+    } else {
+      expect(
+        await screen.findByRole("alert")
+      ).toBeVisible();
+
+      expect(
+        screen.queryByRole("heading", {
+          name: "Vé điện tử",
+        })
+      ).toBeNull();
+    }
+
+    expect(api.post).not.toHaveBeenCalled();
+  }
+);
+
+it("requires login when looking up a Customer order ID", async () => {
+  const orderId =
+    "00000000-0000-4000-8000-000000000123";
+
+  fixture.session.user = null;
+
+  show(<LookupPage />);
+
+  fireEvent.change(
+    screen.getByLabelText("Mã đặt chỗ"),
+    { target: { value: orderId } }
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Tra cứu" })
+  );
+
+  expect(
+    await screen.findByRole("alert")
+  ).toHaveTextContent(
+    "Vui lòng đăng nhập để tra cứu bằng mã đơn hàng."
+  );
+
+  expect(api.post).not.toHaveBeenCalled();
+
+  expect(api.get).not.toHaveBeenCalledWith(
+    `/bookings/${orderId}`,
+    expect.anything()
+  );
+});

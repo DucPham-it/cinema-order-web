@@ -387,7 +387,10 @@ for (const width of [360, 768, 1280]) {
     await fillGuestContact(page);
     await page.getByRole("button", { name: "Tiếp tục thanh toán →" }).click();
     await page.getByRole("link", { name: "Tra cứu", exact: true }).click();
-    await page.getByLabel("Mã đặt chỗ").fill(code);
+    await page.getByRole("textbox", {
+            name: "Mã đặt chỗ",
+            exact: true,
+          }).fill(code);
     await page.getByRole("button", { name: "Tra cứu" }).click();
     await page.getByRole("button", { name: "Hủy đặt chỗ" }).click();
     await page.getByRole("button", { name: "Xác nhận hủy" }).click();
@@ -596,7 +599,10 @@ for (const signedIn of [false, true]) {
         exact: true,
       }).click();
 
-      await page.getByLabel("Mã đặt chỗ").fill(code);
+      await page.getByRole("textbox", {
+              name: "Mã đặt chỗ",
+              exact: true,
+            }).fill(code);
 
       await page.getByRole("button", {
         name: "Tra cứu",

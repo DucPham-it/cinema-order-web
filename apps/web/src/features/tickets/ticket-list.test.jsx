@@ -43,3 +43,58 @@ it.each([
   expect(screen.queryByText("K7M9-Q3XA")).toBeNull();
   expect(screen.queryByRole("button", { name: "Sao chép mã vé" })).toBeNull();
 });
+it("shows and copies the customer order ID", async () => {
+  render(
+    <TicketList
+      booking={{
+        id: "order-123",
+        status: "confirmed",
+        tickets: [ticket],
+      }}
+    />
+  );
+
+  expect(screen.getByLabelText("Mã đơn hàng"))
+    .toHaveTextContent("order-123");
+
+  expect(screen.queryByLabelText("Mã dùng để tra cứu đặt chỗ"))
+    .toBeNull();
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Sao chép mã đơn hàng",
+    })
+  );
+
+  expect(writeText).toHaveBeenCalledWith("order-123");
+
+  expect(await screen.findByRole("status"))
+    .toHaveTextContent("Đã sao chép mã đơn hàng.");
+});
+
+it("shows manual copy instructions when clipboard fails", async () => {
+  writeText.mockRejectedValueOnce(
+    new Error("Clipboard unavailable")
+  );
+
+  render(
+    <TicketList
+      booking={{
+        id: "order-123",
+        status: "confirmed",
+        tickets: [ticket],
+      }}
+    />
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Sao chép mã đơn hàng",
+    })
+  );
+
+  expect(await screen.findByRole("status"))
+    .toHaveTextContent(
+      "Hãy chọn và sao chép mã đơn hàng ở trên."
+    );
+});

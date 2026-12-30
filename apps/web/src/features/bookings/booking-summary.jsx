@@ -40,52 +40,95 @@ export function SeatPriceLines({ seats }) {
   </div>);
 }
 
-function BookingReference({ code, canCopy }) {
+export function BookingReference({
+  code,
+  canCopy = false,
+  isLookupCode = true,
+}) {
   const { t } = useLanguage();
   const [feedback, setFeedback] = useState("");
+
+  if (!code) return null;
+
+  const label = isLookupCode
+    ? "Mã đặt chỗ"
+    : "Mã đơn hàng";
+
+  const codeLabel = isLookupCode
+    ? "Mã dùng để tra cứu đặt chỗ"
+    : "Mã đơn hàng";
+
+  const copyLabel = isLookupCode
+    ? "Sao chép mã đặt chỗ"
+    : "Sao chép mã đơn hàng";
 
   async function copyCode() {
     try {
       await navigator.clipboard.writeText(code);
-      setFeedback("Đã sao chép mã đặt chỗ.");
+
+      setFeedback(
+        isLookupCode
+          ? "Đã sao chép mã đặt chỗ."
+          : "Đã sao chép mã đơn hàng."
+      );
     } catch {
-      setFeedback("Hãy chọn và sao chép mã đặt chỗ ở trên.");
+      setFeedback(
+        isLookupCode
+          ? "Hãy chọn và sao chép mã đặt chỗ ở trên."
+          : "Hãy chọn và sao chép mã đơn hàng ở trên."
+      );
     }
   }
 
-  return <>
-    <div className={canCopy ? "booking-reference booking-reference-copy" : "booking-reference"}>
-      {canCopy && <span>{t("Mã đặt chỗ")}</span>}
-      <code className="select-all" data-no-translate="" aria-label={t("Mã dùng để tra cứu đặt chỗ")}>{code}</code>
-      {canCopy && (
-        <Button
-          type="button"
-          variant="outline"
-          className="booking-copy-button"
-          onClick={copyCode}
-          aria-label={t("Sao chép mã đặt chỗ")}
-          title={t("Sao chép mã đặt chỗ")}
+  return (
+    <>
+      <div
+        className={
+          canCopy
+            ? "booking-reference booking-reference-copy"
+            : "booking-reference"
+        }
+      >
+        {(canCopy || !isLookupCode) && <span>{t(label)}</span>}
+
+        <code
+          className="select-all"
+          data-no-translate=""
+          aria-label={t(codeLabel)}
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+          {code}
+        </code>
+
+        {canCopy && (
+          <Button
+            type="button"
+            variant="outline"
+            className="booking-copy-button"
+            onClick={copyCode}
+            aria-label={t(copyLabel)}
+            title={t(copyLabel)}
           >
-            <rect x="8" y="8" width="12" height="12" rx="2" />
-            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
-          </svg>
-        </Button>
-)}
-    </div>
-    {feedback && <p role="status">{t(feedback)}</p>}
-  </>;
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="8" y="8" width="12" height="12" rx="2" />
+              <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+            </svg>
+          </Button>
+        )}
+      </div>
+
+      {feedback && <p role="status">{t(feedback)}</p>}
+    </>
+  );
 }
 
 export function BookingSummary({ booking, showStatus = true, showtimeInfo, copyBookingCode = false }) {
@@ -97,7 +140,23 @@ export function BookingSummary({ booking, showStatus = true, showtimeInfo, copyB
   return <div className="booking-review">
     <div className="booking-review-top">
       <div>
-        {booking.bookingCode && <BookingReference key={booking.bookingCode} code={booking.bookingCode} canCopy={copyBookingCode} />}
+        {booking.bookingCode ? (
+          <BookingReference
+            key={booking.bookingCode}
+            code={booking.bookingCode}
+            canCopy={copyBookingCode}
+          />
+        ) : booking.id && !(
+          booking.status === "confirmed" &&
+          booking.tickets?.length > 0
+        ) ? (
+          <BookingReference
+            key={booking.id}
+            code={booking.id}
+            canCopy
+            isLookupCode={false}
+          />
+        ) : null}
         <h3>{movieTitle ? <span data-no-translate="">{movieTitle}</span> : t("Đơn đặt vé")}</h3>
       </div>
       {showStatus && booking.status && <span className={`booking-status booking-status-${booking.status}`}>

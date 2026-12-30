@@ -1720,3 +1720,24 @@ section[aria-label="Lịch chiếu"] summary { cursor: pointer; padding-block: .
   color: var(--red);
   border-color: var(--red);
 }
+.ticket-card .booking-reference-copy {
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  font-size: 0.78rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.ticket-card .booking-reference-copy code {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.ticket-card .booking-copy-button {
+  flex-shrink: 0;
+}

@@ -57,16 +57,46 @@ function renderMovie(...movies) {
 
 it("uses the poster URL and localizes the poster alt with the movie title", async () => {
   const user = userEvent.setup();
+
   renderMovie(movie);
-  const poster = await screen.findByRole("img", { name: `Poster phim ${movie.title}` });
-  const language = screen.getByRole("combobox", { name: "Ngôn ngữ" });
+
+  const poster = await screen.findByRole("img", {
+    name: `Poster phim ${movie.title}`,
+  });
+
+  const language = screen.getByRole("combobox", {
+    name: "Ngôn ngữ",
+  });
+
   expect(poster).toHaveAttribute("src", movie.posterUrl);
+
   await user.selectOptions(language, "en");
-  expect(await screen.findByRole("img", { name: `Poster for ${movie.title}` })).toBe(poster);
-  expect(screen.getByRole("link", { name: "Movie share page" })).toHaveAttribute("href", `/share/movies/${movie.id}?lang=en`);
+
+  expect(
+    await screen.findByRole("img", {
+      name: `Poster for ${movie.title}`,
+    })
+  ).toBe(poster);
+
+  expect(
+    screen.queryByRole("link", {
+      name: "Movie share page",
+    })
+  ).not.toBeInTheDocument();
+
   await user.selectOptions(language, "vi");
-  expect(await screen.findByRole("img", { name: `Poster phim ${movie.title}` })).toBe(poster);
-  expect(screen.getByRole("link", { name: "Trang chia sẻ phim" })).toHaveAttribute("href", `/share/movies/${movie.id}`);
+
+  expect(
+    await screen.findByRole("img", {
+      name: `Poster phim ${movie.title}`,
+    })
+  ).toBe(poster);
+
+  expect(
+    screen.queryByRole("link", {
+      name: "Trang chia sẻ phim",
+    })
+  ).not.toBeInTheDocument();
 });
 
 it.each([null, "", "   "])("keeps the poster area when the URL is %j", async posterUrl => {

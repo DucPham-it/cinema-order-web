@@ -797,4 +797,10 @@ export const translations = {
   "Không thể cập nhật bình luận.": "Could not update the comment.",
   "Không thể xóa bình luận.": "Could not delete the comment.",
   "Không thể cập nhật cảm xúc.": "Could not update the reaction.",
+  "Mã đơn hàng": "Order ID",
+  "Sao chép mã đơn hàng": "Copy order ID",
+  "Đã sao chép mã đơn hàng.": "Order ID copied.",
+  "Hãy chọn và sao chép mã đơn hàng ở trên.": "Select and copy the order ID above.",
+  "Vui lòng đăng nhập để tra cứu bằng mã đơn hàng.": "Please sign in to look up your order by its ID.",
+  "Nhập mã đặt chỗ hoặc đăng nhập để tra cứu bằng mã đơn hàng. Mã XXXX-XXXX trên vé dùng để soát vé.": "Enter your booking code or sign in to look up your order by its ID. The XXXX-XXXX ticket code is used for admission.",
 };
