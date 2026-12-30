@@ -15,3 +15,6 @@ docs
 **/*.key
 **/coverage
 **/.npmrc
+
+**/.npm-cache
+.worktree-*

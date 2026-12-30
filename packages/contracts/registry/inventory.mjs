@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { buildSpecs, services } from "./build.mjs";
 import { baselines, modules } from "./modules.mjs";
 
-const snapshot = new URL("../../../docs/evidence/w2-n5-registry.json", import.meta.url);
+const snapshot = new URL("../fixtures/w2-n5-registry.json", import.meta.url);
 const verbs = new Set(["get", "post", "delete", "put", "patch", "head", "options", "trace"]);
 const id = (service, method, path) => service + " " + method.toUpperCase() + " " + path;
 

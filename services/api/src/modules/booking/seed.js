@@ -88,7 +88,7 @@ export function buildBookingTicketSeedData({
   const usedPublicCodes = new Set();
   const allocPublicCode = () => nextUniquePublicCode(crypto, usedPublicCodes);
 
-  // Fixture IDs (distinct `cinema-booking-seed:*` namespace so N2 can integrate safely)
+  // Fixture IDs (distinct `cinema-booking-seed:*` namespace to avoid collisions with other demo data)
   const ids = {
     holdPaidCustomer: deterministicUuid("cinema-booking-seed:hold:paid-customer"),
     holdPaidGuest: deterministicUuid("cinema-booking-seed:hold:paid-guest"),
@@ -142,7 +142,7 @@ export function buildBookingTicketSeedData({
     guestSessionActive: deterministicUuid("cinema-booking-seed:guest-session:active"),
   };
 
-  // Credentials via N1 helper (never persisted in plaintext)
+  // Credentials via the shared helper (never persisted in plaintext)
   const guestHoldPaidCred = crypto.issueCredential("hold", ids.holdPaidGuest);
   const guestHoldPendingCred = crypto.issueCredential("hold", ids.holdPendingGuest);
   const guestHoldExpiredCred = crypto.issueCredential("hold", ids.holdExpiredGuest);

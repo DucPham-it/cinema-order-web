@@ -343,12 +343,12 @@ test("diagnostics include status and step without printing raw failure data", ()
     new Error(marker)]) assert.ok(!failureSummary(error).includes(marker));
 });
 
-for (const ending of ["LF", "CRLF"]) test(ending + " README subshell cleans up on success and failure without touching an existing project", {
+for (const ending of ["LF", "CRLF"]) test(ending + " acceptance script cleans up on success and failure without touching an existing project", {
   skip: process.platform === "win32" && !process.env.N5_BASH,
 }, () => {
-  const readme = readFileSync(new URL("../tests/e2e/README.md", import.meta.url), "utf8");
-  const source = readme.replace(/\r?\n/g, ending === "LF" ? "\n" : "\r\n");
-  const block = source.replaceAll("\r\n", "\n").split("## N5 Compose acceptance")[1].split("```bash")[1].split("```")[0];
+  const script = readFileSync(new URL("../scripts/n5-compose-acceptance.sh", import.meta.url), "utf8");
+  const source = script.replace(/\r?\n/g, ending === "LF" ? "\n" : "\r\n");
+  const block = source.replaceAll("\r\n", "\n");
   for (const mode of ["pass", "failure", "existing", "startup", "cleanup", "endpoint", "live"]) {
     const result = spawnSync(process.env.N5_BASH || "bash", ["--noprofile", "--norc"], {
       encoding: "utf8",
@@ -377,17 +377,17 @@ for (const ending of ["LF", "CRLF"]) test(ending + " README subshell cleans up o
   }
 });
 
-test("CI uses the README isolation guard before claiming the project and scans both live steps", () => {
+test("CI uses the local runner isolation guard before claiming the project and scans both live steps", () => {
   const job = parse(readFileSync(".github/workflows/verify.yml", "utf8")).jobs["compose-acceptance"];
   assert.equal(job.env.N5_SANDBOX_BROWSER, "1");
   assert.equal(job.env.N5_SANDBOX_CONTRACT, "1");
   assert.equal(job.env.N5_SANDBOX_LIVE, "1");
   assert.equal(job.env.COMPOSE_PROJECT_NAME, job.env.N5_ACCEPTANCE_PROJECT);
   const start = job.steps.find(step => step.id === "start").run;
-  const readme = readFileSync("tests/e2e/README.md", "utf8").replaceAll("\r\n", "\n");
-  const guard = readme.split('export COMPOSE_PROJECT_NAME=')[1].split("\nstarted=1")[0];
-  assert.match(readme, /export .*N5_SANDBOX_CONTRACT=1/);
-  assert.ok(readme.includes("export N5_SANDBOX_DB=1 N5_CATALOG_UI=1"));
+  const script = readFileSync("scripts/n5-compose-acceptance.sh", "utf8").replaceAll("\r\n", "\n");
+  const guard = script.split('export COMPOSE_PROJECT_NAME=')[1].split("\nstarted=1")[0];
+  assert.match(script, /export .*N5_SANDBOX_CONTRACT=1/);
+  assert.ok(script.includes("export N5_SANDBOX_DB=1 N5_CATALOG_UI=1"));
   assert.ok(guard.includes("node scripts/n5-compose-acceptance.mjs --preflight"));
   assert.match(start, /DOCKER_HOST=.*DOCKER_CONTEXT=.*GITHUB_ENV/);
   assert.ok(start.replace(/^printf .*GITHUB_ENV.*\n/m, "").includes('export COMPOSE_PROJECT_NAME=' + guard + '\necho "owned=true" >> "$GITHUB_OUTPUT"\n'));
@@ -399,6 +399,6 @@ test("CI uses the README isolation guard before claiming the project and scans b
   const scanned = job.steps.filter(step => step.run?.includes("scripts/check-artifacts.py --run node "));
   assert.equal(scanned.length, 2);
   assert.match(scanned[0].run, /--check-live\npython3 .*test\/n5-sandbox.test.js/);
-  assert.match(readme, /--check-live\npython3 .*test\/n5-sandbox.test.js/);
+  assert.match(script, /--check-live\npython3 .*test\/n5-sandbox.test.js/);
   assert.ok(scanned[1].run.includes("scripts/n5-compose-acceptance.mjs"));
 });

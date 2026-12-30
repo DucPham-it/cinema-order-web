@@ -9,13 +9,12 @@ const CANCELLATION_CUTOFF_MINUTES = CANCELLATION_CUTOFF_MS / 60000;
 const MAX_HOLD_SEATS = 8;
 
 /**
- * W2-N3-AC28: Standardized API / Fixture / Test Case handoff bundle for N5 (SeatMap, Hold,
- * Countdown, E2E) and N4 (Checkout, Payment, Lookup, Bookings, Tickets, Webhook handoff).
+ * Shared fixture scenarios for SeatMap, Checkout, Payments, Bookings and Tickets.
  *
  * - Pure data & scenario catalog — contains NO real secrets and does NOT touch frontend code.
  * - All UUIDs are deterministic RFC 4122 v4 UUIDs consistent across related responses.
  * - Credential tokens below (`MOCK_HOLD_TOKEN`, `MOCK_BOOKING_CODE`, `MOCK_QR_TOKEN`) are
- *   format-valid mock placeholders for Week 2 mock UI/Playwright; live Core API derives real
+ *   format-valid mock placeholders for the mock UI and Playwright; live Core API derives real
  *   HMAC tokens via N1's `modules/credentials/crypto.js`.
  */
 
@@ -240,7 +239,7 @@ export function buildHandoffFixtures({
       paymentId: HANDOFF_IDS.paymentAttempt1,
       status: "processing",
     },
-    // Verified webhook event shape forwarded from N4 transport (`payment-events`) to N3 `handlePaymentEvent`
+    // Verified webhook payload passed from Payment Events to Booking
     webhookSucceededEvent: {
       eventId: deterministicUuid("w2-n3-handoff:event:payment-succeeded"),
       type: "payment.succeeded",
@@ -312,7 +311,7 @@ export function buildHandoffFixtures({
     adminRequest: { reason: "Khách yêu cầu hủy hỗ trợ trước giờ chiếu" },
   };
 
-  // Structured test-case matrix for N5 (SeatMap/Countdown/E2E) and N4 (Checkout/Payment/Tickets UI)
+  // Structured cases for SeatMap, Checkout, Payment and Tickets
   const testCases = [
     {
       id: "N3-TC-SEATMAP-01",

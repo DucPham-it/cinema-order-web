@@ -1,7 +1,21 @@
 # Payments
 
-`POST /api/v1/internal/payments` tạo giao dịch bằng `attemptRef` và `bookingRef`. Nếu định danh và các trường bất biến khớp, phản hồi replay trả trạng thái hiện tại. `POST /api/v1/internal/payments/{paymentId}/simulations` nhận kết quả mô phỏng khi bật `PAYMENT_SIMULATION_ENABLED`. HTTP 202 xác nhận đã nhận kết quả mô phỏng. Booking được xác nhận riêng qua webhook.
+Khởi tạo thanh toán theo đơn và xử lý kết quả mô phỏng. Tạo sự kiện webhook để đồng bộ trạng thái về Core.
 
-Bảng `cinema_payment.payments` có ràng buộc unique trên từng định danh. Thao tác mô phỏng khóa giao dịch và ghi kết quả cùng hàng đợi webhook trong một transaction.
+## Giao diện
 
-Chạy bộ tích hợp bằng lệnh trong [README Payment](../../../README.md#kiểm-thử).
+Các đường dẫn HTTP dưới `/api/v1`.
+
+`POST /internal/payments` và `/internal/payments/:paymentId/simulations`, có xác thực dịch vụ theo scope.
+
+## Dữ liệu
+
+`cinema_payment.payments` và `cinema_payment.webhook_deliveries`.
+
+## Kiểm thử
+
+Chạy từ thư mục gốc.
+
+```sh
+npx vitest run services/payment/test/service-http.test.js services/payment/test/payment-api.integration.test.js
+```

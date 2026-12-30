@@ -74,6 +74,7 @@ Trên Render, đặt URI tương ứng vào `DATABASE_URL` của từng dịch v
 đặt `DB_SSL_MODE=verify-full`. Không thêm sslmode vào URI. Không commit
 `.env`, đặt URI trong biến VITE_* hoặc chia sẻ mật khẩu qua chat.
 
-Với project mới, migration 003 tạo role NOLOGIN. Làm theo
-[hướng dẫn cấp quyền và triển khai backend](../docs/runbooks/deploy-free-and-email.md)
-để bật LOGIN và đặt mật khẩu. Bỏ qua phần tạo schema nếu đã dùng CLI.
+Với project mới, migration 003 tạo role NOLOGIN. Sau khi xác minh đúng project,
+dùng tài khoản quản trị để bật LOGIN và đặt mật khẩu riêng cho từng role. Kiểm
+tra phạm vi quyền bằng [verify-w3-roles.sql](../database/verify-w3-roles.sql).
+Giữ TLS xác thực đầy đủ. Đối chiếu cấu hình dịch vụ với [Render Blueprint](../render.yaml).

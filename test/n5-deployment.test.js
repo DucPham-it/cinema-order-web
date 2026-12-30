@@ -524,7 +524,7 @@ function dbFiles(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const paths = [...dbServices, "inspect"].map(name => {
     const path = join(dir, name);
-    const template = readFileSync(new URL("../docs/runbooks/n5-db/" + name + "/.env.example", import.meta.url), "utf8");
+    const template = readFileSync(new URL("./fixtures/db-profiles/" + name + "/.env.example", import.meta.url), "utf8");
     writeFileSync(path, template.replace("PROJECT_REF", projectRef).replace("REPLACE_ME", "fixture-" + name));
     return path;
   });
@@ -591,27 +591,8 @@ test("pooler host labels have valid boundaries and at most 63 characters", () =>
   for (const label of ["a", "aws-0-region", "a".repeat(63)]) checkCoreUri(pool(label));
 });
 
-const evidenceDoc = path => readFileSync(new URL("../docs/" + path, import.meta.url), "utf8");
-const dbCompose = "evidence/w3-n5-db-compose.json";
-
-// Each row must retain its DB handoff even when the frontend evidence is refreshed.
-for (const [number, targets] of [
-  [21, [dbCompose, "evidence/w3-n5-compose.json", "evidence/release.md#n5-admin-cancel"]],
-  [22, [dbCompose]],
-  [23, ["runbooks/n5-cloud-readiness.md#bàn-giao-db-trước-và-sau-migration"]],
-]) {
-  test(`N5 AC${number} retains DB and release references in its own row`, () => {
-    const table = evidenceDoc("notes/ac-evidence.md").split(/\r?\n/);
-    const rows = table.filter(line => line.startsWith(`| [W3-N5-AC${number}]`));
-    assert.equal(rows.length, 1, "Expected exactly one evidence row");
-    for (const target of [...targets.map(path => "../" + path), "#n5-db-clean"]) {
-      assert.ok(rows[0].includes(`](${target})`), `Missing AC${number} link to ${target}`);
-    }
-  });
-}
-
 test("N5 clean DB Compose evidence covers all four groups", () => {
-  const groups = JSON.parse(evidenceDoc(dbCompose));
+  const groups = JSON.parse(readFileSync(new URL("./fixtures/compose/w3-n5-db-compose.json", import.meta.url), "utf8"));
   for (const name of ["auth-staff", "auth-customer", "operations", "booking"]) {
     assert.equal(groups[name].dirty, false);
     assert.equal(groups[name].status, "passed");

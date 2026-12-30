@@ -2,9 +2,11 @@
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import knex from "knex";
+
+mkdirSync("test-results/verification", { recursive: true });
 
 const children = [];
 const report = {
@@ -161,8 +163,8 @@ try {
     child.kill();
   })));
   report.finishedAt = new Date().toISOString();
-  writeFileSync("docs/evidence/w1-n5-smoke.json", `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync("test-results/verification/w1-n5-smoke.json", `${JSON.stringify(report, null, 2)}\n`);
   console.log(JSON.stringify({ result: report.result, sha: report.sha, error: report.error,
     examples: report.mock.filter(item => item.examplesMatched), localChecks: report.local.length,
-    evidence: "docs/evidence/w1-n5-smoke.json" }, null, 2));
+    evidence: "test-results/verification/w1-n5-smoke.json" }, null, 2));
 }

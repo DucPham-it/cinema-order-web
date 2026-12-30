@@ -1,4 +1,4 @@
-# N5 isolated local stack. Legacy developer DB: docker compose -f docker-compose.yml up
+# Isolated local sandbox. Legacy developer DB: docker compose -f docker-compose.yml up
 name: cinema-sandbox
 x-node: &node
   build: .

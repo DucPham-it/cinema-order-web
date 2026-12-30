@@ -179,7 +179,6 @@ function sessionOperation(
 
 // ======================================================
 // 7. Auth module
-// Interface follows the N5 registry from PR #16.
 // Response schemas and helpers come from responses.js.
 // ======================================================
 

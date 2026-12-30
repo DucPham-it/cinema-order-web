@@ -181,7 +181,7 @@ export function createCoreRoutes({
     security.passwordChangeLimiter,
   );
 
-  // N1: Origin validation
+  // Origin validation
   apiRouter.post(
     ["/auth/refresh", "/auth/logout", "/auth/google", "/auth/google/challenge"],
     requireOrigin(config.webOrigin),

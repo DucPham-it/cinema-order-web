@@ -216,7 +216,7 @@ test("W2 evidence validates each Payment DB and requires the paired W3 targets",
 test("a failed DB preflight replaces stale PASS reports without exposing the URL", t => {
   const root = mkdtempSync(join(tmpdir(), "n5-preflight-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const dir = join(root, "docs/evidence");
+  const dir = join(root, "test-results/verification");
   mkdirSync(dir, { recursive: true });
   mkdirSync(join(root, "coverage/api"), { recursive: true });
   writeFileSync(join(root, coverageFile), "{}");

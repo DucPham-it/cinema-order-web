@@ -62,7 +62,7 @@ export function createBookingOutboxWorker({
           code: "NOTIFICATION_UNAVAILABLE",
         });
       }
-      // Only handle Booking's `ticket_issued` notifications; Auth outbox is owned by N1.
+      // Handle `ticket_issued` notifications. Auth uses a separate worker.
       if (job.payload?.template !== "ticket_issued") {
         throw Object.assign(new Error("Unsupported notification template"), {
           code: "UNSUPPORTED_TEMPLATE",

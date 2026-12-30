@@ -218,7 +218,7 @@ test("development instructions select the legacy file for database and mail comm
     "--profile mail up -d mailpit", "exec -T db psql -v ON_ERROR_STOP=1 -U cinema_local"]) {
     assert.ok(guide.includes("docker compose -f docker-compose.yml " + command), command);
   }
-  for (const file of ["README.md", "docs/runbooks/n5-cloud-readiness.md"]) {
+  for (const file of ["README.md", "services/api/README.md", "services/api/src/modules/auth/README.md", "services/notification/README.md"]) {
     checkDevelopmentCommands(readFileSync(file, "utf8"));
   }
 });

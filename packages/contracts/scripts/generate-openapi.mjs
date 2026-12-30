@@ -24,7 +24,7 @@ export function parseOptions(args) {
 }
 
 function registrySnapshot() {
-  return JSON.parse(readFileSync(resolve(root, "docs/evidence/w2-n5-registry.json"), "utf8"));
+  return JSON.parse(readFileSync(resolve(root, "packages/contracts/fixtures/w2-n5-registry.json"), "utf8"));
 }
 
 function checkAuthOwner(source, registered, key) {

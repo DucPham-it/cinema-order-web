@@ -112,7 +112,7 @@ export function readCoverage(root = process.cwd()) {
   return summary;
 }
 
-export function saveEvidence(report, directory = "docs/evidence", root = process.cwd()) {
+export function saveEvidence(report, directory = "test-results/verification", root = process.cwd()) {
   const { runId, startedAt, finishedAt, baseSha, branch, dirty, revision, databaseSuitesEnabled } = report;
   const coverage = { runId, startedAt, finishedAt, baseSha, branch, dirty, revision, base: baseSha.slice(0, 7),
     databaseSuitesEnabled, scope: "Local V8 services/api/src/**/*.js", lineThreshold: 60,

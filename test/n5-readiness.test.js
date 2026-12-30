@@ -381,7 +381,7 @@ test("web preflight rejects private VITE aliases with valid rewrites", () => {
 });
 
 const published = buildSpecs(baselines, modules);
-const previous = JSON.parse(readFileSync("docs/evidence/w2-n5-registry.json", "utf8"));
+const previous = JSON.parse(readFileSync("packages/contracts/fixtures/w2-n5-registry.json", "utf8"));
 test("published metadata matches the reviewed inventory", () => {
   assert.deepEqual(inventory(baselines, modules, published, previous.operations), previous);
 });

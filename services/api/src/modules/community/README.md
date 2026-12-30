@@ -1,7 +1,5 @@
 # Community Module — Bài viết, Cảm xúc, Bình luận & Tải ảnh
 
-> **Owner:** Social / Community · **Nhánh:** `feat/social-interaction` · **Schema DB:** `cinema_core` (`database/009_community_posts.sql`)
-
 ## 1. Phạm vi & Kiến trúc
 
 Module Community nằm trong Core API Service (`services/api/src/modules/community`), cung cấp chức năng bình luận/bài viết theo phim, thả 7 loại cảm xúc (`like`, `love`, `haha`, `wow`, `sad`, `angry`, `dizzy`), bình luận lồng tối đa 1 cấp và tải ảnh qua Signed URL.
@@ -9,7 +7,7 @@ Module Community nằm trong Core API Service (`services/api/src/modules/communi
 | Thành phần | Đường dẫn | Vai trò |
 |---|---|---|
 | Shared Zod schemas & OpenAPI metadata | `packages/contracts/schemas/community.js`, `packages/contracts/schemas/community.metadata.js` | Nguồn chuẩn duy nhất cho validation và sinh `contracts/openapi.core.json` |
-| Router & validation | `services/api/src/modules/community/routes.js`, `schemas.js` | Định tuyến 12 endpoint `/api/v1/posts*`, `/api/v1/comments*` và re-export schema từ contracts |
+| Router & validation | `services/api/src/modules/community/routes.js`, `schemas.js` | Định tuyến API bài viết, cảm xúc, bình luận và kiểm duyệt và re-export schema từ contracts |
 | Nghiệp vụ & phân quyền | `services/api/src/modules/community/service.js` | Kiểm tra quyền tác giả/admin, độ sâu bình luận 1 cấp, kiểm tra `imageUrl` hợp lệ |
 | Truy vấn PostgreSQL | `services/api/src/modules/community/repository.js` | Knex queries trên `posts`, `post_reactions`, `post_comments`, phân trang theo bình luận gốc |
 | Upload ảnh | `services/api/src/modules/community/uploads.js` | Cấp Signed Upload URL (Supabase Storage / local dev fallback), kiểm tra magic bytes, dung lượng thực, single-use token, URL allowlist và timeout |
@@ -33,6 +31,8 @@ Module Community nằm trong Core API Service (`services/api/src/modules/communi
 | `DELETE` | `/comments/{commentId}` | Tác giả / Admin | `200` | Xóa mềm bình luận; nếu bình luận gốc còn phản hồi thì hiển thị placeholder đã xóa |
 
 > **Lưu ý:** Trong môi trường `NODE_ENV=development` khi chưa cấu hình Supabase Storage, router bật thêm 2 route fallback cục bộ `PUT/GET /api/v1/posts/uploads/:filename` (không đưa vào OpenAPI production).
+
+Admin dùng `GET /admin/comments`, `POST /admin/comments/bulk-delete`, `POST /admin/comments/bulk-moderation` và các route `PATCH .../moderation` cho bài viết và bình luận. Dữ liệu kiểm duyệt lưu trong `cinema_core.moderation_items`.
 
 ## 3. Quy tắc nghiệp vụ quan trọng
 

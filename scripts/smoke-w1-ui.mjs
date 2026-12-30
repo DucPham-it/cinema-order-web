@@ -1,10 +1,12 @@
 // Optional browser evidence runner; install Playwright separately, not in app dependencies.
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+
+mkdirSync("test-results/verification", { recursive: true });
 
 const { chromium } = await import(pathToFileURL(resolve(
   process.env.W1_PLAYWRIGHT_MODULE ?? "node_modules/.w1-tools/node_modules/playwright/index.mjs",
@@ -47,7 +49,7 @@ try {
   const origin = "http://127.0.0.1:5175";
   async function capture(name, assertion, source) {
     await assertion();
-    await page.screenshot({ path: `docs/evidence/w1-n5-${name}.png`, fullPage: true });
+    await page.screenshot({ path: `test-results/verification/w1-n5-${name}.png`, fullPage: true });
     report.checks.push({ name, url: page.url(), source, result: "Pass", screenshot: `w1-n5-${name}.png` });
   }
   await page.goto(origin);
@@ -97,6 +99,6 @@ try {
     child.kill();
   })));
   report.finishedAt = new Date().toISOString();
-  writeFileSync("docs/evidence/w1-n5-ui.json", `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync("test-results/verification/w1-n5-ui.json", `${JSON.stringify(report, null, 2)}\n`);
   console.log(JSON.stringify(report, null, 2));
 }

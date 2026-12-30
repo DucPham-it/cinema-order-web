@@ -1,4 +1,3 @@
-// N5 can spread these children into the main Data Router.
 export const bookingRoutes = [
   {
     path: "checkout",

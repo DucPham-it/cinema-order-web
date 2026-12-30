@@ -1,6 +1,10 @@
 # Notification Jobs
 
-## Phân công trong module
+## Endpoint và dữ liệu
+
+`POST /api/v1/internal/notifications` nhận job gửi thư. Bảng `cinema_notification.notification_jobs` lưu tiến trình và metadata.
+
+## Thành phần
 
 | File | Trách nhiệm |
 |---|---|
@@ -41,4 +45,4 @@ Core chủ động retry sau 5, 30 và 120 giây, tối đa 4 lượt gửi tron
 
 Chỉ chạy một tiến trình Notification. Sau khi tiến trình cũ đã dừng, startup đưa các job `processing` về `pending` trước khi mở cổng HTTP, giữ nguyên ID, số lượt và thời điểm retry. Job `sent` và `failed` giữ nguyên. Nếu ghi DB lỗi sau khi provider nhận thư, job chờ startup recovery. Không thu hồi job đang gửi theo thời gian chờ.
 
-Xem [hướng dẫn chạy thử và test](../../../README.md).
+Chạy `npx vitest run services/notification/test test/notification.test.js` từ thư mục gốc. Xem [cấu hình và DB test](../../../README.md).

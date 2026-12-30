@@ -1,5 +1,21 @@
-# Payment events
+# Payment Events
 
-`POST /api/v1/internal/payment-events` được gắn trước JSON parser và sau global limiter. Adapter kiểm tra API key, service JWT đúng issuer/audience/scope, chữ ký HMAC trên body nguyên gốc và timestamp, rồi kiểm tra schema. Khi đặt `PAYMENT_BASE_URL`, điểm vào Core khởi tạo Booking module và chuyển sự kiện đã xác thực tới handler của module này. Booking sở hữu bảng `processed_payment_events`, quy tắc đối soát và dedup trong transaction. Khi Booking trả lỗi tạm thời, adapter trả 5xx để Payment thử lại theo lịch. Booking xử lý replay trong transaction để hỗ trợ nhiều tiến trình nhận webhook.
+Nhận sự kiện thanh toán và hoàn tiền để cập nhật trạng thái đơn qua Booking. Kiểm tra service JWT, API key, timestamp, chữ ký trên request gốc và schema payload.
 
-Core cần `PAYMENT_TO_CORE_API_KEY`, `PAYMENT_WEBHOOK_HMAC_SECRET` và `PAYMENT_SERVICE_PUBLIC_KEY` hoặc `PAYMENT_SERVICE_PUBLIC_KEY_FILE`. Bộ test transport dùng Booking giả lập. [Lệnh kiểm thử](../../../../payment/README.md#kiểm-thử)
+## Giao diện
+
+Các đường dẫn HTTP dưới `/api/v1`.
+
+`POST /internal/payment-events` dành cho Payment. Core xác nhận sự kiện hợp lệ và Booking xử lý idempotency.
+
+## Dữ liệu
+
+Module không sở hữu bảng. Dữ liệu được xử lý qua các bảng Booking và `payment_attempts` trong `cinema_core`.
+
+## Kiểm thử
+
+Chạy từ thư mục gốc.
+
+```sh
+npx vitest run services/api/test/payment-client.test.js services/payment/test/core-payment.integration.test.js
+```

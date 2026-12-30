@@ -144,7 +144,7 @@ test("ShowtimeDetail is retained for live references but not after Catalog publi
 
 test("default registry publishes all 49 N2 Catalog operations and matches the reviewed preview", () => {
   const catalog = catalogModule(baselines.core);
-  const snapshot = JSON.parse(readFileSync("docs/evidence/w2-n5-registry.json", "utf8"));
+  const snapshot = JSON.parse(readFileSync("packages/contracts/fixtures/w2-n5-registry.json", "utf8"));
   const published = buildSpecs(baselines, modules);
   const report = inventory(baselines, modules, published, snapshot.operations);
   assert.equal(report.baseline, 0);
@@ -259,7 +259,7 @@ test("movie requests and responses allow empty or distinct genreIds and reject d
 });
 
 test("reviewed inventory blocks a single Catalog fallback or duplicate registration", () => {
-  const snapshot = JSON.parse(readFileSync("docs/evidence/w2-n5-registry.json", "utf8"));
+  const snapshot = JSON.parse(readFileSync("packages/contracts/fixtures/w2-n5-registry.json", "utf8"));
   const incomplete = modules.map(owner => owner.service !== "core" ? owner : {
     ...owner, routes: owner.routes.filter(r => !(r.path === "/movies" && r.method === "get")),
   });

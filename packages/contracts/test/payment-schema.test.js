@@ -5,7 +5,7 @@ import { notificationRequestSchema, notificationTemplateSchema } from "../schema
 import { paymentModules } from "../schemas/payment.metadata.js";
 import { buildSpecs } from "../registry/build.mjs";
 
-const fixture = JSON.parse(readFileSync("docs/evidence/payment-notification-fixtures.json"));
+const fixture = JSON.parse(readFileSync("packages/contracts/fixtures/payment-notification-fixtures.json"));
 const event = fixture.webhooks["payment.succeeded"].body;
 
 describe("Payment contracts", () => {
