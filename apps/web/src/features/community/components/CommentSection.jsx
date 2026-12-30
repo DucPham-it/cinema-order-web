@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Button } from "../../../components/ui/button.jsx";
+import { useLanguage } from "../../../lib/i18n.js";
 import {
+  communityMessage,
   createComment,
   deleteComment,
   listComments,
@@ -41,6 +43,7 @@ function CommentItem({
   onDelete,
   isMutating,
 }) {
+  const { t, locale } = useLanguage();
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState(comment.content ?? "");
   const [replyOpen, setReplyOpen] = useState(false);
@@ -49,7 +52,7 @@ function CommentItem({
   if (comment.isDeleted) {
     return (
       <li className="community-comment-item community-comment-item-deleted">
-        <p className="community-comment-deleted">Bình luận này đã bị xóa.</p>
+        <p className="community-comment-deleted">{t("Bình luận này đã bị xóa.")}</p>
         {replies.length > 0 && (
           <ul className="community-comment-replies">
             {replies.map((reply) => (
@@ -96,26 +99,26 @@ function CommentItem({
           <span>{comment.author.fullName}</span>
           {comment.author.role && comment.author.role !== "customer" && (
             <span className="community-role-badge">
-              {ROLE_LABELS[comment.author.role] ?? comment.author.role}
+              {t(ROLE_LABELS[comment.author.role] ?? comment.author.role)}
             </span>
           )}
         </div>
         <span className="community-timestamp">
-          {formatCommunityTime(comment.createdAt)}
-          {comment.updatedAt ? " · đã chỉnh sửa" : ""}
+          {formatCommunityTime(comment.createdAt, locale)}
+          {comment.updatedAt ? t(" · đã chỉnh sửa") : ""}
         </span>
       </div>
 
       {editing ? (
         <form className="community-comment-form" onSubmit={submitEdit}>
           <input
-            aria-label="Chỉnh sửa bình luận"
+            aria-label={t("Chỉnh sửa bình luận")}
             value={editText}
             maxLength={2000}
             onChange={(e) => setEditText(e.target.value)}
           />
           <Button type="submit" disabled={isMutating || !editText.trim()}>
-            Lưu
+            {t("Lưu")}
           </Button>
           <button
             type="button"
@@ -125,7 +128,7 @@ function CommentItem({
               setEditText(comment.content);
             }}
           >
-            Hủy
+            {t("Hủy")}
           </button>
         </form>
       ) : (
@@ -139,15 +142,15 @@ function CommentItem({
             className="community-btn-ghost"
             onClick={() => setReplyOpen((prev) => !prev)}
           >
-            Trả lời
+            {t("Trả lời")}
           </button>
         )}
         {isOwner && !editing && (
           <button
             type="button"
             className="community-icon-action-btn"
-            aria-label="Sửa"
-            title="Sửa"
+            aria-label={t("Sửa")}
+            title={t("Sửa")}
             onClick={() => {
               setEditText(comment.content);
               setEditing(true);
@@ -160,8 +163,8 @@ function CommentItem({
           <button
             type="button"
             className="community-icon-action-btn community-btn-danger"
-            aria-label="Xóa"
-            title="Xóa"
+            aria-label={t("Xóa")}
+            title={t("Xóa")}
             disabled={isMutating}
             onClick={() => onDelete(comment.id)}
           >
@@ -173,14 +176,14 @@ function CommentItem({
       {replyOpen && (
         <form className="community-comment-form" onSubmit={submitReply}>
           <input
-            aria-label={`Trả lời ${comment.author.fullName}`}
-            placeholder={`Trả lời ${comment.author.fullName}...`}
+            aria-label={t("Trả lời {name}", { name: comment.author.fullName })}
+            placeholder={t("Trả lời {name}…", { name: comment.author.fullName })}
             value={replyText}
             maxLength={2000}
             onChange={(e) => setReplyText(e.target.value)}
           />
           <Button type="submit" disabled={isMutating || !replyText.trim()}>
-            Gửi
+            {t("Gửi")}
           </Button>
         </form>
       )}
@@ -204,6 +207,7 @@ function CommentItem({
 }
 
 export function CommentSection({ postId, currentUser }) {
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [newComment, setNewComment] = useState("");
@@ -229,7 +233,7 @@ export function CommentSection({ postId, currentUser }) {
       invalidateAll();
     },
     onError: (err) => {
-      setErrorMsg(err?.response?.data?.message ?? "Không thể gửi bình luận. Vui lòng thử lại.");
+      setErrorMsg(communityMessage(err, "Không thể gửi bình luận. Vui lòng thử lại."));
     },
   });
 
@@ -240,7 +244,7 @@ export function CommentSection({ postId, currentUser }) {
       invalidateAll();
     },
     onError: (err) => {
-      setErrorMsg(err?.response?.data?.message ?? "Không thể cập nhật bình luận.");
+      setErrorMsg(communityMessage(err, "Không thể cập nhật bình luận."));
     },
   });
 
@@ -251,7 +255,7 @@ export function CommentSection({ postId, currentUser }) {
       invalidateAll();
     },
     onError: (err) => {
-      setErrorMsg(err?.response?.data?.message ?? "Không thể xóa bình luận.");
+      setErrorMsg(communityMessage(err, "Không thể xóa bình luận."));
     },
   });
 
@@ -301,37 +305,37 @@ export function CommentSection({ postId, currentUser }) {
   }
 
   return (
-    <div className="community-comments" aria-label="Bình luận bài viết">
+    <div className="community-comments" aria-label={t("Bình luận bài viết")}>
       {currentUser ? (
         <form className="community-comment-form" onSubmit={handleSubmitRoot}>
           <input
-            aria-label="Viết bình luận"
-            placeholder="Viết bình luận của bạn..."
+            aria-label={t("Viết bình luận")}
+            placeholder={t("Viết bình luận của bạn…")}
             value={newComment}
             maxLength={2000}
             onChange={(e) => setNewComment(e.target.value)}
           />
           <Button type="submit" disabled={isMutating || !newComment.trim()}>
-            {createMutation.isPending ? "Đang gửi…" : "Bình luận"}
+            {t(createMutation.isPending ? "Đang gửi…" : "Bình luận")}
           </Button>
         </form>
       ) : (
         <p className="community-timestamp" style={{ margin: 0 }}>
-          <Link to="/login">Đăng nhập</Link> để tham gia bình luận.
+          <Link to="/login">{t("Đăng nhập")}</Link>{t(" để tham gia bình luận.")}
         </p>
       )}
 
       {errorMsg && (
-        <p className="community-error" role="alert">{errorMsg}</p>
+        <p className="community-error" role="alert">{t(errorMsg)}</p>
       )}
 
       {commentsQuery.isLoading ? (
-        <p className="community-timestamp" role="status">Đang tải bình luận…</p>
+        <p className="community-timestamp" role="status">{t("Đang tải bình luận…")}</p>
       ) : commentsQuery.isError ? (
-        <p className="community-error" role="alert">Không tải được bình luận.</p>
+        <p className="community-error" role="alert">{t("Không tải được bình luận.")}</p>
       ) : roots.length === 0 ? (
         <p className="community-timestamp" style={{ margin: 0 }}>
-          Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ ý kiến!
+          {t("Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ ý kiến!")}
         </p>
       ) : (
         <>
@@ -355,23 +359,23 @@ export function CommentSection({ postId, currentUser }) {
           </ul>
 
           {pagination.totalPages > 1 && (
-            <nav className="community-comment-pagination" aria-label="Phân trang phản hồi">
+            <nav className="community-comment-pagination" aria-label={t("Phân trang phản hồi")}>
               <Button
                 variant="outline"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                Trang trước
+                {t("Trang trước")}
               </Button>
               <span className="community-timestamp">
-                Trang {pagination.page} / {pagination.totalPages}
+                {t("Trang {page}/{last}", { page: pagination.page, last: pagination.totalPages })}
               </span>
               <Button
                 variant="outline"
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage((p) => p + 1)}
               >
-                Trang sau
+                {t("Trang sau")}
               </Button>
             </nav>
           )}

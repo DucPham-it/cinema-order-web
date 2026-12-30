@@ -2896,7 +2896,9 @@ Dùng schema [`BookingDetail`](#schema-bookingdetail) tại mục 1.1.
 
 - paymentId ở API Core là attempt UUID; không nhận amount từ FE.
 - Auth trước state; chỉ pending_payment, total>0, còn hạn; UNIQUE booking_id, một attempt/booking.
-- Tạo attempt/outbox atomic, gọi Payment ngoài transaction; attemptRef ổn định. 201 pending khi có external ID; 202 nếu chưa, retry cùng bookingId trả attempt hiện có, không tạo attempt/outbox mới.
+- Tạo attempt/outbox atomic, gọi Payment ngoài transaction; attemptRef ổn định. 201 pending khi có external ID; 202 khi còn đang xử lý, retry cùng bookingId trả attempt hiện có, không tạo attempt/outbox mới.
+- Chỉ phục hồi outbox failed khi lỗi tạm thời. Mỗi booking được tối đa 3 lượt thử lại thủ công, cách nhau ít nhất 30 giây. Trả 429 với `PAYMENT_RETRY_COOLDOWN` hoặc `PAYMENT_RETRY_LIMIT`.
+- Trả 503 `PAYMENT_UNAVAILABLE` khi lượt phục hồi vẫn gặp lỗi tạm thời. Xung đột giao dịch trả 409 `PAYMENT_CONFLICT`. Lỗi cấu hình/xác thực nội bộ, payload sai hoặc phản hồi không hợp lệ trả 502 theo mã trong OpenAPI. Khi đơn hết hiệu lực trả 409 `BOOKING_NOT_PAYABLE`.
 - Free/terminal trả 409.
 
 **Phản hồi (Responses):**

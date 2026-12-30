@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { createCredentialCrypto } from "../src/modules/credentials/crypto.js";
 import { createBookingOutboxWorker } from "../src/modules/booking/outbox-worker.js";
 import { createTicketsRepository } from "../src/modules/tickets/repository.js";
+import { createTicketsRouter, ticketsPaths } from "../src/modules/tickets/routes.js";
 import { createTicketsService } from "../src/modules/tickets/service.js";
 
 const env = {
@@ -394,7 +395,7 @@ describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and
     const attemptId = "66666666-6666-4666-8666-666666666666";
     const externalPaymentId = "77777777-7777-4777-8777-777777777777";
     const showtimeId = "88888888-8888-4888-8888-888888888888";
-    const attempt = { id: attemptId, externalPaymentId: null };
+    const attempt = { id: attemptId, bookingId: BOOKING_ID, externalPaymentId: null };
     let job = {
       id: OUTBOX_ID,
       kind: "payment.create",
@@ -421,7 +422,11 @@ describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and
         return { ...job };
       },
       async withLockedShowtime(_stId, fn) {
-        return fn({ trx: {} });
+        return fn({ trx: {}, dbNow: new Date("2026-12-20T10:00:00Z") });
+      },
+      async expireStaleForShowtime() {},
+      async lockBookingById() {
+        return { status: "pending_payment", totalVnd: 160_000, expiresAt: job.payload.expiresAt };
       },
       async lockPaymentAttemptById(_trx, id) {
         return id === attempt.id ? attempt : null;
@@ -429,12 +434,10 @@ describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and
       async updatePaymentAttempt(_trx, _id, patch) {
         attempt.externalPaymentId = patch.external_payment_id;
       },
-      async markOutboxSent() {
-        job.status = "sent";
-      },
-      async markOutboxFailed(_id, code) {
-        job.status = "failed";
+      async finishPaymentCreate(_trx, _id, _claimUntil, { status, code }) {
+        job.status = status;
         job.lastErrorCode = code;
+        return true;
       },
     };
 
@@ -460,11 +463,12 @@ describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and
         currency: "VND",
         expiresAt: "2026-12-20T10:05:00.000Z",
       },
-      { signal: expect.any(AbortSignal) },
+      { signal: expect.any(AbortSignal), operation: "payment.create.worker", retryCount: 0 },
     );
 
     // 409 PAYMENT_CONFLICT is terminal without retrying
     job = { ...job, status: "pending", attempts: 0, lastErrorCode: null };
+    attempt.externalPaymentId = null;
     const conflictWorker = createBookingOutboxWorker({
       repository: mockRepo,
       paymentClient: { createPayment: vi.fn(async () => ({ status: 409 })) },
@@ -545,5 +549,16 @@ describe("W2-N3-AC25 & DB-06: Sequential Booking outbox worker, 202 polling, and
     expect(createRefund).toHaveBeenCalledTimes(2);
     expect(createRefund.mock.calls[0][0].refundRef).toBe(OUTBOX_ID);
     expect(createRefund.mock.calls[1][0].refundRef).toBe(OUTBOX_ID);
+  });
+});
+
+describe("Tickets module route exports", () => {
+  it("exports frozen empty ticketsPaths and a valid Express router", () => {
+    expect(ticketsPaths).toEqual([]);
+    expect(Object.isFrozen(ticketsPaths)).toBe(true);
+    const router = createTicketsRouter();
+    expect(typeof router).toBe("function");
+    expect(Array.isArray(router.stack)).toBe(true);
+    expect(router.stack).toHaveLength(0);
   });
 });

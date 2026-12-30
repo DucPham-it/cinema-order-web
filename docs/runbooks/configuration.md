@@ -8,7 +8,7 @@
 | Biến môi trường backend | .env.example tại gốc và Render Environment | .env.example chỉ là bản mẫu. .env chỉ dùng local. Mỗi Render Service đặt DATABASE_URL phù hợp với role của schema mình sử dụng. |
 | Biến môi trường frontend | apps/web/.env.example và Vercel Environment | Chỉ sử dụng biến công khai VITE_API_BASE_URL, VITE_DATA_SOURCE và VITE_GOOGLE_CLIENT_ID. Mặc định gọi /api/v1 cùng origin. |
 | Cấu hình dùng chung backend | packages/server/config.js, db.js, http.js, bootstrap.js | Khởi động, validate env, kết nối DB và xử lý lỗi dùng chung. Mỗi service giữ entry point và nghiệp vụ riêng. |
-| Triển khai | render.yaml, apps/web/vercel.json | N5 sở hữu cấu hình triển khai Core, Payment, Notification và SPA. |
+| Triển khai | render.yaml, apps/web/vercel.ts | Đặt `CORE_API_ORIGIN` khi build trên Vercel. N5 sở hữu cấu hình triển khai Core, Payment, Notification và SPA. |
 | Local | docker-compose.yml, database/*.sql | PostgreSQL local và Mailpit khi demo email. Sử dụng migration và seed đúng môi trường. |
 | API và CI | packages/contracts/, contracts/openapi.*.json, .github/workflows/verify.yml | N5 duy trì generator, registry, lint, drift check và CI/CD. Các owner nghiệp vụ tự chịu trách nhiệm schema, metadata và validation test. |
 
@@ -349,3 +349,10 @@ Các file .env chứa secret không được commit.
 
 Kết quả kiểm tra local không thay thế xác minh cấu hình
 Render, Vercel, Supabase và Google Cloud thực tế.
+
+## Timeout thanh toán trên Render
+
+- **Core:** kiểm tra `PAYMENT_BASE_URL` trỏ đúng Payment Service và `DOWNSTREAM_TIMEOUT_MS` là số nguyên từ 1 đến 30.000 ms (mặc định 15.000 ms). Áp dụng cho từng lần gọi tạo giao dịch, mô phỏng và hoàn tiền. Xác minh API key, khóa dịch vụ và issuer khớp giữa hai dịch vụ.
+- **Payment:** kiểm tra `CORE_BASE_URL` trỏ đúng Core và `DOWNSTREAM_TIMEOUT_MS` là số nguyên từ 1 đến 30.000 ms (mặc định 15.000 ms) cho từng lần gửi webhook. Webhook có lịch gửi riêng sau khi mô phỏng được chấp nhận.
+- **SPA:** tạo giao dịch và mô phỏng có ngân sách 35 giây, chừa 5 giây so với giới hạn cấu hình Core → Payment cho DB và proxy. Timeout chung 8 giây vẫn áp dụng cho tra cứu và các module khác. Kiểm tra thời gian phản hồi và cold start qua proxy trên môi trường kiểm thử. Khi vượt ngân sách, worker có backoff và khách có thể kiểm tra lại trong thời gian đơn còn hiệu lực.
+- Áp dụng migration `20261230001100_payment_create_recovery.sql` qua quy trình Supabase của dự án trước khi deploy Core. Lịch retry tự động vẫn là 5/30/120 giây. Mỗi booking có tối đa 3 lần phục hồi thủ công với khoảng cách tối thiểu 30 giây giữa hai lần claim.

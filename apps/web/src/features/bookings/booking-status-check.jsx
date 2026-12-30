@@ -51,6 +51,6 @@ export function BookingStatusCheck({ booking, code, showtimeId, onResolved }) {
     {query.isFetching && query.failureReason?.response?.status === 429 &&
       <p role="status">{t("Máy chủ đang giới hạn tra cứu. Hệ thống sẽ tự kiểm tra lại.")}</p>}
     <Button type="button" variant="outline" disabled={query.isFetching}
-      onClick={() => query.refetch()}>{t("Kiểm tra trạng thái")}</Button>
+      onClick={() => query.refetch({ cancelRefetch: false })}>{t("Kiểm tra trạng thái")}</Button>
   </>;
 }

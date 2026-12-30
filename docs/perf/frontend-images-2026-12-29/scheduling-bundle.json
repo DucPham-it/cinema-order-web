@@ -1,0 +1,163 @@
+[
+  {
+    "language": "vi",
+    "total": 185777,
+    "files": [
+      {
+        "file": "/assets/index-C3y7bvkz.css",
+        "bytes": 64828,
+        "gzipBytes": 14517
+      },
+      {
+        "file": "/assets/index-BH1xMOxM.js",
+        "bytes": 446947,
+        "gzipBytes": 146338
+      },
+      {
+        "file": "/assets/catalog-data-Jrs16YVQ.js",
+        "bytes": 263,
+        "gzipBytes": 226
+      },
+      {
+        "file": "/assets/pages-DMIEeZns.js",
+        "bytes": 9142,
+        "gzipBytes": 3522
+      },
+      {
+        "file": "/assets/list-items-Dh_k495W.js",
+        "bytes": 359,
+        "gzipBytes": 255
+      },
+      {
+        "file": "/assets/useQuery-T_6H6M6Y.js",
+        "bytes": 8060,
+        "gzipBytes": 2969
+      },
+      {
+        "file": "/assets/showtime-date-D_Zq3Vrg.js",
+        "bytes": 719,
+        "gzipBytes": 415
+      },
+      {
+        "file": "/assets/quick-book-ChKH4UUJ.js",
+        "bytes": 6415,
+        "gzipBytes": 2540
+      },
+      {
+        "file": "/assets/index.esm-Dg_kWzPf.js",
+        "bytes": 41742,
+        "gzipBytes": 14854
+      },
+      {
+        "file": "/assets/format-Dv5gfAn0.js",
+        "bytes": 134,
+        "gzipBytes": 141
+      }
+    ],
+    "timings": [
+      {
+        "url": "/assets/pages-DMIEeZns.js",
+        "start": 144,
+        "end": 159
+      },
+      {
+        "url": "/api/v1/movies",
+        "start": 159,
+        "end": 281
+      },
+      {
+        "url": "/lab-posters/0.jpg",
+        "start": 284,
+        "end": 289
+      },
+      {
+        "url": "/api/v1/movies",
+        "start": 470,
+        "end": 581
+      }
+    ]
+  },
+  {
+    "language": "en",
+    "total": 199790,
+    "files": [
+      {
+        "file": "/assets/index-C3y7bvkz.css",
+        "bytes": 64828,
+        "gzipBytes": 14517
+      },
+      {
+        "file": "/assets/index-BH1xMOxM.js",
+        "bytes": 446947,
+        "gzipBytes": 146338
+      },
+      {
+        "file": "/assets/pages-DMIEeZns.js",
+        "bytes": 9142,
+        "gzipBytes": 3522
+      },
+      {
+        "file": "/assets/list-items-Dh_k495W.js",
+        "bytes": 359,
+        "gzipBytes": 255
+      },
+      {
+        "file": "/assets/catalog-data-Jrs16YVQ.js",
+        "bytes": 263,
+        "gzipBytes": 226
+      },
+      {
+        "file": "/assets/useQuery-T_6H6M6Y.js",
+        "bytes": 8060,
+        "gzipBytes": 2969
+      },
+      {
+        "file": "/assets/quick-book-ChKH4UUJ.js",
+        "bytes": 6415,
+        "gzipBytes": 2540
+      },
+      {
+        "file": "/assets/showtime-date-D_Zq3Vrg.js",
+        "bytes": 719,
+        "gzipBytes": 415
+      },
+      {
+        "file": "/assets/index.esm-Dg_kWzPf.js",
+        "bytes": 41742,
+        "gzipBytes": 14854
+      },
+      {
+        "file": "/assets/format-Dv5gfAn0.js",
+        "bytes": 134,
+        "gzipBytes": 141
+      },
+      {
+        "file": "/assets/i18n-en-DLo2-nm0.js",
+        "bytes": 46094,
+        "gzipBytes": 14013
+      }
+    ],
+    "timings": [
+      {
+        "url": "/assets/pages-DMIEeZns.js",
+        "start": 72,
+        "end": 75
+      },
+      {
+        "url": "/api/v1/movies",
+        "start": 80,
+        "end": 185
+      },
+      {
+        "url": "/lab-posters/0.jpg",
+        "start": 188,
+        "end": 192
+      },
+      {
+        "url": "/api/v1/movies",
+        "start": 268,
+        "end": 383
+      }
+    ]
+  }
+]

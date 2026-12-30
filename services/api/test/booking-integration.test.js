@@ -531,12 +531,15 @@ function createTestHarness({
       }));
       return { items, pagination: { page, pageSize, total: all.length } };
     },
-    async insertOutboxEvent(trx, { id = randomUUID(), kind, dedupKey, payload, now }) {
+    async insertOutboxEvent(trx, { id = randomUUID(), kind, dedupKey, payload, now, claimUntil = null }) {
       const dup = trx.outboxEvents.find(
         (e) => e.kind === kind && e.dedupKey === dedupKey,
       );
       if (dup) return null;
-      const ev = { id, kind, dedupKey, payload, status: "pending", attempts: 0, createdAt: now };
+      const ev = {
+        id, kind, dedupKey, payload, status: claimUntil ? "processing" : "pending",
+        attempts: 0, createdAt: now, nextAttemptAt: now, manualRetries: 0, claimUntil,
+      };
       trx.outboxEvents.push(ev);
       return ev;
     },
@@ -554,12 +557,24 @@ function createTestHarness({
         ) ?? null
       );
     },
-    async claimFailedPaymentCreateOutbox(trx, outboxId) {
+    async claimFailedPaymentCreateOutbox(trx, outboxId, code, now) {
       const ev = trx.outboxEvents.find(
-        (e) => e.id === outboxId && e.status === "failed",
+        e => e.id === outboxId && e.status === "failed" && e.lastErrorCode === code,
       );
-      if (!ev) return false;
+      if (!ev || ev.manualRetries >= 3 || new Date(ev.nextAttemptAt) > now) return null;
       ev.status = "processing";
+      ev.claimUntil = new Date(now.getTime() + 45_000);
+      ev.nextAttemptAt = new Date(now.getTime() + 30_000);
+      ev.manualRetries += 1;
+      return { claimUntil: ev.claimUntil, manualRetries: ev.manualRetries };
+    },
+    async finishPaymentCreate(trx, id, claimUntil, { status, code, nextAttemptAt }) {
+      const ev = trx.outboxEvents.find(e => e.id === id && e.status === "processing");
+      if (!ev || +new Date(ev.claimUntil) !== +new Date(claimUntil)) return false;
+      ev.status = status;
+      ev.lastErrorCode = code;
+      ev.claimUntil = null;
+      if (nextAttemptAt) ev.nextAttemptAt = nextAttemptAt;
       return true;
     },
     async markOutboxFailed(outboxId, lastErrorCode) {
@@ -2055,11 +2070,11 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
   it("returns HTTP 503 PAYMENT_UNAVAILABLE after payment.create outbox fails, then 201 with same paymentId on recovery", async () => {
     let paymentAvailable = false;
     const extPaymentId = randomUUID();
-    const { app, getState } = createTestHarness({
+    const { app, getState, setNow } = createTestHarness({
       paymentClient: {
         async createPayment() {
           if (!paymentAvailable) {
-            throw new Error("Payment Service down");
+            throw new AppError(503, "PAYMENT_UNAVAILABLE", "Payment Service down");
           }
           return { status: 201, data: { paymentId: extPaymentId } };
         },
@@ -2091,6 +2106,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     );
     expect(outbox).toBeDefined();
     outbox.status = "failed";
+    outbox.attempts = 4;
 
     // 3. Checking payment while Payment is still down -> HTTP 503 PAYMENT_UNAVAILABLE
     const unavailable = await request(app)
@@ -2105,6 +2121,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     expect(getState().paymentAttempts).toHaveLength(1);
 
     // 4. Payment recovers -> HTTP 201 with the same paymentId, single attempt
+    setNow("2026-12-20T10:00:31.000Z");
     paymentAvailable = true;
     const recovered = await request(app)
       .post(`/api/v1/bookings/${bookingId}/payments`)

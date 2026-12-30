@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { createApp } from "../../../packages/server/http.js";
 import { createCoreRoutes } from "../src/app.js";
 import { createAuthMiddleware, readAccessConfig } from "../src/modules/auth/middleware.js";
+import { createBookingOutboxWorker } from "../src/modules/booking/outbox-worker.js";
 import { createBookingRepository } from "../src/modules/booking/repository.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -455,6 +456,60 @@ function paymentOutbox(bookingId) {
         await table("auditoriums", trx).where({ id: fixtures.auditorium.id }).update({ name: fixtures.auditorium.name });
       });
     }
+  });
+
+  test("listCustomerBookings handles empty history, out-of-range page, and bookings with seatLabels", async () => {
+    const token = customerTokens[1];
+    const history = (query = {}) =>
+      api.get("/api/v1/me/bookings").query(query).set("Authorization", `Bearer ${token}`).expect(200);
+
+    // 1. Customer with zero bookings
+    const emptyRes = await history();
+    expect(emptyRes.body.data).toEqual({
+      items: [],
+      pagination: { page: 1, pageSize: 20, total: 0 },
+    });
+
+    // 2. Create two bookings (first free/confirmed so customer can create a second pending booking)
+    const { body: { data: hold1 } } = await createHold(fixtures.seats[1].id, { token }).expect(201);
+    const { body: { data: booking1 } } = await createBooking(hold1, { token }).expect(201);
+
+    const { body: { data: hold2 } } = await createHold(fixtures.seats[0].id, { token }).expect(201);
+    const { body: { data: booking2 } } = await createBooking(hold2, { token }).expect(201);
+
+    // 3. Full list includes exact seatLabels, snapshot fields, and pagination.total
+    const populatedRes = await history({ page: 1, pageSize: 20 });
+    expect(populatedRes.body.data.pagination).toEqual({ page: 1, pageSize: 20, total: 2 });
+    expect(populatedRes.body.data.items).toHaveLength(2);
+    expect(populatedRes.body.data.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: booking1.id,
+          showtimeId: showtime.id,
+          status: booking1.status,
+          totalVnd: booking1.totalVnd,
+          movieTitle: fixtures.movie.title,
+          cinemaName: fixtures.cinema.name,
+          seatLabels: ["A2"],
+        }),
+        expect.objectContaining({
+          id: booking2.id,
+          showtimeId: showtime.id,
+          status: booking2.status,
+          totalVnd: booking2.totalVnd,
+          movieTitle: fixtures.movie.title,
+          cinemaName: fixtures.cinema.name,
+          seatLabels: ["A1"],
+        }),
+      ]),
+    );
+
+    // 4. Page beyond total records returns empty items while preserving accurate pagination.total
+    const beyondRes = await history({ page: 5, pageSize: 20 });
+    expect(beyondRes.body.data).toEqual({
+      items: [],
+      pagination: { page: 5, pageSize: 20, total: 2 },
+    });
   });
 
   test.each(["admin", "manager"])(
@@ -1440,37 +1495,201 @@ test("does not call Payment for a free booking", async () => {
 
   expect(await paymentOutbox(booking.id)).toHaveLength(0);
 });
-test("keeps payment processing on gateway conflict", async () => {
-  paymentFetch.mockResolvedValueOnce(
-    Response.json({
-      success: false,
-      statusCode: 409,
-      message: "Conflict",
-      error: {
-        code: "IDEMPOTENCY_MISMATCH",
-        details: [],
-      },
-    }, { status: 409 }),
-  );
+  test.each([
+    [409, "IDEMPOTENCY_MISMATCH", 409, "PAYMENT_CONFLICT"],
+    [409, "PAYMENT_EXPIRED", 409, "BOOKING_NOT_PAYABLE"],
+    [401, "UNAUTHENTICATED", 502, "PAYMENT_CONFIGURATION_ERROR"],
+    [403, "FORBIDDEN", 502, "PAYMENT_CONFIGURATION_ERROR"],
+    [422, "VALIDATION_ERROR", 502, "PAYMENT_INVALID_REQUEST"],
+  ])("ends payment creation on HTTP %i %s without downstream retry", async (status, code, publicStatus, publicCode) => {
+    paymentFetch.mockImplementation(async () => Response.json({
+      success: false, statusCode: status, message: "Private downstream details", error: { code },
+    }, { status }));
 
-  const booking = await bookAsGuest();
+    const booking = await bookAsGuest();
+    const { body: initial } = await initiatePayment(booking).expect(publicStatus);
+    const { body: replay } = await initiatePayment(booking).expect(publicStatus);
+    expect(initial.error.code).toBe(publicCode);
+    expect(replay.error.code).toBe(publicCode);
+    expect(JSON.stringify(initial)).not.toContain("Private downstream details");
+    expect(paymentFetch).toHaveBeenCalledTimes(1);
+    expect(await table("payment_attempts").where({ booking_id: booking.id })).toMatchObject([
+      { status: "pending", external_payment_id: null },
+    ]);
+    expect(await paymentOutbox(booking.id)).toMatchObject([
+      { status: "failed", last_error_code: publicCode, manual_retries: 0 },
+    ]);
+  });
 
-  const { body: { data } } =
+  async function exhaustPaymentWorker(booking) {
+    paymentFetch.mockRejectedValue(new TypeError("Network error"));
+    const { body: { data } } = await initiatePayment(booking).expect(202);
+    const repository = createBookingRepository(db);
+    const worker = createBookingOutboxWorker({ repository, paymentClient });
+    const { id } = await paymentOutbox(booking.id).first();
+    for (let count = 1; count <= 4; count += 1) {
+      await paymentOutbox(booking.id).update({ next_attempt_at: new Date("2000-01-01T00:00:00Z") });
+      expect(await worker.runOnce()).toMatchObject({
+        jobId: id,
+        outcome: count < 4 ? "retry_scheduled" : "failed",
+        code: "PAYMENT_UNAVAILABLE",
+      });
+    }
+    expect(await paymentOutbox(booking.id).first()).toMatchObject({
+      status: "failed", attempts: 4, manual_retries: 0,
+    });
+    return { attemptId: data.paymentId, id, repository };
+  }
+
+  test("serializes manual claims, enforces cooldown and limit across requests, and keeps the same idempotency key", async () => {
+    const booking = await bookAsGuest();
+    const { attemptId } = await exhaustPaymentWorker(booking);
+    const dispatch = Promise.withResolvers();
+    const failure = Promise.withResolvers();
+    paymentFetch.mockImplementationOnce(() => {
+      dispatch.resolve();
+      return failure.promise;
+    });
+    const first = initiatePayment(booking).expect(503).then(res => res.body);
+    await dispatch.promise;
+    try {
+      const duplicates = await Promise.all(Array.from({ length: 3 }, () =>
+        initiatePayment(booking).expect(202)));
+      expect(duplicates.map(res => res.body.data.paymentId)).toEqual(Array(3).fill(attemptId));
+      expect(paymentFetch).toHaveBeenCalledTimes(6);
+    } finally {
+      failure.reject(new TypeError("Network error"));
+      expect((await first).error.code).toBe("PAYMENT_UNAVAILABLE");
+    }
+
+    const { body: cooldown } = await initiatePayment(booking).expect(429);
+    expect(cooldown.error.code).toBe("PAYMENT_RETRY_COOLDOWN");
+    for (let count = 2; count <= 3; count += 1) {
+      await paymentOutbox(booking.id).update({ next_attempt_at: db.raw("clock_timestamp() - interval '1 second'") });
+      await initiatePayment(booking).expect(503);
+      expect(await paymentOutbox(booking.id).first()).toMatchObject({
+        attempts: 4, manual_retries: count, status: "failed",
+      });
+    }
+    await paymentOutbox(booking.id).update({ next_attempt_at: db.raw("clock_timestamp() - interval '1 second'") });
+    const { body: limited } = await initiatePayment(booking).expect(429);
+    expect(limited.error.code).toBe("PAYMENT_RETRY_LIMIT");
+    expect(paymentFetch).toHaveBeenCalledTimes(8);
+    for (const [, options] of paymentFetch.mock.calls) {
+      expect(options.headers["Idempotency-Key"]).toBe(attemptId);
+      expect(JSON.parse(options.body)).toMatchObject({ attemptRef: attemptId, bookingRef: booking.id });
+    }
+    expect(await table("payment_attempts").where({ booking_id: booking.id })).toMatchObject([{ id: attemptId }]);
+  });
+
+  test("recovers an interrupted PostgreSQL claim without resetting the retry count or accepting an obsolete result", async () => {
+    const booking = await bookAsGuest();
+    const { attemptId, id, repository } = await exhaustPaymentWorker(booking);
+    const claims = await Promise.all(Array.from({ length: 3 }, () =>
+      db.transaction(trx => repository.claimFailedPaymentCreateOutbox(trx, id, "PAYMENT_UNAVAILABLE", new Date()))));
+    const active = claims.filter(Boolean);
+    expect(active).toHaveLength(1);
+
+    const restarted = createBookingRepository(db);
+    await restarted.recoverProcessingOutbox();
     await initiatePayment(booking).expect(202);
+    expect(paymentFetch).toHaveBeenCalledTimes(5);
 
-  expect(data.status).toBe("processing");
+    await paymentOutbox(booking.id).update({
+      payment_claim_until: db.raw("clock_timestamp() - interval '1 second'"),
+      next_attempt_at: db.raw("clock_timestamp() - interval '1 second'"),
+    });
+    const externalId = mockPaymentSuccess();
+    const { body } = await initiatePayment(booking).expect(201);
+    expect(body.data.paymentId).toBe(attemptId);
+    expect(await db.transaction(trx =>
+      restarted.finishPaymentCreate(trx, id, active[0].claimUntil, { status: "failed", code: "PAYMENT_CONFLICT" })))
+      .toBe(false);
+    expect(await paymentOutbox(booking.id).first()).toMatchObject({
+      status: "sent", attempts: 4, manual_retries: 2, payment_claim_until: null,
+    });
+    expect(await table("payment_attempts").where({ booking_id: booking.id })).toMatchObject([
+      { id: attemptId, external_payment_id: externalId },
+    ]);
+  });
 
-  expect(paymentFetch).toHaveBeenCalledTimes(1);
+  test("records a conflict during manual recovery and does not send it again", async () => {
+    const booking = await bookAsGuest();
+    await exhaustPaymentWorker(booking);
+    paymentFetch.mockResolvedValueOnce(Response.json({
+      success: false, statusCode: 409, error: { code: "ATTEMPT_ALREADY_EXISTS" },
+    }, { status: 409 }));
 
-  const attempt = await table("payment_attempts")
-    .where({ booking_id: booking.id })
-    .first();
+    const { body } = await initiatePayment(booking).expect(409);
+    expect(body.error.code).toBe("PAYMENT_CONFLICT");
+    const { body: replay } = await initiatePayment(booking).expect(409);
+    expect(replay.error.code).toBe("PAYMENT_CONFLICT");
+    expect(paymentFetch).toHaveBeenCalledTimes(6);
+    expect(await paymentOutbox(booking.id).first()).toMatchObject({
+      status: "failed", attempts: 4, manual_retries: 1, last_error_code: "PAYMENT_CONFLICT",
+    });
+  });
 
-  expect(attempt.external_payment_id).toBeNull();
+  test("checks expiry after waiting for the showtime lock before claiming a manual retry", async () => {
+    const booking = await bookAsGuest();
+    await exhaustPaymentWorker(booking);
+    const lock = await db.transaction();
+    await table("showtimes", lock).where({ id: showtime.id }).forUpdate().first("id");
+    const { rows: [{ pid }] } = await lock.raw("SELECT pg_backend_pid() AS pid");
+    const retry = initiatePayment(booking).then(result => result);
+    try {
+      await expect.poll(async () => {
+        const { rows: [{ blocked }] } = await db.raw(
+          "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))) AS blocked",
+          [pid],
+        );
+        return blocked;
+      }).toBe(true);
+      await table("bookings", lock).where({ id: booking.id }).update({
+        expires_at: lock.raw("date_trunc('milliseconds', clock_timestamp())"),
+      });
+    } finally {
+      await lock.commit();
+    }
 
-  const outbox = await paymentOutbox(booking.id);
+    const result = await retry;
+    expect(result.status).toBe(409);
+    expect(result.body.error.code).toBe("BOOKING_NOT_PAYABLE");
+    expect(paymentFetch).toHaveBeenCalledTimes(5);
+    expect(await paymentOutbox(booking.id).first()).toMatchObject({ status: "failed", manual_retries: 0 });
+  });
 
-  expect(outbox).toHaveLength(1);
-  expect(outbox[0].status).toBe("pending");
-});
+  test.each(["expired", "cancelled"])("rejects a late manual creation response after booking becomes %s", async terminal => {
+    const booking = await bookAsGuest();
+    const { attemptId } = await exhaustPaymentWorker(booking);
+    const dispatch = Promise.withResolvers();
+    const allowReturn = Promise.withResolvers();
+    mockPaymentSuccess();
+    const success = paymentFetch.getMockImplementation();
+    paymentFetch.mockImplementationOnce(async (...args) => {
+      dispatch.resolve();
+      await allowReturn.promise;
+      return success(...args);
+    });
+    const first = initiatePayment(booking).expect(409).then(res => res.body);
+    await dispatch.promise;
+    try {
+      if (terminal === "expired") {
+        await table("bookings").where({ id: booking.id }).update({
+          expires_at: db.raw("clock_timestamp() - interval '1 second'"),
+        });
+      } else {
+        await api.post(`/api/v1/bookings/${booking.id}/cancellations`).set("X-Booking-Code", booking.bookingCode).expect(200);
+      }
+    } finally {
+      allowReturn.resolve();
+      expect((await first).error.code).toBe("BOOKING_NOT_PAYABLE");
+    }
+    await initiatePayment(booking).expect(409);
+    expect(paymentFetch).toHaveBeenCalledTimes(6);
+    expect(await table("bookings").where({ id: booking.id }).first()).toMatchObject({ status: terminal });
+    expect(await table("payment_attempts").where({ id: attemptId }).first()).toMatchObject({
+      external_payment_id: null, confirmed_for_booking: false,
+    });
+  });
 });

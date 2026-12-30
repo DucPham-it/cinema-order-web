@@ -57,7 +57,9 @@ describe("payment.create failed outbox recovery", () => {
           kind: event.kind,
           dedupKey: event.dedupKey,
           payload: event.payload,
-          status: "pending",
+          status: event.claimUntil ? "processing" : "pending",
+          claimUntil: event.claimUntil,
+          manualRetries: 0,
           attempts: 0,
           nextAttemptAt: event.now,
           lastErrorCode: null,
@@ -70,18 +72,30 @@ describe("payment.create failed outbox recovery", () => {
           j => j.kind === "payment.create" && j.dedupKey === `payment_create:${id}`,
         ) ?? null;
       },
-      async claimFailedPaymentCreateOutbox(_trx, id) {
+      async claimFailedPaymentCreateOutbox(_trx, id, code, dbNow) {
         const job = outboxJobs.find(j => j.id === id && j.status === "failed");
         if (!job) return false;
         job.status = "processing";
-        return true;
+        job.manualRetries += 1;
+        job.nextAttemptAt = new Date(dbNow.getTime() + 30_000);
+        job.claimUntil = new Date(dbNow.getTime() + 45_000);
+        return { claimUntil: job.claimUntil, manualRetries: job.manualRetries };
       },
       async claimNextDueOutbox() {
-        const job = outboxJobs.find(j => j.status === "pending");
+        const job = outboxJobs.find(j => j.status === "pending" && new Date(j.nextAttemptAt) <= now);
         if (!job) return null;
         job.status = "processing";
         job.attempts += 1;
+        job.claimUntil = new Date(now.getTime() + 45_000);
         return { ...job };
+      },
+      async finishPaymentCreate(_trx, id, _claimUntil, { status, code, nextAttemptAt }) {
+        const job = outboxJobs.find(j => j.id === id);
+        job.status = status;
+        job.lastErrorCode = code;
+        job.claimUntil = null;
+        if (nextAttemptAt) job.nextAttemptAt = nextAttemptAt;
+        return true;
       },
       async rescheduleOutbox(id, { nextAttemptAt, lastErrorCode }) {
         const job = outboxJobs.find(j => j.id === id);
@@ -123,6 +137,7 @@ describe("payment.create failed outbox recovery", () => {
     });
     const worker = createBookingOutboxWorker({
       repository,
+      now: () => now,
       paymentClient: { createPayment },
     });
 
@@ -138,6 +153,7 @@ describe("payment.create failed outbox recovery", () => {
     // 2. Worker exhausts all 4 attempts -> outbox job becomes failed
     for (let i = 0; i < 4; i += 1) {
       await worker.runOnce();
+      now.setTime(new Date(outboxJobs[0].nextAttemptAt).getTime());
     }
     expect(outboxJobs[0].status).toBe("failed");
     expect(createPayment).toHaveBeenCalledTimes(5);
@@ -150,6 +166,7 @@ describe("payment.create failed outbox recovery", () => {
     expect(createPayment).toHaveBeenCalledTimes(6);
 
     // 4. Payment recovers -> checking payment retries with the SAME attemptRef and returns 201
+    now.setTime(now.getTime() + 31_000);
     paymentAvailable = true;
     const recovered = await service.initiatePayment({ actor, bookingId: BOOKING_ID });
     expect(recovered.statusCode).toBe(201);
@@ -164,6 +181,7 @@ describe("payment.create failed outbox recovery", () => {
     expect(createPayment).toHaveBeenCalledTimes(7);
     expect(createPayment).toHaveBeenLastCalledWith(
       expect.objectContaining({ attemptRef, bookingRef: BOOKING_ID }),
+      { operation: "payment.create.manual", retryCount: 2 },
     );
 
     // 5. Subsequent call returns 201 immediately without calling Payment again
@@ -198,7 +216,10 @@ describe("payment.create failed outbox recovery", () => {
       kind: "payment.create",
       dedupKey: `payment_create:${BOOKING_ID}`,
       status: "failed",
+      payload: { attemptRef: attemptId, bookingRef: BOOKING_ID, showtimeId: SHOWTIME_ID, amountVnd: 160_000, expiresAt },
       attempts: 4,
+      manualRetries: 0,
+      nextAttemptAt: now,
       lastErrorCode: "PAYMENT_UNAVAILABLE",
     };
 
@@ -227,22 +248,18 @@ describe("payment.create failed outbox recovery", () => {
       async findPaymentCreateOutboxByBookingId(_trx, id) {
         return id === BOOKING_ID ? { ...outboxJob } : null;
       },
-      async claimFailedPaymentCreateOutbox(_trx, id) {
+      async claimFailedPaymentCreateOutbox(_trx, id, code, dbNow) {
         if (outboxJob.id !== id || outboxJob.status !== "failed") return false;
         outboxJob.status = "processing";
+        outboxJob.manualRetries += 1;
+        outboxJob.nextAttemptAt = new Date(dbNow.getTime() + 30_000);
+        return { claimUntil: new Date(dbNow.getTime() + 45_000), manualRetries: outboxJob.manualRetries };
+      },
+      async finishPaymentCreate(_trx, id, _claimUntil, { status, code }) {
+        if (outboxJob.id !== id || outboxJob.status !== "processing") return false;
+        outboxJob.status = status;
+        outboxJob.lastErrorCode = code;
         return true;
-      },
-      async markOutboxFailed(id, lastErrorCode) {
-        if (outboxJob.id === id) {
-          outboxJob.status = "failed";
-          outboxJob.lastErrorCode = lastErrorCode;
-        }
-      },
-      async markOutboxSent(id) {
-        if (outboxJob.id === id) {
-          outboxJob.status = "sent";
-          outboxJob.lastErrorCode = null;
-        }
       },
     };
 
@@ -275,6 +292,7 @@ describe("payment.create failed outbox recovery", () => {
     await expect(first).rejects.toMatchObject({ status: 503, code: "PAYMENT_UNAVAILABLE" });
     expect(outboxJob.status).toBe("failed");
 
+    now.setTime(now.getTime() + 31_000);
     createPayment.mockResolvedValueOnce({ status: 201, data: { paymentId: EXTERNAL_PAYMENT_ID } });
     const third = await service.initiatePayment({ actor, bookingId: BOOKING_ID });
     expect(third.statusCode).toBe(201);

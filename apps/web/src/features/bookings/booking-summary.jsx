@@ -1,4 +1,6 @@
-import { useLanguage } from "../../lib/i18n.js";
+import { useState } from "react";
+import { localizeComboName, useLanguage } from "../../lib/i18n.js";
+import { Button } from "../../components/ui/button.jsx";
 import { cinemaDateTime, showtimeTimeLabel } from "../catalog/showtime-date.js";
 import { formatVnd } from "../../lib/format.js";
 export { formatVnd };
@@ -38,7 +40,98 @@ export function SeatPriceLines({ seats }) {
   </div>);
 }
 
-export function BookingSummary({ booking, showStatus = true, showtimeInfo }) {
+export function BookingReference({
+  code,
+  canCopy = false,
+  isLookupCode = true,
+}) {
+  const { t } = useLanguage();
+  const [feedback, setFeedback] = useState("");
+
+  if (!code) return null;
+
+  const label = isLookupCode
+    ? "Mã đặt chỗ"
+    : "Mã đơn hàng";
+
+  const codeLabel = isLookupCode
+    ? "Mã dùng để tra cứu đặt chỗ"
+    : "Mã đơn hàng";
+
+  const copyLabel = isLookupCode
+    ? "Sao chép mã đặt chỗ"
+    : "Sao chép mã đơn hàng";
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(code);
+
+      setFeedback(
+        isLookupCode
+          ? "Đã sao chép mã đặt chỗ."
+          : "Đã sao chép mã đơn hàng."
+      );
+    } catch {
+      setFeedback(
+        isLookupCode
+          ? "Hãy chọn và sao chép mã đặt chỗ ở trên."
+          : "Hãy chọn và sao chép mã đơn hàng ở trên."
+      );
+    }
+  }
+
+  return (
+    <>
+      <div
+        className={
+          canCopy
+            ? "booking-reference booking-reference-copy"
+            : "booking-reference"
+        }
+      >
+        {(canCopy || !isLookupCode) && <span>{t(label)}</span>}
+
+        <code
+          className="select-all"
+          data-no-translate=""
+          aria-label={t(codeLabel)}
+        >
+          {code}
+        </code>
+
+        {canCopy && (
+          <Button
+            type="button"
+            variant="outline"
+            className="booking-copy-button"
+            onClick={copyCode}
+            aria-label={t(copyLabel)}
+            title={t(copyLabel)}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="8" y="8" width="12" height="12" rx="2" />
+              <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+            </svg>
+          </Button>
+        )}
+      </div>
+
+      {feedback && <p role="status">{t(feedback)}</p>}
+    </>
+  );
+}
+
+export function BookingSummary({ booking, showStatus = true, showtimeInfo, copyBookingCode = false }) {
   const { t } = useLanguage();
   const detail = booking.showtime ? { ...showtimeInfo?.detail, ...booking.showtime } : showtimeInfo?.detail;
   const cinemaName = booking.showtime?.cinemaName ?? showtimeInfo?.cinemaName;
@@ -47,9 +140,23 @@ export function BookingSummary({ booking, showStatus = true, showtimeInfo }) {
   return <div className="booking-review">
     <div className="booking-review-top">
       <div>
-        {booking.bookingCode && <div className="booking-reference">
-          <code className="select-all" aria-label={t("Mã dùng để tra cứu đặt chỗ")}>{booking.bookingCode}</code>
-        </div>}
+        {booking.bookingCode ? (
+          <BookingReference
+            key={booking.bookingCode}
+            code={booking.bookingCode}
+            canCopy={copyBookingCode}
+          />
+        ) : booking.id && !(
+          booking.status === "confirmed" &&
+          booking.tickets?.length > 0
+        ) ? (
+          <BookingReference
+            key={booking.id}
+            code={booking.id}
+            canCopy
+            isLookupCode={false}
+          />
+        ) : null}
         <h3>{movieTitle ? <span data-no-translate="">{movieTitle}</span> : t("Đơn đặt vé")}</h3>
       </div>
       {showStatus && booking.status && <span className={`booking-status booking-status-${booking.status}`}>
@@ -75,7 +182,7 @@ export function BookingSummary({ booking, showStatus = true, showtimeInfo }) {
     <section>
       <h4>{t("Combo bắp nước")}</h4>
       {combos.length ? combos.map(combo => <div className="booking-price-line" key={combo.comboId}>
-        <div><strong data-no-translate="">{combo.name}</strong><small>{combo.quantity}{t(" × ")}{displayPrice(combo.unitPriceVnd)}</small></div>
+        <div><strong data-no-translate="">{localizeComboName(combo.name, t)}</strong><small>{combo.quantity}{t(" × ")}{displayPrice(combo.unitPriceVnd)}</small></div>
         <strong>{displayPrice(combo.quantity * combo.unitPriceVnd)}</strong>
       </div>) : <p className="booking-muted">{t("Không chọn combo.")}</p>}
       <BookingPair label={t("Tiền combo")}>{displayPrice(booking.comboSubtotalVnd)}</BookingPair>

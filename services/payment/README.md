@@ -13,7 +13,7 @@ Payment nhận yêu cầu từ Core để mô phỏng thu tiền, hoàn toàn ph
 
 Payment dùng `PORT` do Render cấp và `PAYMENT_PORT` khi chạy local. Payment cần `PAYMENT_DATABASE_URL`, `CORE_BASE_URL`, `CORE_TO_PAYMENT_API_KEY`, `CORE_SERVICE_PUBLIC_KEY` hoặc file khóa tương ứng, `PAYMENT_TO_CORE_API_KEY`, `PAYMENT_SERVICE_PRIVATE_KEY` hoặc file khóa tương ứng, và `PAYMENT_WEBHOOK_HMAC_SECRET`. Dùng cùng `SERVICE_TOKEN_ISSUER` cho hai bên. Đặt `PAYMENT_SIMULATION_ENABLED=true` trong môi trường demo cần mô phỏng. API công bố Swagger UI tại `/docs` và OpenAPI tại `/openapi.json`.
 
-Đặt `CORE_BASE_URL` bằng origin của Core hoặc URL kết thúc bằng `/api/v1`. Production yêu cầu HTTPS. Payment tự ghép đường dẫn `/api/v1/internal/payment-events` và từ chối URL chứa thông tin đăng nhập, query, fragment hoặc đường dẫn khác. `DOWNSTREAM_TIMEOUT_MS` giới hạn mỗi lượt gửi, mặc định 3.000 ms, nhận số nguyên từ 1 đến 30.000 ms.
+Đặt `CORE_BASE_URL` bằng origin của Core hoặc URL kết thúc bằng `/api/v1`. Production yêu cầu HTTPS. Payment tự ghép đường dẫn `/api/v1/internal/payment-events` và từ chối URL chứa thông tin đăng nhập, query, fragment hoặc đường dẫn khác. `DOWNSTREAM_TIMEOUT_MS` giới hạn mỗi lượt gửi, mặc định 15.000 ms, nhận số nguyên từ 1 đến 30.000 ms.
 
 Ba bảng `payments`, `refunds`, `webhook_deliveries` thuộc `cinema_payment`. Dùng [migration W3](../../database/migrate-w3.mjs) và [seed W3](../../database/seed-w3.mjs) theo [Database Contract](../../docs/design/database-contract.md#4-payment--schema-riêng). Vận hành một tiến trình Payment và dừng tiến trình cũ trước khi khởi động bản mới để phục hồi queue đúng DB-06.
 

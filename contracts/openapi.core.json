@@ -16416,7 +16416,17 @@
         "x-error-codes": {
           "409": [
             "BOOKING_NOT_PAYABLE",
-            "PAYMENT_ALREADY_PENDING"
+            "PAYMENT_ALREADY_PENDING",
+            "PAYMENT_CONFLICT"
+          ],
+          "429": [
+            "PAYMENT_RETRY_COOLDOWN",
+            "PAYMENT_RETRY_LIMIT"
+          ],
+          "502": [
+            "PAYMENT_CONFIGURATION_ERROR",
+            "PAYMENT_INVALID_REQUEST",
+            "PAYMENT_INVALID_RESPONSE"
           ],
           "503": [
             "PAYMENT_UNAVAILABLE"
@@ -16705,7 +16715,7 @@
                   "statusCode": 429,
                   "message": "Quá nhiều yêu cầu",
                   "error": {
-                    "code": "RATE_LIMITED",
+                    "code": "PAYMENT_RETRY_COOLDOWN",
                     "details": []
                   },
                   "requestId": "req_demo"
@@ -16726,6 +16736,172 @@
                   "message": "Lỗi hệ thống",
                   "error": {
                     "code": "INTERNAL_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "PAYMENT_CONFIGURATION_ERROR, PAYMENT_INVALID_REQUEST, PAYMENT_INVALID_RESPONSE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 502,
+                  "message": "Phản hồi không hợp lệ từ dịch vụ phía sau",
+                  "error": {
+                    "code": "PAYMENT_CONFIGURATION_ERROR",
+                    "details": []
+                  },
+                  "requestId": "req_demo"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PAYMENT_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "details"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "error",
+                    "requestId"
+                  ],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": false,
+                  "statusCode": 503,
+                  "message": "Dịch vụ tạm thời không khả dụng",
+                  "error": {
+                    "code": "PAYMENT_UNAVAILABLE",
                     "details": []
                   },
                   "requestId": "req_demo"

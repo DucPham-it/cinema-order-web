@@ -62,3 +62,12 @@ test("service base URLs accept backend trailing slashes without relaxing origin 
     { PAYMENT_BASE_URL: env.PAYMENT_ORIGIN + "/api/v1/#" },
   ]) assert.throws(() => checkOrigins({ ...env, ...patch }, config));
 });
+
+test("build-time proxy origin must match the smoke target", () => {
+  const valid = { ...env, CORE_API_ORIGIN: env.CORE_ORIGIN };
+  assert.deepEqual(checkOrigins(valid), checkOrigins(env, config));
+  for (const CORE_API_ORIGIN of [undefined, "", "http://core-demo.onrender.com",
+    env.CORE_ORIGIN + "/", env.CORE_ORIGIN + "/api/v1", env.PAYMENT_ORIGIN]) {
+    assert.throws(() => checkOrigins({ ...env, CORE_API_ORIGIN }));
+  }
+});

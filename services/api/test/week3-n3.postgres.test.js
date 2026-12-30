@@ -5,7 +5,7 @@ import knex from "knex";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
-import { createApp } from "../../../packages/server/http.js";
+import { AppError, createApp } from "../../../packages/server/http.js";
 import {
   CANONICAL_QR_TOKEN_REGEX,
   TICKET_ALPHABET_REGEX,
@@ -260,7 +260,7 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
       async createPayment(payload) {
         this.createCalls.push(payload);
         if (this.shouldFailCreate) {
-          throw new Error("Simulated Payment Gateway timeout");
+          throw new AppError(503, "PAYMENT_TIMEOUT", "Simulated Payment Gateway timeout");
         }
         return { status: 201, data: { paymentId: this.nextPaymentId() } };
       },
@@ -433,81 +433,88 @@ describe.skipIf(!databaseUrl)("Week 3 N3 on real PostgreSQL and Core HTTP", () =
     expect(bookingCode).toHaveLength(43);
 
     paymentStub.shouldFailCreate = true;
-    const payRes = await call("post", `/bookings/${bookingId}/payments`)
-      .set("X-Booking-Code", bookingCode)
-      .expect(202);
-    paymentStub.shouldFailCreate = false;
-
-    const attemptId = payRes.body.data.paymentId;
+    let attemptId;
     const extPaymentId = randomUUID();
+    let validEvent;
+    let afterConfirm;
+    let snapshotBefore;
+    try {
+      const payRes = await call("post", `/bookings/${bookingId}/payments`)
+        .set("X-Booking-Code", bookingCode)
+        .expect(202);
 
-    const snapshotBefore = async () => ({
-      booking: await core("bookings").where({ id: bookingId }).first(),
-      attempt: await core("payment_attempts").where({ id: attemptId }).first(),
-      seat: await core("showtime_seats").where({ showtime_id: showtime.id, seat_id: byLabel.A1.id }).first(),
-      tickets: await core("tickets").where({ booking_id: bookingId }),
-      outboxTicket: await core("outbox_events").where({ kind: "notification.send", dedup_key: `ticket_issued:${bookingId}` }),
-      processed: await core("processed_payment_events").where({ payment_attempt_id: attemptId }),
-    });
+      attemptId = payRes.body.data.paymentId;
 
-    const before = await snapshotBefore();
-    expect(before.booking.status).toBe("pending_payment");
-    expect(before.attempt.external_payment_id).toBeNull();
-    expect(before.seat.status).toBe("held");
-    expect(before.tickets).toHaveLength(0);
-    expect(before.outboxTicket).toHaveLength(0);
-    expect(before.processed).toHaveLength(0);
+      snapshotBefore = async () => ({
+        booking: await core("bookings").where({ id: bookingId }).first(),
+        attempt: await core("payment_attempts").where({ id: attemptId }).first(),
+        seat: await core("showtime_seats").where({ showtime_id: showtime.id, seat_id: byLabel.A1.id }).first(),
+        tickets: await core("tickets").where({ booking_id: bookingId }),
+        outboxTicket: await core("outbox_events").where({ kind: "notification.send", dedup_key: `ticket_issued:${bookingId}` }),
+        processed: await core("processed_payment_events").where({ payment_attempt_id: attemptId }),
+      });
 
-    // W3-N3-AC02: Amount mismatch, wrong attemptRef, missing attemptRef, wrong bookingRef -> 409 IDENTITY_MISMATCH, ZERO DB mutation
-    const mismatchCases = [
-      { amountVnd: 159999 }, // wrong amountVnd
-      { attemptRef: randomUUID() }, // wrong attemptRef
-      { attemptRef: undefined }, // missing attemptRef
-      { bookingRef: randomUUID() }, // wrong bookingRef
-      { currency: "USD" }, // wrong currency
-    ];
+      const before = await snapshotBefore();
+      expect(before.booking.status).toBe("pending_payment");
+      expect(before.attempt.external_payment_id).toBeNull();
+      expect(before.seat.status).toBe("held");
+      expect(before.tickets).toHaveLength(0);
+      expect(before.outboxTicket).toHaveLength(0);
+      expect(before.processed).toHaveLength(0);
 
-    for (const override of mismatchCases) {
-      await expect(
-        bookingModuleInstance.handlePaymentEvent({
-          eventId: randomUUID(),
-          type: "payment.succeeded",
-          attemptRef: attemptId,
-          paymentId: extPaymentId,
-          bookingRef: bookingId,
-          amountVnd: 160000,
-          currency: "VND",
-          occurredAt: new Date().toISOString(),
-          ...override,
-        }),
-      ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+      // W3-N3-AC02: Amount mismatch, wrong attemptRef, missing attemptRef, wrong bookingRef -> 409 IDENTITY_MISMATCH, ZERO DB mutation
+      const mismatchCases = [
+        { amountVnd: 159999 }, // wrong amountVnd
+        { attemptRef: randomUUID() }, // wrong attemptRef
+        { attemptRef: undefined }, // missing attemptRef
+        { bookingRef: randomUUID() }, // wrong bookingRef
+        { currency: "USD" }, // wrong currency
+      ];
 
-      const afterMismatch = await snapshotBefore();
-      expect(afterMismatch).toEqual(before);
+      for (const override of mismatchCases) {
+        await expect(
+          bookingModuleInstance.handlePaymentEvent({
+            eventId: randomUUID(),
+            type: "payment.succeeded",
+            attemptRef: attemptId,
+            paymentId: extPaymentId,
+            bookingRef: bookingId,
+            amountVnd: 160000,
+            currency: "VND",
+            occurredAt: new Date().toISOString(),
+            ...override,
+          }),
+        ).rejects.toMatchObject({ status: 409, code: "IDENTITY_MISMATCH" });
+
+        const afterMismatch = await snapshotBefore();
+        expect(afterMismatch).toEqual(before);
+      }
+
+      // W3-N3-AC03: Valid payment.succeeded (early webhook binds NULL external_payment_id) commits atomically
+      validEvent = {
+        eventId: randomUUID(),
+        type: "payment.succeeded",
+        attemptRef: attemptId,
+        paymentId: extPaymentId,
+        bookingRef: bookingId,
+        amountVnd: 160000,
+        currency: "VND",
+        occurredAt: new Date().toISOString(),
+      };
+
+      publishSeatUpdate.mockClear();
+      const confirmed = await bookingModuleInstance.handlePaymentEvent(validEvent);
+      expect(confirmed).toEqual({ status: 200, processed: true, outcome: "confirmed" });
+      expect(publishSeatUpdate).toHaveBeenCalledExactlyOnceWith(showtime.id);
+
+      afterConfirm = await snapshotBefore();
+      expect(afterConfirm.booking.status).toBe("confirmed");
+      expect(afterConfirm.booking.confirmed_at).not.toBeNull();
+      expect(afterConfirm.attempt.status).toBe("succeeded");
+      expect(afterConfirm.attempt.external_payment_id).toBe(extPaymentId);
+    } finally {
+      paymentStub.shouldFailCreate = false;
     }
-
-    // W3-N3-AC03: Valid payment.succeeded (early webhook binds NULL external_payment_id) commits atomically
-    const validEvent = {
-      eventId: randomUUID(),
-      type: "payment.succeeded",
-      attemptRef: attemptId,
-      paymentId: extPaymentId,
-      bookingRef: bookingId,
-      amountVnd: 160000,
-      currency: "VND",
-      occurredAt: new Date().toISOString(),
-    };
-
-    publishSeatUpdate.mockClear();
-    const confirmed = await bookingModuleInstance.handlePaymentEvent(validEvent);
-    expect(confirmed).toEqual({ status: 200, processed: true, outcome: "confirmed" });
-    expect(publishSeatUpdate).toHaveBeenCalledExactlyOnceWith(showtime.id);
-
-    const afterConfirm = await snapshotBefore();
-    expect(afterConfirm.booking.status).toBe("confirmed");
-    expect(afterConfirm.booking.confirmed_at).not.toBeNull();
-    expect(afterConfirm.attempt.status).toBe("succeeded");
-    expect(afterConfirm.attempt.external_payment_id).toBe(extPaymentId);
     expect(afterConfirm.attempt.confirmed_for_booking).toBe(true);
     expect(afterConfirm.seat.status).toBe("sold");
     expect(afterConfirm.seat.hold_id).toBeNull();

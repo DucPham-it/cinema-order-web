@@ -10,7 +10,18 @@ import { BookingSummary, formatVnd } from "../bookings/booking-summary.jsx";
 import { guestBookingRequestConfig } from "../bookings/booking-api.js";
 import { TicketList } from "../tickets/ticket-list.jsx";
 
-const paymentRequestTimeoutMs = 20_000;
+// The Core ? Payment budget can be configured up to 30 seconds.
+const paymentRequestTimeoutMs = 35_000;
+const paymentErrors = {
+  PAYMENT_NOT_READY: "Giao dịch thanh toán chưa sẵn sàng. Vui lòng thử lại.",
+  PAYMENT_UNAVAILABLE: "Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau.",
+  PAYMENT_RETRY_COOLDOWN: "Vui lòng đợi 30 giây trước khi kiểm tra lại giao dịch.",
+  PAYMENT_RETRY_LIMIT: "Đã hết lượt thử lại thanh toán cho đơn này. Vui lòng liên hệ hỗ trợ hoặc đặt đơn mới.",
+  PAYMENT_CONFLICT: "Giao dịch thanh toán không khớp với đơn đặt vé. Vui lòng liên hệ hỗ trợ.",
+  PAYMENT_CONFIGURATION_ERROR: "Không thể xử lý giao dịch. Vui lòng liên hệ hỗ trợ.",
+  PAYMENT_INVALID_REQUEST: "Không thể xử lý giao dịch. Vui lòng liên hệ hỗ trợ.",
+  PAYMENT_INVALID_RESPONSE: "Không thể xử lý giao dịch. Vui lòng liên hệ hỗ trợ.",
+};
 
 export function PaymentPanel({
   booking,
@@ -37,6 +48,9 @@ export function PaymentPanel({
   const pending = current.status === "pending_payment";
   const [localNow, setLocalNow] = useState(Date.now);
   const mounted = useRef(false);
+  const inFlight = useRef(false);
+  const latest = useRef({ status: current.status, now });
+  useLayoutEffect(() => { latest.current = { status: current.status, now }; }, [current.status, now]);
   useLayoutEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -52,21 +66,29 @@ export function PaymentPanel({
     return () => clearInterval(timer);
   }, [now, pending]);
 
-  const expired = pending && !(Date.parse(booking.expiresAt) > (now ?? localNow));
+  const expired = pending && !(Date.parse(booking.expiresAt) > Math.max(now ?? 0, localNow));
   async function submitPaymentAction(outcome) {
-    if (!(Date.parse(booking.expiresAt) > Date.now())) {
-      setLocalNow(Date.now());
-      setError("Đơn đã hết hạn thanh toán.");
-      return;
+    if (inFlight.current) return;
+
+    function canContinue() {
+      if (!mounted.current || !session.isCurrent(session.version)) return false;
+      if (latest.current.status !== "pending_payment") return false;
+      const time = Math.max(Date.now(), latest.current.now ?? 0);
+      if (Date.parse(booking.expiresAt) > time) return true;
+      setPreparing(false);
+      setLocalNow(time);
+      return false;
     }
 
+    if (!canContinue()) return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
     try {
       let id = paymentId;
       if (!id) {
         const { data } = await api.post(path, undefined, config);
-        if (!mounted.current || !session.isCurrent(session.version)) return;
+        if (!canContinue()) return;
         if (data.data.status === "processing") {
           setPreparing(true);
           return;
@@ -75,28 +97,22 @@ export function PaymentPanel({
         setPreparing(false);
         setPaymentId(id);
       }
-      if (!outcome || !id) return;
-      if (!(Date.parse(booking.expiresAt) > Date.now())) {
-        setLocalNow(Date.now());
-        return;
-      }
+      if (!outcome || !id || !canContinue()) return;
       await api.post(path + "/" + encodeURIComponent(id) + "/simulations", { outcome }, config);
-      if (mounted.current && session.isCurrent(session.version)) setProcessing(true);
+      if (canContinue()) setProcessing(true);
     } catch (failure) {
-      if (!mounted.current || !session.isCurrent(session.version)) return;
+      if (!canContinue()) return;
       const code = failure.response?.data?.error?.code;
+      setPreparing(false);
       if (failure.response?.status === 409 && ["BOOKING_NOT_PAYABLE", "PAYMENT_OUTCOME_CONFLICT"].includes(code)) {
-        setPreparing(false);
         setProcessing(true);
       } else {
-        if (code === "PAYMENT_UNAVAILABLE") setPreparing(false);
-        setError(code === "PAYMENT_NOT_READY"
-          ? "Giao dịch thanh toán chưa sẵn sàng. Vui lòng thử lại."
-          : code === "PAYMENT_UNAVAILABLE"
-            ? "Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau."
-            : requestMessage(failure));
+        setError(Object.hasOwn(paymentErrors, code) ? paymentErrors[code] : requestMessage(failure));
       }
-    } finally { if (mounted.current) setBusy(false); }
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) setBusy(false);
+    }
   }
 
   if (!pending) return <section className="panel booking-receipt">
@@ -152,7 +168,7 @@ export function PaymentPanel({
             <Link to={"/showtimes/" + encodeURIComponent(showtimeId) + "/seats"}
               aria-disabled={busy || undefined} onClick={event => { if (busy) event.preventDefault(); }}>{t("← Quay lại")}</Link>
           </Button>}
-          {(paymentId || (inCheckout && !preparing)) ? (
+          {(paymentId || (inCheckout && !preparing && !error)) ? (
             <>
               <Button
                 type="button"
@@ -180,7 +196,7 @@ export function PaymentPanel({
             >
               {busy
                 ? t("Đang tạo giao dịch…")
-                : preparing
+                : preparing || error
                   ? t("Kiểm tra giao dịch")
                   : onResolved && !inCheckout
                     ? t("Tiếp tục thanh toán")

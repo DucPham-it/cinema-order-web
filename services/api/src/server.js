@@ -1,3 +1,4 @@
+import pinoHttp from "pino-http";
 import { readConfig } from "../../../packages/server/config.js";
 import {
   databaseProbe,
@@ -35,8 +36,7 @@ try {
   const seatWebSocketConfig = readSeatWebSocketConfig(process.env, config.webOrigin);
   const sendNotification = createNotificationClient();
   const paymentClient = createPaymentClient({
-    env: process.env,
-    timeoutMs: Number(process.env.DOWNSTREAM_TIMEOUT_MS || 15000),
+    logger: pinoHttp({ level: config.logLevel }).logger,
   });
 
   db = openDatabase(config.database);

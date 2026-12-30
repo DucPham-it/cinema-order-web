@@ -37,7 +37,7 @@ async function seedShowtime(db) {
   await table("cinemas").insert({ id: cinema, name: "Cinema W3", address: "Test" });
   await table("auditoriums").insert({ id: auditorium, cinema_id: cinema, name: "W3" });
   await table("movies").insert({
-    id: movie, title: "W3 fixture", slug: "w3-fixture", synopsis: "Test", duration_minutes: 90,
+    id: movie, title: "W3 fixture", slug: "w3-fixture-" + movie, synopsis: "Test", duration_minutes: 90,
     age_rating: "P", release_date: "2026-01-01", status: "now_showing",
   });
   await table("showtimes").insert([
@@ -75,6 +75,7 @@ describe.skipIf(!coreUrl || !paymentUrl)("Core Booking and Payment over HTTP wit
   let coreDb, paymentDb, coreOrigin, queue, bookingOutbox, refunds, fixture, paymentClient;
   let ownsCoreSchema = false;
   let ownsPaymentSchema = false;
+  let dropCreateResponse = false;
   const gatewayRequests = [];
   const deliveries = [];
   const coreTable = name => coreDb.withSchema("cinema_core").table(name);
@@ -105,6 +106,7 @@ describe.skipIf(!coreUrl || !paymentUrl)("Core Booking and Payment over HTTP wit
     }
     ownsCoreSchema = true;
     await coreDb.raw(await readFile(new URL("./fixtures/core-booking-test-schema.sql", import.meta.url), "utf8"));
+    await coreDb.raw(await readFile(new URL("../../../database/010_payment_create_recovery.sql", import.meta.url), "utf8"));
     await paymentDb.raw(await readFile(new URL("./fixtures/payment-schema.sql", import.meta.url), "utf8"));
     ownsPaymentSchema = true;
     fixture = await seedShowtime(coreDb);
@@ -122,6 +124,10 @@ describe.skipIf(!coreUrl || !paymentUrl)("Core Booking and Payment over HTTP wit
       async fetchImpl(url, options) {
         const response = await fetch(url, options);
         gatewayRequests.push({ url, requestId: options.headers["X-Request-Id"], received: response.headers.get("X-Request-Id") });
+        if (dropCreateResponse && url.endsWith("/internal/payments")) {
+          await response.body?.cancel();
+          throw new TypeError("Lost response after Payment committed");
+        }
         return response;
       },
     });
@@ -162,9 +168,9 @@ describe.skipIf(!coreUrl || !paymentUrl)("Core Booking and Payment over HTTP wit
     return json.data;
   }
 
-  async function guestBooking(showtime) {
+  async function guestBooking(showtime, seat = fixture.seat) {
     const hold = await core("/showtimes/" + showtime + "/holds", {
-      status: 201, body: { seatIds: [fixture.seat] },
+      status: 201, body: { seatIds: [seat] },
       headers: { "Idempotency-Key": randomUUID(), "X-Guest-Session": randomUUID() },
     });
     return core("/bookings", {
@@ -344,5 +350,42 @@ describe.skipIf(!coreUrl || !paymentUrl)("Core Booking and Payment over HTTP wit
     expect(booking).toMatchObject({ status: "confirmed", paymentRequired: false, totalVnd: 0 });
     expect(booking.tickets[0].qrToken).toMatch(/^[A-Z0-9]{8}$/);
     expect(await paymentRows("payments").where({ booking_ref: booking.id })).toEqual([]);
+  });
+
+  it("recovers a Payment already committed before Core received its first response", async () => {
+    const recoveryFixture = await seedShowtime(coreDb);
+    const booking = await guestBooking(recoveryFixture.showtime, recoveryFixture.seat);
+    const path = "/bookings/" + booking.id + "/payments";
+    const headers = { "X-Booking-Code": booking.bookingCode };
+    const outbox = () => coreTable("outbox_events").where({
+      kind: "payment.create", dedup_key: "payment_create:" + booking.id,
+    });
+    const payments = () => paymentRows("payments").where({ booking_ref: booking.id });
+    let attempt;
+    let persisted;
+    dropCreateResponse = true;
+    try {
+      attempt = await core(path, { body: {}, headers, status: 202 });
+      persisted = await payments().first();
+      expect(persisted.attempt_ref).toBe(attempt.paymentId);
+      for (let count = 1; count <= 4; count += 1) {
+        await outbox().update({ next_attempt_at: new Date(0) });
+        expect(await bookingOutbox.runOnce()).toMatchObject({
+          outcome: count < 4 ? "retry_scheduled" : "failed", code: "PAYMENT_UNAVAILABLE",
+        });
+      }
+    } finally {
+      dropCreateResponse = false;
+    }
+
+    const recovered = await core(path, { body: {}, headers, status: 201 });
+    expect(recovered.paymentId).toBe(attempt.paymentId);
+    expect(await payments().select("id", "attempt_ref")).toEqual([
+      { id: persisted.id, attempt_ref: attempt.paymentId },
+    ]);
+    expect(await coreTable("payment_attempts").where({ booking_id: booking.id })).toMatchObject([
+      { id: attempt.paymentId, external_payment_id: persisted.id, status: "pending" },
+    ]);
+    expect(await outbox().first()).toMatchObject({ status: "sent", attempts: 4, manual_retries: 1 });
   });
 });

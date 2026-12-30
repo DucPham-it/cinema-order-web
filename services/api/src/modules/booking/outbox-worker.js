@@ -3,6 +3,13 @@ import {
   OUTBOX_MAX_ATTEMPTS,
 } from "./rules.js";
 
+import {
+  canRetryPaymentCreate,
+  finishPaymentCreate,
+  isPayableBooking,
+  sendPaymentCreate,
+} from "./payment-create.js";
+
 export const BOOKING_OUTBOX_KINDS = Object.freeze([
   "payment.create",
   "payment.refund",
@@ -11,8 +18,8 @@ export const BOOKING_OUTBOX_KINDS = Object.freeze([
 
 /**
  * Sequential Core Booking outbox worker following Database Contract §3.1 (DB-06):
- * - No `claimed_until`, no lease, no fencing, no `SKIP LOCKED`, no advisory lock.
- * - Startup recovery resets `processing -> pending` keeping `attempts`, `next_attempt_at`, and identity.
+ * - Payment creation uses a bounded claim and checks its identity when committing the result.
+ * - Other jobs retain startup recovery and preserve attempts, schedule, and identity.
  * - Short transaction claims 1 job (`status = 'processing'`, `attempts = attempts + 1`), commits before HTTP I/O.
  * - Max 1 initial + 3 retries = 4 total attempts (backoff 5s / 30s / 120s).
  * - Notification `202 processing` is NOT marked `sent` and polling does NOT count as a new provider send attempt.
@@ -116,51 +123,34 @@ export function createBookingOutboxWorker({
     }
 
     if (job.kind === "payment.create") {
-      if (!paymentClient) {
-        throw Object.assign(new Error("Payment client not configured"), {
-          code: "PAYMENT_UNAVAILABLE",
-        });
-      }
-      const response = await paymentClient.createPayment(
-        {
-          attemptRef: job.payload.attemptRef,
-          bookingRef: job.payload.bookingRef,
-          amountVnd: job.payload.amountVnd,
-          currency: job.payload.currency ?? "VND",
-          expiresAt: job.payload.expiresAt,
-        },
-        { signal: controller.signal },
-      );
-
-      if (response.status >= 200 && response.status < 300) {
-        if (response.data?.paymentId && job.payload.attemptRef) {
-          await repository.withLockedShowtime(
-            job.payload.showtimeId,
-            async ({ trx }) => {
-              const attempt = await repository.lockPaymentAttemptById(
-                trx,
-                job.payload.attemptRef,
-              );
-              if (attempt && !attempt.externalPaymentId) {
-                await repository.updatePaymentAttempt(trx, attempt.id, {
-                  external_payment_id: response.data.paymentId,
-                });
-              }
-            },
-          );
-        }
-        await repository.markOutboxSent(job.id);
-        return { outcome: "sent", jobId: job.id };
-      }
-
-      if (response.status === 409) {
-        await repository.markOutboxFailed(job.id, "PAYMENT_CONFLICT");
-        return { outcome: "failed", jobId: job.id, code: "PAYMENT_CONFLICT" };
-      }
-
-      throw Object.assign(new Error(`Payment HTTP ${response.status}`), {
-        code: `HTTP_${response.status}`,
+      const { showtimeId, bookingRef, attemptRef } = job.payload;
+      const existing = await repository.withLockedShowtime(showtimeId, async ({ trx, dbNow }) => {
+        if (Date.parse(job.claimUntil) <= dbNow.getTime()) return { expiredClaim: true };
+        await repository.expireStaleForShowtime(trx, showtimeId, dbNow);
+        const booking = await repository.lockBookingById(trx, bookingRef);
+        if (!isPayableBooking(booking, dbNow)) return { code: "BOOKING_NOT_PAYABLE" };
+        const attempt = await repository.lockPaymentAttemptById(trx, attemptRef);
+        if (!attempt || attempt.bookingId !== bookingRef) return { code: "PAYMENT_CONFLICT" };
+        return attempt.externalPaymentId ? { paymentId: attempt.externalPaymentId } : null;
       });
+      if (existing?.expiredClaim) return { outcome: "claim_expired", jobId: job.id };
+
+      const result = existing ?? await sendPaymentCreate(paymentClient, job.payload, {
+        signal: controller.signal,
+        operation: "payment.create.worker",
+        retryCount: job.attempts - 1,
+      });
+      const settled = await finishPaymentCreate(repository, job, result, {
+        retryInWorker: job.attempts < OUTBOX_MAX_ATTEMPTS && canRetryPaymentCreate(result.code),
+        nextAttemptAt: nextBackoffDate(job.attempts),
+      });
+      if (settled.paymentId) return { outcome: "sent", jobId: job.id };
+      if (!settled.code) return { outcome: "claim_expired", jobId: job.id };
+      return {
+        outcome: settled.retry ? "retry_scheduled" : "failed",
+        jobId: job.id,
+        code: settled.code,
+      };
     }
 
     if (job.kind === "payment.refund") {
@@ -207,13 +197,20 @@ export function createBookingOutboxWorker({
     // If attempts already exceeded max (e.g., crashed on final attempt and recovered on startup),
     // fail without calling external provider again.
     if (job.attempts > OUTBOX_MAX_ATTEMPTS) {
-      await repository.markOutboxFailed(job.id, job.lastErrorCode ?? "MAX_ATTEMPTS_EXCEEDED");
+      const code = job.lastErrorCode ?? "MAX_ATTEMPTS_EXCEEDED";
+      if (job.kind === "payment.create") {
+        await finishPaymentCreate(repository, job, { code });
+      } else {
+        await repository.markOutboxFailed(job.id, code);
+      }
       return { outcome: "failed", jobId: job.id, code: "MAX_ATTEMPTS_EXCEEDED" };
     }
 
     try {
       return await dispatchJob(job);
     } catch (error) {
+      // A database failure must leave the fenced payment claim available for expiry recovery.
+      if (job.kind === "payment.create") throw error;
       const errorCode = error.code || "DELIVERY_ERROR";
       if (error.terminal || job.attempts >= OUTBOX_MAX_ATTEMPTS) {
         await repository.markOutboxFailed(job.id, errorCode);

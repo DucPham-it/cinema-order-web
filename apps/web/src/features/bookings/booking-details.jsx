@@ -180,13 +180,17 @@ export function BookingDetails({ booking, code, onCancelled, inCheckout = false,
     );
 }
 
-  return <section className="panel space-y-3">
-    <BookingSummary
-      booking={booking}
-      showtimeInfo={showtimeInfo}
-      showStatus={!expiredPending}
-    />
-    <TicketList booking={booking} />
+  const displayBooking = code
+  ? { ...booking, bookingCode: code }
+  : booking;
+
+return <section className="panel space-y-3">
+  <BookingSummary
+    booking={displayBooking}
+    showtimeInfo={showtimeInfo}
+    showStatus={!expiredPending}
+  />
+  <TicketList booking={displayBooking} />
     {cancelReason && (
       <p role="status" className="field-error">
         {t(cancelReason)}

@@ -23,7 +23,7 @@ export function StaffCreatePage() {
   if (cinemas.isError) return <p role="alert">{t(requestMessage(cinemas.error))} <Button onClick={() => cinemas.refetch()}>{t("Thử lại")}</Button></p>;
   if (!cinemas.data.length) return <p>{t("Chưa có rạp để phân công nhân viên.")}</p>;
   return <section className="ops ops-form-page">
-    <WorkspaceHeading title={t("Tạo nhân viên")} description={t("Tài khoản Staff/Manager hoạt động ngay sau khi tạo.")} />
+    <WorkspaceHeading title={t("Tạo nhân viên")} description={t("Tài khoản nhân viên và quản lý rạp hoạt động ngay sau khi tạo.")} />
     <AccountForm schema={staffSchema}
     defaults={{ email: "", fullName: "", password: "", role: "staff", cinemaId: "" }}
     fields={[
@@ -42,7 +42,7 @@ export function StaffCreatePage() {
 export function StaffPasswordPage() {
   const { t } = useLanguage();
   return <section className="ops ops-form-page">
-    <WorkspaceHeading title={t("Đặt lại mật khẩu Staff / Manager")}
+    <WorkspaceHeading title={t("Đặt lại mật khẩu nhân viên hoặc quản lý rạp")}
       description={<><Link to="/admin/users">{t("Chọn nhân viên từ danh sách")}</Link>{t(" để đặt mật khẩu, hoặc nhập ID bên dưới.")}</>} />
     <AccountForm
     schema={adminResetPasswordSchema.extend({
@@ -51,6 +51,6 @@ export function StaffPasswordPage() {
     defaults={{ userId: "", newPassword: "" }}
     fields={[{ name: "userId", label: "ID nhân viên" }, { name: "newPassword", label: "Mật khẩu mới", type: "password", autoComplete: "new-password" }]}
     submit={({ userId, newPassword }) => api.put(`/admin/users/${userId}/password`, { newPassword })}
-    success={t("Đã đặt lại mật khẩu nhân viên. Phiên Admin được giữ nguyên.")} />
+    success={t("Đã đặt lại mật khẩu nhân viên. Bạn vẫn đăng nhập với quyền quản trị viên.")} />
   </section>;
 }

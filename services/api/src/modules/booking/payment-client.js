@@ -8,6 +8,16 @@ import {
 import { AppError } from "../../../../../packages/server/http.js";
 import { currentRequestId } from "../../../../../packages/server/request-context.js";
 
+import { paymentCreateErrorCode } from "./payment-create.js";
+
+const interruptedResponseCodes = new Set([
+  "ECONNRESET",
+  "EPIPE",
+  "ETIMEDOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "UND_ERR_SOCKET",
+]);
+
 function invalidResponse() {
   return new AppError(
     502,
@@ -29,7 +39,8 @@ function parseResponse(schema, value) {
 export function createPaymentClient({
   env = process.env,
   fetchImpl = fetch,
-  timeoutMs = 10_000,
+  timeoutMs = Number(env.DOWNSTREAM_TIMEOUT_MS ?? 15_000),
+  logger,
 } = {}) {
   if (typeof fetchImpl !== "function") {
     throw new TypeError("fetchImpl is required");
@@ -136,6 +147,8 @@ export function createPaymentClient({
     status,
     idempotencyKey,
     signal,
+    requestId = currentRequestId() ?? randomUUID(),
+    onStatus,
   }) {
     const deadline = AbortSignal.timeout(timeoutMs);
 
@@ -143,6 +156,8 @@ export function createPaymentClient({
       ? AbortSignal.any([signal, deadline])
       : deadline;
 
+    // Signing failures are configuration errors, separate from fetch failures.
+    let signing = true;
     try {
       requestSignal.throwIfAborted();
 
@@ -159,18 +174,20 @@ export function createPaymentClient({
         .setExpirationTime(seconds + 60)
         .sign(privateKey);
 
+      signing = false;
+      requestSignal.throwIfAborted();
       const response = await fetchImpl(
         `${endpoint}${suffix}`,
         {
           method: "POST",
-          redirect: "error",
+          redirect: scope === "payments:create" ? "manual" : "error",
           signal: requestSignal,
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
             Authorization: `Bearer ${token}`,
             "X-API-Key": apiKey,
-            "X-Request-Id": currentRequestId() ?? randomUUID(),
+            "X-Request-Id": requestId,
             ...(
               idempotencyKey
                 ? { "Idempotency-Key": idempotencyKey }
@@ -181,17 +198,13 @@ export function createPaymentClient({
         },
       );
 
-      if (
-        response.status !== status &&
-        response.status !== 409
-      ) {
+      onStatus?.(response.status);
+      if (response.status !== status && response.status !== 409) {
         await response.body?.cancel().catch(() => {});
-
-        throw new AppError(
-          503,
-          "PAYMENT_UNAVAILABLE",
-          "Payment service unavailable",
-        );
+        const code = scope === "payments:create"
+          ? paymentCreateErrorCode({ status: response.status })
+          : "PAYMENT_UNAVAILABLE";
+        throw new AppError(scope === "payments:create" ? response.status : 503, code, "Payment request failed");
       }
 
       let envelope;
@@ -199,7 +212,7 @@ export function createPaymentClient({
       try {
         envelope = await response.json();
       } catch (error) {
-        if (requestSignal.aborted) {
+        if (requestSignal.aborted || interruptedResponseCodes.has(error.cause?.code ?? error.code)) {
           throw error;
         }
 
@@ -258,6 +271,10 @@ export function createPaymentClient({
         );
       }
 
+      if (signing) {
+        throw new AppError(502, "PAYMENT_CONFIGURATION_ERROR", "Payment service configuration error");
+      }
+
       throw new AppError(
         503,
         "PAYMENT_UNAVAILABLE",
@@ -267,44 +284,61 @@ export function createPaymentClient({
   }
 
   return Object.freeze({
-    async createPayment(input, { signal } = {}) {
-      const body = paymentCreate.parse(input);
+    async createPayment(input, { signal, operation = "payment.create", retryCount = 0 } = {}) {
+      const requestId = currentRequestId() ?? randomUUID();
+      const started = performance.now();
+      let httpStatus = null;
+      let errorCode = null;
+      let body;
+      try {
+        const parsed = paymentCreate.safeParse(input);
+        if (!parsed.success) {
+          throw new AppError(502, "PAYMENT_INVALID_REQUEST", "Invalid Payment request");
+        }
+        body = parsed.data;
+        const result = await post({
+          scope: "payments:create",
+          body,
+          status: 201,
+          idempotencyKey: body.attemptRef,
+          signal,
+          requestId,
+          onStatus: value => { httpStatus = value; },
+        });
+        if (result.status === 409) {
+          errorCode = paymentCreateErrorCode({ status: 409, code: result.error.code });
+          return result;
+        }
 
-      const result = await post({
-        scope: "payments:create",
-        body,
-        status: 201,
-        idempotencyKey: body.attemptRef,
-        signal,
-      });
+        const data = parseResponse(paymentDto, result.data);
+        if (
+          data.attemptRef !== body.attemptRef ||
+          data.bookingRef !== body.bookingRef ||
+          data.amountVnd !== body.amountVnd ||
+          data.currency !== body.currency ||
+          Date.parse(data.expiresAt) !== Date.parse(body.expiresAt)
+        ) {
+          throw invalidResponse();
+        }
 
-      if (result.status === 409) {
-        return result;
+        // Payment DTO uses id; Booking expects data.paymentId.
+        return { status: result.status, data: { ...data, paymentId: data.id } };
+      } catch (error) {
+        errorCode = paymentCreateErrorCode(error);
+        throw error;
+      } finally {
+        logger?.[errorCode ? "warn" : "info"]({
+          requestId,
+          bookingId: body?.bookingRef,
+          paymentAttemptId: body?.attemptRef,
+          operation,
+          outcome: errorCode ? "failed" : "succeeded",
+          httpStatus,
+          errorCode,
+          durationMs: Math.round(performance.now() - started),
+          retryCount,
+        }, "Payment downstream request");
       }
-
-      const data = parseResponse(
-        paymentDto,
-        result.data,
-      );
-
-      if (
-        data.attemptRef !== body.attemptRef ||
-        data.bookingRef !== body.bookingRef ||
-        data.amountVnd !== body.amountVnd ||
-        data.currency !== body.currency ||
-        Date.parse(data.expiresAt) !== Date.parse(body.expiresAt)
-      ) {
-        throw invalidResponse();
-      }
-
-      // Payment DTO uses id; Booking expects data.paymentId.
-      return {
-        status: result.status,
-        data: {
-          ...data,
-          paymentId: data.id,
-        },
-      };
     },
 
     async simulatePayment(

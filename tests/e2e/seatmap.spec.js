@@ -32,11 +32,14 @@ test("shared router offers checkout only with the N4 route manifest and a confir
 
 test("mock hold conflict and singleton error are visible without inventing a confirmed hold", async ({ page }) => {
   const showtime = "00000000-0000-4000-8000-000000000009";
-  await respond(page, "**/api/v1/showtimes/*/holds", "/showtimes/{showtimeId}/holds", "post", 409);
+  await respond(page, "**/api/v1/showtimes/*/holds", "/showtimes/{showtimeId}/holds", "post", 409, body => {
+    body.error.code = "SEAT_UNAVAILABLE";
+    return body;
+  });
   await page.goto(`/showtimes/${showtime}/seats`);
   await page.getByRole("button", { name: "A1", exact: true }).click();
   await page.getByRole("button", { name: "Tiếp tục →", exact: true }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Vui lòng chọn ghế khác");
   await expect(page.getByText("Đã chọn 0/8 vị trí ghế.")).toBeVisible();
   await page.unroute("**/api/v1/showtimes/*/holds");
   await respond(page, "**/api/v1/showtimes/*/holds", "/showtimes/{showtimeId}/holds", "post", 409, body => {
@@ -45,6 +48,57 @@ test("mock hold conflict and singleton error are visible without inventing a con
   await page.getByRole("button", { name: "A1", exact: true }).click();
   await page.getByRole("button", { name: "Tiếp tục →", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("ghế sát mép vẫn có thể chọn");
+});
+
+test("after losing a hold race the refreshed seat is disabled and a different seat can be selected", async ({ page }) => {
+  let lost = false;
+  await page.route("**/api/v1/showtimes/*/seats", route => {
+    const json = example("/showtimes/{showtimeId}/seats", "get", 200);
+    if (lost) json.data.seats.find(seat => seat.label === "A1").status = "held";
+    return route.fulfill({ json });
+  });
+  await page.route("**/api/v1/showtimes/*/holds", route => {
+    const json = example("/showtimes/{showtimeId}/holds", "post", 409);
+    json.error.code = "SEAT_UNAVAILABLE";
+    lost = true;
+    return route.fulfill({ status: 409, json });
+  });
+  await page.goto("/showtimes/00000000-0000-4000-8000-000000000009/seats");
+  const seat = name => page.getByRole("button", { name, exact: true });
+  await seat("A1").click();
+  await seat("Tiếp tục →").click();
+  await expect(seat("A1")).toBeDisabled();
+  await expect(seat("A1")).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("combobox", { name: "Ngôn ngữ" }).selectOption("en");
+  await expect(page.getByRole("alert")).toContainText("Please choose other seats");
+  await seat("A2").click();
+  await expect(seat("A2")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a 409 on seat change preserves the previous hold and explains the conflict in VI and EN", async ({ page }) => {
+  await respond(page, "**/api/v1/holds/*", "/holds/{holdId}", "patch", 409, body => {
+    body.error.code = "SEAT_UNAVAILABLE";
+    return body;
+  });
+  await page.goto("/showtimes/00000000-0000-4000-8000-000000000009/seats");
+  const seat = name => page.getByRole("button", { name, exact: true });
+  await seat("A1").click();
+  await seat("Tiếp tục →").click();
+  await expect(page).toHaveURL(/\/checkout$/);
+  await page.goBack();
+  await seat("A2").click();
+  await seat("Tiếp tục →").click();
+  await expect(page.getByRole("alert")).toContainText("Bạn vẫn đang giữ các ghế trước đó");
+  await expect(seat("A1")).toHaveAttribute("aria-pressed", "true");
+  await expect(seat("A2")).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("combobox", { name: "Ngôn ngữ" }).selectOption("en");
+  await expect(page.getByRole("alert")).toContainText("Your previous seats are still held");
+  await page.getByRole("combobox", { name: "Language" }).selectOption("vi");
+  await seat("Tiếp tục →").click();
+  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(page.locator(".booking-review")).toContainText("A1");
+  await expect(page.locator(".booking-review")).not.toContainText("A2");
 });
 
 test("mock Staff session is restored before a direct public SeatMap can create a hold", async ({ page }) => {

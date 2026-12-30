@@ -1,6 +1,7 @@
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { jwtVerify } from "jose";
+import { withRequestId } from "../../../packages/server/request-context.js";
 
 import { createPaymentClient } from "../src/modules/booking/payment-client.js";
 
@@ -59,7 +60,7 @@ async function verifyRequest(fetchImpl, scope) {
   const [url, options] = fetchImpl.mock.calls[0];
 
   expect(options.method).toBe("POST");
-  expect(options.redirect).toBe("error");
+  expect(options.redirect).toBe(scope === "payments:create" ? "manual" : "error");
   expect(options.headers["X-API-Key"]).toBe(
     env.CORE_TO_PAYMENT_API_KEY,
   );
@@ -360,6 +361,38 @@ describe("Core Payment client", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it("classifies a connection loss while reading the response as temporary", async () => {
+    const { client } = setup(() => new Response(new ReadableStream({
+      start(controller) {
+        controller.error(new TypeError("terminated", { cause: { code: "UND_ERR_SOCKET" } }));
+      },
+    }), { status: 201 }));
+    await expect(client.createPayment(input)).rejects.toMatchObject({ code: "PAYMENT_UNAVAILABLE" });
+  });
+
+  it("correlates a downstream failure without logging its response or credentials", async () => {
+    const logger = { info: vi.fn(), warn: vi.fn() };
+    const requestId = randomUUID();
+    const { client, fetchImpl } = setup(() =>
+      reply(403, { message: "private downstream message" }, false), { logger });
+    await expect(withRequestId(requestId, () =>
+      client.createPayment(input, { operation: "payment.create.manual", retryCount: 2 }),
+    )).rejects.toMatchObject({ code: "PAYMENT_CONFIGURATION_ERROR" });
+    expect(fetchImpl.mock.calls[0][1].headers["X-Request-Id"]).toBe(requestId);
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith({
+      requestId,
+      bookingId: input.bookingRef,
+      paymentAttemptId: input.attemptRef,
+      operation: "payment.create.manual",
+      outcome: "failed",
+      httpStatus: 403,
+      errorCode: "PAYMENT_CONFIGURATION_ERROR",
+      durationMs: expect.any(Number),
+      retryCount: 2,
+    }, "Payment downstream request");
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
   it("times out and aborts the HTTP request", async () => {
     const { client } = setup(
       (_url, { signal }) =>
@@ -435,6 +468,8 @@ describe("Core Payment client", () => {
     {
       CORE_SERVICE_PRIVATE_KEY: "not-a-key",
     },
+    { DOWNSTREAM_TIMEOUT_MS: "" },
+    { DOWNSTREAM_TIMEOUT_MS: "30001" },
   ])(
     "fails closed on invalid configuration %j",
     (patch) => {

@@ -21,6 +21,16 @@ import {
   normalizeContact,
 } from "./rules.js";
 
+import {
+  canRetryPaymentCreate,
+  finishPaymentCreate,
+  isPayableBooking,
+  paymentCreatePublicError,
+  PAYMENT_CREATE_CLAIM_SECONDS,
+  PAYMENT_MANUAL_MAX_RETRIES,
+  sendPaymentCreate,
+} from "./payment-create.js";
+
 const VALID_REFUND_REASONS = new Set(["booking_cancellation", "late_payment"]);
 
 export function createBookingService({
@@ -1029,6 +1039,21 @@ export function createBookingService({
         throw new AppError(404, "NOT_FOUND", "Không tìm thấy đơn đặt vé");
       }
 
+      function paymentReady(paymentId) {
+        return {
+          statusCode: 201,
+          data: {
+            paymentId,
+            status: "pending",
+            checkoutPath: `/api/v1/bookings/${bookingId}/payments/${paymentId}/simulations`,
+          },
+        };
+      }
+
+      function paymentProcessing(paymentId) {
+        return { statusCode: 202, data: { paymentId, status: "processing" } };
+      }
+
       const txResult = await repository.withLockedShowtime(
         showtimeId,
         async ({ trx, dbNow }) => {
@@ -1038,60 +1063,23 @@ export function createBookingService({
           await repository.expireStaleForShowtime(trx, showtimeId, dbNow);
           booking = await repository.lockBookingById(trx, bookingId);
 
-          if (
-            booking.status !== "pending_payment" ||
-            booking.totalVnd <= 0 ||
-            dbNow.getTime() >= new Date(booking.expiresAt).getTime()
-          ) {
-            throw new AppError(
-              409,
-              "BOOKING_NOT_PAYABLE",
-              "Đơn không ở trạng thái có thể thanh toán",
-            );
-          }
+          if (!isPayableBooking(booking, dbNow)) return { code: "BOOKING_NOT_PAYABLE" };
 
-          const existingAttempt = await repository.lockPaymentAttemptByBookingId(
-            trx,
-            booking.id,
-          );
+          const existingAttempt = await repository.lockPaymentAttemptByBookingId(trx, booking.id);
           if (existingAttempt) {
-            if (existingAttempt.externalPaymentId) {
-              return {
-                shouldCallGateway: false,
-                statusCode: 201,
-                data: {
-                  paymentId: existingAttempt.id,
-                  status: "pending",
-                  checkoutPath: `/api/v1/bookings/${booking.id}/payments/${existingAttempt.id}/simulations`,
-                },
-              };
+            if (existingAttempt.externalPaymentId) return paymentReady(existingAttempt.id);
+            const job = await repository.findPaymentCreateOutboxByBookingId(trx, booking.id);
+            if (job?.status !== "failed") return paymentProcessing(existingAttempt.id);
+            if (!canRetryPaymentCreate(job.lastErrorCode)) return { code: job.lastErrorCode };
+            if (job.manualRetries >= PAYMENT_MANUAL_MAX_RETRIES) {
+              throw new AppError(429, "PAYMENT_RETRY_LIMIT", "Đã hết lượt thử lại thanh toán cho đơn này.");
             }
-            const existingOutbox = await repository.findPaymentCreateOutboxByBookingId?.(
-              trx,
-              booking.id,
-            );
-            if (existingOutbox?.status === "failed") {
-              const claimed = repository.claimFailedPaymentCreateOutbox
-                ? await repository.claimFailedPaymentCreateOutbox(trx, existingOutbox.id)
-                : true;
-              if (claimed) {
-                return {
-                  shouldCallGateway: true,
-                  retryingFailedOutbox: true,
-                  attemptId: existingAttempt.id,
-                  outboxId: existingOutbox.id,
-                  booking,
-                };
-              }
+            if (Date.parse(job.nextAttemptAt) > dbNow.getTime()) {
+              throw new AppError(429, "PAYMENT_RETRY_COOLDOWN", "Vui lòng đợi trước khi thử lại thanh toán.");
             }
-            return {
-              shouldCallGateway: false,
-              statusCode: 202,
-              data: {
-                paymentId: existingAttempt.id,
-                status: "processing",
-              },
-            };
+            const claim = await repository.claimFailedPaymentCreateOutbox(trx, job.id, job.lastErrorCode, dbNow);
+            if (!claim) return paymentProcessing(existingAttempt.id);
+            return { job: { ...job, ...claim }, manual: true };
           }
 
           const attemptId = randomUUID();
@@ -1105,6 +1093,9 @@ export function createBookingService({
             confirmedForBooking: false,
           });
 
+          const claimUntil = paymentClient
+            ? new Date(dbNow.getTime() + PAYMENT_CREATE_CLAIM_SECONDS * 1000)
+            : null;
           const outbox = await repository.insertOutboxEvent(trx, {
             kind: "payment.create",
             dedupKey: `payment_create:${booking.id}`,
@@ -1117,90 +1108,31 @@ export function createBookingService({
               expiresAt: booking.expiresAt,
             },
             now: dbNow,
+            claimUntil,
           });
-
-          return {
-            shouldCallGateway: true,
-            attemptId,
-            outboxId: outbox?.id ?? null,
-            booking,
-          };
+          if (!claimUntil) return paymentProcessing(attemptId);
+          return { job: { id: outbox.id, payload: outbox.payload, claimUntil } };
         },
       );
 
-      if (!txResult.shouldCallGateway) {
-        return { statusCode: txResult.statusCode, data: txResult.data };
+      if ("code" in txResult) throw paymentCreatePublicError(txResult.code);
+      if (!txResult.job) return txResult;
+
+      // The committed claim prevents the worker and other requests from sending concurrently.
+      const { job, manual } = txResult;
+      const result = await sendPaymentCreate(paymentClient, job.payload, {
+        operation: manual ? "payment.create.manual" : "payment.create.initial",
+        retryCount: manual ? job.manualRetries : 0,
+      });
+      const settled = await finishPaymentCreate(repository, job, result, {
+        retryInWorker: !manual && canRetryPaymentCreate(result.code),
+      });
+      if (settled.code === "BOOKING_NOT_PAYABLE") throw paymentCreatePublicError(settled.code);
+      if (settled.paymentId) return paymentReady(job.payload.attemptRef);
+      if (settled.code && (manual || !canRetryPaymentCreate(settled.code))) {
+        throw paymentCreatePublicError(settled.code);
       }
-
-      // Call Payment Service AFTER transaction commit (never hold DB tx across HTTP I/O)
-      if (paymentClient) {
-        try {
-          const response = await paymentClient.createPayment({
-            attemptRef: txResult.attemptId,
-            bookingRef: txResult.booking.id,
-            amountVnd: txResult.booking.totalVnd,
-            currency: "VND",
-            expiresAt: txResult.booking.expiresAt,
-          });
-
-          if (response.status >= 200 && response.status < 300 && response.data?.paymentId) {
-            await repository.withLockedShowtime(showtimeId, async ({ trx }) => {
-              const attempt = await repository.lockPaymentAttemptById(
-                trx,
-                txResult.attemptId,
-              );
-              if (attempt && !attempt.externalPaymentId) {
-                await repository.updatePaymentAttempt(trx, attempt.id, {
-                  external_payment_id: response.data.paymentId,
-                });
-              }
-            });
-            if (txResult.outboxId) {
-              await repository.markOutboxSent(txResult.outboxId);
-            }
-
-            return {
-              statusCode: 201,
-              data: {
-                paymentId: txResult.attemptId,
-                status: "pending",
-                checkoutPath: `/api/v1/bookings/${txResult.booking.id}/payments/${txResult.attemptId}/simulations`,
-              },
-            };
-          }
-        } catch {
-          if (txResult.retryingFailedOutbox) {
-            if (txResult.outboxId) {
-              await repository.markOutboxFailed?.(txResult.outboxId, "PAYMENT_UNAVAILABLE");
-            }
-            throw new AppError(
-              503,
-              "PAYMENT_UNAVAILABLE",
-              "Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau.",
-            );
-          }
-          // Leave outbox `pending` for worker retry; caller receives 202 processing.
-        }
-      }
-
-      if (txResult.retryingFailedOutbox) {
-        if (txResult.outboxId) {
-          await repository.markOutboxFailed?.(txResult.outboxId, "PAYMENT_UNAVAILABLE");
-        }
-        throw new AppError(
-          503,
-          "PAYMENT_UNAVAILABLE",
-          "Dịch vụ thanh toán tạm thời không khả dụng. Vui lòng thử lại sau.",
-        );
-      }
-
-      return {
-        statusCode: 202,
-        data: {
-          paymentId: txResult.attemptId,
-          status: "processing",
-        },
-      };
+      return paymentProcessing(job.payload.attemptRef);
     },
 
     // 9. POST /bookings/:bookingId/payments/:paymentId/simulations

@@ -1,4 +1,9 @@
 import { randomUUID } from "node:crypto";
+import {
+  PAYMENT_CREATE_CLAIM_SECONDS,
+  PAYMENT_MANUAL_COOLDOWN_SECONDS,
+  PAYMENT_MANUAL_MAX_RETRIES,
+} from "./payment-create.js";
 
 function toIso(value) {
   if (value == null) return null;
@@ -98,6 +103,18 @@ function mapAttemptRow(row) {
   };
 }
 
+async function recoverExpiredPaymentClaims(trx, dedupKey) {
+  const jobs = trx.withSchema("cinema_core").from("outbox_events")
+    .where({ kind: "payment.create", status: "processing" })
+    .where("payment_claim_until", "<=", trx.raw("clock_timestamp()"));
+  if (dedupKey) jobs.where("dedup_key", dedupKey);
+  await jobs.update({
+    status: trx.raw("CASE WHEN manual_retries > 0 THEN 'failed' ELSE 'pending' END"),
+    payment_claim_until: null,
+    last_error_code: trx.raw("COALESCE(last_error_code, 'PAYMENT_ABORTED')"),
+  });
+}
+
 export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {}) {
   const from = (trxOrDb, table) =>
     trxOrDb.withSchema("cinema_core").from(table);
@@ -175,21 +192,18 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
       const changed = new Set();
       const value = await db.transaction(async (trx) => {
         seatChanges.set(trx, changed);
+        // Sample PostgreSQL time after any wait for the showtime lock.
         const result = await trx.raw(
-          `SELECT
-             s.id,
-             s.movie_id,
-             a.cinema_id,
-             s.auditorium_id,
-             s.format,
-             s.starts_at,
-             s.ends_at,
-             s.status,
-             clock_timestamp() AS db_now
-           FROM cinema_core.showtimes s
-           JOIN cinema_core.auditoriums a ON a.id = s.auditorium_id
-           WHERE s.id = ?
-           FOR UPDATE OF s`,
+          `WITH locked_showtime AS MATERIALIZED (
+             SELECT s.id, s.movie_id, a.cinema_id, s.auditorium_id,
+                    s.format, s.starts_at, s.ends_at, s.status
+             FROM cinema_core.showtimes s
+             JOIN cinema_core.auditoriums a ON a.id = s.auditorium_id
+             WHERE s.id = ?
+             FOR UPDATE OF s
+           )
+           SELECT *, clock_timestamp() AS db_now
+           FROM locked_showtime`,
           [showtimeId],
         );
         const row = result.rows?.[0] ?? null;
@@ -660,10 +674,12 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
           .orderBy([{ column: "created_at", order: "desc" }, { column: "id", order: "desc" }])
           .limit(pageSize)
           .offset((page - 1) * pageSize);
-        const bookedSeats = await from(trx, "booking_seats")
-          .whereIn("booking_id", rows.map(row => row.id))
-          .orderBy("seat_label")
-          .select("booking_id", "seat_label");
+        const bookedSeats = rows.length > 0
+          ? await from(trx, "booking_seats")
+            .whereIn("booking_id", rows.map(row => row.id))
+            .orderBy("seat_label")
+            .select("booking_id", "seat_label")
+          : [];
         const seatsByBooking = Map.groupBy(bookedSeats, seat => seat.booking_id);
 
         return {
@@ -681,6 +697,9 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
           })),
           pagination: { page, pageSize, total: Number(count) },
         };
+      }, {
+        isolationLevel: "repeatable read",
+        readOnly: true,
       });
     },
 
@@ -765,14 +784,15 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
 
     // --- Core Outbox Operations (DB-06) ---
 
-    async insertOutboxEvent(trx, { id = randomUUID(), kind, dedupKey, payload, now }) {
+    async insertOutboxEvent(trx, { id = randomUUID(), kind, dedupKey, payload, now, claimUntil = null }) {
       const [inserted] = await from(trx, "outbox_events")
         .insert({
           id,
           kind,
           dedup_key: dedupKey,
           payload,
-          status: "pending",
+          status: claimUntil ? "processing" : "pending",
+          payment_claim_until: claimUntil,
           attempts: 0,
           next_attempt_at: now,
           created_at: now,
@@ -799,26 +819,47 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
     },
 
     async findPaymentCreateOutboxByBookingId(trx, bookingId) {
+      const dedupKey = `payment_create:${bookingId}`;
+      await recoverExpiredPaymentClaims(trx, dedupKey);
       const row = await from(trx, "outbox_events")
-        .where({ kind: "payment.create", dedup_key: `payment_create:${bookingId}` })
+        .where({ kind: "payment.create", dedup_key: dedupKey })
         .first();
       if (!row) return null;
       return {
         id: row.id,
-        kind: row.kind,
-        dedupKey: row.dedup_key,
-        payload: row.payload,
         status: row.status,
         attempts: Number(row.attempts),
+        manualRetries: Number(row.manual_retries),
+        nextAttemptAt: toIso(row.next_attempt_at),
         lastErrorCode: row.last_error_code,
+        payload: row.payload,
       };
     },
 
-    async claimFailedPaymentCreateOutbox(trx, outboxId) {
+    async claimFailedPaymentCreateOutbox(trx, outboxId, lastErrorCode, now) {
+      const claimUntil = new Date(now.getTime() + PAYMENT_CREATE_CLAIM_SECONDS * 1000);
+      const [claimed] = await from(trx, "outbox_events")
+        .where({ id: outboxId, kind: "payment.create", status: "failed", last_error_code: lastErrorCode })
+        .where("manual_retries", "<", PAYMENT_MANUAL_MAX_RETRIES)
+        .where("next_attempt_at", "<=", now)
+        .update({
+          status: "processing",
+          manual_retries: trx.raw("manual_retries + 1"),
+          payment_claim_until: claimUntil,
+          next_attempt_at: new Date(now.getTime() + PAYMENT_MANUAL_COOLDOWN_SECONDS * 1000),
+        })
+        .returning(["manual_retries"]);
+      return claimed ? { claimUntil, manualRetries: claimed.manual_retries } : null;
+    },
+
+    async finishPaymentCreate(trx, outboxId, claimUntil, { status, code = null, nextAttemptAt }) {
+      const patch = { status, last_error_code: code, payment_claim_until: null };
+      if (nextAttemptAt) patch.next_attempt_at = nextAttemptAt;
       const updated = await from(trx, "outbox_events")
-        .where({ id: outboxId, status: "failed" })
-        .update({ status: "processing" });
-      return updated > 0;
+        .where({ id: outboxId, kind: "payment.create", status: "processing", payment_claim_until: claimUntil })
+        .where("payment_claim_until", ">", trx.raw("clock_timestamp()"))
+        .update(patch);
+      return updated === 1;
     },
 
     async recoverProcessingOutbox() {
@@ -826,6 +867,7 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
         `UPDATE cinema_core.outbox_events
          SET status = 'pending'
          WHERE status = 'processing'
+           AND payment_claim_until IS NULL
            AND (
              kind IN ('payment.create', 'payment.refund')
              OR (kind = 'notification.send' AND payload->>'template' = 'ticket_issued')
@@ -836,6 +878,7 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
 
     async claimNextDueOutbox() {
       return db.transaction(async (trx) => {
+        await recoverExpiredPaymentClaims(trx);
         const result = await trx.raw(
           `SELECT id, kind, payload, dedup_key, status, attempts, next_attempt_at, created_at, last_error_code
            FROM cinema_core.outbox_events
@@ -858,6 +901,12 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
           .update({
             status: "processing",
             attempts: nextAttempts,
+            ...(row.kind === "payment.create" && {
+              payment_claim_until: trx.raw(
+                "date_trunc('milliseconds', clock_timestamp()) + (? * interval '1 second')",
+                [PAYMENT_CREATE_CLAIM_SECONDS],
+              ),
+            }),
           })
           .returning("*");
 
@@ -871,6 +920,7 @@ export function createBookingRepository(db, { publishSeatUpdate = () => {} } = {
           nextAttemptAt: toIso(updated.next_attempt_at),
           createdAt: toIso(updated.created_at),
           lastErrorCode: updated.last_error_code,
+          claimUntil: toIso(updated.payment_claim_until),
         };
       });
     },

@@ -1,0 +1,14 @@
+Production PostgreSQL / Supabase, 2026-12-28
+RECONSTRUCTED SUMMARY from previously reported measurements; not raw QUERY PLAN output.
+Query | Planning ms | Execution ms | Shared buffer hits | Notes
+Movies list | 4.974 | 4.423 | 11 | Seq Scan, 31 returned, 51 removed; quicksort 32 kB
+Movies count | 0.331 | 0.182 | 5 | Seq Scan, aggregate
+Genres list | 3.044 | 2.467 | 12 | genres_name_key, incremental sort, 19 rows
+Genres count | 0.339 | 0.107 | 1 | Seq Scan, aggregate, 19 rows
+Showtimes list | 9.800 | 1.491 | 12 | showtimes_movie_starts, cinemas_pkey; 1 row
+Showtimes count | 1.448 | 0.186 | 6 | same join/index pattern, 1 match
+Showtime detail | 1.748 | 0.276 | 6 | showtimes_id_auditorium_id_key, cinemas_pkey; 1 row
+Showtime seats | 1.765 | 1.331 | 126 | showtime_seats_layout, price_rules_one_active; 120 rows; Materialize price lookup
+All eight queries used warm shared buffers; no physical reads reported.
+These measurements are not an end-to-end latency decomposition or a local fixture benchmark.
+Raw execution plans are not available in this export.
