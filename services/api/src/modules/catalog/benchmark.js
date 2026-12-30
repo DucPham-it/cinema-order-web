@@ -3,6 +3,7 @@ import helmet from "helmet";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { uuid } from "../../../../../packages/contracts/schemas/catalog.js";
+import { createIpLimiter } from "../../middleware/http-security.js";
 import {
   brand, messages, MovieBenchmark, movieGenreNames, posterSource, stylesheet,
 } from "../../../../../packages/movie-benchmark/view.js";
@@ -37,7 +38,9 @@ function sendPage(req, res, next, status, props) {
 
 export function createMovieBenchmarkRouter(catalog) {
   const router = Router();
-  router.get("/benchmark/ssr/movies/:movieId", async (req, res, next) => {
+  // One source check plus up to three SSR requests per benchmark trial.
+  const benchmarkLimiter = createIpLimiter(60_000, 120);
+  router.get("/benchmark/ssr/movies/:movieId", benchmarkLimiter, async (req, res, next) => {
     const parsed = uuid.safeParse(req.params.movieId);
     if (!parsed.success) return sendPage(req, res, next, 422, { message: messages.invalid });
 

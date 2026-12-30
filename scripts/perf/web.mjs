@@ -35,7 +35,7 @@ Usage: node scripts/perf/web.mjs --base-url URL [options]
   --chrome-path PATH (same Chrome executable for Lighthouse and Playwright)
   --timeout-ms N   (default 30000)
   --idle-ms N      (default 1000; settle after heading)
-  --strict         Exit 2 if Lighthouse/bundle goal is missed
+  --strict         Exit 2 if CSR/SSR comparability fails or a Lighthouse/bundle goal is missed
   --help
 Dependencies:
   npm ci
@@ -477,6 +477,13 @@ async function lighthouse(o, chromium) {
   return result;
 }
 
+export function reportExitCode(report, strict) {
+  if (!report.completed) return 1;
+  const failed = report.compare?.comparability?.valid === false
+    || report.lighthouse?.passed === false || report.bundle?.passed === false;
+  return strict && failed ? 2 : 0;
+}
+
 async function main() {
   let o;
   try { o = optionsFrom(process.argv.slice(2)); }
@@ -507,15 +514,14 @@ async function main() {
     }
     if (['all', 'bundle'].includes(o.mode)) report.bundle = await bundle(o, chromium);
     report.completed = true;
-    if (o.strict && (report.lighthouse?.passed === false || report.bundle?.passed === false)) process.exitCode = 2;
   } catch (error) {
     report.completed = false;
     report.error = error.message;
-    process.exitCode = 1;
     console.error('Measurement failed:', error.message);
   } finally {
     await jsonWrite(join(o.outputDir, 'summary.json'), report);
     console.log(`Raw report: ${join(o.outputDir, 'summary.json')}`);
   }
+  process.exitCode = reportExitCode(report, o.strict);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

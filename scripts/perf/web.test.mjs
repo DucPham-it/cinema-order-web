@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { expect, test, vi } from 'vitest';
-import { bundle, checkComparability, median, localAssetPath, verifyBenchmarkSources } from './web.mjs';
+import { bundle, checkComparability, median, localAssetPath, reportExitCode, verifyBenchmarkSources } from './web.mjs';
 import { posterSource } from '../../packages/movie-benchmark/view.js';
 
 test('median sorts odd and even samples without mutating input', () => {
@@ -214,4 +214,24 @@ test('warns when individual samples diverge in content, resources, rendering beh
       'SSR warm #1: benchmark document did not send Cache-Control: no-store',
     ],
   });
+});
+
+test.each(['compare', 'all'])('uses comparability to determine the %s exit code', (mode) => {
+  const report = { mode, completed: true, compare: { comparability: { valid: true } } };
+  if (mode === 'all') {
+    report.lighthouse = { passed: true };
+    report.bundle = { passed: true };
+  }
+  expect(reportExitCode(report, false)).toBe(0);
+  expect(reportExitCode(report, true)).toBe(0);
+  report.compare.comparability.valid = false;
+  expect(reportExitCode(report, false)).toBe(0);
+  expect(reportExitCode(report, true)).toBe(2);
+  expect(reportExitCode({ ...report, completed: false }, true)).toBe(1);
+});
+
+test.each(['lighthouse', 'bundle'])('keeps the %s strict threshold behavior', (mode) => {
+  const report = { mode, completed: true, [mode]: { passed: false } };
+  expect(reportExitCode(report, false)).toBe(0);
+  expect(reportExitCode(report, true)).toBe(2);
 });
