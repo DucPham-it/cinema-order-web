@@ -25,9 +25,14 @@ export function createVercelConfig(origin) {
       minimumCacheTTL: 86400,
       dangerouslyAllowSVG: false,
     },
+    headers: [
+      { source: "/benchmark/csr/movies/:movieId", headers: [{ key: "Cache-Control", value: "no-store" }] },
+    ],
     rewrites: [
       { source: "/api/v1/:path*", destination: origin + "/api/v1/:path*" },
       { source: "/share/:path*", destination: origin + "/share/:path*" },
+      { source: "/benchmark/ssr/:path*", destination: origin + "/benchmark/ssr/:path*" },
+      { source: "/benchmark/csr/movies/:movieId", destination: "/benchmark-csr.html" },
       { source: "/(.*)", destination: "/index.html" },
     ],
   };

@@ -139,8 +139,7 @@ export function checkOrigins(env, config = createVercelConfig(env.CORE_API_ORIGI
   // This probe exercises Vercel's same-origin proxy, just like the demo SPA.
   if (env.VITE_API_BASE_URL && env.VITE_API_BASE_URL !== "/api/v1") throw new Error("Expected API proxy");
   if (new Set(targets).size !== 4 || checkCloud("web", env, config).length ||
-      config.rewrites[0]?.source !== "/api/v1/:path*" || config.rewrites[1]?.source !== "/share/:path*" ||
-      config.rewrites.slice(0, 2).some(r => new URL(r.destination).origin !== core))
+      config.rewrites.slice(0, 3).some(r => new URL(r.destination).origin !== core))
     throw new Error("Unexpected rewrites");
   return targets;
 }

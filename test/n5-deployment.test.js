@@ -300,8 +300,12 @@ const env = {
   CORE_ORIGIN: "https://core-demo.onrender.com", PAYMENT_ORIGIN: "https://payment-demo.onrender.com",
   NOTIFICATION_ORIGIN: "https://notification-demo.onrender.com", WEB_ORIGIN: "https://cinema-demo.vercel.app",
 };
-const config = { rewrites: ["/api/v1/:path*", "/share/:path*"].map(source =>
-  ({ source, destination: env.CORE_ORIGIN + source })).concat({ source: "/(.*)", destination: "/index.html" }) };
+const config = { rewrites: [
+  ...["/api/v1/:path*", "/share/:path*", "/benchmark/ssr/:path*"].map(source =>
+    ({ source, destination: env.CORE_ORIGIN + source })),
+  { source: "/benchmark/csr/movies/:movieId", destination: "/benchmark-csr.html" },
+  { source: "/(.*)", destination: "/index.html" },
+] };
 const id = "11111111-1111-4111-8111-111111111111";
 const json = data => Response.json({ success: true, statusCode: 200, data });
 const html = text => new Response(text, { headers: { "Content-Type": "text/html; charset=utf-8" } });

@@ -75,18 +75,18 @@ export function checkCloud(profile, env, webConfig) {
     if (env.VITE_API_BASE_URL && env.VITE_API_BASE_URL !== "/api/v1") issues.add("VITE_API_BASE_URL");
     const seatWsUrl = parseSeatWebSocketUrl(env.VITE_SEAT_WS_URL, { secure: true });
     if (env.VITE_SEAT_WS_URL && (!seatWsUrl || !publicHost(seatWsUrl.hostname))) issues.add("VITE_SEAT_WS_URL");
-    check("Vercel API and share rewrites", () => {
+    check("Vercel page and API rewrites", () => {
       const config = webConfig ?? createVercelConfig(env.CORE_API_ORIGIN);
       const origins = new Set();
-      // The demo uses two unconditional proxies followed by the SPA history fallback.
-      const paths = ["/api/v1/:path*", "/share/:path*", "/(.*)"];
+      const entries = new Map([["/benchmark/csr/movies/:movieId", "/benchmark-csr.html"], ["/(.*)", "/index.html"]]);
+      const paths = ["/api/v1/:path*", "/share/:path*", "/benchmark/ssr/:path*", ...entries.keys()];
       if (!Array.isArray(config.rewrites) || config.rewrites.length !== paths.length) throw new Error();
       for (const [index, path] of paths.entries()) {
         const rule = config.rewrites[index];
         if (rule.source !== path || typeof rule.destination !== "string" ||
             Object.keys(rule).some(key => key !== "source" && key !== "destination")) throw new Error();
-        if (path === "/(.*)") {
-          if (rule.destination !== "/index.html") throw new Error();
+        if (entries.has(path)) {
+          if (rule.destination !== entries.get(path)) throw new Error();
           continue;
         }
         const url = new URL(rule.destination);

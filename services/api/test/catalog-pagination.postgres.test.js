@@ -5,6 +5,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createApp } from "../../../packages/server/http.js";
 import { createCatalogRepository } from "../src/modules/catalog/repository.js";
+import { createMovieBenchmarkRouter } from "../src/modules/catalog/benchmark.js";
 import { createCatalogAdminRouter, createCatalogRouter } from "../src/modules/catalog/routes.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -68,7 +69,19 @@ describe.skipIf(!databaseUrl)("Catalog pagination on PostgreSQL and HTTP", () =>
     ]);
     const catalog = createCatalogRepository(trx);
     const apiRouter = Router().use(createCatalogRouter(catalog), createCatalogAdminRouter(catalog));
-    app = createApp({ serviceName: "test", logLevel: "silent", apiRouter });
+    app = createApp({ serviceName: "test", logLevel: "silent", apiRouter, pageRouter: createMovieBenchmarkRouter(catalog) });
+  });
+
+  test("API and SSR use the same public movie and genre data from PostgreSQL", async () => {
+    const id = movieIds[0];
+    const { body: { data } } = await request(app).get(`/api/v1/movies/${id}`).expect(200);
+    expect(data).toMatchObject({ title: marker, genreIds: [genreId], releaseDate: "2098-11-10" });
+    const { text } = await request(app).get(`/benchmark/ssr/movies/${id}`).expect(200);
+    expect(text).toContain(`data-benchmark-movie="${id}"`);
+    expect(text).toContain(`<h1>${marker}</h1>`);
+    expect(text).toContain(`<dt>Thể loại</dt><dd>${marker}</dd>`);
+    expect(text).toContain("<dt>Khởi chiếu</dt><dd>10/11/2098</dd>");
+    expect(text).not.toContain("<script");
   });
 
   afterAll(async () => {

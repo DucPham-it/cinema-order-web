@@ -12,8 +12,8 @@ N2 tạo fixture benchmark riêng trong `database/perf-fixture/` ở T2, không 
 | PERF-LIST-02 | `GET /api/v1/showtimes?movieId=<movieId>&cinemaId=<cinemaId>&date=<date>&page=1&pageSize=20` | N2 |
 | PERF-SEAT-01 | `GET /api/v1/showtimes/<showtimeId>/seats` | N2 (N3 tối ưu logic/SQL khi trượt) |
 | PERF-HOME-01 | SPA `/` production build (desktop Lighthouse) | N1 (N5 cung cấp build) |
-| PERF-CSR-01 | SPA `/movies/<movieId>`, tải trực tiếp URL | N1 |
-| PERF-SSR-01 | Core SSR `/share/movies/<movieId>` qua cùng origin reverse proxy | N1 (N5 hỗ trợ build/origin) |
+| PERF-CSR-01 | React/Vite `/benchmark/csr/movies/<movieId>`, tải trực tiếp URL | N1 |
+| PERF-SSR-01 | Core SSR `/benchmark/ssr/movies/<movieId>` qua cùng origin reverse proxy | N1 (N5 hỗ trợ build/origin) |
 | PERF-BUNDLE-01 | Initial JS/CSS cần cho trang chủ, tổng gzip | N1 (N4 tối ưu chunk N4, N5 tối ưu shared/build/feature N5 nếu trượt) |
 
 Chốt ở T1 tên/format manifest, URL trên; T2 xác nhận fixture, lệnh, path script. N2 triển khai script API dùng chung tại `scripts/perf/api.mjs` đọc manifest, base URL qua biến môi trường, ghi JSON raw; CLI đích `node scripts/perf/api.mjs --base-url http://localhost:3000 --manifest database/perf-fixture/manifest.json --output <file>`. Đây là đầu ra task T2, chưa giả định file đã tồn tại. Web dùng Compose production frontend hoặc local reverse proxy đã build, cùng origin cho CSR/SSR; ghi base URL thực tế. Cloud Tuần 3 kiểm smoke riêng và ghi rõ nếu Vercel/Render/Supabase làm khác điều kiện local.
@@ -28,7 +28,7 @@ Chốt ở T1 tên/format manifest, URL trên; T2 xác nhận fixture, lệnh, p
 ## Lighthouse và CSR/SSR
 
 - **N1** dùng Chromium/Lighthouse cùng phiên bản trên production build **do N5 bàn giao**, không sửa frontend; desktop preset/throttling mặc định desktop được ghi lại, viewport/config cố định. Chạy trang chủ 3 lượt cold-browser (context mới, clear HTTP cache/storage trước mỗi lượt), lưu đủ JSON và lấy median Performance score ≥80; ghi LCP, FCP, TTFB, CLS và transferred bytes. Không lấy lượt cao nhất.
-- CSR/SSR: cùng movieId, title/poster/synopsis, cùng origin, cùng backend/fixture, cùng viewport/cấu hình mạng/CPU; không mở trailer hoặc tương tác thêm. Xác nhận cả hai trang có tiêu đề/nội dung phim. Nếu SSR là trang chia sẻ HTML tối giản còn CSR là trang có chức năng tương tác/lịch chiếu, ghi rõ chênh lệch nội dung; phép đo so sánh hai route thực của dự án, không kết luận SSR luôn nhanh hơn CSR từ khác biệt đó.
+- CSR/SSR dùng cùng UUID phim, nội dung, tài nguyên, origin và cấu hình máy đo. Chạy ít nhất 5 lượt cold/warm cho mỗi phương thức. Dùng [hướng dẫn PowerShell và quy trình kiểm tra tương đương](../../scripts/perf/web.README.md) để chuẩn bị manifest, làm nóng backend và diễn giải kết quả. Evidence lịch sử dùng cặp route khác.
 - Mỗi route 3 lượt cold-browser (context mới), 3 lượt warm-browser (truy cập lần đầu warm-up rồi reload cùng context; giữ cache, không clear; ghi trạng thái HTTP cache, React Query trong memory có thể reset khi reload). Backend warm trước mọi lượt. Dùng Playwright/Navigation Timing, PerformanceObserver hoặc Lighthouse thu TTFB, FCP, LCP, DOMContentLoaded, tổng bytes và thời điểm heading phim xuất hiện; cùng phương pháp cho hai route. Báo median từng nhóm cold/warm; lưu raw và công cụ. Không gộp cold browser với cold service.
 - Bundle: production Vite build, lấy tập JS/CSS initial của trang chủ kể cả chunk import cần ngay; tính tổng byte gzip từng file, không tính lazy chunks chưa tải hoặc poster; ghi manifest/danh sách file và byte. Giữ mục tiêu ≤250 KB gzip (250.000 byte là quy ước báo cáo).
 

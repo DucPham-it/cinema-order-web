@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import { createGoogleVerifier } from "./modules/auth/google.js";
 
 import { createCatalogRepository } from "./modules/catalog/repository.js";
+import { createMovieBenchmarkRouter } from "./modules/catalog/benchmark.js";
 import {
   catalogPaths,
   adminCatalogPaths,
@@ -282,6 +283,7 @@ export function createCoreRoutes({
 
   // Swagger and share pages
   const pageRouter = createShareRouter(catalog, config.webOrigin);
+  pageRouter.use(createMovieBenchmarkRouter(catalog));
 
   pageRouter.get("/openapi.json", (_req, res) => {
     res.json(spec);

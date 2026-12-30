@@ -205,11 +205,8 @@ async function writeCatalog(operation) {
     },
     movieById(id) {
       const genres = from("movie_genres").select("genre_id").whereColumn("movie_id", "movies.id").orderBy("genre_id");
-      return moviesQuery().where("movies.id", id).first({
-        id: "id", title: "title", slug: "slug", synopsis: "synopsis",
-        posterUrl: "poster_url", trailerUrl: "trailer_url", durationMinutes: "duration_minutes",
-        ageRating: "age_rating", status: "status", genreIds: db.raw("array(?)", [genres]),
-      });
+      return moviesQuery().where("movies.id", id)
+        .first([...movieColumns(), db.raw("array(?) as ??", [genres, "genreIds"])]);
     },
     listGenres({ page, pageSize }) {
       return paginate(from("genres"), ["id", "name"], ["name", "id"], page, pageSize);
