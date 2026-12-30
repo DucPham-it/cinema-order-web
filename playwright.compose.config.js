@@ -12,6 +12,7 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"], baseURL: testOrigin, serviceWorkers: "block",
     ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
-    screenshot: "only-on-failure", trace: "retain-on-failure",
+    screenshot: process.env.CI ? "off" : "only-on-failure",
+    trace: process.env.CI ? "off" : "retain-on-failure",
   },
 });

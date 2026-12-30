@@ -5,6 +5,11 @@ import { AppError } from "./http.js";
 
 const digest = value => createHash("sha256").update(value).digest();
 
+export function matchServiceApiKey(apiKey) {
+  const expected = digest(apiKey);
+  return req => timingSafeEqual(digest(req.get("X-API-Key") ?? ""), expected);
+}
+
 export function readServiceKey(env, name, privateKey = false) {
   const pem = env[name]?.replaceAll("\\n", "\n") ||
     (env[name + "_FILE"] && readFileSync(env[name + "_FILE"], "utf8"));
@@ -21,10 +26,10 @@ export function readServiceSecret(env, name) {
 }
 
 export function createServiceGuard({ apiKey, publicKey, issuer, audience, scope }) {
-  const expected = digest(apiKey);
+  const matchesKey = matchServiceApiKey(apiKey);
   return async (req, _res, next) => {
     const token = /^Bearer ([^ ]+)$/i.exec(req.get("Authorization") ?? "")?.[1];
-    if (!token || !timingSafeEqual(digest(req.get("X-API-Key") ?? ""), expected)) {
+    if (!token || !matchesKey(req)) {
       throw new AppError(401, "SERVICE_AUTH_REQUIRED", "Thiếu xác thực dịch vụ");
     }
     let payload;

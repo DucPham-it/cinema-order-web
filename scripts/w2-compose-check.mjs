@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { isDeepStrictEqual } from "node:util";
 import { pathToFileURL } from "node:url";
-import { checkStack } from "../tests/e2e-compose/readiness.js";
+import { checkStack, composeArgs, composeProject } from "../tests/e2e-compose/readiness.js";
 
 const baseline = {
   // Each group starts on its own disposable stack with the normal Core login limit.
@@ -83,7 +83,7 @@ export async function checkMailpit(containers, request = fetch) {
   const matches = containers.filter(c => c.Config.Labels["com.docker.compose.service"] === "mailpit");
   assert.equal(matches.length, 1, "Expected one Mailpit service");
   const [mail] = matches;
-  assert.equal(mail.Config.Labels["com.docker.compose.project"], "cinema-w2-test");
+  assert.equal(mail.Config.Labels["com.docker.compose.project"], composeProject);
   assert.equal(mail.State.Status, "running");
   assert.deepEqual(mail.NetworkSettings.Ports["8025/tcp"], [{ HostIp: "127.0.0.1", HostPort: "8026" }]);
   const response = await request("http://127.0.0.1:8026/api/v1/messages?limit=1", {
@@ -104,7 +104,7 @@ async function execute(group, ready) {
     assert.ok(result.status === 0, "Docker or fixture setup failed. Check the fresh test stack.");
     return result.stdout.trim();
   }
-  const ids = docker(["compose", "-p", "cinema-w2-test", "-f", "docker-compose.w2-test.yml", "ps", "-aq"]);
+  const ids = docker([...composeArgs, "ps", "-aq"]);
   assert.ok(ids, "Start a fresh W2 test stack first");
   const containers = JSON.parse(docker(["inspect", ...ids.split(/\s+/)]));
   checkStack(containers);

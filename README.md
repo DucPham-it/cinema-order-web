@@ -119,7 +119,7 @@ Chọn môi trường trước khi chạy. Các lệnh dưới đây có phạm 
 - [Compose demo](#n5-demo-handoff) cần `database/migrate-demo.mjs` và `database/seed-demo.mjs` theo cấu hình mặc định. Không thay bằng runner test. Hai runner đã vào main qua #60. Lệnh check chỉ xác nhận cấu hình.
 - [Kiểm tra bàn phím và lỗi form](docs/evidence/release.md#n5-acceptance) chạy với HTTP mô phỏng, không cần DB.
 
-Dùng Node 22 và Docker Compose. Sau khi clone, chạy `npm ci`, `npm --prefix apps/web ci`, rồi `npx playwright install chromium`. Kiểm tra cấu hình và quy trình [bàn giao bản phát hành](docs/evidence/release.md). Chạy [bốn nhóm Compose tách biệt](tests/e2e/README.md#running-all-compose-suites) để kiểm tra SPA với Core, Payment, Notification và PostgreSQL tạm. Không dùng DB cloud cho các lệnh này.
+Dùng Node 22 và Docker Compose. Sau khi clone, chạy `npm ci`, `npm --prefix apps/web ci`, rồi `npx playwright install chromium`. Chạy [năm nhóm Compose](tests/e2e/README.md#running-all-compose-suites) để kiểm tra SPA với Core, Payment, Notification và PostgreSQL tạm. Xem [bàn giao bản phát hành](docs/evidence/release.md) để đối chiếu phiên bản triển khai.
 
 | Phạm vi | Tài liệu | Kiểm tra trên stack test mới |
 |---|---|---|
@@ -135,17 +135,17 @@ Dùng Node 22 và Docker Compose. Sau khi clone, chạy `npm ci`, `npm --prefix 
 |---|---|
 | [Core](services/api/README.md) | Auth, quản lý tài khoản, danh mục và suất chiếu, giữ ghế, đặt đơn, vé, soát vé và báo cáo. Swagger UI tại `/docs/`, OpenAPI tại `/openapi.json`, benchmark SSR tại `/benchmark/ssr/movies/:movieId`. |
 | [Payment](services/payment/README.md) | [Thanh toán và mô phỏng](services/payment/src/modules/payments/README.md), [hoàn tiền](services/payment/src/modules/refunds/README.md) và [webhook](services/payment/src/modules/webhooks/README.md). |
-| [Notification](services/notification/README.md) | [Xử lý hàng đợi](services/notification/src/modules/jobs/README.md), email và QR. |
+| [Notification](services/notification/README.md) | [Xử lý hàng đợi](services/notification/src/modules/jobs/README.md), email và QR. Swagger UI tại `/docs/`, OpenAPI tại `/openapi.json` trên service Notification. |
 | [Web](apps/web/README.md) | Điều hướng theo vai trò, đăng nhập, tra cứu phim, SeatMap, checkout, tra cứu vé, Admin và Operations. |
 | Hạ tầng | [Compose phát triển](docker-compose.yml), [Compose test](docker-compose.w2-test.yml), [Supabase](supabase/README.md), [Render](render.yaml), [Vercel](apps/web/vercel.ts) và [CI](.github/workflows/verify.yml). |
 
 Đối chiếu [bảng nghiệm thu N5](docs/notes/ac-evidence.md#w3-n5-evidence) với [kết quả kiểm thử](docs/evidence/release.md#n5-ac-26-12) trước khi bàn giao. Playwright mock và preview dùng API mô phỏng cùng phông hệ thống. Kiểm tra riêng các luồng Compose với API thật, phông web trên bản triển khai, URL công khai và quyền truy cập của người chấm.
 
-## N5 Tuần 2: tooling và UI mock
+## Kiểm thử frontend
 
 [Hướng dẫn frontend và từng module N5](apps/web/README.md) · [Playwright mock và Compose](tests/e2e/README.md)
 
-Nhánh triển khai `codex/w2-n5-foundation` bổ sung Query 5, RHF/resolver/Zod 4, Tailwind 4, shared UI theo mẫu shadcn, provider/reducer và lazy routes. Các màn mới được kiểm bằng mock/fixture, chưa phải nghiệm thu Auth/Booking/check-in API thật.
+Vitest và Playwright mock kiểm tra giao diện với fixture. Playwright Compose kiểm tra Auth, Booking và Operations với API thật và PostgreSQL 17.
 
 ```powershell
 npm ci
@@ -174,7 +174,7 @@ npm --prefix apps/web run dev
 
 Tài khoản fixture: `admin@example.test`, `staff@example.test`, `manager@example.test`, `customer@example.test`; mật khẩu demo công khai `demo-pass-123`. Dùng Admin tạo Staff/Manager rồi đăng xuất và đăng nhập trực tiếp. Mock giữ ghế, đặt vé và thanh toán trong RAM. Đơn mới chờ thanh toán đến khi nhận kết quả mô phỏng hoặc hết hạn giữ ghế. Khởi động lại mock sẽ xóa dữ liệu trong RAM. Các response mẫu OpenAPI vẫn có thể chọn bằng `__status`. Fixture không kiểm chứng phân quyền production. Không nhập thông tin thật vào mock.
 
-Routes N5: `/login`, `/register`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password`, `/profile`, `/account/password`, `/admin/users/new`, `/admin/users/password`, `/operations/check-in`, `/showtimes/:showtimeId/seats`. Checkout/Payment/Bookings/Tickets chờ exports N4. Booking Context lưu hold đã được response xác nhận trong RAM (`id`, `showtimeId`, `seatIds`, `version`, `expiresAt`, `holdToken` nếu có); PATCH giữ token cũ khi response không cấp lại. Không lưu access/hold token trong localStorage.
+[Các route Checkout, Payment, Bookings và Tickets](apps/web/src/features/checkout/README.md) dùng chung Booking Context. Context lưu hold đã được Core xác nhận trong RAM (`id`, `showtimeId`, `seatIds`, `version`, `expiresAt`, `holdToken` nếu có). PATCH giữ token cũ khi response không cấp lại.
 
 OpenAPI generator/registry và interface bàn giao: [packages/contracts](packages/contracts/README.md). Chạy `npm run contracts:check` để đối chiếu ba spec. Xem [kết quả bàn giao](docs/notes/ac-evidence.md) để phân biệt registry chính và bản thử ghép Catalog. Playwright shared helpers/runner: [tests/e2e](tests/e2e/README.md).
 
@@ -213,8 +213,9 @@ Chạy `npm run verify:w2` trên Node 22 sau khi cài hai lockfile. Mỗi lần 
 Nếu bước đo hoặc kiểm tra coverage lỗi, báo cáo mới ghi `unavailable` và không dùng lại số cũ. Nếu bước khác lỗi, xem `passed` của cả lượt và `exitCode` của từng bước. Báo cáo chỉ lưu số liệu, trạng thái và lệnh để chạy lại. Chạy riêng lệnh bị lỗi ở máy local khi cần xem log chi tiết. Không chạy nhiều lượt đồng thời trong cùng thư mục vì chúng dùng chung thư mục coverage.
 
 1. Chạy `npm run coverage:api` để chạy cả hai nhóm test trong `npm test`. Vitest dùng V8 để đo các dòng thực thi trong toàn bộ `services/api/src/**/*.js`, kể cả file chưa được import. Các test chạy riêng bằng `node --test` không đóng góp vào số đo này. Chạy tiếp `npm run coverage:check` để kiểm tra báo cáo đủ file và đạt ít nhất 60% số dòng. Báo cáo nằm tại `coverage/api/lcov-report/index.html`. CI lưu artifact `api-coverage`.
-2. CI tạo PostgreSQL 17 riêng tại `127.0.0.1:55432/cinema_w2_test`. Để trống cả hai biến repository `W2_MIGRATE_SCRIPT` và `W2_SEED_SCRIPT` khi chưa có runner trong checkout. Trên checkout có PR #29, dùng cặp đường dẫn trong hướng dẫn Compose. Nếu thiếu cả hai, workflow báo bỏ qua DB Core và Notification trong phần tóm tắt. CI vẫn tạo ba database riêng cho các bộ test Payment. Khi chạy cùng cấu hình tại local, dùng đúng ba biến do bước khởi tạo xuất ra là `PAYMENT_TEST_DATABASE_URL`, `W3_CORE_TEST_DATABASE_URL` và `W3_PAYMENT_TEST_DATABASE_URL`. Hai biến W3 phải đi cùng nhau. Kiểm tra số test bị bỏ qua trước khi dùng kết quả CI làm minh chứng. CI tự tạo khóa seed tạm, chạy migration trước seed và chỉ cấp `TEST_DATABASE_URL`, `NOTIFICATION_TEST_DATABASE_URL` cho test khi cả hai bước đạt. Nếu chỉ đặt một biến hoặc runner lỗi thì job thất bại.
+2. CI dùng PostgreSQL 17 riêng tại `127.0.0.1:55432/cinema_w2_test` và chạy cặp runner Knex `database/migrate-w3.mjs`, `database/seed-w3.mjs` trên mỗi PR. CI tự tạo khóa fixture và bật suite Core/Notification khi cả migration và seed thành công. Payment có ba DB test riêng. Chi tiết runner và điều kiện cách ly nằm trong [Database Contract](docs/design/database-contract.md#migration-và-seed-trên-test-và-demo).
 3. `npm run test:mock` kiểm schema các ví dụ, UUID liên kết phim, suất, ghế, hold, đơn, bộ lọc doanh thu và vé soát. Mock chỉ trả ví dụ theo status. Các test contract đối chiếu riêng input QR thô, output chuẩn và ví dụ lỗi. Playwright kiểm Catalog, Login và SeatMap ở 360, 768 và 1280 px.
+   [Compose E2E](tests/e2e/README.md#running-all-compose-suites) chạy thêm năm nhóm song song, mỗi nhóm có project và database riêng. CI dọn từng project sau khi chạy và chỉ upload báo cáo tổng hợp đã quét.
 4. Trên nhánh có đủ runner và fixture benchmark N2, đặt biến repository `W2_API_PERF=true` để chạy `scripts/ci-api-perf.mjs` sau test backend. Script nạp fixture riêng trên DB test, gọi `scripts/perf/api.mjs` và xuất median/p95 vào job summary, mẫu đo và EXPLAIN vào artifact `api-perf`. Nếu thiếu runner, bật benchmark sẽ làm job thất bại. Không bật trên các nhánh thiếu mã N2. Xem [minh chứng W2-N5](docs/notes/ac-evidence.md#w2-n5-evidence).
 
 ### Xác minh minh chứng tuần 3
@@ -232,9 +233,9 @@ Nếu thiếu SHA, checkout có thay đổi hoặc nhóm test không khớp, l�
 `docker compose -f docker-compose.yml up` chỉ khởi động DB phát triển, có thể bật thêm Mailpit. Cấu hình này vẫn dùng SQL cũ. Không dùng làm minh chứng full stack. Chạy `node scripts/demo-compose.mjs check` sau `npm ci` để kiểm tra cấu hình demo riêng, không tạo container. Đối chiếu [điều kiện demo](docs/runbooks/n5-cloud-readiness.md#demo-compose) trước khi dùng runner N2 đã bàn giao qua #60. Để chạy ngay với API thật trên DB test tạm, dùng [bốn nhóm Compose](tests/e2e/README.md#running-all-compose-suites).
 
 <a id="n5-demo-handoff"></a>
-### Chạy thử demo khi đã có runner của N2
+### Chạy thử demo
 
-Chỉ dùng phần này trên checkout có đủ `database/migrate-demo.mjs` và `database/seed-demo.mjs` của [#60](https://github.com/DucPham-it/cinema-order-web/pull/60). Trên nhánh thiếu runner, lệnh check chỉ kiểm tra cấu hình. Xem [kết quả thử ghép và lệnh kiểm tra 49 operation](docs/evidence/release.md#n5-w3-handoff).
+Demo gọi `database/migrate-demo.mjs` và `database/seed-demo.mjs` để chuẩn bị PostgreSQL 17 bằng Knex. Lệnh `check` xác minh cấu hình, còn lệnh `up` dựng stack và chờ API sẵn sàng.
 
 Sau khi clone và cài dependency theo hướng dẫn trên, dùng Docker cục bộ, để trống cổng 4181 và 8027. Trong shell riêng, đặt `DEMO_SEED_PASSWORD` bằng mật khẩu tạm từ 8 ký tự đến 72 byte. Không dùng mật khẩu thật, không lưu vào repo hoặc log.
 
@@ -265,7 +266,7 @@ npm ci
 npm run dev:api
 ```
 
-Nếu cần chạy Payment và Notification, mở hai terminal và chạy `npm run dev:payment` và `npm run dev:notification`. Trước khi khởi động Notification, điền khóa theo runbook email. Core/Payment/Notification dùng cổng 3000/3001/3002, PostgreSQL bind `127.0.0.1:15432`. Backend local kết nối đến database `cinema_local` với ba schema thay vì ba máy chủ. Compose hiện tự nạp schema và seed starter khi volume còn trống (chỉ smoke). Từ Tuần 2 N2 viết baseline đích theo Database Contract, N5 tích hợp runner/seed entrypoint chung để local/CI/Supabase cùng schema trước khi backend tích hợp DB.
+Nếu cần chạy Payment và Notification riêng, dùng `npm run dev:payment` và `npm run dev:notification` sau khi cấu hình khóa theo runbook email. Core/Payment/Notification dùng cổng 3000/3001/3002. PostgreSQL phát triển `cinema_local` dùng bộ SQL starter trên cổng 15432. Để chạy đủ nghiệp vụ, dùng [Compose mặc định, test hoặc demo](#chọn-môi-trường) với Knex Migration và Knex Seed.
 
 Mở terminal frontend:
 

@@ -29,30 +29,32 @@ test('localAssetPath stays inside dist and decodes Vite asset paths', () => {
 });
 
 test.each([
-  { label: 'working CSS with a charset', heading: 'Phim', status: 200, contentType: 'Text/CSS; charset=utf-8' },
-  { label: 'base64 JavaScript response', heading: 'Phim', status: 200, file: 'index.js', type: 'Script', contentType: 'text/javascript', base64Encoded: true },
-  { label: 'legacy JavaScript MIME type', heading: 'Phim', status: 200, file: 'index.mjs', type: 'Other', contentType: 'application/javascript' },
-  { label: 'a verified asset over the gzip budget', heading: 'Phim', status: 200, contentType: 'text/css', overBudget: true },
-  { label: 'matching responses for two URLs of one file', heading: 'Phim', status: 200, contentType: 'text/css', duplicate: true },
-  { label: 'a same-size body that differs from dist', heading: 'Phim', status: 200, contentType: 'text/css', mismatch: true,
+  { label: 'working CSS with a charset', heading: 'Phim tại rạp', status: 200, contentType: 'Text/CSS; charset=utf-8' },
+  { label: 'the local build and distinct external stylesheet variants', heading: 'Phim tại rạp', status: 200,
+    contentType: 'text/css', external: true },
+  { label: 'base64 JavaScript response', heading: 'Phim tại rạp', status: 200, file: 'index.js', type: 'Script', contentType: 'text/javascript', base64Encoded: true },
+  { label: 'legacy JavaScript MIME type', heading: 'Phim tại rạp', status: 200, file: 'index.mjs', type: 'Other', contentType: 'application/javascript' },
+  { label: 'a verified asset over the gzip budget', heading: 'Phim tại rạp', status: 200, contentType: 'text/css', overBudget: true },
+  { label: 'matching responses for two URLs of one file', heading: 'Phim tại rạp', status: 200, contentType: 'text/css', duplicate: true },
+  { label: 'a same-size body that differs from dist', heading: 'Phim tại rạp', status: 200, contentType: 'text/css', mismatch: true,
     failure: /Served asset does not match dist.*\/index\.css/ },
-  { label: 'a matching response followed by a mismatch for the same file', heading: 'Phim', status: 200, contentType: 'text/css',
+  { label: 'a matching response followed by a mismatch for the same file', heading: 'Phim tại rạp', status: 200, contentType: 'text/css',
     duplicate: true, mismatch: true, failure: /Served asset does not match dist.*\/index\.css/ },
-  { label: 'a body CDP cannot read', heading: 'Phim', status: 200, contentType: 'text/css', bodyUnavailable: true,
+  { label: 'a body CDP cannot read', heading: 'Phim tại rạp', status: 200, contentType: 'text/css', bodyUnavailable: true,
     failure: /Cannot read initial JS\/CSS response body.*\/index\.css/ },
-  { label: 'an unfinished response', heading: 'Phim', status: 200, contentType: 'text/css', unfinished: true,
+  { label: 'an unfinished response', heading: 'Phim tại rạp', status: 200, contentType: 'text/css', unfinished: true,
     failure: /Initial JS\/CSS response did not finish.*\/index\.css/ },
-  { label: 'home error heading', heading: 'Chưa tải được dữ liệu', status: 200, failure: /heading Phim/ },
-  { label: '404 CSS with a local copy', heading: 'Phim', status: 404, failure: /HTTP 404.*\/index\.css/ },
-  { label: 'CSS without an HTTP response', heading: 'Phim', failure: /no HTTP response.*\/index\.css/ },
-  { label: '200 HTML served for CSS', heading: 'Phim', status: 200, contentType: 'text/html; charset=utf-8',
+  { label: 'home error heading', heading: 'Chưa tải được dữ liệu', status: 200, failure: /heading Phim tại rạp/ },
+  { label: '404 CSS with a local copy', heading: 'Phim tại rạp', status: 404, failure: /HTTP 404.*\/index\.css/ },
+  { label: 'CSS without an HTTP response', heading: 'Phim tại rạp', failure: /no HTTP response.*\/index\.css/ },
+  { label: '200 HTML served for CSS', heading: 'Phim tại rạp', status: 200, contentType: 'text/html; charset=utf-8',
     failure: /Invalid Content-Type.*\/index\.css.*expected text\/css, received text\/html/ },
-  { label: '200 HTML served for JavaScript', heading: 'Phim', status: 200, file: 'index.js', type: 'Script', contentType: 'text/html',
+  { label: '200 HTML served for JavaScript', heading: 'Phim tại rạp', status: 200, file: 'index.js', type: 'Script', contentType: 'text/html',
     failure: /Invalid Content-Type.*\/index\.js.*expected a JavaScript MIME type, received text\/html/ },
-  { label: 'missing Content-Type despite a browser MIME guess', heading: 'Phim', status: 200,
+  { label: 'missing Content-Type despite a browser MIME guess', heading: 'Phim tại rạp', status: 200,
     failure: /Invalid Content-Type.*\/index\.css.*received \(missing\)/ },
 ])('measures the bundle with $label', async ({ heading, status, file = 'index.css', type = 'Stylesheet', contentType,
-  base64Encoded = false, duplicate, mismatch, bodyUnavailable, unfinished, failure, overBudget = false }) => {
+  base64Encoded = false, duplicate, mismatch, bodyUnavailable, unfinished, failure, overBudget = false, external }) => {
   const dist = await mkdtemp(resolve(tmpdir(), 'perf-bundle-'));
   try {
     const localBody = overBudget
@@ -89,6 +91,11 @@ test.each([
         }
         emitAsset('asset', `${origin}/${file}`);
         if (duplicate) emitAsset('duplicate', `${origin}/${file}?variant=2`);
+        if (external) {
+          emitAsset('first-cdn-css', 'https://cdn.example.test/font?family=one');
+          emitAsset('second-cdn-css', 'https://cdn.example.test/font?family=two');
+          emitAsset('repeated-cdn-css', 'https://cdn.example.test/font?family=two');
+        }
         return { status: () => 200 };
       },
       waitForTimeout: vi.fn(),
@@ -105,15 +112,17 @@ test.each([
     } else {
       const gzipBytes = gzipSync(localBody).length;
       if (overBudget) expect(gzipBytes).toBeGreaterThan(250000);
-      await expect(result).resolves.toMatchObject({ passed: !overBudget, assetCount: 1, totalGzipBytes: gzipBytes });
+      const assetCount = external ? 3 : 1;
+      await expect(result).resolves.toMatchObject({ passed: !overBudget, assetCount, totalGzipBytes: gzipBytes * assetCount });
       expect(send).toHaveBeenCalledWith('Network.getResponseBody', { requestId: 'asset' });
       if (duplicate) expect(send).toHaveBeenCalledWith('Network.getResponseBody', { requestId: 'duplicate' });
       const report = await readFile(reportPath, 'utf8');
       expect(JSON.parse(report)).toMatchObject({ passed: !overBudget });
       expect(report).not.toContain(localBody);
+      if (external) expect(report).not.toContain('family=');
     }
     expect(page.locator).toHaveBeenCalledWith('main');
-    expect(getByRole).toHaveBeenCalledWith('heading', { level: 1, name: 'Phim', exact: true });
+    expect(getByRole).toHaveBeenCalledWith('heading', { level: 1, name: 'Phim tại rạp', exact: true });
   } finally {
     await rm(dist, { recursive: true, force: true });
   }

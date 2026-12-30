@@ -1,12 +1,9 @@
-import { Router } from "express";
-import swaggerUi from "swagger-ui-express";
-import { readFileSync } from "node:fs";
 import { readConfig } from "../../../packages/server/config.js";
 import { databaseProbe, openDatabase } from "../../../packages/server/db.js";
-import { createApp, listen } from "../../../packages/server/http.js";
+import { listen } from "../../../packages/server/http.js";
 import { readServiceKey, readServiceSecret } from "../../../packages/server/service-auth.js";
 import { startQueueWorker } from "../../../packages/server/queue-worker.js";
-import { createPaymentRouter } from "./modules/payments/routes.js";
+import { createPaymentApp } from "./app.js";
 import { createPaymentService } from "./modules/payments/service.js";
 import { createRefundService } from "./modules/refunds/service.js";
 import { readWebhookConfig } from "./modules/webhooks/config.js";
@@ -29,22 +26,14 @@ const outbound = {
 const db = openDatabase(config.database);
 const refunds = createRefundService({ db });
 const webhookQueue = createWebhookQueue({ db, deliver: createWebhookSender(outbound) });
-const apiRouter = createPaymentRouter({
-  ...inbound, simulationEnabled, payments: createPaymentService({ db }), refunds,
-});
-const spec = JSON.parse(readFileSync(new URL("../../../contracts/openapi.payment.json", import.meta.url)));
-spec.servers = [{ url: "/api/v1" }];
-const pageRouter = Router();
-pageRouter.get("/openapi.json", (_req, res) => res.json(spec));
-pageRouter.use("/docs", swaggerUi.serve, swaggerUi.setup(spec, {
-  swaggerOptions: { validatorUrl: null, supportedSubmitMethods: [] },
-}));
 
 try {
   await webhookQueue.recover();
-  const app = createApp({
-    serviceName: "payment", logLevel: config.logLevel,
-    probe: databaseProbe(db, "cinema_payment", "payments"), apiRouter, pageRouter,
+  const app = createPaymentApp({
+    logLevel: config.logLevel,
+    trustProxyHops: config.trustProxyHops,
+    probe: databaseProbe(db, "cinema_payment", "payments"),
+    inbound, simulationEnabled, payments: createPaymentService({ db }), refunds,
   });
   const stoppers = [];
   const server = listen(app, db, config.port, {

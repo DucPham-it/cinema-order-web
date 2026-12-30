@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { withRequestId } from "../../../packages/server/request-context.js";
 import { createNotificationClient } from "../src/modules/auth/notification-client.js";
 
 const { privateKey } = generateKeyPairSync("ed25519");
@@ -15,6 +16,21 @@ function sendWithResponse(response) {
 }
 
 describe("notification client", () => {
+  it("keeps 429 retryable and propagates a stable request ID without changing idempotency", async () => {
+    const eventId = "00000000-0000-4000-8000-000000000001";
+    const requestId = "00000000-0000-4000-8000-000000000002";
+    const observed = [];
+    const send = createNotificationClient({ env, fetchImpl: async (_url, { headers }) => {
+      observed.push([headers["X-Request-Id"], headers["Idempotency-Key"]]);
+      return new Response(null, { status: 429 });
+    } });
+    const sendJob = () => send(eventId, {}, AbortSignal.timeout(5000));
+    const retry = { status: "retry", code: "NOTIFICATION_HTTP_429" };
+    await expect(sendJob()).resolves.toEqual(retry);
+    await expect(withRequestId(requestId, sendJob)).resolves.toEqual(retry);
+    expect(observed).toEqual([[eventId, eventId], [requestId, eventId]]);
+  });
+
   it.each(["IDEMPOTENCY_MISMATCH", "DELIVERY_RETRY_EXHAUSTED"])(
     "preserves the original HTTP 409 error code %s",
     async (code) => {

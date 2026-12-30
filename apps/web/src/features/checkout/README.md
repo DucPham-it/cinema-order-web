@@ -13,6 +13,8 @@ N5 gắn `bookingRoutes` từ [booking-routes.js](booking-routes.js) vào Data R
 
 ## Theo dõi thanh toán và hủy vé
 
+`CheckoutPage` chuẩn bị đơn. `PaymentPanel` gọi Core để tạo và mô phỏng thanh toán. `LookupPage` và các màn lịch sử dùng lại phần chi tiết đơn, theo dõi trạng thái và `TicketList`. Khách vãng lai đọc đơn qua lookup với booking code. Customer đọc đơn và vé của mình qua `/api/v1/me/bookings` và các route đơn tương ứng trong [Booking API](../../../../../services/api/src/modules/booking/README.md).
+
 HTTP 202 chưa xác nhận thanh toán. Nếu Core trả 409 `BOOKING_NOT_PAYABLE` hoặc `PAYMENT_OUTCOME_CONFLICT`, giao diện ngừng nhận thao tác thanh toán và đọc lại đơn. Chỉ trạng thái Core trả về mới quyết định hiển thị vé hay hướng dẫn đặt lại.
 
 [BookingStatusCheck](../bookings/booking-status-check.jsx) đọc ngay sau mô phỏng và chờ 1,5 giây trước lần đọc đầu tiên khi hủy. Các lần kiểm tra tự động giãn dần và có giới hạn để không dùng hết 10 lượt tra cứu Guest/phút/IP. Khi gặp 429, mỗi lần đọc thử lại tối đa hai lần theo `Retry-After` (giây), mặc định 60 giây. Nút **Kiểm tra trạng thái** chỉ đọc đơn, không gửi lại giao dịch hay yêu cầu hủy.

@@ -82,7 +82,7 @@ So sánh này áp dụng cho entry React/Vite CSR và Express + React static mar
 ## Lighthouse trang chủ và bundle
 
 - `--mode lighthouse` chạy Lighthouse desktop với simulated throttling. Mỗi lượt có Chrome profile mới và JSON tại `lighthouse/home-N.json`. Median mục tiêu từ 80 điểm.
-- `--mode bundle` đọc response body của JS/CSS trang chủ qua CDP, đối chiếu với file trong `--dist`, rồi tính gzip cho mỗi file duy nhất. Build local phải khớp build đã deploy. Kết quả trong `bundle-raw.json`, mục tiêu tối đa 250.000 byte gzip.
+- `--mode bundle` đọc response body của JS/CSS trang chủ qua CDP rồi tính gzip. Asset cùng origin được đối chiếu với `--dist` và tính một lần theo file. Asset ngoài origin như CSS Google Fonts được tính theo response thực tế, với mỗi URL khác nhau tính riêng. Kết quả trong `bundle-raw.json`, mục tiêu tối đa 250.000 byte gzip.
 - `--mode all` chạy cả ba. Nếu lỗi runtime, `summary.json` ghi `completed: false` và CLI thoát mã 1. `--strict` trả mã 2 khi trượt ngưỡng Lighthouse, trượt ngưỡng bundle hoặc hai trang benchmark không tương đương. Dùng `node scripts/perf/web.mjs --help` để xem toàn bộ tùy chọn.
 
 ## Kiểm thử chức năng

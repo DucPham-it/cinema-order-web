@@ -55,8 +55,8 @@ jobs:
           git diff --exit-code -- contracts/
       - name: Verify isolated PostgreSQL and prepare owner suites
         env:
-          W2_MIGRATE_SCRIPT: ${{ vars.W2_MIGRATE_SCRIPT }}
-          W2_SEED_SCRIPT: ${{ vars.W2_SEED_SCRIPT }}
+          W2_MIGRATE_SCRIPT: database/migrate-w3.mjs
+          W2_SEED_SCRIPT: database/seed-w3.mjs
           W2_API_PERF: ${{ vars.W2_API_PERF }}
         run: |
           node scripts/ci-postgres.mjs
@@ -159,6 +159,57 @@ jobs:
             playwright-report/
             test-results/
           if-no-files-found: warn
+  compose-e2e:
+    name: Compose E2E (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [auth-staff, auth-customer, operations, booking, admin-cancel]
+    env:
+      W2_COMPOSE_PROJECT: cinema-w2-test-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.group }}
+      W2_MIGRATE_SCRIPT: database/migrate-w3.mjs
+      W2_SEED_SCRIPT: database/seed-w3.mjs
+      E2E_GROUP: ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start disposable Compose project
+        id: stack
+        run: |
+          set -eu
+          dc=(docker compose -p "$W2_COMPOSE_PROJECT" -f docker-compose.w2-test.yml)
+          existing=$("${dc[@]}" ps -aq)
+          test -z "$existing"
+          echo "owned=true" >> "$GITHUB_OUTPUT"
+          node scripts/w2-compose.mjs
+      - name: Run the Compose suite
+        run: node scripts/w2-compose-check.mjs "$E2E_GROUP"
+      - name: Remove this job's Compose project
+        if: always() && steps.stack.outputs.owned == 'true'
+        run: docker compose -p "$W2_COMPOSE_PROJECT" -f docker-compose.w2-test.yml down -v
+      - name: Scan the aggregate report
+        id: report
+        if: always()
+        run: |
+          report="test-results/n5-compose/$E2E_GROUP.json"
+          if [ -f "$report" ]; then
+            python3 scripts/check-artifacts.py "$report"
+            echo "safe=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upload aggregate report
+        if: always() && steps.report.outputs.safe == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-e2e-${{ matrix.group }}
+          path: test-results/n5-compose/${{ matrix.group }}.json
+          if-no-files-found: error
   compose-acceptance:
     name: Compose and real Core smoke
     runs-on: ubuntu-latest

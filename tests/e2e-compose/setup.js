@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { checkStack, testOrigin } from "./readiness.js";
+import { checkStack, composeArgs, testOrigin } from "./readiness.js";
 
 export default async function setup() {
   const docker = (...args) => execFileSync("docker", args, { encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "pipe"] });
   let containers;
   try {
-    const ids = docker("compose", "-p", "cinema-w2-test", "-f", "docker-compose.w2-test.yml", "ps", "-aq").trim();
+    const ids = docker(...composeArgs, "ps", "-aq").trim();
     if (ids) containers = JSON.parse(docker("inspect", ...ids.split(/\s+/)));
   } catch {
     throw new Error("Docker unavailable. Start the isolated W2 test stack before running Compose tests.");

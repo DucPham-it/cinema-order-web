@@ -38,6 +38,10 @@ Notification chỉ lưu metadata cần thiết, không lưu raw action URL, QR t
 
 ## API nội bộ và bảo mật
 
+Đọc đặc tả đã sinh tại `/openapi.json` hoặc mở Swagger UI tại `/docs/` trên cổng Notification (mặc định `3002` khi chạy riêng). Swagger tắt gửi request thử. Endpoint gửi thư vẫn yêu cầu API key và Service JWT.
+
+API trả `429 RATE_LIMITED` kèm `RateLimit` và `Retry-After` khi hết quota. Cửa sổ một giây cho phép 20 request/IP với lưu lượng không khớp API key, 120 request có key Core trên toàn API và 60 request đã xác thực trên route gửi thư. `/health` và Swagger nằm ngoài quota. Core xử lý 429 như lỗi tạm thời và thử lại bằng cùng khóa idempotency.
+
 ### Endpoint
 
 `POST /api/v1/internal/notifications`

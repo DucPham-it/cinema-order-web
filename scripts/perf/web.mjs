@@ -13,7 +13,7 @@ import { missing, movieFacts, posterSource, stylesheet } from '../../packages/mo
 const execFileAsync = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const defaultManifest = 'database/perf-fixture/manifest.json';
-const homeHeading = 'Phim';
+const homeHeading = 'Phim tại rạp';
 const movieSelector = '[data-benchmark-movie]';
 const metricKeys = ['ttfbMs', 'fcpMs', 'lcpMs', 'domContentLoadedMs', 'headingMs',
   'transferredBytes', 'requestCount', 'javascriptTransferredBytes'];
@@ -280,7 +280,8 @@ async function capture(context, page, navigate, expectedTitle, o, measureAssets)
       .filter(([, { url, type }]) => type === 'Script' || type === 'Stylesheet' || /\.(?:js|mjs|css)$/i.test(new URL(url).pathname))
       .map(([requestId, { url, type, mimeType, contentType, status, error, finished }]) => {
         const parsed = new URL(url);
-        return { requestId, finished, url: parsed.origin + parsed.pathname, type, mimeType, contentType, status, error };
+        const path = parsed.origin + parsed.pathname;
+        return { requestId, finished, url: path, assetKey: path + parsed.search, type, mimeType, contentType, status, error };
       });
     return {
       status: response.status(), ...metrics,
@@ -402,7 +403,7 @@ export function localAssetPath(dist, pathname) {
 async function measureBundleAssets(session, assets, o) {
   if (!assets.length) throw new Error('No JS/CSS assets observed. Verify the actual Vite production build is being served.');
   const verifiedFiles = new Map();
-  for (const { requestId, finished, url, type, contentType, status, error } of assets) {
+  for (const { requestId, finished, url, assetKey, type, contentType, status, error } of assets) {
     if (error || !Number.isInteger(status) || status < 200 || status >= 300) {
       const reason = Number.isInteger(status) ? `HTTP ${status}` : 'no HTTP response';
       throw new Error(`Initial JS/CSS request failed (${reason}${error ? `, ${error}` : ''}): ${url}`);
@@ -414,24 +415,30 @@ async function measureBundleAssets(session, assets, o) {
       const expected = isStylesheet ? 'text/css' : 'a JavaScript MIME type';
       throw new Error(`Invalid Content-Type for ${url}: expected ${expected}, received ${mime || '(missing)'}`);
     }
-    if (parsed.origin !== o.origin) throw new Error(`External initial JS/CSS cannot be sized from dist: ${url}`);
     if (!finished) throw new Error(`Initial JS/CSS response did not finish: ${url}`);
 
-    const file = localAssetPath(o.dist, parsed.pathname);
-    const path = relative(o.dist, file).replaceAll(sep, '/');
-    let bytes = verifiedFiles.get(path);
-    if (!bytes) {
-      bytes = await readFile(file).catch(() => null);
-      if (!bytes) throw new Error(`Built asset missing: ${path}. N5 build and deployed origin must match.`);
-    }
     const response = await session.send('Network.getResponseBody', { requestId }).catch((cause) => {
       throw new Error(`Cannot read initial JS/CSS response body: ${url}`, { cause });
     });
     const servedBytes = Buffer.from(response.body, response.base64Encoded ? 'base64' : 'utf8');
+    if (parsed.origin !== o.origin) {
+      // A CDN stylesheet has no dist equivalent. Count the actual response and
+      // retain query variants as distinct assets without publishing the query.
+      const previous = verifiedFiles.get(assetKey);
+      if (previous && !servedBytes.equals(previous.bytes)) {
+        throw new Error(`External initial asset changed during the measurement: ${parsed.origin}${parsed.pathname}`);
+      }
+      verifiedFiles.set(assetKey, { bytes: servedBytes, path: url });
+      continue;
+    }
+    const file = localAssetPath(o.dist, parsed.pathname);
+    const path = relative(o.dist, file).replaceAll(sep, '/');
+    const bytes = verifiedFiles.get(path)?.bytes ?? await readFile(file).catch(() => null);
+    if (!bytes) throw new Error(`Built asset missing: ${path}. N5 build and deployed origin must match.`);
     if (!servedBytes.equals(bytes)) throw new Error(`Served asset does not match dist: ${url} (${path})`);
-    verifiedFiles.set(path, bytes);
+    verifiedFiles.set(path, { bytes, path });
   }
-  return [...verifiedFiles].map(([path, bytes]) =>
+  return [...verifiedFiles.values()].map(({ path, bytes }) =>
     ({ path, rawBytes: bytes.length, gzipBytes: gzipSync(bytes).length }));
 }
 export async function bundle(o, chromium) {
@@ -446,7 +453,7 @@ export async function bundle(o, chromium) {
       const { files, transferredBytes } = await capture(context, page,
         () => page.goto(`${o.origin}/`, { waitUntil: 'load', timeout: o.timeoutMs }), homeHeading, o, measureBundleAssets);
       const totalGzipBytes = files.reduce((s, f) => s + f.gzipBytes, 0);
-      const result = { test: 'PERF-BUNDLE-01', url: `${o.origin}/`, method: 'initial cold-home JS/CSS response bodies verified against dist via CDP, gzipSync default level',
+      const result = { test: 'PERF-BUNDLE-01', url: `${o.origin}/`, method: 'initial cold-home JS/CSS response bodies via CDP, matching local assets against dist, gzipSync default level',
         files, totalGzipBytes, thresholdBytes: 250000, passed: totalGzipBytes <= 250000,
         browserTransferredBytes: transferredBytes, assetCount: files.length };
       await jsonWrite(join(o.outputDir, 'bundle-raw.json'), result);
