@@ -313,5 +313,21 @@ test("PostgreSQL 17 Knex migration and seed compatibility", {
     } finally {
       await client.query("RESET ROLE");
     }
+
+    // Schema fingerprint must detect missing or altered RLS policy role, USING, or WITH CHECK.
+    const expectedFingerprint = legacySchemas.at(-1);
+    assert.equal(await schemaFingerprint(client), expectedFingerprint);
+
+    for (const driftSql of [
+      "ALTER POLICY community_posts_core_access ON cinema_core.posts TO PUBLIC",
+      "ALTER POLICY community_posts_core_access ON cinema_core.posts USING (false)",
+      "ALTER POLICY community_posts_core_access ON cinema_core.posts WITH CHECK (false)",
+      "DROP POLICY community_posts_core_access ON cinema_core.posts",
+    ]) {
+      await client.query(driftSql);
+      assert.notEqual(await schemaFingerprint(client), expectedFingerprint, `expected fingerprint drift for: ${driftSql}`);
+      await client.query(await loadSql("012_community_rls_policies.sql"));
+      assert.equal(await schemaFingerprint(client), expectedFingerprint);
+    }
   });
 });
