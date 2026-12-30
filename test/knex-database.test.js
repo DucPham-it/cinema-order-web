@@ -6,11 +6,11 @@ import { test } from "node:test";
 import { Client } from "pg";
 import { seedEnv } from "../scripts/lib/test-env.mjs";
 import { testDatabaseUrl, withLocalDatabase, runtimeRoles } from "../database/local-database.mjs";
-import { migrateWeek3, migrations, schemaFingerprint } from "../database/w3-migrations.mjs";
+import { migrateLocalSchema, migrations, schemaFingerprint } from "../database/knex-migrations.mjs";
 import { loadSql, withoutTransaction } from "../database/local-sql.mjs";
 import legacySchemas from "../database/legacy-schemas.json" with { type: "json" };
 
-const runners = ["migrate-w3", "seed-w3", "migrate-demo", "seed-demo"];
+const runners = ["migrate-test", "seed-test", "migrate-demo", "seed-demo"];
 const exec = promisify(execFile);
 
 test("isolated migration and seed entry points reject unsafe settings without exposing credentials", () => {
@@ -120,7 +120,7 @@ test("PostgreSQL 17 Knex migration and seed compatibility", {
     return { client, url };
   }
 
-  const migrate = url => withLocalDatabase(url, null, migrateWeek3);
+  const migrate = url => withLocalDatabase(url, null, migrateLocalSchema);
   const fixtureEnv = seedEnv();
   const run = (script, url, settings = {}) => exec(process.execPath, [`database/${script}.mjs`], {
     env: { ...process.env, ...fixtureEnv, NODE_ENV: "test", DATABASE_URL: url.href, ...settings },
@@ -146,14 +146,14 @@ test("PostgreSQL 17 Knex migration and seed compatibility", {
 
   await t.test("fresh CLI migration and seed are repeatable, preserve fixture IDs and rollback seed failures", async t => {
     const { client, url } = await database(t);
-    await run("migrate-w3", url);
+    await run("migrate-test", url);
     assert.equal(await schemaFingerprint(client), legacySchemas.at(-1));
     assert.deepEqual(await migrate(url), { adopted: [], applied: [] });
     await insertExtraMovie(client);
 
     // Fail at the last seed module, after catalog, accounts, bookings and tickets.
     await client.query("ALTER TABLE cinema_payment.payments ADD CONSTRAINT reject_seeds CHECK (false)");
-    await assert.rejects(run("seed-w3", url), error => {
+    await assert.rejects(run("seed-test", url), error => {
       assert.match(error.stderr, /Local test seed failed/);
       for (const secret of Object.values(fixtureEnv)) assert.equal(error.stderr.includes(secret), false);
       return true;
@@ -162,7 +162,7 @@ test("PostgreSQL 17 Knex migration and seed compatibility", {
     for (const table of fixtureTables) assert.deepEqual(rolledBack[table], table === "cinema_core.movies" ? [extraMovie] : []);
     await client.query("ALTER TABLE cinema_payment.payments DROP CONSTRAINT reject_seeds");
 
-    await run("seed-w3", url);
+    await run("seed-test", url);
     const ids = await fixtureIds(client);
     assert.equal(ids["cinema_core.users"].length, 7);
     assert.equal(ids["cinema_core.movies"].length, 6);
@@ -171,7 +171,7 @@ test("PostgreSQL 17 Knex migration and seed compatibility", {
     assert.equal(ids["cinema_payment.payments"].length, 3);
     assert.ok(ids["cinema_core.movies"].includes(extraMovie));
     assert.ok(ids["cinema_core.seats"].length > 0 && ids["cinema_core.showtimes"].length > 0);
-    await run("seed-w3", url);
+    await run("seed-test", url);
     assert.deepEqual(await fixtureIds(client), ids);
 
     for (const [index, role] of runtimeRoles.entries()) {
@@ -257,8 +257,8 @@ test("PostgreSQL 17 Knex migration and seed compatibility", {
 
   await t.test("enables community RLS policies idempotently and grants cinema_core_app full DML access", async t => {
     const { client, url } = await database(t);
-    await run("migrate-w3", url);
-    await run("seed-w3", url);
+    await run("migrate-test", url);
+    await run("seed-test", url);
 
     // Re-running the standalone RLS SQL when policies already exist must succeed idempotently.
     await client.query(await loadSql("012_community_rls_policies.sql"));

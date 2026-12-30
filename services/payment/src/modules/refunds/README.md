@@ -1,5 +1,21 @@
 # Refunds
 
-`POST /api/v1/internal/payments/{paymentId}/refunds` nhận hoàn toàn phần. `refundRef` định danh yêu cầu hoàn xuyên suốt các lần retry. Bảng `cinema_payment.refunds` có unique trên `refund_ref` và `payment_id`. Worker ghi trạng thái hoàn, cập nhật giao dịch nếu hoàn thành công và tạo webhook trong cùng transaction. Khi dùng hết bốn lượt thất bại, giao dịch vẫn là `succeeded` và worker phát `refund.failed`.
+Nhận yêu cầu hoàn tiền từ Core, áp dụng idempotency và ghi sự kiện gửi trạng thái về Core.
 
-Test tiêm lỗi mô phỏng qua `shouldFail` khi tạo service. Chạy bộ tích hợp bằng lệnh trong [README Payment](../../../README.md#kiểm-thử).
+## Giao diện
+
+Các đường dẫn HTTP dưới `/api/v1`.
+
+`POST /internal/payments/:paymentId/refunds`, scope `payments:refund`.
+
+## Dữ liệu
+
+`cinema_payment.refunds`, `cinema_payment.payments` và `cinema_payment.webhook_deliveries`.
+
+## Kiểm thử
+
+Chạy từ thư mục gốc.
+
+```sh
+npx vitest run services/payment/test/payment-api.integration.test.js services/payment/test/core-payment.integration.test.js
+```

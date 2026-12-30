@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { buildSpecs } from "../registry/build.mjs";
 import { operationsModule } from "../schemas/operations.metadata.js";
 
-test("registering N2 Operations preserves public operation IDs, permissions, parameter examples and errors", () => {
+test("registering Operations preserves public operation IDs, permissions, parameter examples and errors", () => {
   const baselines = Object.fromEntries(["core", "payment", "notification"].map((service) => [
     service, JSON.parse(readFileSync(new URL(`../baseline/openapi.${service}.json`, import.meta.url), "utf8")),
   ]));

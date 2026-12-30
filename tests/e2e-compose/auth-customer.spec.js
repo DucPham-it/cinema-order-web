@@ -106,11 +106,11 @@ async function submitLogin(page, email, password) {
 }
 
 test(
-  "W3-N1-AC13: Customer registers, verifies email, logs in, refreshes and logs out",
+  "Customer registers, verifies email, logs in, refreshes and logs out",
   async ({ page, request, context }) => {
-    const email = `n1-${randomUUID()}@example.test`;
+    const email = `customer-auth-${randomUUID()}@example.test`;
     const password = `Aa1!${randomUUID()}`;
-    const fullName = "N1 E2E Customer";
+    const fullName = "E2E Customer";
 
     // 1. Register through the real SPA.
     await page.goto("/register");
@@ -177,7 +177,7 @@ test(
       .toContainText("Email đã xác thực");
 
     
-// W3-N1-AC13: Verification token cannot be reused.
+// Verification token cannot be reused.
 await page.goto(verificationUrl.href);
 
 const replayed = waitForPost(
@@ -242,7 +242,7 @@ await expect(page.getByRole("alert")).toBeVisible();
     expect(data.user).not.toHaveProperty("password_hash");
 
 
-    // W3-N1-AC13: Customer cannot access operational APIs.
+    // Customer cannot access operational APIs.
     const headers = {
     Authorization: `Bearer ${data.accessToken}`,
     };
@@ -343,14 +343,14 @@ await expect(page.getByRole("alert")).toBeVisible();
 
 
 test(
-  "W3-N1-AC04: Customer profile and password reset UI",
+  "Customer profile and password reset UI",
   async ({ page, request, context }) => {
-    const email = `n1-profile-${randomUUID()}@example.test`;
+    const email = `customer-profile-${randomUUID()}@example.test`;
     const password = `Aa1!${randomUUID()}`;
     const newPassword = `Bb2!${randomUUID()}`;
 
-    const fullName = "N1 Profile Customer";
-    const updatedName = "N1 Updated Customer";
+    const fullName = "Profile Customer";
+    const updatedName = "Updated Customer";
     const phone = "0901234567";
 
     // 1. Prepare an isolated verified Customer.
@@ -613,18 +613,18 @@ test(
 );
 
 test(
-  "W3-N1-AC04: Checkout autofill, Guest isolation and booking ownership",
+  "Checkout autofill, Guest isolation and booking ownership",
   async ({ page, request }) => {
-    const email = process.env.W3_E2E_CUSTOMER_EMAIL;
-    const otherEmail = process.env.W3_E2E_OTHER_EMAIL;
-    const password = process.env.W3_SEED_PASSWORD;
-    const showtimeId = process.env.W3_E2E_FREE_SHOWTIME_ID;
+    const email = process.env.E2E_BOOKING_CUSTOMER_EMAIL;
+    const otherEmail = process.env.E2E_BOOKING_OTHER_EMAIL;
+    const password = process.env.TEST_SEED_PASSWORD;
+    const showtimeId = process.env.E2E_BOOKING_FREE_SHOWTIME_ID;
 
     expect(Boolean(
       email && otherEmail && password && showtimeId,
     )).toBe(true);
 
-    const fullName = "N1 Checkout Customer";
+    const fullName = "Checkout Customer";
     const phone = "0901234567";
 
     // 1. Find an available seat for a Guest booking.

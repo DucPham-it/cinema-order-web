@@ -32,7 +32,7 @@ const UUID_9 = "00000000-0000-4000-8000-000000000009";
 
 const SAMPLE_TOKEN = "A".repeat(43);
 
-describe("W2-N3-AC02: Hold schemas & headers", () => {
+describe("Hold schemas & headers", () => {
   it("validates Idempotency-Key and optional X-Guest-Session headers", () => {
     expect(
       createHoldHeadersSchema.safeParse({
@@ -106,7 +106,7 @@ describe("W2-N3-AC02: Hold schemas & headers", () => {
   });
 });
 
-describe("W2-N3-AC02: Booking, Pricing & Contact schemas", () => {
+describe("Booking, Pricing & Contact schemas", () => {
   const validContact = {
     name: "Nguyễn Linh",
     email: "linh@example.test",
@@ -188,7 +188,7 @@ describe("W2-N3-AC02: Booking, Pricing & Contact schemas", () => {
   });
 });
 
-describe("W2-N3-AC02: Ticket canonical QR & privacy boundaries", () => {
+describe("Ticket canonical QR & privacy boundaries", () => {
   it("accepts only canonical 8-char alphabet-27 qrToken or null (rejects raw check-in formats)", () => {
     expect(canonicalQrTokenSchema.safeParse("K7M9Q3XA").success).toBe(true);
     // Lowercase, dash, whitespace, and ambiguous chars (0, 1, O, I, L, 2, 5, S, Z) must fail canonical schema
@@ -294,7 +294,7 @@ describe("W2-N3-AC02: Ticket canonical QR & privacy boundaries", () => {
   });
 });
 
-describe("W2-N3-AC02: Route metadata parity with contracts/openapi.core.json", () => {
+describe("Route metadata parity with contracts/openapi.core.json", () => {
   const openapi = JSON.parse(
     readFileSync(
       new URL("../../../contracts/openapi.core.json", import.meta.url),

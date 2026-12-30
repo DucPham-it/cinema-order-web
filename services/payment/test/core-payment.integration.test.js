@@ -15,8 +15,8 @@ import { paymentTable } from "../src/modules/payments/repository.js";
 import { createRefundService } from "../src/modules/refunds/service.js";
 import { createWebhookQueue, createWebhookSender } from "../src/modules/webhooks/service.js";
 
-const coreUrl = process.env.W3_CORE_TEST_DATABASE_URL;
-const paymentUrl = process.env.W3_PAYMENT_TEST_DATABASE_URL;
+const coreUrl = process.env.CORE_PAYMENT_TEST_DATABASE_URL;
+const paymentUrl = process.env.PAYMENT_WEBHOOK_TEST_DATABASE_URL;
 const issuer = "cinema-services";
 const cinemaPath = "/api/v1";
 const callback = cinemaPath + "/internal/payment-events";
@@ -25,7 +25,7 @@ function dbForTest(value, database) {
   const url = new URL(value);
   if (!["postgresql:", "postgres:"].includes(url.protocol) || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
       url.pathname !== "/" + database || url.search || url.hash) {
-    throw new Error("W3 test requires the dedicated local database " + database);
+    throw new Error("Payment integration requires the dedicated local database " + database);
   }
   return knex({ client: "pg", connection: url.href, pool: { min: 0, max: 4 } });
 }
@@ -34,10 +34,10 @@ async function seedShowtime(db) {
   const [cinema, auditorium, movie, showtime, seat, freeShowtime] = Array.from({ length: 6 }, () => randomUUID());
   const later = hours => new Date(Date.now() + hours * 3_600_000);
   const table = name => db.withSchema("cinema_core").table(name);
-  await table("cinemas").insert({ id: cinema, name: "Cinema W3", address: "Test" });
-  await table("auditoriums").insert({ id: auditorium, cinema_id: cinema, name: "W3" });
+  await table("cinemas").insert({ id: cinema, name: "Payment Integration Cinema", address: "Test" });
+  await table("auditoriums").insert({ id: auditorium, cinema_id: cinema, name: "Payment Integration Room" });
   await table("movies").insert({
-    id: movie, title: "W3 fixture", slug: "w3-fixture-" + movie, synopsis: "Test", duration_minutes: 90,
+    id: movie, title: "Payment Integration Movie", slug: "payment-integration-" + movie, synopsis: "Test", duration_minutes: 90,
     age_rating: "P", release_date: "2026-01-01", status: "now_showing",
   });
   await table("showtimes").insert([

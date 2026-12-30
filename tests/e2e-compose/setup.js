@@ -8,9 +8,9 @@ export default async function setup() {
     const ids = docker(...composeArgs, "ps", "-aq").trim();
     if (ids) containers = JSON.parse(docker("inspect", ...ids.split(/\s+/)));
   } catch {
-    throw new Error("Docker unavailable. Start the isolated W2 test stack before running Compose tests.");
+    throw new Error("Docker unavailable. Start the isolated Compose test stack before running Compose tests.");
   }
-  if (!containers) throw new Error("Missing cinema-w2-test stack. No fallback to demo or mock.");
+  if (!containers) throw new Error("Missing cinema-integration-test stack. No fallback to demo or mock.");
   checkStack(containers);
   const page = await fetch(testOrigin + "/login", { signal: AbortSignal.timeout(5000), redirect: "error" });
   if (!page.ok || !page.headers.get("content-type")?.includes("text/html")) throw new Error("SPA not ready");

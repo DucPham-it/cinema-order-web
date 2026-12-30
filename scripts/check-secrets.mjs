@@ -30,11 +30,11 @@ for (const file of readdirSync("apps/web").filter(file => /^\.env(?:\..+)?$/.tes
 if (hasPrivateFrontendVariable(process.env)) findings.push("process environment: private variable exposed with VITE_ prefix");
 const knownValues = sources.flatMap(source => privateNames.map(name => source[name])).filter(Boolean);
 // JS strings and source maps may escape quotes and backslashes in a configured password.
-const seedPasswords = sources.flatMap(source => [source.W3_SEED_PASSWORD, source.DEMO_SEED_PASSWORD])
+const seedPasswords = sources.flatMap(source => [source.TEST_SEED_PASSWORD, source.W3_SEED_PASSWORD, source.DEMO_SEED_PASSWORD])
   .filter(value => value?.length >= 8)
   .flatMap(value => [value, JSON.stringify(value).slice(1, -1)]);
 const testCredentials = {
-  checkInCodes: sources.map(source => source.W3_N2_CHECK_IN_CODE).filter(Boolean),
+  checkInCodes: sources.flatMap(source => [source.E2E_CHECK_IN_CODE, source.W3_N2_CHECK_IN_CODE]).filter(Boolean),
   seedPasswords: [...new Set(seedPasswords)],
 };
 function inspectBundle(directory) {

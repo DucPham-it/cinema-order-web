@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { testOrigin } from "./readiness.js";
 
-test("W2 SPA loads the Core catalog through the Compose proxy", async ({ page }) => {
+test("SPA loads the Core catalog through the Compose proxy", async ({ page }) => {
   await page.route("**/*", route => new URL(route.request().url()).origin === testOrigin
     ? route.continue() : route.abort());
   const catalog = page.waitForResponse(r => new URL(r.url()).pathname === "/api/v1/movies");

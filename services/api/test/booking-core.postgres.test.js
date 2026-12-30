@@ -670,7 +670,7 @@ function paymentOutbox(bookingId) {
       });
     });
 
-    test("W3-N1-AC18: Hold limiter blocks request 31 without mutating DB", async () => {
+    test("Hold limiter blocks request 31 without mutating DB", async () => {
       const firstSeat = fixtures.seats[0].id;
       const secondSeat = fixtures.seats[1].id;
 
@@ -850,7 +850,7 @@ function paymentOutbox(bookingId) {
   describe("Core security", () => {
 
     test.each(["staff", "manager", "admin"])(
-      "W3-N1-AC03: %s cannot hold seats or checkout",
+      "%s cannot hold seats or checkout",
       async (role) => {
         const user = await insert(db, "users", {
           role,
@@ -915,7 +915,7 @@ function paymentOutbox(bookingId) {
       },
     );
 
-    test("W3-N1-AC18: Concurrent staff check-ins are limited per account on real Core", async () => {
+    test("Concurrent staff check-ins are limited per account on real Core", async () => {
       const staff = await insert(db, "users", {
         role: "staff",
         cinema_id: fixtures.cinema.id,
@@ -1070,7 +1070,7 @@ function paymentOutbox(bookingId) {
     });
 
 
-    test("W3-N1-AC09: rejects tampered JWT payload", async () => {
+    test("rejects tampered JWT payload", async () => {
       const [header, payload, signature] =
         customerTokens[0].split(".");
 
@@ -1096,7 +1096,7 @@ function paymentOutbox(bookingId) {
         .toBe("UNAUTHENTICATED");
     });
 
-    test("W3-N1-AC09: rejects unsigned JWT with alg none", async () => {
+    test("rejects unsigned JWT with alg none", async () => {
       const [, payload] = customerTokens[0].split(".");
 
       const header = Buffer.from(
@@ -1117,7 +1117,7 @@ function paymentOutbox(bookingId) {
     });
 
 
-    test("W3-N1-AC02: real JWT role and cinema scope", async () => {
+    test("real JWT role and cinema scope", async () => {
       const suffix = randomUUID();
 
       // Create isolated fixtures for another cinema.

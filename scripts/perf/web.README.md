@@ -1,4 +1,4 @@
-# Đo hiệu năng web (W2-N1-AC17)
+# Đo hiệu năng web
 
 ## Hai URL benchmark
 

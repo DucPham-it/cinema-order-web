@@ -39,13 +39,13 @@ jobs:
         run: |
           npm ci
           npm --prefix apps/web ci
-      - name: Check N5 readiness tools and reviewed registry inventory
+      - name: Check release readiness tools and reviewed registry inventory
         run: |
-          node --test test/n5-readiness.test.js test/n5-deployment.test.js test/n5-sandbox.test.js test/n5-cloud-origins.test.js test/n5-release.test.js
-          python3 test/n5-artifacts.py
-          snapshots=(docs/evidence/w3-n5*compose.json)
-          python3 scripts/check-artifacts.py docs/evidence/n5-compose docs/evidence/w3-n5-auth-ui.json "${snapshots[@]}"
-          node scripts/n5-compose-evidence.mjs "${snapshots[@]}"
+          node --test test/release-readiness.test.js test/deployment.test.js test/sandbox.test.js test/cloud-origins.test.js test/compose-evidence.test.js
+          python3 test/artifact-scanner.test.py
+          snapshots=(test/fixtures/compose/*-compose.json)
+          python3 scripts/check-artifacts.py test/fixtures/compose/group-reports test/fixtures/compose/auth-ui.json test/fixtures/compose/admin-cancellation.json "${snapshots[@]}"
+          node scripts/compose-evidence.mjs "${snapshots[@]}"
           node packages/contracts/registry/inventory.mjs
       - name: Generate, lint and reject OpenAPI drift
         run: |
@@ -55,12 +55,12 @@ jobs:
           git diff --exit-code -- contracts/
       - name: Verify isolated PostgreSQL and prepare owner suites
         env:
-          W2_MIGRATE_SCRIPT: database/migrate-w3.mjs
-          W2_SEED_SCRIPT: database/seed-w3.mjs
-          W2_API_PERF: ${{ vars.W2_API_PERF }}
+          TEST_DB_MIGRATION_SCRIPT: database/migrate-test.mjs
+          TEST_DB_SEED_SCRIPT: database/seed-test.mjs
+          API_BENCHMARK_ENABLED: ${{ (vars.API_BENCHMARK_ENABLED || vars.W2_API_PERF) }}
         run: |
           node scripts/ci-postgres.mjs
-          docker compose -f docker-compose.w2-test.yml config --quiet
+          docker compose -f compose.integration.yaml config --quiet
           node scripts/demo-compose.mjs check
       - name: Verify Knex migration and seed on PostgreSQL 17
         env:
@@ -73,12 +73,12 @@ jobs:
           NO_COLOR=1 python3 scripts/check-artifacts.py --run npm run coverage:api | tee "$RUNNER_TEMP/api-tests.log"
           grep -E 'Tests +[0-9]+ passed|^# (pass|fail|skipped) |\.test\.js .*skipped' "$RUNNER_TEMP/api-tests.log" >> "$GITHUB_STEP_SUMMARY" || true
           npm run coverage:check
-      - name: Benchmark N2 API on the initialized test database
-        if: vars.W2_API_PERF == 'true'
+      - name: Benchmark catalog API on the initialized test database
+        if: (vars.API_BENCHMARK_ENABLED || vars.W2_API_PERF) == 'true'
         run: python3 scripts/check-artifacts.py --run node scripts/ci-api-perf.mjs
       - name: Scan perf artifacts
         id: scan_perf
-        if: always() && vars.W2_API_PERF == 'true'
+        if: always() && (vars.API_BENCHMARK_ENABLED || vars.W2_API_PERF) == 'true'
         run: python3 scripts/check-artifacts.py test-results/api-perf/results.json
       - name: Upload benchmark samples and plans
         if: always() && steps.scan_perf.outcome == 'success'
@@ -168,9 +168,9 @@ jobs:
       matrix:
         group: [auth-staff, auth-customer, operations, booking, admin-cancel]
     env:
-      W2_COMPOSE_PROJECT: cinema-w2-test-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.group }}
-      W2_MIGRATE_SCRIPT: database/migrate-w3.mjs
-      W2_SEED_SCRIPT: database/seed-w3.mjs
+      INTEGRATION_COMPOSE_PROJECT: cinema-integration-test-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.group }}
+      TEST_DB_MIGRATION_SCRIPT: database/migrate-test.mjs
+      TEST_DB_SEED_SCRIPT: database/seed-test.mjs
       E2E_GROUP: ${{ matrix.group }}
     steps:
       - uses: actions/checkout@v4
@@ -184,21 +184,21 @@ jobs:
         id: stack
         run: |
           set -eu
-          dc=(docker compose -p "$W2_COMPOSE_PROJECT" -f docker-compose.w2-test.yml)
+          dc=(docker compose -p "$INTEGRATION_COMPOSE_PROJECT" -f compose.integration.yaml)
           existing=$("${dc[@]}" ps -aq)
           test -z "$existing"
           echo "owned=true" >> "$GITHUB_OUTPUT"
-          node scripts/w2-compose.mjs
+          node scripts/start-integration-compose.mjs
       - name: Run the Compose suite
-        run: node scripts/w2-compose-check.mjs "$E2E_GROUP"
+        run: node scripts/compose-e2e-check.mjs "$E2E_GROUP"
       - name: Remove this job's Compose project
         if: always() && steps.stack.outputs.owned == 'true'
-        run: docker compose -p "$W2_COMPOSE_PROJECT" -f docker-compose.w2-test.yml down -v
+        run: docker compose -p "$INTEGRATION_COMPOSE_PROJECT" -f compose.integration.yaml down -v
       - name: Scan the aggregate report
         id: report
         if: always()
         run: |
-          report="test-results/n5-compose/$E2E_GROUP.json"
+          report="test-results/compose-e2e/$E2E_GROUP.json"
           if [ -f "$report" ]; then
             python3 scripts/check-artifacts.py "$report"
             echo "safe=true" >> "$GITHUB_OUTPUT"
@@ -208,19 +208,19 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: compose-e2e-${{ matrix.group }}
-          path: test-results/n5-compose/${{ matrix.group }}.json
+          path: test-results/compose-e2e/${{ matrix.group }}.json
           if-no-files-found: error
   compose-acceptance:
     name: Compose and real Core smoke
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      N5_ACCEPTANCE_PROJECT: n5-accept-${{ github.run_id }}-${{ github.run_attempt }}
-      N5_SANDBOX_LIVE: '1'
-      N5_SANDBOX_BROWSER: '1'
-      N5_SANDBOX_CONTRACT: '1'
-      COMPOSE_PROJECT_NAME: n5-accept-${{ github.run_id }}-${{ github.run_attempt }}
-      N5_AXE: '1'
+      COMPOSE_ACCEPTANCE_PROJECT: compose-accept-${{ github.run_id }}-${{ github.run_attempt }}
+      SANDBOX_TEST_LIVE: '1'
+      SANDBOX_TEST_BROWSER: '1'
+      SANDBOX_TEST_CONTRACT: '1'
+      COMPOSE_PROJECT_NAME: compose-accept-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_ACCEPTANCE_AXE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -235,25 +235,25 @@ jobs:
         id: start
         run: |
           set -eu
-          export COMPOSE_PROJECT_NAME="$N5_ACCEPTANCE_PROJECT"
-          endpoint=$(node scripts/n5-compose-acceptance.mjs --endpoint)
+          export COMPOSE_PROJECT_NAME="$COMPOSE_ACCEPTANCE_PROJECT"
+          endpoint=$(node scripts/compose-acceptance.mjs --endpoint)
           unset DOCKER_CONTEXT
           export DOCKER_HOST="$endpoint"
           printf "DOCKER_HOST=%s\nDOCKER_CONTEXT=\n" "$endpoint" >> "$GITHUB_ENV"
-          dc=(docker compose -f compose.yaml -p "$N5_ACCEPTANCE_PROJECT")
-          node scripts/n5-compose-acceptance.mjs --preflight
+          dc=(docker compose -f compose.yaml -p "$COMPOSE_ACCEPTANCE_PROJECT")
+          node scripts/compose-acceptance.mjs --preflight
           echo "owned=true" >> "$GITHUB_OUTPUT"
           "${dc[@]}" up -d --build --wait --wait-timeout 240
       - name: Verify Core health, Swagger routes, SPA and browser sessions
         run: |
-          node scripts/n5-compose-acceptance.mjs --check-live
-          python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js test/n5-compose-acceptance.test.js
+          node scripts/compose-acceptance.mjs --check-live
+          python3 scripts/check-artifacts.py --run node --test test/sandbox.test.js test/compose-acceptance.test.js
       - name: Check keyboard, accessibility and real check-in error responses
-        run: NODE_PATH="$RUNNER_TEMP/axe/node_modules" python3 scripts/check-artifacts.py --run node scripts/n5-compose-acceptance.mjs
+        run: NODE_PATH="$RUNNER_TEMP/axe/node_modules" python3 scripts/check-artifacts.py --run node scripts/compose-acceptance.mjs
       - name: Remove only this run's disposable Compose project
         if: always() && steps.start.outputs.owned == 'true'
         run: |
-          node scripts/n5-compose-acceptance.mjs --check-cleanup && docker compose -f compose.yaml -p "$N5_ACCEPTANCE_PROJECT" down -v
+          node scripts/compose-acceptance.mjs --check-cleanup && docker compose -f compose.yaml -p "$COMPOSE_ACCEPTANCE_PROJECT" down -v
   audit:
     name: Dependency security gate
     runs-on: ubuntu-latest
@@ -276,10 +276,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      COMPOSE_PROJECT_NAME: n5-smoke-${{ github.run_id }}-${{ github.run_attempt }}
-      N5_SANDBOX_LIVE: '1'
-      N5_SANDBOX_DB: '1'
-      N5_SANDBOX_CONTRACT: '1'
+      COMPOSE_PROJECT_NAME: sandbox-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+      SANDBOX_TEST_LIVE: '1'
+      SANDBOX_TEST_DB: '1'
+      SANDBOX_TEST_CONTRACT: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -290,15 +290,15 @@ jobs:
         run: docker compose up -d --build --wait --wait-timeout 240
       - name: Check migrations, seed, health, Swagger routes and SPA
         env:
-          N5_SAVE_SNAPSHOT: ${{ runner.temp }}/n5-sandbox.snapshot
-        run: python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js
+          SANDBOX_SAVE_SNAPSHOT: ${{ runner.temp }}/sandbox.snapshot
+        run: python3 scripts/check-artifacts.py --run node --test test/sandbox.test.js
       - name: Recreate the stack and verify the same database and seed
         env:
-          N5_COMPARE_SNAPSHOT: ${{ runner.temp }}/n5-sandbox.snapshot
+          SANDBOX_COMPARE_SNAPSHOT: ${{ runner.temp }}/sandbox.snapshot
         run: |
           docker compose -f compose.yaml down
           docker compose -f compose.yaml up -d --wait --wait-timeout 240
-          python3 scripts/check-artifacts.py --run node --test test/n5-sandbox.test.js
+          python3 scripts/check-artifacts.py --run node --test test/sandbox.test.js
       - name: Stop stack without deleting volumes
         if: always()
         run: docker compose -f compose.yaml down

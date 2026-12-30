@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** W2-N1-AC17: read-only web performance runner (not the N2 API benchmark). */
+/** Read-only web performance runner. */
 import { readFile, writeFile, mkdir, rm, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve, relative, sep, dirname, join } from 'node:path';
@@ -24,7 +24,7 @@ const javascriptMimeTypes = new Set([
   'text/javascript1.3', 'text/javascript1.4', 'text/javascript1.5', 'text/jscript', 'text/livescript',
   'text/x-ecmascript', 'text/x-javascript',
 ]);
-const help = `W2-N1-AC17 - web performance (production build + real backend)
+const help = `Web performance (production build + real backend)
 Usage: node scripts/perf/web.mjs --base-url URL [options]
   --mode all|lighthouse|compare|bundle   (default all)
   --base-url URL   One origin serving /, /benchmark/csr, /benchmark/ssr and /api/v1
@@ -511,7 +511,7 @@ async function main() {
   try { o = optionsFrom(process.argv.slice(2)); }
   catch (e) { console.error(e.message + '\n\n' + help); process.exitCode = 1; return; }
   if (o.help) { console.log(help); return; }
-  const report = { task: 'W2-N1-AC17', date: new Date().toISOString(),
+  const report = { task: 'web-performance', date: new Date().toISOString(),
     projectCommit: gitSha(), environment: { os: os.platform(), arch: os.arch(),
       cpu: os.cpus()[0]?.model, cpus: os.cpus().length, ramBytes: os.totalmem(),
       node: process.version, chromePath: o.chromePath, viewport: '1365x768',

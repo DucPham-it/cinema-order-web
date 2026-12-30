@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { example, respond } from "./helpers.js";
 
-test("shared router offers checkout only with the N4 route manifest and a confirmed hold", async ({ page }) => {
+test("shared router offers checkout only with the booking route manifest and a confirmed hold", async ({ page }) => {
   const integrated = existsSync(new URL("../../apps/web/src/features/checkout/booking-routes.js", import.meta.url));
   await page.setViewportSize({ width: 360, height: 800 });
   const showtime = example("/showtimes", "get", 200).data.items[0];

@@ -724,7 +724,7 @@ function createTestHarness({
 const bearer = (role, id, cinemaId = "") =>
   `Bearer ${role}:${id}${cinemaId ? `:${cinemaId}` : ""}`;
 
-describe("W2-N3 Integration: Hold, Idempotency, Concurrency, PATCH & Expiry (AC05..AC20)", () => {
+describe("Hold, Idempotency, Concurrency, PATCH & Expiry", () => {
   it("enforces X-Guest-Session, checkout role ban, max 8 seats, and orphan seat rule", async () => {
     const { app } = createTestHarness();
 
@@ -928,7 +928,7 @@ describe("W2-N3 Integration: Hold, Idempotency, Concurrency, PATCH & Expiry (AC0
   });
 });
 
-describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & Cancellation (AC12..AC27)", () => {
+describe("Checkout, Free Booking, Payment Webhooks, Lookup & Cancellation", () => {
   it("completes free 0 VND booking atomically without Payment and issues valid QR ticket + immutable outbox", async () => {
     const { app, getState, credentials } = createTestHarness();
 
@@ -1061,7 +1061,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     const extPayId = randomUUID();
     const eventId = randomUUID();
 
-    // W2-N3-AC22: Mismatched amountVnd -> 409 IDENTITY_MISMATCH, does NOT bind ID or mutate DB
+    // Mismatched amountVnd -> 409 IDENTITY_MISMATCH, does NOT bind ID or mutate DB
     await expect(
       bookingService.handlePaymentEvent({
         eventId: randomUUID(),
@@ -1077,7 +1077,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     expect(getState().paymentAttempts[0].externalPaymentId).toBeNull();
     expect(getState().processedEvents).toHaveLength(0);
 
-    // W2-N3-AC22: Early valid webhook binds external_payment_id and confirms booking!
+    // Early valid webhook binds external_payment_id and confirms booking!
     const earlySuccessEvent = {
       eventId,
       type: "payment.succeeded",
@@ -1493,7 +1493,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     expect(otherDetail.status).toBe(404);
   });
 
-  it("enforces concurrent idempotency for booking/payment/cancel (AC05), contact validation (AC14), and Guest vs Customer pricing parity (AC15)", async () => {
+  it("enforces concurrent idempotency for booking/payment/cancel, contact validation, and Guest vs Customer pricing parity", async () => {
     const extPaymentId = randomUUID();
     const { app, bookingService, createFreshBookingService, getState } = createTestHarness({
       paymentClient: {
@@ -1503,7 +1503,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
       },
     });
 
-    // 1. Missing required contact fields -> 422 VALIDATION_ERROR (W2-N3-AC14)
+    // 1. Missing required contact fields -> 422 VALIDATION_ERROR
     const holdCust = await request(app)
       .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
       .set("Authorization", bearer("customer", CUSTOMER_1))
@@ -1529,7 +1529,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
       expect(badRes.body.error.code).toBe("VALIDATION_ERROR");
     }
 
-    // 2. Concurrent POST /bookings with same holdId -> single booking row, both return 201 with same ID (W2-N3-AC05)
+    // 2. Concurrent POST /bookings with same holdId -> single booking row, both return 201 with same ID
     const bookingPayload = {
       holdId: holdCust.body.data.id,
       holdVersion: 1,
@@ -1551,7 +1551,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     expect(b1.body.data.id).toBe(b2.body.data.id);
     expect(getState().bookings).toHaveLength(1);
 
-    // 3. Guest checkout for equivalent standard seat + combo gets identical server totals (W2-N3-AC15)
+    // 3. Guest checkout for equivalent standard seat + combo gets identical server totals
     const holdGuest = await request(app)
       .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
       .set("X-Guest-Session", GUEST_SESSION_1)
@@ -1573,7 +1573,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     expect(bGuest.body.data.comboSubtotalVnd).toBe(b1.body.data.comboSubtotalVnd);
     expect(bGuest.body.data.totalVnd).toBe(b1.body.data.totalVnd);
 
-    // 4. Concurrent POST /bookings/:id/payments -> single payment_attempts row (W2-N3-AC05)
+    // 4. Concurrent POST /bookings/:id/payments -> single payment_attempts row
     const bookingId = b1.body.data.id;
     const [p1, p2] = await Promise.all([
       request(app)
@@ -1600,7 +1600,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
       occurredAt: "2026-12-20T10:01:00.000Z",
     });
 
-    // 5. Concurrent POST /bookings/:id/cancellations -> single payment.refund outbox row (W2-N3-AC05)
+    // 5. Concurrent POST /bookings/:id/cancellations -> single payment.refund outbox row
     const [c1, c2] = await Promise.all([
       request(app)
         .post(`/api/v1/bookings/${bookingId}/cancellations`)
@@ -1619,7 +1619,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     expect(refundOutboxRows).toHaveLength(1);
   });
 
-  it("rejects mismatched refundRef, refund reason, attemptRef, and bookingRef with 409 without mutating state (AC22)", async () => {
+  it("rejects mismatched refundRef, refund reason, attemptRef, and bookingRef with 409 without mutating state", async () => {
     const extPaymentId = randomUUID();
     const { app, bookingService, createFreshBookingService, getState } = createTestHarness({
       paymentClient: {
@@ -1759,7 +1759,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     expect(getState().processedEvents).toHaveLength(eventsBeforeRefund);
   });
 
-  it("serializes concurrent PATCH vs POST hold and PATCH vs DELETE hold preserving seat invariants (AC20)", async () => {
+  it("serializes concurrent PATCH vs POST hold and PATCH vs DELETE hold preserving seat invariants", async () => {
     const { app, getState } = createTestHarness();
 
     // 1. Concurrent PATCH (C1 swapping A1->A2) vs POST hold (C2 trying to hold A2)
@@ -1814,7 +1814,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     expect(freeSeats.every((s) => s.status === "available")).toBe(true);
   });
 
-  it("rolls back entire confirmation transaction when ticket public-code collision exhausts 10 attempts (AC24)", async () => {
+  it("rolls back entire confirmation transaction when ticket public-code collision exhausts 10 attempts", async () => {
     const extPaymentId = randomUUID();
     const forcedCode = "AAAAA";
     const { app, bookingService, getState } = createTestHarness({
@@ -1879,7 +1879,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     ).toHaveLength(0);
   });
 
-  it("treats consistent duplicate payment.succeeded and refund.succeeded with new eventId as 200 no-op while rejecting mismatched identity or missing attemptRef (W3-N3-AC02/06/08)", async () => {
+  it("treats consistent duplicate payment.succeeded and refund.succeeded with new eventId as 200 no-op while rejecting mismatched identity or missing attemptRef", async () => {
     const extPaymentId = randomUUID();
     const { app, bookingService, createFreshBookingService, getState } = createTestHarness({
       paymentClient: {
@@ -1892,7 +1892,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     const hold = await request(app)
       .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
       .set("Authorization", bearer("customer", CUSTOMER_1))
-      .set("Idempotency-Key", "w3-dup-success-hold")
+      .set("Idempotency-Key", "duplicate-success-hold")
       .send({ seatIds: [SEAT_1] });
     const booking = await request(app)
       .post("/api/v1/bookings")
@@ -2084,7 +2084,7 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     const hold = await request(app)
       .post(`/api/v1/showtimes/${SHOWTIME_PAID}/holds`)
       .set("Authorization", bearer("customer", CUSTOMER_1))
-      .set("Idempotency-Key", "w3-http-503-payment-hold")
+      .set("Idempotency-Key", "http-503-payment-hold")
       .send({ seatIds: [SEAT_1] });
     const booking = await request(app)
       .post("/api/v1/bookings")

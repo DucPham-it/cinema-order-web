@@ -37,7 +37,7 @@ export default defineConfig({
   } }],
   webServer: [
     { command: "node scripts/mock.mjs", url: coreOrigin + "/api/v1/movies", reuseExistingServer: false,
-      env: { MOCK_CORE_PORT: String(corePort), MOCK_N5_FORMS: "0" } },
+      env: { MOCK_CORE_PORT: String(corePort), MOCK_ACCOUNT_FORMS: "0" } },
     { command: `npm --prefix apps/web run dev -- ${webListenArgs}`, url: webOrigin, reuseExistingServer: false,
       // Keep local .env OAuth settings out of mock and production-preview runs.
       env: { CORE_DEV_ORIGIN: coreOrigin, VITE_DATA_SOURCE: "mock", VITE_GOOGLE_CLIENT_ID: "" } },

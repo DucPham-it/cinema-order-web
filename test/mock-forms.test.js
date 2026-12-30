@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import request from "supertest";
-import { createN5FormFixtures } from "../scripts/mock-n5-forms.mjs";
+import { createAccountFormFixtures } from "../scripts/mock-account-forms.mjs";
 
-test("optional N5 UI fixture supports create Staff, login and password reset without leaking password", async () => {
-  const handler = createN5FormFixtures();
+test("optional account form fixture supports create Staff, login and password reset without leaking password", async () => {
+  const handler = createAccountFormFixtures();
   const app = createServer((req, res) => {
     handler(req, res, req.url.replace(/^\/api\/v1/, "")).then(handled => { if (!handled) res.writeHead(404).end(); }).catch(() => res.writeHead(500).end());
   });

@@ -4,7 +4,7 @@ import { createBrowserRouter, isRouteErrorResponse, Link, Navigate, Outlet, redi
 import { useSession } from "./providers.jsx";
 import { loadMovies } from "../features/catalog/home-loader.js";
 
-// N4 ships the route manifest separately. Keep its pages lazy and omit links
+// Keep booking pages lazy and omit their links
 // when building the shared SPA without the manifest.
 const manifests = import.meta.glob("../features/checkout/booking-routes.js", { eager: true });
 const bookingRoutes = manifests["../features/checkout/booking-routes.js"]?.bookingRoutes ?? [];

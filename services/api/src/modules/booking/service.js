@@ -1294,7 +1294,7 @@ export function createBookingService({
       });
     },
 
-    // 14. Verified Payment Webhook Business Handler (forwarded by N4 transport adapter)
+    // 14. Apply verified payment events forwarded by the transport adapter
     async handlePaymentEvent(event) {
       if (
         !event ||

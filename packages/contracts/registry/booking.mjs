@@ -7,8 +7,8 @@ const gatewayErrors = {
   504: { message: "Dịch vụ phía sau phản hồi quá thời gian cho phép" },
 };
 
-// N3 provides Zod DTOs; the public HTTP contract wraps them in data.
-// Preserve the existing security alternatives and error responses until N3 exports them.
+// The public HTTP contract wraps the Zod DTOs in data.
+// Preserve baseline security alternatives and error responses omitted by route metadata.
 export function bookingModule(routes, core) {
   return {
     service: "core",

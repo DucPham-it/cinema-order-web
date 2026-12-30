@@ -1,6 +1,4 @@
-// N5 integrates module exports here after the owner hands them over.
 // Each export: { service: "core"|"payment"|"notification", routes: [...] }.
-// Business schemas/route metadata remain owned by N1–N4.
 import { readFileSync } from "node:fs";
 import { services } from "./build.mjs";
 import { bookingModule } from "./booking.mjs";
@@ -17,7 +15,7 @@ export const baselines = Object.fromEntries(services.map(service => [service,
   JSON.parse(readFileSync(new URL(`../baseline/openapi.${service}.json`, import.meta.url), "utf8")),
 ]));
 
-// Align only the published fixture. The N2 export and its Zod schema stay intact.
+// Align the published check-in fixture with Booking lookup.
 const lookup = baselines.core.paths["/bookings/lookup"].post.responses[200].content["application/json"].example.data;
 const operations = {
   ...operationsModule,
@@ -42,8 +40,7 @@ const operations = {
   }),
 };
 
-// The N4 adapter supplies one fallback example. Publish every named scenario
-// for the simulator and webhook without changing the owner's route metadata.
+// Publish the baseline's named examples for the simulator and webhook.
 const payments = paymentModules(baselines).map(module => ({
   ...module,
   routes: module.routes.map(route => {

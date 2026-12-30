@@ -157,7 +157,7 @@ describe("Notification route metadata", () => {
     }
   });
 
-  it("converts schemas using the same settings as N5", () => {
+  it("converts schemas using the same settings as the OpenAPI generator", () => {
     const body = z.toJSONSchema(route.body, {
       io: "input",
       target: "draft-2020-12",

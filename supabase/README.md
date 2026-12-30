@@ -42,7 +42,7 @@ lịch sử của runner local không xác nhận một phiên bản đã chạy
 |---|---|
 | Mọi timestamp khớp và dry-run rỗng | Ghi SHA, Project Ref và kết quả vào bàn giao. |
 | Chỉ có ở Local, là phiên bản mới sau bản Remote cuối cùng | Đối chiếu từng file dry-run với phạm vi release. Sau khi xác nhận đúng project và phương án phục hồi, áp dụng các file chờ. |
-| Chỉ có ở Remote, có khoảng trống giữa các bản đã áp dụng, hoặc DDL đã tồn tại dù thiếu lịch sử | Dừng trước khi push. N2/N5 đối chiếu SHA đã deploy, file SQL và schema/dữ liệu thực tế trước khi quyết định cách khôi phục lịch sử. |
+| Chỉ có ở Remote, có khoảng trống giữa các bản đã áp dụng, hoặc DDL đã tồn tại dù thiếu lịch sử | Dừng trước khi push. Đối chiếu SHA đã deploy, file SQL và schema/dữ liệu thực tế trước khi quyết định cách khôi phục lịch sử. |
 
 Khi đã xác nhận danh sách migration chờ:
 
@@ -74,6 +74,7 @@ Trên Render, đặt URI tương ứng vào `DATABASE_URL` của từng dịch v
 đặt `DB_SSL_MODE=verify-full`. Không thêm sslmode vào URI. Không commit
 `.env`, đặt URI trong biến VITE_* hoặc chia sẻ mật khẩu qua chat.
 
-Với project mới, migration 003 tạo role NOLOGIN. Làm theo
-[hướng dẫn cấp quyền và triển khai backend](../docs/runbooks/deploy-free-and-email.md)
-để bật LOGIN và đặt mật khẩu. Bỏ qua phần tạo schema nếu đã dùng CLI.
+Với project mới, migration 003 tạo role NOLOGIN. Sau khi xác minh đúng project,
+dùng tài khoản quản trị để bật LOGIN và đặt mật khẩu riêng cho từng role. Kiểm
+tra phạm vi quyền bằng [verify-runtime-roles.sql](../database/verify-runtime-roles.sql).
+Giữ TLS xác thực đầy đủ. Đối chiếu cấu hình dịch vụ với [Render Blueprint](../render.yaml).

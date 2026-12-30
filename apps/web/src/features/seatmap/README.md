@@ -2,7 +2,7 @@
 
 [Chạy mock và kiểm thử](../../../README.md). Route `/showtimes/:showtimeId/seats` dùng Core `/api/v1`.
 
-`SeatMapPage` dùng TanStack Query để đọc kho ghế, Booking Context cho hold và hook [use-seat-websocket.js](use-seat-websocket.js) để nhận thông báo theo suất. Hook yêu cầu đọc lại SeatMap khi nhận sự kiện, đồng thời GET định kỳ vẫn chạy. Xem [giao thức và kiểm thử WebSocket](../../../../../docs/runbooks/seat-websocket.md).
+`SeatMapPage` dùng TanStack Query để đọc kho ghế, Booking Context cho hold và hook [use-seat-websocket.js](use-seat-websocket.js) để nhận thông báo theo suất. Hook yêu cầu đọc lại SeatMap khi nhận sự kiện, đồng thời GET định kỳ vẫn chạy. Xem [giao thức và kiểm thử WebSocket](../../../../../services/api/src/modules/realtime/README.md).
 
 - Đọc kho ghế qua `GET /showtimes/{showtimeId}/seats` mỗi 3 giây. Tối đa 8 vị trí. Khi rời màn, dừng polling và hủy yêu cầu đang chờ.
 - Tạo hold qua `POST /showtimes/{showtimeId}/holds`. Nếu mất phản hồi, thử lại cùng tập ghế trên cùng màn và phiên để gửi lại cùng `Idempotency-Key`. Đổi tập ghế, suất hoặc phiên sẽ dùng key khác. Key chỉ nằm trong RAM, không hỗ trợ phục hồi khi tải lại trang.

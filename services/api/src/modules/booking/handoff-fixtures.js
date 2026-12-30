@@ -9,13 +9,12 @@ const CANCELLATION_CUTOFF_MINUTES = CANCELLATION_CUTOFF_MS / 60000;
 const MAX_HOLD_SEATS = 8;
 
 /**
- * W2-N3-AC28: Standardized API / Fixture / Test Case handoff bundle for N5 (SeatMap, Hold,
- * Countdown, E2E) and N4 (Checkout, Payment, Lookup, Bookings, Tickets, Webhook handoff).
+ * Shared fixture scenarios for SeatMap, Checkout, Payments, Bookings and Tickets.
  *
  * - Pure data & scenario catalog — contains NO real secrets and does NOT touch frontend code.
  * - All UUIDs are deterministic RFC 4122 v4 UUIDs consistent across related responses.
  * - Credential tokens below (`MOCK_HOLD_TOKEN`, `MOCK_BOOKING_CODE`, `MOCK_QR_TOKEN`) are
- *   format-valid mock placeholders for Week 2 mock UI/Playwright; live Core API derives real
+ *   format-valid mock placeholders for the mock UI and Playwright; live Core API derives real
  *   HMAC tokens via N1's `modules/credentials/crypto.js`.
  */
 
@@ -240,7 +239,7 @@ export function buildHandoffFixtures({
       paymentId: HANDOFF_IDS.paymentAttempt1,
       status: "processing",
     },
-    // Verified webhook event shape forwarded from N4 transport (`payment-events`) to N3 `handlePaymentEvent`
+    // Verified webhook payload passed from Payment Events to Booking
     webhookSucceededEvent: {
       eventId: deterministicUuid("w2-n3-handoff:event:payment-succeeded"),
       type: "payment.succeeded",
@@ -312,10 +311,10 @@ export function buildHandoffFixtures({
     adminRequest: { reason: "Khách yêu cầu hủy hỗ trợ trước giờ chiếu" },
   };
 
-  // Structured test-case matrix for N5 (SeatMap/Countdown/E2E) and N4 (Checkout/Payment/Tickets UI)
+  // Structured cases for SeatMap, Checkout, Payment and Tickets
   const testCases = [
     {
-      id: "N3-TC-SEATMAP-01",
+      id: "BOOKING-SEATMAP-01",
       target: "N5",
       feature: "SeatMap 3 seat kinds & couple = 1 position",
       input: { seatIds: [HANDOFF_IDS.seatA1, HANDOFF_IDS.seatB1, HANDOFF_IDS.seatC1] },
@@ -326,49 +325,49 @@ export function buildHandoffFixtures({
       },
     },
     {
-      id: "N3-TC-ORPHAN-01",
+      id: "BOOKING-ORPHAN-01",
       target: "N5",
       feature: "Orphan seat blocked in middle of segment (A2 with A4 sold leaves A3 orphaned)",
       input: { seatIds: [HANDOFF_IDS.seatA2] },
       expected: { status: 409, errorCode: "ORPHAN_SEAT", orphanedSeatId: HANDOFF_IDS.seatA3 },
     },
     {
-      id: "N3-TC-ORPHAN-02",
+      id: "BOOKING-ORPHAN-02",
       target: "N5",
       feature: "Edge seat or aisle-adjacent seat allowed (selecting A2+A3 leaves edge A1 open)",
       input: { seatIds: [HANDOFF_IDS.seatA2, HANDOFF_IDS.seatA3] },
       expected: { status: 201, allowed: true },
     },
     {
-      id: "N3-TC-PATCH-TTL-01",
+      id: "BOOKING-PATCH-TTL-01",
       target: "N5",
       feature: "PATCH atomic swap increments version and keeps expiresAt countdown unchanged",
       input: holdPatchSwap.request.body,
       expected: { status: 200, version: 2, expiresAt: holdExpiresAt },
     },
     {
-      id: "N3-TC-EXPIRY-01",
+      id: "BOOKING-EXPIRY-01",
       target: "N5",
       feature: "Hold expires after 5 minutes (capped at startsAt); expired hold cannot PATCH or book",
       input: { at: isoPlusMinutes(HOLD_TTL_MINUTES) },
       expected: { status: 409, errorCode: "HOLD_EXPIRED" },
     },
     {
-      id: "N3-TC-CHECKOUT-FREE-01",
+      id: "BOOKING-CHECKOUT-FREE-01",
       target: "N4",
       feature: "0 VND booking confirms immediately with paymentRequired=false and skips Payment",
       input: bookingCreateFreeCustomer.request.body,
       expected: { status: 201, bookingStatus: "confirmed", paymentRequired: false, totalVnd: 0 },
     },
     {
-      id: "N3-TC-CHECKOUT-COMBO-01",
+      id: "BOOKING-CHECKOUT-COMBO-01",
       target: "N4",
       feature: "Combo from another cinema is rejected with 409 COMBO_UNAVAILABLE",
       input: { comboId: HANDOFF_IDS.comboOtherCinema, quantity: 1 },
       expected: { status: 409, errorCode: "COMBO_UNAVAILABLE" },
     },
     {
-      id: "N3-TC-CANCEL-CUTOFF-01",
+      id: "BOOKING-CANCEL-CUTOFF-01",
       target: "N4",
       feature: `Confirmed booking within ${CANCELLATION_CUTOFF_MINUTES}m of startsAt is rejected`,
       input: { showtimeId: HANDOFF_IDS.showtimeNearStart, startsAt: showtimeNearStartsAt, now: baseNow },
@@ -379,7 +378,7 @@ export function buildHandoffFixtures({
   return {
     meta: {
       owner: "N3",
-      taskId: "W2-N3-AC28",
+      taskId: "booking-scenarios",
       baseNow,
       holdTtlMinutes: HOLD_TTL_MINUTES,
       maxHoldSeats: MAX_HOLD_SEATS,

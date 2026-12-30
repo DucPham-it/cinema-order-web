@@ -16,7 +16,7 @@ function route(baseline, path, request, status, response) {
   };
 }
 
-// Pass these two exports to the N5 generator registry with the corresponding baselines.
+// Register these exports with the Core and Payment baselines.
 export function paymentModules({ core, payment: spec }) {
   const payments = [
     route(spec, payment, { body: paymentCreate }, 201, paymentDto),

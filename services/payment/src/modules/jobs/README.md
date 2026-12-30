@@ -1,5 +1,19 @@
-# Payment jobs
+# Chính sách retry Payment
 
-Hai vòng thực thi tuần tự xử lý `refunds` và `webhook_deliveries`. Khi dừng tiến trình, HTTP ngừng nhận yêu cầu mới và mỗi worker đợi tác vụ hiện tại trước khi đóng pool. Khi khởi động lại sau khi tiến trình cũ đã dừng, Payment đưa webhook `processing` về `pending` trước khi mở cổng. Luồng refund giả lập hoàn tất trong transaction ngắn, chỉ cần chọn lại các hàng `pending`. Mỗi đối tượng có tối đa bốn lượt với lịch 5, 30 và 120 giây.
+Xác định lỗi tạm thời, thời gian thử lại và giới hạn của việc gửi webhook.
 
-Chạy bộ tích hợp bằng lệnh trong [README Payment](../../../README.md#kiểm-thử).
+## Giao diện
+
+`retry-policy.js` là giao diện nội bộ của worker Payment.
+
+## Dữ liệu
+
+Lịch thử lại được áp dụng cho bản ghi `cinema_payment.webhook_deliveries`.
+
+## Kiểm thử
+
+Chạy từ thư mục gốc.
+
+```sh
+npx vitest run services/payment/test/queue-worker.test.js
+```

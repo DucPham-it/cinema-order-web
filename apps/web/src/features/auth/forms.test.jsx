@@ -29,7 +29,7 @@ const messages = {
   429: "Bạn thao tác quá nhiều. Vui lòng thử lại sau.",
 };
 
-describe("N5 mock forms", () => {
+describe("mock forms", () => {
   it("updates a validation message already displayed when the language changes", async () => {
     vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "");
     const user = userEvent.setup();

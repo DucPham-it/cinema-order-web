@@ -338,7 +338,6 @@ const PASSWORD_MUTATION_POLICY =
 
 // ======================================================
 // 7. Users Module
-// Interface follows the N5 registry from PR #16
 // ======================================================
 
 export const usersModule = {

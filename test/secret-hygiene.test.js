@@ -25,12 +25,12 @@ test("detects configured seed passwords below the generic twelve-character thres
   assert.equal(bundleContainsSecret("fixture", [], { seedPasswords: ["fixture"] }), false);
 });
 
-test("CLI blocks demo and W3 seed passwords in bundles without printing them", t => {
-  const cwd = mkdtempSync(join(tmpdir(), "n5-seed-scan-"));
+test("CLI blocks demo and test seed passwords in bundles without printing them", t => {
+  const cwd = mkdtempSync(join(tmpdir(), "seed-secret-scan-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const env = { ...process.env };
   for (const key of Object.keys(env))
-    if (/^(GIT_|VITE_|W3_SEED_PASSWORD$|DEMO_SEED_PASSWORD$)/i.test(key)) delete env[key];
+    if (/^(GIT_|VITE_|TEST_SEED_PASSWORD$|W3_SEED_PASSWORD$|DEMO_SEED_PASSWORD$)/i.test(key)) delete env[key];
   execFileSync("git", ["init", "-q"], { cwd, env });
   writeFileSync(join(cwd, ".gitignore"), ".env.local\napps/web/dist/\n");
   writeFileSync(join(cwd, ".env.example"),
@@ -51,8 +51,9 @@ test("CLI blocks demo and W3 seed passwords in bundles without printing them", t
   scan({ DEMO_SEED_PASSWORD: marker }, 0);
   writeFileSync(bundle, JSON.stringify(marker));
   scan({ DEMO_SEED_PASSWORD: "different" }, 0);
+  scan({ TEST_SEED_PASSWORD: marker }, 1);
   scan({ W3_SEED_PASSWORD: marker }, 1);
-  scan({ DEMO_SEED_PASSWORD: marker, W3_SEED_PASSWORD: "different" }, 1);
+  scan({ DEMO_SEED_PASSWORD: marker, TEST_SEED_PASSWORD: "different" }, 1);
   for (const dir of [".", "apps/web"]) {
     const file = join(cwd, dir, ".env.local");
     writeFileSync(file, "DEMO_SEED_PASSWORD=" + marker);
@@ -72,7 +73,7 @@ test("bundle checks catch known backend values and private VITE names without re
   assert.equal(hasPrivateFrontendVariable({ VITE_API_BASE_URL: "/api/v1", VITE_DATA_SOURCE: "mock" }), false);
   assert.equal(hasPrivateFrontendVariable({ VITE_CORE_CREDENTIAL_SECRET: "fixture" }), true);
   assert.equal(hasPrivateFrontendVariable({ VITE_RESEND_API_KEY: "fixture" }), true);
-  for (const key of ["VITE_SUPABASE_SERVICE_ROLE_KEY", "VITE_CORE_CREDENTIAL_KEY", "VITE_CORE_OUTBOX_KEY", "VITE_W3_SEED_PASSWORD", "VITE_DEMO_SEED_PASSWORD", "VITE_W3_N2_CHECK_IN_CODE"])
+  for (const key of ["VITE_SUPABASE_SERVICE_ROLE_KEY", "VITE_CORE_CREDENTIAL_KEY", "VITE_CORE_OUTBOX_KEY", "VITE_TEST_SEED_PASSWORD", "VITE_DEMO_SEED_PASSWORD", "VITE_E2E_CHECK_IN_CODE", "VITE_W3_SEED_PASSWORD", "VITE_W3_N2_CHECK_IN_CODE"])
     assert.equal(hasPrivateFrontendVariable({ [key]: "fixture" }), true);
 });
 

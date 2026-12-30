@@ -10,9 +10,9 @@ apps/web/test-results/
 .secrets/
 *.pem
 
-# Private design & assignment specs
-docs/design/cinema-ticket-booking-de-bai-full.md
-
+# Local worktrees and dependency caches
+/.worktree-*/
+.npm-cache/
 
 # Local performance artifacts
 /perf-results/

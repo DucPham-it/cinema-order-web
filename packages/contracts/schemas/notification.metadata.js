@@ -185,7 +185,6 @@ const NOTIFICATION_POLICY = [
 
 // ======================================================
 // Notification module
-// N5 registry interface — PR #16
 // ======================================================
 
 export const notificationModule = {

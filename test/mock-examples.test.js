@@ -64,7 +64,7 @@ test("check-in fixture cannot predate booking creation or confirmation", () => {
   assert.throws(() => checkOperationLinks(spec), /Check-in before booking/);
 });
 
-test("mock validation checks non-default N4 scenarios against the published schema", () => {
+test("mock validation checks non-default Payment scenarios against the published schema", () => {
   for (const [service, path, name, field] of [
     ["core", "/internal/payment-events", "refund.failed", "refundRef"],
     ["payment", "/internal/payments/{paymentId}/simulations", "failed", "outcome"],

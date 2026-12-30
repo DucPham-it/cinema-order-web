@@ -13,7 +13,7 @@ function seat(seatId, rowLabel, segmentNo, seatNumber, status = "available", hol
   return { seatId, rowLabel, segmentNo, seatNumber, status, holdExpiresAt };
 }
 
-describe("W2-N3-AC08: Orphan seat rule (pure unit tests)", () => {
+describe("Orphan seat rule (pure unit tests)", () => {
   const now = new Date("2026-12-20T10:00:00Z");
 
   it("blocks creating a new orphan seat between two unavailable seats in the same segment", () => {
@@ -123,7 +123,7 @@ describe("W2-N3-AC08: Orphan seat rule (pure unit tests)", () => {
   });
 });
 
-describe("W2-N3-AC12: Server pricing, 0 VND, overflow, TTL & cancellation cutoff", () => {
+describe("Server pricing, 0 VND, overflow, TTL & cancellation cutoff", () => {
   it("computes exact server totals including 0 VND seats/combos", () => {
     const priceByKind = new Map([
       ["standard", 95000],
