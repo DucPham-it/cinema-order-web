@@ -8,7 +8,8 @@ const path = "/movies/" + movie.id;
 test("home requests and preloads the hero while its route component is still downloading", async ({ page }) => {
   const homeChunk = Promise.withResolvers();
   const posterPath = "/catalog-test-hero.svg";
-  await page.route("**/src/features/catalog/pages.jsx*", async route => {
+  // Vite serves the source module in dev and a hashed route chunk in preview.
+  await page.route(url => /\/(?:src\/features\/catalog\/pages\.jsx|assets\/pages-[\w-]+\.js)$/.test(url.pathname), async route => {
     await homeChunk.promise;
     await route.continue();
   });
