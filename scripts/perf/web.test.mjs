@@ -7,7 +7,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { expect, test, vi } from 'vitest';
-import { bundle, checkSynopsisComparability, median, localAssetPath, verifySsrHeading } from './web.mjs';
+import { bundle, checkComparability, median, localAssetPath, reportExitCode, verifyBenchmarkSources } from './web.mjs';
+import { posterSource } from '../../packages/movie-benchmark/view.js';
 
 test('median sorts odd and even samples without mutating input', () => {
   const values = [90, 40, 80];
@@ -136,51 +137,101 @@ test('clears a previous bundle PASS when a new CLI run fails during preflight', 
   }
 });
 
+const movie = {
+  id: '11111111-1111-1111-1111-111111111111', title: 'Nắng & Mưa', synopsis: 'Câu chuyện',
+  ageRating: 'P', durationMinutes: 95, posterUrl: 'https://image.example.test/poster.jpg',
+  releaseDate: '2026-12-20', status: 'now_showing',
+};
+const origin = 'https://cinema.example.test';
+const css = '/benchmark-assets/movie.css';
+
+test.each(['javascript:void(0)', 'http://poster.example.test/a.png', 'https://user@poster.example.test/a.png',
+  'https://*.example.test/a.png', 'https://example.test;img-src/a.png', '//poster.example.test/a.png'])(
+  'rejects an unsafe poster URL (%s)', (url) => expect(posterSource(url)).toBeNull(),
+);
+
 test.each([
-  { markup: '<h1>  Mặt Trời &amp; Mưa\n</h1>', heading: '  Mặt Trời & Mưa\n', matches: true },
-  { markup: '', heading: '', matches: false },
-  { markup: '<h1>Một phim khác</h1>', heading: 'Một phim khác', matches: false },
-])('validates the source h1 against the fixture title ($matches, "$heading")', async ({ markup, heading, matches }) => {
-  const html = `<title>Mặt Trời &amp; Mưa</title><body><main>${markup}</main></body>`;
-  const response = new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
-  const evaluate = vi.fn().mockResolvedValue(heading);
+  ['matching source', {}, {}, null],
+  ['SSR SPA fallback', {}, { movieId: null }, /SSR response HTML/],
+  ['SSR client script', {}, { scripts: 1 }, /SSR response HTML/],
+  ['SSR wrong synopsis', {}, { synopsis: 'Other' }, /SSR response HTML/],
+  ['CSR prerender', { emptyShell: false, movieId: movie.id }, {}, /CSR response HTML/],
+  ['CSR embeds inline data', { scripts: 2 }, {}, /CSR response HTML/],
+  ['missing shared CSS', {}, { css: '/other.css' }, /same movie stylesheet/],
+])('checks benchmark source HTML markers for %s', async (_label, csrPatch, ssrPatch, error) => {
+  const response = () => new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } });
+  const evaluate = vi.fn()
+    .mockResolvedValueOnce({ emptyShell: true, scripts: 1, externalModules: 1, css, ...csrPatch })
+    .mockResolvedValueOnce({ movieId: movie.id, heading: ' Nắng  & Mưa ', synopsis: movie.synopsis, scripts: 0, css, ...ssrPatch });
   const close = vi.fn();
   const browser = { newContext: vi.fn().mockResolvedValue({ newPage: async () => ({ evaluate }), close }) };
-  const result = verifySsrHeading(browser, response, 'Mặt Trời & Mưa');
-
-  if (matches) await expect(result).resolves.toBe('Mặt Trời & Mưa');
-  else await expect(result).rejects.toThrow(/SSR response HTML is missing/);
+  const result = verifyBenchmarkSources(browser, { csr: response(), ssr: response() }, movie);
+  if (error) await expect(result).rejects.toThrow(error);
+  else await expect(result).resolves.toBe(movie.title);
   expect(browser.newContext).toHaveBeenCalledWith({ javaScriptEnabled: false, offline: true });
-  expect(evaluate).toHaveBeenCalledWith(expect.any(Function), html);
-  expect(close).toHaveBeenCalledOnce();
+  expect(close).toHaveBeenCalled();
 });
 
-test('does not warn when every CSR and SSR sample matches the normalized synopsis', () => {
-  const sample = { paragraphs: ['Câu chuyện của bộ phim.', 'Nội dung phụ'] };
-  const runs = { cold: [sample], warm: [sample] };
-
-  expect(checkSynopsisComparability({ csr: runs, ssr: runs }, '  Câu chuyện\n của bộ phim. ')).toEqual({
-    sameSynopsis: true,
-    warnings: [],
-  });
-});
-
-test('identifies cold and warm samples whose synopsis does not match the Core API', () => {
-  const correct = { paragraphs: ['Câu chuyện của bộ phim.'] };
-  const comparison = {
-    csr: { cold: [correct, { paragraphs: [] }], warm: [correct] },
-    ssr: { cold: [correct], warm: [correct, { paragraphs: ['Mô tả khác.'] }] },
+function matchedSamples() {
+  const data = {
+    id: movie.id, title: movie.title, synopsis: movie.synopsis, tags: ['P', '95 phút'],
+    facts: [
+      ['Thể loại', 'Tâm lý'], ['Đạo diễn', 'Chưa có thông tin'], ['Diễn viên', 'Chưa có thông tin'],
+      ['Khởi chiếu', '20/12/2026'], ['Quốc gia', 'Chưa có thông tin'], ['Trạng thái', 'Đang chiếu'],
+    ],
+    poster: { url: movie.posterUrl, loaded: true },
+    css: origin + css,
   };
+  const sample = {
+    movie: data, cacheControl: 'no-store',
+    visualAssets: [
+      { url: data.css, status: 200, contentType: 'text/css', finished: true },
+      { url: movie.posterUrl, status: 200, contentType: 'image/jpeg', finished: true },
+    ],
+  };
+  const samples = (movieApiRequests) => [{ ...structuredClone(sample), movieApiRequests }];
+  return { csr: { cold: samples(1), warm: samples(1) }, ssr: { cold: samples(0), warm: samples(0) } };
+}
 
-  expect(checkSynopsisComparability(comparison, 'Câu chuyện của bộ phim.')).toEqual({
-    sameSynopsis: false,
-    warnings: ['Movie synopsis did not match Core API in CSR cold #2, SSR warm #2. Use these timings for diagnostics only.'],
+test('accepts matching cold and warm movie content, resources and rendering behavior', () => {
+  expect(checkComparability(matchedSamples(), movie, origin)).toEqual({ valid: true, warnings: [] });
+});
+
+test('warns when individual samples diverge in content, resources, rendering behavior or cache policy', () => {
+  const result = matchedSamples();
+  result.csr.cold[0].movie.synopsis = 'Other';
+  result.csr.cold[0].movie.facts[3][1] = 'Other';
+  result.csr.warm[0].movie.poster.loaded = false;
+  result.ssr.cold[0].movieApiRequests = 1;
+  result.ssr.warm[0].cacheControl = 'max-age=60';
+  expect(checkComparability(result, movie, origin)).toMatchObject({
+    valid: false,
+    warnings: [
+      'CSR cold #1: movie content or layout differs from the API or paired pages',
+      'CSR warm #1: movie content or layout differs from the API or paired pages',
+      'CSR warm #1: poster, stylesheet or font resources differ or failed to load',
+      'SSR cold #1: unexpected movie API request count (1)',
+      'SSR warm #1: benchmark document did not send Cache-Control: no-store',
+    ],
   });
 });
 
-test('warns when the Core API fixture has no synopsis to compare', () => {
-  expect(checkSynopsisComparability({}, '  ')).toEqual({
-    sameSynopsis: false,
-    warnings: ['Core API returned no fixture synopsis to compare. Use these timings for diagnostics only.'],
-  });
+test.each(['compare', 'all'])('uses comparability to determine the %s exit code', (mode) => {
+  const report = { mode, completed: true, compare: { comparability: { valid: true } } };
+  if (mode === 'all') {
+    report.lighthouse = { passed: true };
+    report.bundle = { passed: true };
+  }
+  expect(reportExitCode(report, false)).toBe(0);
+  expect(reportExitCode(report, true)).toBe(0);
+  report.compare.comparability.valid = false;
+  expect(reportExitCode(report, false)).toBe(0);
+  expect(reportExitCode(report, true)).toBe(2);
+  expect(reportExitCode({ ...report, completed: false }, true)).toBe(1);
+});
+
+test.each(['lighthouse', 'bundle'])('keeps the %s strict threshold behavior', (mode) => {
+  const report = { mode, completed: true, [mode]: { passed: false } };
+  expect(reportExitCode(report, false)).toBe(0);
+  expect(reportExitCode(report, true)).toBe(2);
 });

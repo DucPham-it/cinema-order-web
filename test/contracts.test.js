@@ -181,7 +181,7 @@ function catalogConstraints(spec, schema) {
   };
 }
 
-test("all 49 Catalog operations preserve published constraints except the reviewed Showtimes addition", () => {
+test("Catalog operations preserve published constraints with the Showtimes room and movie release date additions", () => {
   const before = baselines.core;
   const after = buildSpecs(baselines, modules).core;
   const room = catalogConstraints(before, before.components.schemas.ShowtimeDetail.properties.auditoriumName);
@@ -209,6 +209,13 @@ test("all 49 Catalog operations preserve published constraints except the review
       showtime.required.push("auditoriumName");
       showtime.required.sort();
     }
+    if (key === "get /movies/{movieId}") {
+      const admin = project(before, before.paths["/admin/movies/{id}"].get);
+      const movie = expected.responses[200].properties.data;
+      movie.properties.releaseDate = admin.responses[200].properties.data.properties.releaseDate;
+      movie.required.push("releaseDate");
+      movie.required.sort();
+    }
     // N2 returns { id, deleted: true } on successful deletion.
     if (method === "delete") expected.responses[200].properties.data.properties.deleted.const = true;
     assert.deepEqual(project(after, current), expected, key);
@@ -229,6 +236,10 @@ test("movie requests and responses allow empty or distinct genreIds and reject d
         const validate = ajv.compile(schema);
         const payload = structuredClone(example);
         const movie = payload.data?.items?.[0] ?? payload.data ?? payload;
+        if (path === "/movies/{movieId}") {
+          assert.equal(validate({ ...payload, data: { ...movie, releaseDate: undefined } }), false);
+          assert.equal(validate({ ...payload, data: { ...movie, releaseDate: "2026-02-30" } }), false);
+        }
         for (const genreIds of [[], [id, randomUUID()]]) {
           movie.genreIds = genreIds;
           assert.ok(validate(payload), ajv.errorsText(validate.errors));

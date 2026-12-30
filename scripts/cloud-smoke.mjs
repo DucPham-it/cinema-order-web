@@ -139,7 +139,6 @@ export function checkOrigins(env, config = createVercelConfig(env.CORE_API_ORIGI
   // This probe exercises Vercel's same-origin proxy, just like the demo SPA.
   if (env.VITE_API_BASE_URL && env.VITE_API_BASE_URL !== "/api/v1") throw new Error("Expected API proxy");
   if (new Set(targets).size !== 4 || checkCloud("web", env, config).length ||
-      config.rewrites[0]?.source !== "/api/v1/:path*" || config.rewrites[1]?.source !== "/share/:path*" ||
       config.rewrites.slice(0, 2).some(r => new URL(r.destination).origin !== core))
     throw new Error("Unexpected rewrites");
   return targets;
@@ -212,19 +211,22 @@ export async function httpSmoke(env, request = fetch, config = createVercelConfi
   }
   if (!(await get("spa", web + "/", "html")).includes('id="root"')) throw new Error("Missing SPA");
   const catalog = await get("catalog", web + "/api/v1/movies");
-  // The public list omits synopsis. Check the demo movie's metadata on its share page.
   const id = Array.isArray(catalog.items) && catalog.items[0]?.id;
   if (typeof id !== "string" ||
       !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id)) throw new Error("Missing demo movie");
-  const share = await get("share", web + "/share/movies/" + id, "html");
-  const { window } = new JSDOM(share, { virtualConsole: new VirtualConsole() });
-  try {
-    const metadata = key => window.document.head.querySelector('meta[property="og:' + key + '"]')?.content.trim();
-    if (!metadata("title") || !metadata("description") ||
-        !window.document.querySelector('a[href="' + web + '/movies/' + id + '"]'))
-      throw new Error("Invalid share page");
-  } finally {
-    window.close();
+  for (const kind of ["csr", "ssr"]) {
+    const page = await get(kind, `${web}/benchmark/${kind}/movies/${id}`, "html");
+    const { window } = new JSDOM(page, { virtualConsole: new VirtualConsole() });
+    try {
+      const document = window.document;
+      const movie = document.querySelector("main [data-benchmark-movie]");
+      const valid = kind === "csr"
+        ? document.querySelector("#benchmark-root:empty") && !movie
+        : movie?.getAttribute("data-benchmark-movie") === id && movie.querySelector("h1")?.textContent.trim();
+      if (!valid) throw new Error(`Invalid ${kind.toUpperCase()} benchmark page`);
+    } finally {
+      window.close();
+    }
   }
   return statuses;
 }

@@ -78,19 +78,6 @@ export async function reportRows(page, data, timeout = 5000) {
   }
 }
 
-export async function sharePage(page, response, path, title) {
-  assert.equal(response.status(), 200);
-  assert.equal(response.url(), origin + "/share" + path);
-  assert.match(response.headers()["content-type"] ?? "", /^text\/html(?:;|$)/i);
-  // Parse the original response before hydration, decoding HTML entities exactly once.
-  const fields = await page.evaluate(html => {
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    return ["title", "main h1", 'meta[property="og:title"]'].map(selector =>
-      [...doc.querySelectorAll(selector)].map(el => el.tagName === "META" ? el.content : el.textContent));
-  }, await response.text());
-  assert.deepEqual(fields, [[title], [title], [title]]);
-}
-
 async function report(page, data) {
   assert.ok(data.items.length, "Expected seeded report rows");
   const t = data.totals;
@@ -143,7 +130,7 @@ async function staffForm(page, data) {
 
 export async function checkCatalog(browser, password, axe, setStage) {
   assert.ok(axe?.source);
-  let samples = 0, reports = 0, shares = 0;
+  let samples = 0, reports = 0;
   for (const role of ["guest", "admin", "manager"]) {
     const page = await browser.newPage({ baseURL: origin, serviceWorkers: "block" });
     try {
@@ -177,13 +164,7 @@ export async function checkCatalog(browser, password, axe, setStage) {
         }
         if (role === "guest") {
           const [movie] = (await visit("home", "/", "/movies")).items;
-          const path = "/movies/" + encodeURIComponent(movie.id);
-          await visit("movie", path);
-          stage("SSR");
-          for (const action of [() => page.goto("/share" + path), () => page.reload()]) {
-            await sharePage(page, await action(), path, movie.title);
-          }
-          shares++;
+          await visit("movie", "/movies/" + encodeURIComponent(movie.id));
           continue;
         }
         if (role === "admin") {
@@ -207,6 +188,6 @@ export async function checkCatalog(browser, password, axe, setStage) {
       await page.close();
     }
   }
-  assert.deepEqual([samples, reports, shares], [27, 18, 3]);
-  console.log("PASS Catalog: %d reload/axe/focus, %d reports, %d SSR.", samples, reports, shares);
+  assert.deepEqual([samples, reports], [27, 18]);
+  console.log("PASS Catalog: %d reload/axe/focus, %d reports.", samples, reports);
 }

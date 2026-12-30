@@ -36,7 +36,7 @@ node scripts/n5-db-preflight.mjs inspect "$REF" /private/inspect.db.env
 
 [Kiểm tra tích hợp #60](../evidence/release.md#n5-catalog-acceptance) dùng bộ migration tại `f7ec2f2`. Khi xác minh cloud, đối chiếu lịch sử trên đúng project theo [hướng dẫn bàn giao DB](#bàn-giao-db-trước-và-sau-migration) và SHA triển khai thực tế.
 
-Ghi riêng số bản ghi sau seed trước khi bật worker và sau khi worker xử lý ở `cinema_core.processed_payment_events`, `cinema_payment.refunds` và `cinema_payment.webhook_deliveries`. Đối chiếu dữ liệu demo với N2/N4. Xác minh hai rewrite API và share của Vercel cùng trỏ về Core HTTPS trước quy tắc SPA. Kiểm tra ngoại tuyến chưa xác nhận quyền DB, gửi email hoặc giao webhook.
+Ghi riêng số bản ghi sau seed trước khi bật worker và sau khi worker xử lý ở `cinema_core.processed_payment_events`, `cinema_payment.refunds` và `cinema_payment.webhook_deliveries`. Đối chiếu dữ liệu demo với N2/N4. Xác minh hai rewrite API và benchmark SSR cùng trỏ về Core HTTPS trước quy tắc SPA. Kiểm tra ngoại tuyến chưa xác nhận quyền DB, gửi email hoặc giao webhook.
 
 ## Supabase và Render
 
@@ -55,7 +55,7 @@ Ghi riêng số bản ghi sau seed trước khi bật worker và sau khi worker 
 | Core | `WEB_ORIGIN` là origin HTTPS của SPA. Khi bật Google Sign-In, đặt `GOOGLE_CLIENT_ID` là Google OAuth Web Client ID và phải khớp `VITE_GOOGLE_CLIENT_ID` của frontend. `PAYMENT_BASE_URL` dùng origin hoặc thêm `/api/v1`. `NOTIFICATION_BASE_URL` kết thúc bằng `/api/v1`. Giữ riêng JWT, credential, outbox, ticket và khóa ký Core. |
 | Payment | `CORE_BASE_URL` là HTTPS của Core, có thể kèm `/api/v1`. Dùng public key Core, private key Payment. Đối chiếu hai API key theo chiều và webhook secret với Core. |
 | Notification | Public key Core và API key Core → Notification khớp với Core. Dùng Resend và inbox demo đã được duyệt. `MAIL_ACTION_ORIGIN` khớp origin SPA. Không mở Mailpit ra Internet. |
-| Web | Chỉ cho phép bốn biến công khai với tiền tố VITE_: `VITE_API_BASE_URL`, `VITE_DATA_SOURCE`, `VITE_GOOGLE_CLIENT_ID` và `VITE_SEAT_WS_URL`. `VITE_API_BASE_URL` để trống hoặc đúng `/api/v1`, `VITE_DATA_SOURCE` để trống hoặc `api`, `VITE_SEAT_WS_URL` để trống hoặc dùng WSS tới Core. Khi bật Google Sign-In, `VITE_GOOGLE_CLIENT_ID` phải khớp với `GOOGLE_CLIENT_ID` của Core. Đặt `CORE_API_ORIGIN` cho [Vercel](../../apps/web/vercel.ts) và khi kiểm tra web. Dùng origin HTTPS của Core không có dấu `/` cuối. Cấu hình demo dùng đúng ba rewrite vô điều kiện theo thứ tự API, share rồi SPA. Mỗi quy tắc chỉ có `source` và `destination`. Quy tắc cuối chuyển `/(.*)` về `/index.html` để tải lại URL trực tiếp. Kiểm tra offline sẽ từ chối URL API tuyệt đối để khớp với HTTP smoke. |
+| Web | Chỉ cho phép bốn biến công khai với tiền tố VITE_: `VITE_API_BASE_URL`, `VITE_DATA_SOURCE`, `VITE_GOOGLE_CLIENT_ID` và `VITE_SEAT_WS_URL`. `VITE_API_BASE_URL` để trống hoặc đúng `/api/v1`, `VITE_DATA_SOURCE` để trống hoặc `api`, `VITE_SEAT_WS_URL` để trống hoặc dùng WSS tới Core. Khi bật Google Sign-In, `VITE_GOOGLE_CLIENT_ID` phải khớp với `GOOGLE_CLIENT_ID` của Core. Đặt `CORE_API_ORIGIN` cho [Vercel](../../apps/web/vercel.ts) và khi kiểm tra web. Dùng origin HTTPS của Core không có dấu `/` cuối. Rewrite theo thứ tự API, benchmark SSR, benchmark CSR rồi SPA. Mỗi quy tắc có `source` và `destination`. Benchmark CSR dùng `/benchmark-csr.html`, còn fallback SPA dùng `/index.html`. Kiểm tra offline sẽ từ chối URL API tuyệt đối để khớp với HTTP smoke. |
 
 Để bật cập nhật ghế trực tiếp, đặt `SEAT_WS_ENABLED=true` trên Core và `VITE_SEAT_WS_URL=wss://<core-api-domain>/ws/seats` khi build SPA. Trình duyệt kết nối thẳng tới Core. Xem [cấu hình WebSocket](seat-websocket.md#cấu-hình-vercel-và-render).
 
@@ -72,7 +72,7 @@ node --env-file=/private/web.env scripts/check-cloud.mjs web
 
 Khi bật Google Sign-In, chạy thêm `node --env-file=/private/google.env scripts/check-cloud.mjs google` trong môi trường tách biệt. File ngoài repo chỉ chứa hai ID công khai `GOOGLE_CLIENT_ID` và `VITE_GOOGLE_CLIENT_ID`. Không ghép file secret của Core vào môi trường build web. Profile này chỉ đối chiếu định dạng và sự trùng khớp của ID. Kiểm tra riêng origin Google đã đăng ký, đăng nhập trên SPA và phiên do Core cấp.
 
-Mã thoát 1 báo cấu hình chưa đạt. Lệnh chỉ in tên trường hoặc nhóm lỗi. Với web, lệnh cũng kiểm tra hai rewrite đã hết placeholder. CI dùng fixture cho cả bốn profile, không cần secret cloud. PASS chỉ xác nhận cấu hình ngoại tuyến. Sau khi có quyền truy cập, N5 cần kiểm tra TLS, đăng nhập từng role, quyền chéo schema, ba `/health`, proxy SPA, liên kết chia sẻ và email demo. Chỉ ghi SHA, thời điểm, HTTP status và kết luận đã ẩn dữ liệu nhạy cảm.
+Mã thoát 1 báo cấu hình chưa đạt. Lệnh chỉ in tên trường hoặc nhóm lỗi. Với web, lệnh cũng kiểm tra hai rewrite đã hết placeholder. CI dùng fixture cho cả bốn profile, không cần secret cloud. PASS chỉ xác nhận cấu hình ngoại tuyến. Sau khi có quyền truy cập, N5 cần kiểm tra TLS, đăng nhập từng role, quyền chéo schema, ba `/health`, proxy SPA, hai trang benchmark và email demo. Chỉ ghi SHA, thời điểm, HTTP status và kết luận đã ẩn dữ liệu nhạy cảm.
 
 <a id="demo-compose"></a>
 ## Chuẩn bị demo Compose riêng
@@ -116,7 +116,7 @@ node --env-file=/private/origins.env scripts/cloud-smoke.mjs http
 
 Ba lệnh đầu kết nối PostgreSQL qua TLS xác minh chứng chỉ, dùng [truy vấn của N2](../../database/verify-w3-roles.sql) trong transaction chỉ đọc rồi rollback. Kiểm tra đúng login, đủ 9 cặp role/schema, USAGE và DML đúng phạm vi, không có CREATE. Truy vấn không bao gồm bảng lịch sử migration. N2 xác nhận riêng quyền trên bảng này và các quyền ngoài ma trận.
 
-Lệnh HTTP cần bốn origin HTTPS khác nhau, không dấu gạch chéo cuối. Dùng `CORE_ORIGIN`, `PAYMENT_ORIGIN`, `NOTIFICATION_ORIGIN` trên Render và `WEB_ORIGIN` trên Vercel. Đặt `CORE_API_ORIGIN` giống giá trị lúc build trên Vercel và khớp `CORE_ORIGIN`. Sau đó kiểm tra ba health đúng tên dịch vụ và DB ready, Swagger UI và OpenAPI của Core và Payment, trang SPA, danh sách phim qua proxy, rồi trang chia sẻ của phim đầu tiên có Open Graph và liên kết đúng SPA. Dùng dữ liệu demo có phim đầu tiên với tiêu đề và mô tả đầy đủ. Danh sách công khai không trả synopsis, nên công cụ đọc trực tiếp `og:title` và `og:description` trên trang chia sẻ và yêu cầu cả hai có nội dung. Sao chép đúng các biến VITE công khai từ cấu hình build vào môi trường kiểm tra. Chỉ dùng `VITE_API_BASE_URL=/api/v1` hoặc mặc định để SPA đi qua proxy. Lệnh không tự đọc cấu hình build trên Vercel. Không theo redirect. Mã thoát 1 nếu chưa đạt.
+Lệnh HTTP cần bốn origin HTTPS khác nhau, không dấu gạch chéo cuối. Dùng `CORE_ORIGIN`, `PAYMENT_ORIGIN`, `NOTIFICATION_ORIGIN` trên Render và `WEB_ORIGIN` trên Vercel. Đặt `CORE_API_ORIGIN` giống giá trị lúc build trên Vercel và khớp `CORE_ORIGIN`. Lệnh kiểm tra health của ba dịch vụ và trạng thái DB, Swagger UI và OpenAPI của Core và Payment, trang SPA và danh sách phim qua proxy. Với phim đầu tiên, HTML CSR phải có root rỗng, còn HTML SSR phải chứa đúng UUID và tiêu đề phim. Sao chép đúng các biến VITE công khai từ cấu hình build vào môi trường kiểm tra. Chỉ dùng `VITE_API_BASE_URL=/api/v1` hoặc mặc định để SPA đi qua proxy. Lệnh không tự đọc cấu hình build trên Vercel và không theo redirect. Mã thoát 1 nếu chưa đạt.
 
 Với Core và Payment, `/docs/` phải có phần tử Swagger UI và ba script cùng origin trong thư mục `/docs/`, theo thứ tự bundle, standalone preset rồi init. Mỗi tệp chỉ xuất hiện một lần dưới dạng script JavaScript cổ điển, không dùng `async`, `defer`, `nomodule` hoặc `noscript`. Trang có `noscript` trong `head` cũng bị từ chối vì trình phân tích tĩnh có thể hiểu sai phạm vi thẻ này. Công cụ tải từng script, kiểm tra HTTP 200, MIME JavaScript và dấu hiệu nội dung tương ứng, không chạy JavaScript trên trang. `/openapi.json` phải khớp phiên bản OpenAPI 3.1, `info.title`, `info.version`, `operationId` và danh sách mã thành công của `GET /movies` (Core) hoặc `POST /internal/payments` (Payment) trong spec đã sinh. Mỗi phản hồi thành công cần mô tả có nội dung hoặc tham chiếu trực tiếp tới một định nghĩa hợp lệ trong `#/components/responses/`. Notification hiện không phục vụ hai URL này nên chỉ kiểm tra health qua HTTP và đối chiếu spec Notification qua generator riêng. Chỉ lưu JSON tổng hợp sau khi quét, không ghi file môi trường, nội dung phản hồi hoặc lỗi kết nối thô.
 
@@ -225,8 +225,7 @@ VITE_API_BASE_URL để trống hoặc /api/v1.
 
 VITE_DATA_SOURCE để trống hoặc api.
 
-Giữ nguyên same-origin routing và ba rewrite API,
-share và SPA.
+Giữ same-origin routing cho API, hai route benchmark và SPA.
 
 Google Client ID được đưa vào frontend tại build time.
 

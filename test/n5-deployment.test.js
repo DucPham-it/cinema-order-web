@@ -300,8 +300,12 @@ const env = {
   CORE_ORIGIN: "https://core-demo.onrender.com", PAYMENT_ORIGIN: "https://payment-demo.onrender.com",
   NOTIFICATION_ORIGIN: "https://notification-demo.onrender.com", WEB_ORIGIN: "https://cinema-demo.vercel.app",
 };
-const config = { rewrites: ["/api/v1/:path*", "/share/:path*"].map(source =>
-  ({ source, destination: env.CORE_ORIGIN + source })).concat({ source: "/(.*)", destination: "/index.html" }) };
+const config = { rewrites: [
+  ...["/api/v1/:path*", "/benchmark/ssr/:path*"].map(source =>
+    ({ source, destination: env.CORE_ORIGIN + source })),
+  { source: "/benchmark/csr/movies/:movieId", destination: "/benchmark-csr.html" },
+  { source: "/((?![sS][hH][aA][rR][eE](?:/|$)).*)", destination: "/index.html" },
+] };
 const id = "11111111-1111-4111-8111-111111111111";
 const json = data => Response.json({ success: true, statusCode: 200, data });
 const html = text => new Response(text, { headers: { "Content-Type": "text/html; charset=utf-8" } });
@@ -323,21 +327,25 @@ function fixture(url, options) {
   }
   if (url === env.WEB_ORIGIN + "/") return html('<div id="root"></div>');
   if (url === env.WEB_ORIGIN + "/api/v1/movies") return json({ items: [{ id, title: "Film" }] });
-  if (url === env.WEB_ORIGIN + "/share/movies/" + id)
-    return html('<meta property="og:title" content="Film"><meta content="Demo" property="og:description"><a href="' + env.WEB_ORIGIN + '/movies/' + id + '">');
+  if (url === env.WEB_ORIGIN + "/benchmark/csr/movies/" + id)
+    return html('<div id="benchmark-root"></div>');
+  if (url === env.WEB_ORIGIN + "/benchmark/ssr/movies/" + id)
+    return html(`<main><article data-benchmark-movie="${id}"><h1>Film</h1></article></main>`);
   throw new Error("Unexpected URL");
 }
 
-test("HTTP smoke checks identities, proxy and share without retaining response data", async () => {
+test("HTTP smoke checks identities, proxy and benchmark pages without retaining response data", async () => {
   assert.deepEqual(await httpSmoke(env, fixture, config),
     { core: 200, payment: 200, notification: 200, coreDocs: 200, coreSpec: 200,
       coreBundle: 200, corePreset: 200, coreInit: 200,
-      paymentDocs: 200, paymentBundle: 200, paymentPreset: 200, paymentInit: 200, paymentSpec: 200, spa: 200, catalog: 200, share: 200 });
+      paymentDocs: 200, paymentBundle: 200, paymentPreset: 200, paymentInit: 200, paymentSpec: 200,
+      spa: 200, catalog: 200, csr: 200, ssr: 200 });
   for (const [path, response] of [
     ["/health", json({ service: "payment", database: "ready" })],
     ["/health", new Response("", { status: 503 })],
     ["/api/v1/movies", json({ items: [] })],
-    ["/share/", html('<div id="root"></div>')],
+    ["/benchmark/csr/", html('<div id="root"></div>')],
+    ["/benchmark/ssr/", html('<div id="root"></div>')],
   ]) await assert.rejects(httpSmoke(env, (url, opts) => url.includes(path) ? response : fixture(url, opts), config));
 });
 
@@ -378,7 +386,9 @@ test("Swagger requires executable, ordered classic scripts on both services", as
   const valid = swaggerPage.replaceAll("<script ", '<script type="Text/JavaScript" ');
   const statuses = await httpSmoke(env, (url, opts) =>
     url.endsWith("/docs/") ? html(valid) : fixture(url, opts), config);
-  assert.equal(Object.keys(statuses).length, 16);
+  for (const service of ["core", "payment"]) {
+    for (const asset of ["Docs", "Bundle", "Preset", "Init"]) assert.equal(statuses[service + asset], 200);
+  }
 });
 
 test("Swagger requires exact same-origin scripts, correct order and readable JavaScript", async () => {
@@ -413,22 +423,6 @@ test("OpenAPI success statuses, response definitions and info.version match the 
   await assert.rejects(probe({ 200: valid }, null), /Unexpected service contract/);
   await assert.rejects(probe({ 200: valid }, "invalid"), /Unexpected service contract/);
   await probe({ 200: ref }, undefined, { Success: valid });
-});
-
-test("share requires populated Open Graph tags and the actual movie link", async () => {
-  const title = '<meta property="og:title" content="Film">';
-  const description = '<meta property="og:description" content="Demo">';
-  const link = '<a href="' + env.WEB_ORIGIN + '/movies/' + id + '">Film</a>';
-  for (const page of [
-    '<meta property="og:title">' + description + link,
-    '<meta property="og:title" content=" &nbsp; ">' + description + link,
-    title + link, title + '<meta property="og:description" content="">' + link,
-    "<!--" + title + "-->" + description + link,
-    title + description + "<!--" + link + "-->",
-  ]) {
-    await assert.rejects(httpSmoke(env, (url, opts) =>
-      url.includes("/share/") ? html(page) : fixture(url, opts), config), /Invalid share page/);
-  }
 });
 
 test("HTTP smoke refuses API overrides before any network call", async () => {

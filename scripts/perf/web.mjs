@@ -8,11 +8,15 @@ import { gzipSync } from 'node:zlib';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import os from 'node:os';
+import { missing, movieFacts, posterSource, stylesheet } from '../../packages/movie-benchmark/view.js';
 
 const execFileAsync = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const defaultManifest = 'database/perf-fixture/manifest.json';
 const homeHeading = 'Phim';
+const movieSelector = '[data-benchmark-movie]';
+const metricKeys = ['ttfbMs', 'fcpMs', 'lcpMs', 'domContentLoadedMs', 'headingMs',
+  'transferredBytes', 'requestCount', 'javascriptTransferredBytes'];
 // https://mimesniff.spec.whatwg.org/#javascript-mime-type-essence-match
 const javascriptMimeTypes = new Set([
   'application/ecmascript', 'application/javascript', 'application/x-ecmascript', 'application/x-javascript',
@@ -23,19 +27,20 @@ const javascriptMimeTypes = new Set([
 const help = `W2-N1-AC17 - web performance (production build + real backend)
 Usage: node scripts/perf/web.mjs --base-url URL [options]
   --mode all|lighthouse|compare|bundle   (default all)
-  --base-url URL   One origin proxying /, /api/v1 and /share
+  --base-url URL   One origin serving /, /benchmark/csr, /benchmark/ssr and /api/v1
   --manifest PATH  (default ${defaultManifest})
   --dist PATH      (default apps/web/dist)
   --output-dir DIR (default perf-results/web)
-  --runs N         (default 3; use 1 for a smoke test only)
+  --runs N         (default 3; use at least 5 for CSR/SSR)
   --chrome-path PATH (same Chrome executable for Lighthouse and Playwright)
   --timeout-ms N   (default 30000)
   --idle-ms N      (default 1000; settle after heading)
-  --strict         Exit 2 if Lighthouse/bundle goal is missed
+  --strict         Exit 2 if CSR/SSR comparability fails or a Lighthouse/bundle goal is missed
   --help
-Dependencies (temporary, no package.json changes):
-  npm install --no-save --package-lock=false playwright@1.57.0 lighthouse@12.8.2
+Dependencies:
+  npm ci
   npx playwright install chromium
+  npm install --no-save --package-lock=false lighthouse@12.8.2  (Lighthouse/all only)
 The home Lighthouse goal is median >=80; initial JS+CSS <=250000 gzip bytes.
 `;
 
@@ -123,31 +128,51 @@ async function movieFixture(o, m) {
 function normalizeHeading(text) {
   return text.replace(/\s+/g, ' ').trim();
 }
-export async function verifySsrHeading(browser, response, expectedTitle) {
+async function inspectSource(browser, response) {
   const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-  if (contentType !== 'text/html') throw new Error('SSR is not HTML');
+  if (contentType !== 'text/html') throw new Error('Benchmark document is not HTML');
   const html = await response.text();
   const context = await browser.newContext({ javaScriptEnabled: false, offline: true });
   try {
     const page = await context.newPage();
     // Parse the original response in a detached document. The page scripts never run.
-    const heading = await page.evaluate((source) => {
+    return await page.evaluate((source) => {
       const document = new DOMParser().parseFromString(source, 'text/html');
-      return document.body.querySelector('main h1:not(noscript h1)')?.textContent ?? '';
+      const movie = document.querySelector('main [data-benchmark-movie]');
+      const shell = document.querySelector('#benchmark-root');
+      const scripts = [...document.querySelectorAll('script')];
+      return {
+        heading: movie?.querySelector('h1')?.textContent ?? '',
+        movieId: movie?.dataset.benchmarkMovie ?? null,
+        synopsis: movie?.querySelector('[data-benchmark-synopsis]')?.textContent ?? '',
+        css: document.querySelector('link[rel="stylesheet"]')?.getAttribute('href'),
+        emptyShell: Boolean(shell && !shell.children.length && !shell.textContent.trim()),
+        scripts: scripts.length,
+        externalModules: scripts.filter((script) => script.type === 'module' && script.hasAttribute('src')).length,
+      };
     }, html);
-    const normalized = normalizeHeading(heading);
-    if (!normalized || normalized !== normalizeHeading(expectedTitle)) {
-      throw new Error('SSR response HTML is missing the fixture movie title in its main h1');
-    }
-    return normalized;
   } finally {
     await context.close();
   }
 }
-async function warmBackend(o, m) {
-  for (const url of [`${o.origin}/api/v1/movies/${encodeURIComponent(m.movieId)}`,
-    `${o.origin}/api/v1/showtimes?movieId=${encodeURIComponent(m.movieId)}`,
-    `${o.origin}/share/movies/${encodeURIComponent(m.movieId)}`]) {
+export async function verifyBenchmarkSources(browser, responses, movie) {
+  const csr = await inspectSource(browser, responses.csr);
+  const ssr = await inspectSource(browser, responses.ssr);
+  if (!csr.emptyShell || csr.movieId || !csr.externalModules || csr.externalModules !== csr.scripts) {
+    throw new Error('CSR response HTML must contain an empty benchmark root and a JavaScript entry');
+  }
+  if (ssr.movieId !== movie.id || normalizeHeading(ssr.heading) !== normalizeHeading(movie.title)
+    || normalizeHeading(ssr.synopsis) !== normalizeHeading(movie.synopsis?.trim() || missing) || ssr.scripts) {
+    throw new Error('SSR response HTML must contain the fixture movie title and synopsis without JavaScript');
+  }
+  if (csr.css !== stylesheet || ssr.css !== stylesheet) throw new Error('Benchmark documents must link the same movie stylesheet');
+  return normalizeHeading(ssr.heading);
+}
+async function warmBackend(o, movie, paths) {
+  const urls = [`/api/v1/movies/${movie.id}`, paths.ssr];
+  if (movie.genreIds?.length) urls.push('/api/v1/genres?page=1&pageSize=100');
+  for (const path of urls) {
+    const url = o.origin + path;
     await (await fetchOk(url)).arrayBuffer();
   }
 }
@@ -183,8 +208,8 @@ function attachNetwork(session) {
   });
   return entries;
 }
-function installObservers(page, expectedTitle) {
-  return page.addInitScript((title) => {
+function installObservers(page, expectedTitle, scope = 'main') {
+  return page.addInitScript(({ title, scope }) => {
     window.__webPerf = { headingMs: null, lcpMs: null };
     try {
       new PerformanceObserver((list) => {
@@ -193,17 +218,17 @@ function installObservers(page, expectedTitle) {
     } catch { /* unavailable metric, reported as null */ }
     const normalize = (s) => s.replace(/\s+/g, ' ').trim();
     const check = () => {
-      const h1 = document.querySelector('h1');
+      const h1 = document.querySelector(`${scope} h1`);
       if (!h1 || !normalize(h1.textContent || '')) return;
       if (title && normalize(h1.textContent) !== normalize(title)) return;
-      if (getComputedStyle(h1).visibility === 'hidden' || getComputedStyle(h1).display === 'none') return;
+      if (getComputedStyle(h1).visibility === 'hidden' || !h1.getClientRects().length) return;
       window.__webPerf.headingMs ??= performance.now();
       observer.disconnect();
     };
     const observer = new MutationObserver(check);
     observer.observe(document, { childList: true, subtree: true, characterData: true });
     document.addEventListener('DOMContentLoaded', check, { once: true });
-  }, expectedTitle);
+  }, { title: expectedTitle, scope });
 }
 async function capture(context, page, navigate, expectedTitle, o, measureAssets) {
   const session = await context.newCDPSession(page);
@@ -212,23 +237,41 @@ async function capture(context, page, navigate, expectedTitle, o, measureAssets)
   try {
     const response = await navigate();
     if (!response || response.status() !== 200) throw new Error(`Page navigation failed: HTTP ${response?.status() ?? 'none'}`);
-    await page.locator('main').getByRole('heading', { level: 1, name: normalizeHeading(expectedTitle), exact: true })
+    await page.locator(measureAssets ? 'main' : movieSelector)
+      .getByRole('heading', { level: 1, name: normalizeHeading(expectedTitle), exact: true })
       .waitFor({ state: 'visible', timeout: o.timeoutMs });
     await page.waitForTimeout(o.idleMs);
     const metrics = await page.evaluate(() => {
       const n = performance.getEntriesByType('navigation')[0];
       const fcp = performance.getEntriesByName('first-contentful-paint')[0];
       const perf = window.__webPerf || {};
+      const movie = document.querySelector('[data-benchmark-movie]');
+      const poster = movie?.querySelector('img');
+      const text = (element) => element?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+      const signature = movie ? {
+        id: movie.dataset.benchmarkMovie,
+        title: text(movie.querySelector('h1')),
+        synopsis: text(movie.querySelector('[data-benchmark-synopsis]')),
+        tags: [...movie.querySelectorAll('.film-tags span')].map(text),
+        facts: [...movie.querySelectorAll('dl > div')].map((row) => [text(row.querySelector('dt')), text(row.querySelector('dd'))]),
+        poster: poster ? {
+          url: poster.currentSrc || poster.src, width: poster.width, height: poster.height,
+          loading: poster.loading, decoding: poster.decoding, loaded: poster.complete && !!poster.naturalWidth,
+        } : null,
+        placeholder: text(movie.querySelector('.film-cover.placeholder')),
+        css: document.querySelector('link[rel="stylesheet"]')?.href,
+        locale: document.documentElement.lang,
+        viewport: document.querySelector('meta[name="viewport"]')?.content,
+        layout: getComputedStyle(movie).flexDirection,
+        font: getComputedStyle(movie).fontFamily,
+      } : null;
       return {
         ttfbMs: n ? n.responseStart - n.requestStart : null,
         domContentLoadedMs: n?.domContentLoadedEventEnd ?? null,
         fcpMs: fcp?.startTime ?? null,
         lcpMs: perf.lcpMs ?? null,
         headingMs: perf.headingMs ?? null,
-        heading: document.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim() || null,
-        paragraphs: [...document.querySelectorAll('main p')].map((p) => p.textContent?.replace(/\s+/g, ' ').trim()).filter(Boolean),
-        hasPoster: Boolean(document.querySelector('main img')),
-        hasShowtimes: [...document.querySelectorAll('h2')].some((e) => /suất chiếu/i.test(e.textContent || '')),
+        movie: signature,
       };
     });
     const network = [...entries.values()];
@@ -243,74 +286,95 @@ async function capture(context, page, navigate, expectedTitle, o, measureAssets)
       status: response.status(), ...metrics,
       transferredBytes: Math.round(requests.reduce((sum, e) => sum + (e.transferredBytes || 0), 0)),
       cachedRequests: requests.filter((e) => e.cache).length,
-      requestCount: requests.length,
+      requestCount: network.length,
+      javascriptTransferredBytes: requests.filter((e) => e.type === 'Script')
+        .reduce((sum, e) => sum + e.transferredBytes, 0),
       ...(measureAssets
         ? { files: await measureAssets(session, assets, o) }
-        : { assets: assets.map(({ url, type, mimeType, contentType, status, error }) =>
-          ({ url, type, mimeType, contentType, status, error })) }),
+        : {
+          movieApiRequests: network.filter((e) => new URL(e.url).pathname === `/api/v1/movies/${metrics.movie.id}`).length,
+          visualAssets: network.filter((e) => ['Image', 'Stylesheet', 'Font'].includes(e.type))
+            .map(({ url, type, status, contentType, error, finished }) => ({ url, type, status, contentType, error, finished })),
+          cacheControl: (await response.headerValue('cache-control')) ?? null,
+        }),
     };
   } finally { await session.detach(); }
 }
-export function checkSynopsisComparability(comparison, expectedSynopsis) {
-  const synopsis = normalizeHeading(expectedSynopsis ?? '');
-  if (!synopsis) {
-    return {
-      sameSynopsis: false,
-      warnings: ['Core API returned no fixture synopsis to compare. Use these timings for diagnostics only.'],
-    };
-  }
-
-  const mismatches = [];
+export function checkComparability(result, movie, origin) {
+  const warnings = [];
+  const baseline = result.ssr.cold[0].movie;
+  const baselineAssets = result.ssr.cold[0].visualAssets.map(({ url }) => url).sort();
+  const expectedCss = origin + stylesheet;
   for (const kind of ['csr', 'ssr']) {
     for (const cache of ['cold', 'warm']) {
-      comparison[kind][cache].forEach(({ paragraphs }, index) => {
-        if (!paragraphs.includes(synopsis)) mismatches.push(`${kind.toUpperCase()} ${cache} #${index + 1}`);
+      result[kind][cache].forEach((sample, index) => {
+        const data = sample.movie;
+        const tag = `${kind.toUpperCase()} ${cache} #${index + 1}`;
+        const facts = movieFacts(movie, data.facts[0]?.[1]).map(([name, value]) => [name, normalizeHeading(value || missing)]);
+        const tags = [movie.ageRating || missing, movie.durationMinutes ? `${movie.durationMinutes} phút` : missing];
+        if (data.id !== movie.id || data.title !== normalizeHeading(movie.title)
+          || data.synopsis !== normalizeHeading(movie.synopsis?.trim() || missing)
+          || JSON.stringify(data.facts) !== JSON.stringify(facts) || JSON.stringify(data.tags) !== JSON.stringify(tags.map(normalizeHeading))
+          || JSON.stringify(data) !== JSON.stringify(baseline)) {
+          warnings.push(`${tag}: movie content or layout differs from the API or paired pages`);
+        }
+        if (data.css !== expectedCss || (data.poster?.url ?? null) !== posterSource(movie.posterUrl)
+          || (data.poster && !data.poster.loaded) || (!data.poster && !data.placeholder)
+          || !sample.visualAssets.some((a) => a.url === expectedCss && a.contentType?.startsWith('text/css'))
+          || sample.visualAssets.some((a) => a.error || !a.finished || a.status < 200 || a.status >= 400)
+          || JSON.stringify(sample.visualAssets.map(({ url }) => url).sort()) !== JSON.stringify(baselineAssets)) {
+          warnings.push(`${tag}: poster, stylesheet or font resources differ or failed to load`);
+        }
+        if ((kind === 'csr' && cache === 'cold' && sample.movieApiRequests !== 1)
+          || (kind === 'ssr' && sample.movieApiRequests !== 0)) {
+          warnings.push(`${tag}: unexpected movie API request count (${sample.movieApiRequests})`);
+        }
+        if (!sample.cacheControl?.split(',').some((value) => value.trim().toLowerCase() === 'no-store')) {
+          warnings.push(`${tag}: benchmark document did not send Cache-Control: no-store`);
+        }
       });
     }
   }
-  return {
-    sameSynopsis: mismatches.length === 0,
-    warnings: mismatches.length
-      ? [`Movie synopsis did not match Core API in ${mismatches.join(', ')}. Use these timings for diagnostics only.`]
-      : [],
-  };
+  return { valid: warnings.length === 0, warnings };
 }
-async function compare(o, m, movie, chromium, report) {
+async function compare(o, movie, chromium, report) {
   const browser = await openBrowser(chromium, o);
   report.browserVersion = browser.version();
-  const paths = { csr: `/movies/${m.movieId}`, ssr: `/share/movies/${m.movieId}` };
-  const result = {};
+  const paths = { csr: `/benchmark/csr/movies/${movie.id}`, ssr: `/benchmark/ssr/movies/${movie.id}` };
+  const result = Object.fromEntries(Object.entries(paths).map(([kind, path]) =>
+    [kind, { url: o.origin + path, cold: [], warm: [] }]));
   try {
-    const ssrResponse = await fetchOk(`${o.origin}${paths.ssr}`);
-    const ssrSourceHeading = await verifySsrHeading(browser, ssrResponse, movie.title);
-    for (const [kind, path] of Object.entries(paths)) {
-      const cold = [], warm = [];
-      for (let i = 0; i < o.runs; i++) {
-        await warmBackend(o, m); // Node requests never share the browser's HTTP cache.
+    const [csr, ssr] = await Promise.all([fetchOk(result.csr.url), fetchOk(result.ssr.url)]);
+    const ssrSourceHeading = await verifyBenchmarkSources(browser, { csr, ssr }, movie);
+    for (let i = 0; i < o.runs; i++) {
+      await warmBackend(o, movie, paths); // Node requests never share the browser's HTTP cache.
+      for (const kind of i % 2 ? ['ssr', 'csr'] : ['csr', 'ssr']) {
+        const { url, cold, warm } = result[kind];
         const context = await browser.newContext({ viewport: { width: 1365, height: 768 },
           deviceScaleFactor: 1, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', serviceWorkers: 'block' });
         try {
           const page = await context.newPage();
-          await installObservers(page, movie.title);
-          const url = `${o.origin}${path}`;
+          await installObservers(page, movie.title, movieSelector);
           cold.push(await capture(context, page, () => page.goto(url, { waitUntil: 'load', timeout: o.timeoutMs }), movie.title, o));
           warm.push(await capture(context, page, () => page.reload({ waitUntil: 'load', timeout: o.timeoutMs }), movie.title, o));
           console.log(`${kind.toUpperCase()} trial ${i + 1}/${o.runs}: cold ${cold.at(-1).ttfbMs?.toFixed(1)}ms TTFB, warm ${warm.at(-1).ttfbMs?.toFixed(1)}ms`);
         } finally { await context.close(); }
       }
-      result[kind] = { url: `${o.origin}${path}`, cold, warm,
-        medianCold: summarize(cold, ['ttfbMs', 'fcpMs', 'lcpMs', 'domContentLoadedMs', 'headingMs', 'transferredBytes']),
-        medianWarm: summarize(warm, ['ttfbMs', 'fcpMs', 'lcpMs', 'domContentLoadedMs', 'headingMs', 'transferredBytes']) };
     }
-    const a = result.csr.cold[0], b = result.ssr.cold[0];
-    result.comparability = { sameMovieId: m.movieId, ssrSourceHeading,
-      sameTitle: a.heading === ssrSourceHeading && b.heading === ssrSourceHeading,
-      ...checkSynopsisComparability(result, movie.synopsis),
-      note: 'The real SSR share page is simpler than the interactive CSR movie page; poster/showtimes presence can differ. This does not prove SSR is universally faster.',
-      csrHasPoster: a.hasPoster, ssrHasPoster: b.hasPoster,
-      csrHasShowtimes: a.hasShowtimes, ssrHasShowtimes: b.hasShowtimes };
-    if (!result.comparability.sameTitle) throw new Error('CSR/SSR did not render the fixture movie title');
-    for (const warning of result.comparability.warnings) console.warn(`Warning: ${warning}`);
+    for (const kind of ['csr', 'ssr']) {
+      result[kind].medianCold = summarize(result[kind].cold, metricKeys);
+      result[kind].medianWarm = summarize(result[kind].warm, metricKeys);
+    }
+    result.method = {
+      csr: 'Dedicated React/Vite entry, client-side catalog fetch',
+      ssr: 'Express + React renderToStaticMarkup, request-time catalog read, no hydration',
+      order: 'Alternating CSR-first and SSR-first per cold/warm trial',
+      throttling: 'None (same host CPU and network)',
+      backendWarmup: 'Read-only Node fetch to movie API, SSR document and genres when applicable before each trial',
+      documentCache: 'no-store for benchmark HTML and Core JSON',
+    };
+    result.comparability = { movieId: movie.id, ssrSourceHeading, ...checkComparability(result, movie, o.origin) };
+    for (const warning of result.comparability.warnings) console.warn(`Warning: ${warning}. Use these timings for diagnostics only.`);
     await jsonWrite(join(o.outputDir, 'compare-raw.json'), result);
     return result;
   } finally { await browser.close(); }
@@ -413,6 +477,13 @@ async function lighthouse(o, chromium) {
   return result;
 }
 
+export function reportExitCode(report, strict) {
+  if (!report.completed) return 1;
+  const failed = report.compare?.comparability?.valid === false
+    || report.lighthouse?.passed === false || report.bundle?.passed === false;
+  return strict && failed ? 2 : 0;
+}
+
 async function main() {
   let o;
   try { o = optionsFrom(process.argv.slice(2)); }
@@ -426,7 +497,7 @@ async function main() {
       playwrightVersion: await packageVersion('playwright'), lighthouseVersion: await packageVersion('lighthouse') },
     origin: o.origin, manifestFile: relative(root, o.manifest),
     dist: relative(root, o.dist), runs: o.runs, mode: o.mode,
-    note: 'Only 3-run results under unchanged topology/fixture/build are comparable between baseline and final.' };
+    note: 'Compare dedicated benchmark routes within one topology, fixture and build. These routes differ from historical evidence.' };
   try {
     if (['all', 'bundle'].includes(o.mode)) {
       await rm(join(o.outputDir, 'bundle-raw.json'), { force: true });
@@ -439,19 +510,18 @@ async function main() {
     if (['all', 'lighthouse'].includes(o.mode)) report.lighthouse = await lighthouse(o, chromium);
     if (['all', 'compare'].includes(o.mode)) {
       const movie = await movieFixture(o, m);
-      report.compare = await compare(o, m, movie, chromium, report.environment);
+      report.compare = await compare(o, movie, chromium, report.environment);
     }
     if (['all', 'bundle'].includes(o.mode)) report.bundle = await bundle(o, chromium);
     report.completed = true;
-    if (o.strict && (report.lighthouse?.passed === false || report.bundle?.passed === false)) process.exitCode = 2;
   } catch (error) {
     report.completed = false;
     report.error = error.message;
-    process.exitCode = 1;
     console.error('Measurement failed:', error.message);
   } finally {
     await jsonWrite(join(o.outputDir, 'summary.json'), report);
     console.log(`Raw report: ${join(o.outputDir, 'summary.json')}`);
   }
+  process.exitCode = reportExitCode(report, o.strict);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
