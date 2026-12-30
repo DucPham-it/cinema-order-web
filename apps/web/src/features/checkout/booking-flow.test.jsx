@@ -253,6 +253,19 @@ it("removes a prior Guest result when a new lookup returns 404", async () => {
   fireEvent.change(input, { target: { value: code } });
   fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
   expect(await screen.findByText("K7M9-Q3XA")).toBeVisible();
+  const tickets = within(
+  screen.getByRole("heading", {
+    name: "Vé điện tử",
+    }).closest("section")
+  );
+
+  expect(
+    tickets.getByLabelText("Mã dùng để tra cứu đặt chỗ")
+  ).toHaveTextContent(code);
+
+  expect(
+    tickets.queryByLabelText("Mã đơn hàng")
+  ).toBeNull();
   fireEvent.change(input, { target: { value: "C".repeat(43) } });
   fireEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy");
