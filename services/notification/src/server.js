@@ -7,10 +7,8 @@ import {
   openDatabase,
 } from "../../../packages/server/db.js";
 
-import {
-  createApp,
-  listen,
-} from "../../../packages/server/http.js";
+import { listen } from "../../../packages/server/http.js";
+import { createNotificationApp } from "./app.js";
 
 import {
   createMailSender,
@@ -21,12 +19,10 @@ import {
   createNotificationRepository,
   recoverNotificationJobs,
 } from "./modules/jobs/repository.js";
-import { createNotificationRouter } from "./modules/jobs/routes.js";
 import { createNotificationService } from "./modules/jobs/service.js";
 import { createServiceGuard } from "./modules/jobs/service-guard.js";
 
 const settings = {
-  name: "notification",
   schema: "cinema_notification",
   healthTable: "notification_jobs",
   databaseKey: "NOTIFICATION_DATABASE_URL",
@@ -42,10 +38,10 @@ try {
 
   const publicKeyFile =
     process.env.CORE_SERVICE_PUBLIC_KEY_FILE;
+  const apiKey = process.env.CORE_TO_NOTIFICATION_API_KEY;
 
   const authorize = createServiceGuard({
-    serviceKey:
-      process.env.CORE_TO_NOTIFICATION_API_KEY,
+    serviceKey: apiKey,
 
     corePublicKey:
       process.env.CORE_SERVICE_PUBLIC_KEY ||
@@ -72,8 +68,7 @@ try {
     sendMail,
   });
 
-  const app = createApp({
-    serviceName: settings.name,
+  const app = createNotificationApp({
 
     probe: databaseProbe(
       db,
@@ -84,7 +79,9 @@ try {
     logLevel: config.logLevel,
     trustProxyHops: config.trustProxyHops,
 
-    apiRouter: createNotificationRouter({ authorize, service }),
+    apiKey,
+    authorize,
+    service,
   });
 
   listen(app, db, config.port);

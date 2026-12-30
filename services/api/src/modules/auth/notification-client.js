@@ -1,6 +1,7 @@
 import { createPrivateKey } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { SignJWT } from "jose";
+import { currentRequestId } from "../../../../../packages/server/request-context.js";
 import {
   notificationProcessingSchema,
   notificationSentSchema,
@@ -44,6 +45,7 @@ export function createNotificationClient({ env = process.env, fetchImpl = fetch 
         Authorization: `Bearer ${token}`,
         "X-API-Key": serviceKey,
         "Idempotency-Key": id,
+        "X-Request-Id": currentRequestId() ?? id,
       },
       body: JSON.stringify(input),
     });

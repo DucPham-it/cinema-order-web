@@ -18,7 +18,7 @@
 - Phiếu giao việc **3 tuần** theo N1→N5: [Tuần 1](notes/task-briefs/tuan-1.md) (giữ nguyên), [Tuần 2](notes/task-briefs/tuan-2.md) (setup Supabase/DB, nghiệp vụ, UI mock), [Tuần 3](notes/task-briefs/tuan-3.md) (API thật, kiểm thử, triển khai)
 - SQL và fixture tại [database](../database/), đặc tả OpenAPI tại [contracts](../contracts/)
 
-**Tiến độ của code:** chạy luồng đọc danh mục và lịch chiếu. Đặc tả, phiếu giao việc và audit ghi phạm vi còn lại. Bản triển khai Free dùng một project với ba schema/role theo phương án đã chốt. Notification có đường gửi thử; các luồng Auth/Booking/soát vé vẫn nằm trong kế hoạch.
+**Kiểm thử tích hợp:** [Compose E2E](../tests/e2e/README.md#running-all-compose-suites) chạy Auth, Admin, vận hành, soát vé và đặt vé Customer/Guest trên PostgreSQL 17 với ba dịch vụ thật. Xem [đối chiếu yêu cầu kỹ thuật](notes/audit/final-technical-review.md) để phân biệt những mục đã kiểm bằng CI với phần nghiệm thu triển khai và báo cáo của nhóm.
 
 
 

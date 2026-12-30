@@ -17,6 +17,8 @@ Payment dùng `PORT` do Render cấp và `PAYMENT_PORT` khi chạy local. Paymen
 
 Ba bảng `payments`, `refunds`, `webhook_deliveries` thuộc `cinema_payment`. Dùng [migration W3](../../database/migrate-w3.mjs) và [seed W3](../../database/seed-w3.mjs) theo [Database Contract](../../docs/design/database-contract.md#4-payment--schema-riêng). Vận hành một tiến trình Payment và dừng tiến trình cũ trước khi khởi động bản mới để phục hồi queue đúng DB-06.
 
+API trả `429 RATE_LIMITED` kèm `RateLimit` và `Retry-After` khi hết quota. Cửa sổ một giây cho phép 20 request/IP với lưu lượng không khớp API key, 120 request có key Core trên toàn API và 60 request đã xác thực cho từng route tạo thanh toán, mô phỏng hoặc hoàn tiền. `/health` và Swagger nằm ngoài quota. Core giữ cơ chế retry của outbox và mã tham chiếu định danh giao dịch.
+
 [Payments](src/modules/payments/README.md) · [Refunds](src/modules/refunds/README.md) · [Webhooks](src/modules/webhooks/README.md) · [Jobs](src/modules/jobs/README.md)
 
 ## Kiểm thử

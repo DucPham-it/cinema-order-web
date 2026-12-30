@@ -31,7 +31,7 @@ cho các thành viên chỉ thực hiện nghiệp vụ.
 
 ## 2. Database
 
-Backend sử dụng PostgreSQL 17 và Knex.
+Backend sử dụng PostgreSQL 17 và Knex. Core, Payment và Notification dùng `TRUST_PROXY_HOPS=0` mặc định. Với cấu hình này, limiter lấy IP từ kết nối trực tiếp. Chỉ cấu hình số hop sau khi xác minh đường ingress và cách proxy đáng tin cậy xử lý header chuyển tiếp.
 
 Một project Supabase chứa ba schema:
 

@@ -16,7 +16,9 @@ For a Catalog smoke test alone, start one fresh stack as shown below and run `np
 
 ## Running all Compose suites
 
-Core allows [10 login requests per IP every 15 minutes](../../services/api/src/middleware/http-security.js#L48). Running all specs through the same proxy can trigger HTTP 429 during Staff login. Run four groups in sequence, each with a fresh database and Core process. The commands below use PowerShell. Confirm no other session is using the `cinema-w2-test` project before starting.
+On each PR, the `Compose E2E` matrix runs `auth-staff`, `auth-customer`, `operations`, `booking` and `admin-cancel` on separate hosted runners. Each job uses its own Compose project and PostgreSQL tmpfs. CI runs the Knex migration and seed entry points, tears down the project on failure, and publishes only the scanned aggregate JSON. Raw Playwright output, screenshots and traces are excluded.
+
+Core allows [10 login requests per IP every 15 minutes](../../services/api/src/middleware/http-security.js#L48). Running all specs through the same proxy can trigger HTTP 429 during Staff login. For the historical four-group summary, run the following four groups in sequence and then run [Admin cancellation](#ac06-admin-cancellation) separately. Each group starts with a fresh database and Core process. Confirm no other session is using the `cinema-w2-test` project before starting.
 
 ```powershell
 $env:W2_MIGRATE_SCRIPT = "database/migrate-w3.mjs"

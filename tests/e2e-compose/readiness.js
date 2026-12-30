@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 
 export const testOrigin = "http://localhost:4180";
+export const composeProject = process.env.W2_COMPOSE_PROJECT || "cinema-w2-test";
+assert.match(composeProject, /^cinema-w2-test(?:-[0-9]+-[0-9]+-(?:auth-staff|auth-customer|operations|booking|admin-cancel))?$/);
+export const composeArgs = ["compose", "-p", composeProject, "-f", "docker-compose.w2-test.yml"];
 
 export function checkStack(containers) {
   function service(name) {
     const matches = containers.filter(c => c.Config.Labels["com.docker.compose.service"] === name);
     assert.equal(matches.length, 1, "Expected one W2 container for " + name);
     const container = matches[0];
-    assert.equal(container.Config.Labels["com.docker.compose.project"], "cinema-w2-test");
+    assert.equal(container.Config.Labels["com.docker.compose.project"], composeProject);
     return container;
   }
   const db = service("db");
