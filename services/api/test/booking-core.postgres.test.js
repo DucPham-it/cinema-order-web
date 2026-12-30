@@ -1544,6 +1544,13 @@ test("does not call Payment for a free booking", async () => {
   test("serializes manual claims, enforces cooldown and limit across requests, and keeps the same idempotency key", async () => {
     const booking = await bookAsGuest();
     const { attemptId } = await exhaustPaymentWorker(booking);
+    const path = `/api/v1/bookings/${booking.id}/payments`;
+    await api.post(path).expect(401);
+    await api.post(path).set("X-Booking-Code", randomBytes(32).toString("base64url")).expect(404);
+    await api.post(path).set("Authorization", `Bearer ${customerTokens[1]}`).expect(404);
+    expect(paymentFetch).toHaveBeenCalledTimes(5);
+    expect(await paymentOutbox(booking.id).first()).toMatchObject({ status: "failed", manual_retries: 0 });
+
     const dispatch = Promise.withResolvers();
     const failure = Promise.withResolvers();
     paymentFetch.mockImplementationOnce(() => {

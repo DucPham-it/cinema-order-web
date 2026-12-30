@@ -2108,6 +2108,14 @@ describe("W2-N3 Integration: Checkout, Free Booking, Payment Webhooks, Lookup & 
     outbox.status = "failed";
     outbox.attempts = 4;
 
+    await request(app)
+      .post(`/api/v1/bookings/${bookingId}/payments`)
+      .set("Authorization", bearer("customer", CUSTOMER_2))
+      .expect(404);
+    expect(getState().outboxEvents.find(e => e.id === outbox.id)).toMatchObject({
+      status: "failed", manualRetries: 0,
+    });
+
     // 3. Checking payment while Payment is still down -> HTTP 503 PAYMENT_UNAVAILABLE
     const unavailable = await request(app)
       .post(`/api/v1/bookings/${bookingId}/payments`)
