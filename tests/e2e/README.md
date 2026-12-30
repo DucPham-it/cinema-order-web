@@ -10,7 +10,7 @@ The regression fixtures and `npm run verify:w2` ignore inherited Playwright repo
 
 ## Compose test stack
 
-Use Node 22, Docker Compose, the two project lockfiles and the same browser as the mock suite. Run commands from the repository root in a clean shell. Use only the [disposable test stack](../../README.md#compose-test-riêng-của-n5). Its database is in memory. Do not use demo or cloud credentials.
+Use Node 22, Docker Compose, the two project lockfiles and the same browser as the mock suite. Run commands from the repository root in a clean shell. Use only the [disposable test stack](../../README.md#kiểm-thử). Its database is in memory. Do not use demo or cloud credentials.
 
 For a Catalog smoke test alone, start one fresh stack as shown below and run `npm run test:e2e:compose -- smoke.spec.js`. This uses the default reports in `test-results/compose` and `playwright-report/compose`. Stop that stack before starting the full check.
 
