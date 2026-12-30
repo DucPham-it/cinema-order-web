@@ -1,0 +1,54 @@
+{
+  "test": "PERF-HOME-01",
+  "url": "https://cinema-order-web.vercel.app/",
+  "runs": [
+    {
+      "rawFile": "lighthouse/home-1.json",
+      "lighthouseVersion": "12.8.2",
+      "chromeUserAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.0.0 Safari/537.36",
+      "score": 96,
+      "fcpMs": 720.7729999999999,
+      "lcpMs": 1282.1510000000003,
+      "ttfbMs": 56.66199999999999,
+      "cls": 0.0003211744651975492,
+      "transferredBytes": 1212610
+    },
+    {
+      "rawFile": "lighthouse/home-2.json",
+      "lighthouseVersion": "12.8.2",
+      "chromeUserAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.0.0 Safari/537.36",
+      "score": 95,
+      "fcpMs": 784.652,
+      "lcpMs": 1367.4705,
+      "ttfbMs": 56.01599999999999,
+      "cls": 0.0003211744651975492,
+      "transferredBytes": 1193912
+    },
+    {
+      "rawFile": "lighthouse/home-3.json",
+      "lighthouseVersion": "12.8.2",
+      "chromeUserAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.0.0 Safari/537.36",
+      "score": 96,
+      "fcpMs": 718.4685,
+      "lcpMs": 1262.661,
+      "ttfbMs": 57.44399999999999,
+      "cls": 0.0003211744651975492,
+      "transferredBytes": 1212620
+    }
+  ],
+  "median": {
+    "score": 96,
+    "fcpMs": 720.7729999999999,
+    "lcpMs": 1282.1510000000003,
+    "ttfbMs": 56.66199999999999,
+    "cls": 0.0003211744651975492,
+    "transferredBytes": 1212610
+  },
+  "medianScore": 96,
+  "thresholdScore": 80,
+  "passed": true,
+  "browserPath": "C:\\Users\\MSI\\AppData\\Local\\ms-playwright\\chromium-1260\\chrome-win64\\chrome.exe",
+  "preset": "desktop",
+  "throttlingMethod": "simulate",
+  "coldBrowser": true
+}

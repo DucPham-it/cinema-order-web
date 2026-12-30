@@ -1,0 +1,97 @@
+{
+  "task": "W2-N1-AC17",
+  "date": "2026-12-30T07:41:48.953Z",
+  "projectCommit": "b8945096345314ddc5abae3e654fd38ecadd43e6",
+  "environment": {
+    "os": "win32",
+    "arch": "x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1155G7 @ 2.50GHz",
+    "cpus": 8,
+    "ramBytes": 16867409920,
+    "node": "v24.22.0",
+    "chromePath": null,
+    "viewport": "1365x768",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "browserCache": "cold: new context; warm: reload same context",
+    "playwrightVersion": "1.66.1",
+    "lighthouseVersion": "12.8.2"
+  },
+  "origin": "https://cinema-order-web.vercel.app",
+  "manifestFile": "database\\perf-fixture\\manifest.json",
+  "dist": "apps\\web\\dist",
+  "runs": 3,
+  "mode": "lighthouse",
+  "note": "Compare dedicated benchmark routes within one topology, fixture and build. These routes differ from historical evidence.",
+  "fixture": {
+    "fixtureVersion": 2,
+    "anchorDate": "2099-12-10",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "counts": {
+      "cinemas": 2,
+      "auditoriums": 2,
+      "seatsPerAuditorium": 60,
+      "movies": 30,
+      "showtimes": 120,
+      "showtimeSeats": 7200
+    },
+    "movieId": "33333333-3333-3333-3333-333333333333",
+    "cinemaId": "11111111-1111-1111-1111-111111111111",
+    "showtimeId": "44444444-4444-4444-4444-444444444444",
+    "date": "2099-12-10"
+  },
+  "lighthouse": {
+    "test": "PERF-HOME-01",
+    "url": "https://cinema-order-web.vercel.app/",
+    "runs": [
+      {
+        "rawFile": "lighthouse/home-1.json",
+        "lighthouseVersion": "12.8.2",
+        "chromeUserAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.0.0 Safari/537.36",
+        "score": 96,
+        "fcpMs": 720.7729999999999,
+        "lcpMs": 1282.1510000000003,
+        "ttfbMs": 56.66199999999999,
+        "cls": 0.0003211744651975492,
+        "transferredBytes": 1212610
+      },
+      {
+        "rawFile": "lighthouse/home-2.json",
+        "lighthouseVersion": "12.8.2",
+        "chromeUserAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.0.0 Safari/537.36",
+        "score": 95,
+        "fcpMs": 784.652,
+        "lcpMs": 1367.4705,
+        "ttfbMs": 56.01599999999999,
+        "cls": 0.0003211744651975492,
+        "transferredBytes": 1193912
+      },
+      {
+        "rawFile": "lighthouse/home-3.json",
+        "lighthouseVersion": "12.8.2",
+        "chromeUserAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.0.0 Safari/537.36",
+        "score": 96,
+        "fcpMs": 718.4685,
+        "lcpMs": 1262.661,
+        "ttfbMs": 57.44399999999999,
+        "cls": 0.0003211744651975492,
+        "transferredBytes": 1212620
+      }
+    ],
+    "median": {
+      "score": 96,
+      "fcpMs": 720.7729999999999,
+      "lcpMs": 1282.1510000000003,
+      "ttfbMs": 56.66199999999999,
+      "cls": 0.0003211744651975492,
+      "transferredBytes": 1212610
+    },
+    "medianScore": 96,
+    "thresholdScore": 80,
+    "passed": true,
+    "browserPath": "C:\\Users\\MSI\\AppData\\Local\\ms-playwright\\chromium-1260\\chrome-win64\\chrome.exe",
+    "preset": "desktop",
+    "throttlingMethod": "simulate",
+    "coldBrowser": true
+  },
+  "completed": true
+}
