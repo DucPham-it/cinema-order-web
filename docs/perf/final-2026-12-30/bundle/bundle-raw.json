@@ -1,0 +1,84 @@
+{
+  "measuredAt": "2026-12-30T07:46:58.183Z",
+  "url": "https://cinema-order-web.vercel.app",
+  "assetCount": 12,
+  "javascriptGzipBytes": 170533,
+  "cssGzipBytes": 15412,
+  "totalGzipBytes": 185945,
+  "thresholdBytes": 250000,
+  "passed": true,
+  "files": [
+    {
+      "url": "https://cinema-order-web.vercel.app/assets/index-BgPQOKjX.js",
+      "type": "script",
+      "rawBytes": 222986,
+      "gzipBytes": 69503
+    },
+    {
+      "url": "https://cinema-order-web.vercel.app/assets/index-CKKBgaOw.css",
+      "type": "stylesheet",
+      "rawBytes": 64932,
+      "gzipBytes": 14548
+    },
+    {
+      "url": "https://cinema-order-web.vercel.app/assets/index-XJwK9apx.js",
+      "type": "script",
+      "rawBytes": 222385,
+      "gzipBytes": 76083
+    },
+    {
+      "url": "https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap",
+      "type": "stylesheet",
+      "rawBytes": 14815,
+      "gzipBytes": 864
+    },
+    {
+      "url": "https://cinema-order-web.vercel.app/assets/list-items-Bm0Cx9e5.js",
+      "type": "script",
+      "rawBytes": 359,
+      "gzipBytes": 253
+    },
+    {
+      "url": "https://cinema-order-web.vercel.app/assets/pages-BmVWaD5q.js",
+      "type": "script",
+      "rawBytes": 9209,
+      "gzipBytes": 3543
+    },
+    {
+      "url": "https://cinema-order-web.vercel.app/assets/catalog-data-Bk6rDxxN.js",
+      "type": "script",
+      "rawBytes": 263,
+      "gzipBytes": 224
+    },
+    {
+      "url": "https://cinema-order-web.vercel.app/assets/useQuery-DhrL7TGJ.js",
+      "type": "script",
+      "rawBytes": 8089,
+      "gzipBytes": 2981
+    },
+    {
+      "url": "https://cinema-order-web.vercel.app/assets/format-Dv5gfAn0.js",
+      "type": "script",
+      "rawBytes": 134,
+      "gzipBytes": 141
+    },
+    {
+      "url": "https://cinema-order-web.vercel.app/assets/showtime-date-D_Zq3Vrg.js",
+      "type": "script",
+      "rawBytes": 719,
+      "gzipBytes": 415
+    },
+    {
+      "url": "https://cinema-order-web.vercel.app/assets/quick-book-BeRyBbz_.js",
+      "type": "script",
+      "rawBytes": 6418,
+      "gzipBytes": 2536
+    },
+    {
+      "url": "https://cinema-order-web.vercel.app/assets/index.esm-CDDArbOl.js",
+      "type": "script",
+      "rawBytes": 41742,
+      "gzipBytes": 14854
+    }
+  ]
+}
