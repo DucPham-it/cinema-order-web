@@ -300,6 +300,14 @@ async function capture(context, page, navigate, expectedTitle, o, measureAssets)
     };
   } finally { await session.detach(); }
 }
+function hasCssMime(asset) {
+  return asset.contentType?.split(';', 1)[0].trim().toLowerCase() === 'text/css';
+}
+
+function isCompleteCssResponse(asset) {
+  return asset.status === 200 && asset.finished && !asset.error && hasCssMime(asset);
+}
+
 export function checkComparability(result, movie, origin) {
   const warnings = [];
   const baseline = result.ssr.cold[0].movie;
@@ -318,9 +326,16 @@ export function checkComparability(result, movie, origin) {
           || JSON.stringify(data) !== JSON.stringify(baseline)) {
           warnings.push(`${tag}: movie content or layout differs from the API or paired pages`);
         }
+        const hasStylesheet = sample.visualAssets.some((asset) => asset.url === expectedCss && (
+          isCompleteCssResponse(asset)
+          // A headerless 304 reuses the entity loaded by this context's cold navigation.
+          || (cache === 'warm' && asset.status === 304 && asset.finished && !asset.error
+            && (asset.contentType === undefined || hasCssMime(asset))
+            && result[kind].cold[index]?.visualAssets.some((cold) => cold.url === asset.url && isCompleteCssResponse(cold)))
+        ));
         if (data.css !== expectedCss || (data.poster?.url ?? null) !== posterSource(movie.posterUrl)
           || (data.poster && !data.poster.loaded) || (!data.poster && !data.placeholder)
-          || !sample.visualAssets.some((a) => a.url === expectedCss && a.contentType?.startsWith('text/css'))
+          || !hasStylesheet
           || sample.visualAssets.some((a) => a.error || !a.finished || a.status < 200 || a.status >= 400)
           || JSON.stringify(sample.visualAssets.map(({ url }) => url).sort()) !== JSON.stringify(baselineAssets)) {
           warnings.push(`${tag}: poster, stylesheet or font resources differ or failed to load`);
